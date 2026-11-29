@@ -101,6 +101,13 @@ impl HttpClient {
     pub(crate) fn release_unknown_ban(&self) -> Result<(), Error> {
         self.budgets.release_unknown_ban()
     }
+    /// Install the pool's hold observer; see [`super::Budgets::set_hold_observer`].
+    pub(crate) fn set_hold_observer(
+        &self,
+        observer: std::sync::Arc<dyn super::HoldObserver>,
+    ) -> Result<(), Error> {
+        self.budgets.set_hold_observer(observer)
+    }
     /// The venue pool this client draws on; `None` for an explicit owner.
     pub(crate) fn pool_key(&self) -> Option<super::PoolKey> {
         self.budgets.pool_key()

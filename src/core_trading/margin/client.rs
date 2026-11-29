@@ -40,6 +40,17 @@ impl RestClient {
     pub fn release_unknown_ban(&self) -> Result<(), crate::Error> {
         self.inner.release_unknown_ban()
     }
+    /// Install the observer of holds of unknown length on the pool this client draws
+    /// on; see [`Budgets::set_hold_observer`](crate::Budgets::set_hold_observer).
+    ///
+    /// # Errors
+    /// Returns a configuration error if the pool's lock is poisoned.
+    pub fn set_hold_observer(
+        &self,
+        observer: std::sync::Arc<dyn crate::HoldObserver>,
+    ) -> Result<(), crate::Error> {
+        self.inner.set_hold_observer(observer)
+    }
     /// Install fresh native order count/limit evidence on this shared account owner.
     /// Validate all records before mutation; clone clients immediately share authority.
     ///

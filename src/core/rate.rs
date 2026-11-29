@@ -203,7 +203,11 @@ pub(super) struct State {
     // Each counter is re-derivable: release it at the end of its aligned venue interval.
     counts: BTreeMap<&'static str, (u64, u64)>,
     pub(super) cooldown: u64,
-    pub(super) cooldown_timing_unknown: bool,
+    /// Why every send is refused for venue timing this client cannot tell, while
+    /// one is.
+    pub(super) cooldown_timing_unknown: Option<HoldCause>,
+    /// Told of every unknown-timing hold and every answer without a ban.
+    pub(super) hold_observer: Option<Arc<dyn HoldObserver>>,
     observed_weight: (u64, u64),
     order_windows: BTreeMap<u64, (u64, u64, u64)>,
     /// Margin venue order quotas are distinct from Spot/Futures/FIX evidence.
@@ -229,7 +233,7 @@ impl State {
         }
     }
     pub(super) fn check_cooldown(&self, now: u64) -> Result<(), Error> {
-        if self.cooldown_timing_unknown {
+        if self.cooldown_timing_unknown.is_some() {
             return Err(Error::CooldownTimingUnknown);
         }
         if now < self.cooldown {
@@ -550,46 +554,6 @@ impl Budgets {
             && current.0 == bucket
         {
             current.1 = current.1.saturating_sub(amount).max(floor);
-        }
-        Ok(())
-    }
-    /// Clear an unknown rate-timing hold for every owner of this IP pool.
-    ///
-    /// A `418` ban without a usable `Retry-After`, or retry timing this client cannot
-    /// read, leaves the pool refusing every send with [`Error::CooldownTimingUnknown`]:
-    /// Binance documents such a ban as lasting from two minutes to three days and offers
-    /// no signal that one has ended, so no reply can clear it. The caller decides when
-    /// the ban has ended and calls this; sends are admitted again, and the venue answers
-    /// afresh. A failed receipt-time clock observation also holds the pool: native
-    /// counters and relative retry timing cannot safely be assigned to a window.
-    /// Restore valid time and resolve that received evidence before releasing it.
-    /// A cooldown with a known `Retry-After` is the venue's own timing and holds
-    /// until it expires. Releasing a pool with nothing to clear changes nothing, and
-    /// releasing one too early makes the venue answer with a ban again.
-    ///
-    /// # Errors
-    /// Returns a configuration error if the pool's lock is poisoned.
-    pub fn release_unknown_ban(&self) -> Result<(), Error> {
-        self.ip
-            .lock()
-            .map_err(|_| Error::Configuration("IP budget poisoned"))?
-            .cooldown_timing_unknown = false;
-        Ok(())
-    }
-
-    pub(crate) fn hold_unknown_rate_timing(&self) -> Result<(), Error> {
-        self.ip
-            .lock()
-            .map_err(|_| Error::Configuration("IP budget poisoned"))?
-            .cooldown_timing_unknown = true;
-        Ok(())
-    }
-
-    pub(crate) fn observe_ban(&self, status: u16, evidence: &RateEvidence) -> Result<(), Error> {
-        // A ban, or any venue retry timing this client cannot use, leaves the owner
-        // without an expiry. Refuse every send rather than invent one.
-        if evidence.retry_after.is_none() && (status == 418 || evidence.retry_after_unusable) {
-            self.hold_unknown_rate_timing()?;
         }
         Ok(())
     }
@@ -1078,8 +1042,10 @@ fn monthly_download(
 }
 
 mod account;
+mod hold;
 mod usage;
 pub use account::AccountKey;
+pub use hold::{HoldCause, HoldEvent, HoldObserver};
 pub use usage::{AccountUsage, LimitSource, PoolUsage, WindowUsage};
 
 #[cfg(test)]

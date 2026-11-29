@@ -38,6 +38,17 @@ impl<P: Product> RestClient<P> {
     pub fn release_unknown_ban(&self) -> Result<(), crate::Error> {
         self.inner.release_unknown_ban()
     }
+    /// Install the observer of holds of unknown length on the pool this client draws
+    /// on; see [`Budgets::set_hold_observer`](crate::Budgets::set_hold_observer).
+    ///
+    /// # Errors
+    /// Returns a configuration error if the pool's lock is poisoned.
+    pub fn set_hold_observer(
+        &self,
+        observer: std::sync::Arc<dyn crate::HoldObserver>,
+    ) -> Result<(), crate::Error> {
+        self.inner.set_hold_observer(observer)
+    }
     /// The venue pool this client draws on; see [`Config::pool_key`].
     #[must_use]
     pub fn pool_key(&self) -> Option<crate::PoolKey> {

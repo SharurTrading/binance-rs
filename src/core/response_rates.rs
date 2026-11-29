@@ -26,7 +26,9 @@ pub(crate) fn observe(
         )
     };
     let Ok(now) = clock.now_millis() else {
-        budgets.hold_unknown_rate_timing().map_err(|_| failed())?;
+        budgets
+            .hold_unknown_rate_timing(crate::core::HoldCause::ReceiptClock)
+            .map_err(|_| failed())?;
         return Err(failed());
     };
     match transport {

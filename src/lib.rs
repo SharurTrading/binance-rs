@@ -9,8 +9,9 @@ pub use core_trading::{coinm, convert, margin, options, spot, usdm, wallet};
 mod core;
 
 pub use core::{
-    AccountKey, AccountUsage, BudgetLimits, Budgets, ExitReserve, LimitSource, PoolEnvironment,
-    PoolKey, PoolUsage, VenuePool, WeightPools, WindowUsage,
+    AccountKey, AccountUsage, BudgetLimits, Budgets, ExitReserve, HoldCause, HoldEvent,
+    HoldObserver, LimitSource, PoolEnvironment, PoolKey, PoolUsage, VenuePool, WeightPools,
+    WindowUsage,
 };
 pub use core::{
     Asset, ClientOrderId, Clock, Credentials, Error, OperationLeg, Outcome, PartialOperation,

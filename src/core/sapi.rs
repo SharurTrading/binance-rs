@@ -685,6 +685,17 @@ impl Config {
     pub fn release_unknown_ban(&self) -> Result<(), Error> {
         self.budgets.release_unknown_ban()
     }
+    /// Install the observer of holds of unknown length on the pool this
+    /// configuration's clients draw on; see [`Budgets::set_hold_observer`](crate::Budgets::set_hold_observer).
+    ///
+    /// # Errors
+    /// Returns a configuration error if the pool's lock is poisoned.
+    pub fn set_hold_observer(
+        &self,
+        observer: std::sync::Arc<dyn crate::HoldObserver>,
+    ) -> Result<(), Error> {
+        self.budgets.set_hold_observer(observer)
+    }
     /// Replace reserve policy on the shared SAPI IP and account owners.
     ///
     /// Default configuration construction never resets this policy.

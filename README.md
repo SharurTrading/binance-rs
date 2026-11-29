@@ -803,6 +803,25 @@ fn main() -> Result<(), Error> {
 }
 ```
 
+### Observing holds without timing
+
+A caller that times the release itself needs to know when a hold begins, and when the
+venue answers without a ban. `set_hold_observer()`, on the same types as
+`release_unknown_ban()` and on `Budgets`, installs one `HoldObserver` for every owner
+of the pool:
+
+| Event | Reported when |
+| --- | --- |
+| `HoldEvent::Held(HoldCause::Ban)` | A `418` arrives without a usable `Retry-After` |
+| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use |
+| `HoldEvent::Held(HoldCause::ReceiptClock)` | The client cannot read its clock when a reply arrives |
+| `HoldEvent::Answered` | The venue answers with any status but `418` and sets no hold |
+
+A hold already standing when the observer is installed is reported to it at once.
+The pool calls the observer with none of its locks held, so the observer may release
+the pool from its callback. A `418` with the venue's own `Retry-After` is reported as
+neither: that cooldown is the venue's timing.
+
 ## Development and verification
 
 See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and

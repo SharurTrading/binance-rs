@@ -7,7 +7,6 @@
   "page_code_count": 107,
   "code_entries": 105,
   "heading_named": [
-    {"code": -1010, "name": "ERROR_MSG_RECEIVED"},
     {"code": -2038, "name": "ORDER_AMEND_REJECTED"}
   ],
   "heading_quote": "This code is sent when an error has been returned by the matching engine. The following messages which will indicate the specific error:",
@@ -24,7 +23,7 @@
     -1119, -1120, -1121, -1122, -1125, -1127, -1128, -1130, -1134, -1135, -1139, -1145,
     -1151, -1158, -1160, -1165, -1166, -1168, -1194, -1196, -1197, -1198, -1199, -1210,
     -1211, -1220, -1222, -1223, -1224, -1225, -2010, -2011, -2013, -2014, -2015, -2016,
-    -2035, -2036, -2039, -2042, -2043, -2022, -1010, -2038
+    -2035, -2036, -2039, -2042, -2043, -2022, -2038
   ],
   "never_definitive": [
     {"code": -1000, "name": "UNKNOWN", "message": ["An unknown error occurred while processing the request."], "reason": "An unknown error while processing the request states no disposition."},
@@ -33,6 +32,7 @@
     {"code": -1006, "name": "UNEXPECTED_RESP", "message": ["An unexpected response was received from the message bus. Execution status unknown."], "reason": "Documented as leaving the execution status unknown."},
     {"code": -1007, "name": "TIMEOUT", "message": ["Timeout waiting for response from backend server. Send status unknown; execution status unknown."], "reason": "Documented as leaving the send and execution status unknown."},
     {"code": -1008, "name": "SERVER_BUSY", "message": ["Server is currently overloaded with other requests. Please try again in a few minutes."], "reason": "Server overload states no disposition of the request."},
+    {"code": -1010, "name": "ERROR_MSG_RECEIVED", "reason": "The page names this code only in the heading of its matching-engine error section, which states no disposition of the request: \"This code is sent when an error has been returned by the matching engine. The following messages which will indicate the specific error:\""},
     {"code": -1033, "name": "COMP_ID_IN_USE", "message": ["`SenderCompId(49)` is currently in use. Concurrent use of the same SenderCompId within one account is not allowed."], "reason": "FIX session management; not an outcome of a trade request."},
     {"code": -1034, "name": "TOO_MANY_CONNECTIONS", "message": ["Too many concurrent connections; current limit is '%s'.", "Too many connection attempts for account; current limit is %s per '%s'.", "Too many connection attempts from IP; current limit is %s per '%s'."], "reason": "FIX session management; not an outcome of a trade request."},
     {"code": -1035, "name": "LOGGED_OUT", "message": ["Please send Logout`<5>` message to close the session."], "reason": "FIX session management; not an outcome of a trade request."},

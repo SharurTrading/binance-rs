@@ -229,6 +229,14 @@ async fn coinm_classification_follows_its_pinned_error_code_page() {
 #[tokio::test]
 async fn spot_classification_follows_its_pinned_error_code_page() {
     assert_classification_follows(&page(SPOT_PAGE), Product::Spot).await;
+    // The page names -1010 only in the heading of its matching-engine error
+    // section, with no disposition, so a heading alone must never make the
+    // code a refusal.
+    assert_eq!(
+        venue_failure(Product::Spot, 400, &refusal(-1010)).await,
+        (Some(-1010), Outcome::Unknown),
+        "Spot -1010 at 400"
+    );
 }
 
 #[tokio::test]

@@ -43,6 +43,15 @@ standard-library Python script `scripts/codegen/generate.py`. `--check` verifies
 all three products offline. Handwritten validation, signing, quotas, and lifecycle
 code implement protocol rules beyond the schemas.
 
+`schema/spot-error-codes.json` and `schema/coinm-error-codes.json` pin each product's
+error-code page: its source, fetch date and page hash, the codes it documents as
+refusals of a request, and beside them the codes that leave the outcome unknown, each
+with the venue's message. A reply below HTTP 500 that carries a documented refusal is
+`Outcome::Rejected`; a `408` is never a refusal, whatever code it carries. The COIN-M
+page differs from the USDⓈ-M one: the minimum notional is `-4178` there and `-4164` on
+USDⓈ-M, so neither code is a refusal for the other product or for a Futures batch
+member.
+
 COIN-M account and position `positionAmt`, bracket `qtyCap`/`qtylFloor`, and
 symbol `contractSize` use exact `Decimal` fields, including amounts encoded as JSON
 integers. Native symbols, position sides and base/quote/margin assets remain
@@ -213,7 +222,7 @@ entries dated after the previous review, and what each changed here:
 | 2026-11-11 | [Expiry reasons](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#expiry-reasons) `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` and `EXHAUSTED` | `expiryReason` and `eR` stay exact strings, so both arrive unchanged. REST `newOrder`, `deleteOpenOrders`, `sorOrder` and the OCO and legacy OCO reports now type the field as the other order responses did, and the WebSocket API cancel-replace new-order leg types its `fills` as REST does |
 | 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are text checked when the request is built; typing them is tracked in [#182](https://github.com/SharurTrading/binance-rs/issues/182) |
 | 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. The WebSocket API event also retains the whole notice |
-| 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Neither classifies an outcome: a mutation refused with either stays `Outcome::Unknown`. The [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow) states for neither, as it does for `-1013`, that the request did not reach the matching engine, and its neighbours `-1014` and `-1020` are not classified either |
+| 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500 is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
 | 2026-11-11 | New `-1015` message text; BUY limit orders release surplus lock when they rest; SBE order-list cancel replies carry the original `listClientOrderId` | No wire change. Error text is never matched, balances arrive as the venue pushes them, and identities are decoded as sent |
 | 2026-11-11 | FIX order entry gains `QuoteNotionalLimit (25057)`, `EffectiveSelfTradePreventionMode (25058)` and two `ExpiryReason (25056)` values | See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
 | 2026-11-11 | API SBE schema 3:6 and FIX SBE schema 1:2 | Not adopted: the pinned 3:4 and 1:1 schemas stay until [#178](https://github.com/SharurTrading/binance-rs/issues/178) moves them; see [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |

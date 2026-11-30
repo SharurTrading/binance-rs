@@ -401,19 +401,26 @@ fn socket_cancel_replace_types_the_fills_of_its_new_order() {
     assert_eq!(fills[0].trade_id, Some(7));
 }
 
-/// The error page calls both codes request refusals but does not state, as it does
-/// for `-1013`, that the request never reached the matching engine.
+/// The error page documents both codes as request refusals: a parameter that
+/// overflowed and an invalid asset.
 #[tokio::test]
-async fn overflowed_and_bad_asset_refusals_leave_the_outcome_unknown() {
-    for body in [
-        r#"{"code":-1018,"msg":"Parameter 'quoteNotionalLimit' overflowed."}"#,
-        r#"{"code":-1108,"msg":"Invalid asset."}"#,
+async fn overflowed_and_bad_asset_refusals_are_rejected() {
+    for (code, body) in [
+        (
+            -1018,
+            r#"{"code":-1018,"msg":"Parameter 'quoteNotionalLimit' overflowed."}"#,
+        ),
+        (-1108, r#"{"code":-1108,"msg":"Invalid asset."}"#),
     ] {
         let f = HttpFixture::new(400, "", body, None, false).await;
         let client = spot::RestClient::new(config().rest_url(&f.url).unwrap()).unwrap();
         let order = limit_order("BUY", "LIMIT").quote_notional_limit(Decimal::from(250));
         let error = client.new_order(&order, deadline()).await.unwrap_err();
-        assert_eq!(error.outcome(), Some(Outcome::Unknown));
+        let Error::Venue(failure) = error else {
+            panic!("missing venue failure for {body}")
+        };
+        assert_eq!(failure.code, Some(code));
+        assert_eq!(failure.outcome, Outcome::Rejected, "{body}");
         assert_eq!(f.connections_accepted(), 1);
         f.finish().await;
     }

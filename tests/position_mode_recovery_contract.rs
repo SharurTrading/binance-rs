@@ -106,8 +106,11 @@ async fn expired_authority_is_refused_before_any_charge_or_connection() {
     fixture.finish().await;
 }
 
+/// A position-mode change refused for open orders or for a position is a documented
+/// refusal on the USDⓈ-M error-code page. The classification follows that page for
+/// every request, so the two codes are no longer refusals for the mode change alone.
 #[tokio::test]
-async fn shared_mode_native_order_and_position_refusals_are_definitive_only_for_mode() {
+async fn native_position_mode_refusals_are_rejected_on_both_admissions() {
     for protected in [false, true] {
         for (code, outcome) in [
             (-4067, Outcome::Rejected),

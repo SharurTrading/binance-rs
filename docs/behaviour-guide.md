@@ -534,9 +534,18 @@ account as well as by id.
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
   an order. Resolve `Unknown` by querying with your client order id.
-- On Futures, a `503` with "Service Unavailable." or "Internal error; unable to
-  process your request. Please try again." is documented as not accepted. Other `503`
-  and `5xx` texts are documented as unknown. Spot `5xx` replies are always unknown.
+- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500 from the codes their own
+  error-code page documents as refusals, pinned in
+  `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
+  unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
+  batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
+  cancel-replace `-2021`. A `408` is never a refusal, whatever code it carries. A Futures
+  batch member is refused only on a code both Futures pages document.
+- On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
+  your request. Please try again." or "Request throttled by system-level protection.
+  Reduce-only/close-position orders are exempt. Please try again." is documented as not
+  accepted. Other `503` and `5xx` texts are documented as unknown. Spot `5xx` replies
+  are always unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and

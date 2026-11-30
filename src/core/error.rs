@@ -312,87 +312,14 @@ impl Error {
     }
 }
 
-pub(crate) fn failure(
-    operation: &'static str,
-    mutation: bool,
-    status: u16,
-    value: &serde_json::Value,
-    rates: RateEvidence,
-) -> Error {
-    failure_classified(
-        operation,
-        mutation,
-        status,
-        value,
-        rates,
-        futures_definitive(status, value),
-    )
-}
-
-pub(crate) fn futures_definitive(status: u16, value: &serde_json::Value) -> bool {
-    let code = value.get("code").and_then(serde_json::Value::as_i64);
-    let msg = value
-        .get("msg")
-        .or_else(|| value.get("message"))
-        .and_then(serde_json::Value::as_str);
-    // Only documented execution evidence is definitive. Unknown future codes stay unknown.
-    code.is_some_and(|c| {
-        matches!(
-            c,
-            -1008
-                | -1013
-                | -1015
-                | -1021
-                | -1022
-                | -1100
-                | -1101
-                | -1102
-                | -1103
-                | -1104
-                | -1105
-                | -1106
-                | -1108
-                | -1109
-                | -1110
-                | -1111
-                | -1112
-                | -1114
-                | -1115
-                | -1116
-                | -1117
-                | -1118
-                | -1119
-                | -1120
-                | -1121
-                | -1125
-                | -1127
-                | -1128
-                | -1130
-                | -1136
-                | -2010
-                | -2011
-                | -2014
-                | -2015
-                | -2022
-                | -2025
-                | -2027
-                | -2028
-        )
-    }) || (status == 503
-        && matches!(
-            msg,
-            // Pinned in schema/futures-general-info.json against the documented
-            // 503 variants of both Futures general-info pages: each message
-            // below is documented as "a failure API operation" (order certainly
-            // not accepted, resend allowed). The sibling variants "Unknown
-            // error, please check your request or try again later." and the
-            // 5XX "Request occur unknown error." are documented
-            // execution-unknown and must never match here.
-            Some(
-                "Service Unavailable."
-                    | "Internal error; unable to process your request. Please try again."
-            )
-        ))
+/// Whether an HTTP status can carry a documented refusal of the request.
+///
+/// A reply of `500` or above is the venue's own failure and states nothing about the
+/// request. The Futures general-info pages document `408` as a timeout that occurred
+/// while waiting for a response from the venue's backend server, which is no verdict
+/// on the request either.
+pub(crate) fn refusal_status(status: u16) -> bool {
+    status < 500 && status != 408
 }
 
 pub(crate) fn failure_for(
@@ -407,16 +334,7 @@ pub(crate) fn failure_for(
         status,
         value,
         rates,
-        (op.definitive)(status, value)
-            || (status < 500
-                && matches!(
-                    op.path,
-                    "/fapi/v1/positionSide/dual" | "/dapi/v1/positionSide/dual"
-                )
-                && matches!(
-                    value.get("code").and_then(serde_json::Value::as_i64),
-                    Some(-4067 | -4068)
-                )),
+        (op.definitive)(status, value),
     );
     if let Some(parse) = op.partial
         && let Some(partial) = parse(status, value)
@@ -487,9 +405,14 @@ mod tests {
             (json!({"code":-1021,"msg":null}), None),
             (json!({"code":-1021,"msg":7,"message":"ignored"}), None),
         ] {
-            let Error::Venue(failure) =
-                failure("new_order", true, 400, &value, RateEvidence::default())
-            else {
+            let Error::Venue(failure) = failure_classified(
+                "new_order",
+                true,
+                400,
+                &value,
+                RateEvidence::default(),
+                true,
+            ) else {
                 panic!("missing venue failure")
             };
             assert_eq!(

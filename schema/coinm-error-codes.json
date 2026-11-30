@@ -1,0 +1,39 @@
+{
+  "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/error-code",
+  "checked": "2026-11-30",
+  "page_last_modified": "2026-10-02",
+  "sha256": "89a36a402e170058e1d9235ca98cef206145c9b59b76411ec49d21c03f8b0a65",
+  "sha256_of": "markdown served at the source URL with .md appended",
+  "page_code_count": 155,
+  "never_refusal_status": {
+    "408": "HTTP `408` return code is used when a timeout has occurred while waiting for a response from the backend server."
+  },
+  "general_info_source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info",
+  "http_503_failures": "The documented 503 failure variants stay definitive through the clause pinned in futures-general-info.json.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "definitive": [
+    -1002, -1004, -1005, -1011, -1013, -1014, -1015, -1016, -1020, -1021, -1022, -1023,
+    -1100, -1101, -1102, -1103, -1104, -1105, -1106, -1108, -1109, -1110, -1111, -1112,
+    -1113, -1114, -1115, -1116, -1117, -1118, -1119, -1120, -1121, -1125, -1127, -1128,
+    -1130, -1136, -2010, -2011, -2013, -2014, -2015, -2016, -2018, -2019, -2020, -2021,
+    -2022, -2023, -2024, -2025, -2026, -2027, -2028, -4000, -4001, -4002, -4003, -4004,
+    -4005, -4006, -4007, -4008, -4009, -4010, -4011, -4012, -4013, -4014, -4015, -4016,
+    -4017, -4018, -4019, -4020, -4021, -4022, -4023, -4024, -4025, -4026, -4027, -4028,
+    -4029, -4030, -4031, -4032, -4033, -4044, -4045, -4046, -4047, -4048, -4049, -4050,
+    -4051, -4052, -4053, -4054, -4055, -4056, -4057, -4058, -4059, -4060, -4061, -4062,
+    -4067, -4068, -4082, -4084, -4086, -4087, -4088, -4089, -4090, -4104, -4110, -4111,
+    -4112, -4113, -4120, -4135, -4137, -4138, -4139, -4142, -4150, -4151, -4152, -4154,
+    -4155, -4178, -4192, -4194, -4195, -4196, -4197, -4198, -4199, -4200, -4201, -4202,
+    -4220, -4188, -4189
+  ],
+  "never_definitive": [
+    {"code": -1000, "name": "UNKNOWN", "message": ["An unknown error occured while processing the request."], "reason": "An unknown error while processing the request states no disposition."},
+    {"code": -1001, "name": "DISCONNECTED", "message": ["Internal error; unable to process your request. Please try again."], "reason": "An internal error or disconnect states no disposition of the request."},
+    {"code": -1003, "name": "TOO_MANY_REQUESTS", "message": ["Too many requests; current limit is %s requests per minute. Please use the websocket for live updates to avoid polling the API.", "Way too many requests; IP banned until %s. Please use the websocket for live updates to avoid bans."], "reason": "A request rate limit or an IP ban states no disposition of the request; the reply's own retry timing governs."},
+    {"code": -1006, "name": "UNEXPECTED_RESP", "message": ["An unexpected response was received from the message bus. Execution status unknown."], "reason": "Documented as leaving the execution status unknown."},
+    {"code": -1007, "name": "TIMEOUT", "message": ["Timeout waiting for response from backend server. Send status unknown; execution status unknown."], "reason": "Documented as leaving the send and execution status unknown."},
+    {"code": -1008, "name": "Request Throttled", "message": ["Server is currently overloaded with other requests. Please try again in a few minutes.", "Request throttled by system-level protection. Reduce-only/close-position orders are exempt. Please try again."], "reason": "Definitive only as the documented 503 message variant pinned in futures-general-info.json; its other message states no disposition."},
+    {"code": -1010, "name": "ERROR_MSG_RECEIVED", "message": ["ERROR_MSG_RECEIVED."], "reason": "A bare placeholder; the page states no disposition for this code."},
+    {"code": -4083, "name": "PLACE_BATCH_ORDERS_FAIL", "message": ["Fail to place batch orders."], "reason": "An aggregate batch failure that does not state whether any order was placed."}
+  ]
+}

@@ -40,6 +40,7 @@ are listed under [venue enumerations](spot-coinm-coverage.md#provenance).
 ## Additional authoritative references
 
 - [General REST behavior and 503 outcomes](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
+- [Error codes](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/error-code), the refusals classified from them pinned in `schema/usdm-error-codes.json`
 - [WebSocket API signing, session authentication, and budget scope](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-api-general-info)
 - [Current stream routes and control limits](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-market-streams/Connect)
 - [Live subscribing, unsubscribing and listing streams](https://developers.binance.info/docs/derivatives/usds-margined-futures/websocket-market-streams/Live-Subscribing-Unsubscribing-to-streams)
@@ -149,7 +150,7 @@ check, and what each changed here:
 | [2026-10-20](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-20) | Transaction-history download jobs: 100 a month, shared with the download page and between USDⓈ-M and COIN-M | One account owner admits 100 `getDownloadIdForFuturesTransactionHistory` jobs a calendar month across both markets. Jobs started on the download page are the venue's to count |
 | [2026-10-15](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-15) (effective 2026-10-16) | `GET /fapi/v1/income` no longer takes `page` | The setter is gone; a read is located by `startTime` and `endTime` |
 | [2026-10-09](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-09) | `leverage` has no fixed maximum of 125; the symbol's first bracket states it | `changeInitialLeverage` keeps the floor of 1 and leaves the ceiling to the venue |
-| [2026-09-28](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-09-28) | Error `-4425` when switching to multi-asset mode with an active signal lead portfolio | None. The code reaches the caller in the typed venue error; no `-4xxx` code classifies an outcome |
+| [2026-09-28](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-09-28) | Error `-4425` when switching to multi-asset mode with an active signal lead portfolio | No binding change. The code reaches the caller in the typed venue error and, as the error-code page documents it, a reply below HTTP 500 that carries it is classified as a refused request |
 
 The entries of 2026-09-10 (`SPECIAL_FUNDING_FEE` income type), 2026-09-15
 (`reduceOnly` on order modification) and 2026-09-21 (FX trading sessions) were

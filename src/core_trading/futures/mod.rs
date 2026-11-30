@@ -6,6 +6,7 @@
 
 mod client;
 mod config;
+pub(crate) mod error_codes;
 mod product;
 pub(crate) mod sealed;
 pub(crate) mod streams;

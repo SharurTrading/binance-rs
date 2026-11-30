@@ -14,6 +14,7 @@
 mod client;
 mod config;
 pub mod enums;
+mod error_codes;
 pub mod event_payloads;
 mod exit_reads;
 mod rate;

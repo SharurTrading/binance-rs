@@ -99,7 +99,8 @@ impl MarketStream {
     pub fn best_bid_ask(symbol: &Symbol) -> Result<Self, Error> {
         Self::new(symbol, "bestBidAsk")
     }
-    /// 20ms incremental depth.
+    /// Incremental depth, which Binance updates every 20 ms and every 10 ms from
+    /// 2026-12-15; the message layout is the same at either speed.
     ///
     /// # Errors
     /// Refuses a symbol containing stream delimiters or whitespace.

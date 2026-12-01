@@ -359,7 +359,7 @@ async fn connect_on_setup(
             clock.as_ref(),
             meta,
             Outcome::ReadFailed,
-            crate::core::response_rates::Transport::WebSocket,
+            crate::core::response_rates::Transport::Handshake,
         )?;
     }
     match result {

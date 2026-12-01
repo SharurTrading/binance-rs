@@ -815,12 +815,15 @@ of the pool:
 | `HoldEvent::Held(HoldCause::Ban)` | A `418` arrives without a usable `Retry-After` |
 | `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use |
 | `HoldEvent::Held(HoldCause::ReceiptClock)` | The client cannot read its clock when a reply arrives |
-| `HoldEvent::Answered` | The venue answers with any status but `418` and sets no hold |
+| `HoldEvent::Answered` | A REST, SAPI or WebSocket API reply answers with any status but `418` and sets no hold |
 
-A hold already standing when the observer is installed is reported to it at once.
-The pool calls the observer with none of its locks held, so the observer may release
-the pool from its callback. A `418` with the venue's own `Retry-After` is reported as
-neither: that cooldown is the venue's timing.
+A hold already standing when the observer is installed is reported to it at once, so
+one hold can reach an observer more than once. Replies are concurrent, so events can
+arrive out of state order. A stream handshake reports no answer, so a socket
+reconnect never reads as the venue answering again. The pool calls the observer with
+none of its locks held, so the observer may release the pool from its callback. A
+`418` with the venue's own `Retry-After` is reported as neither: that cooldown is the
+venue's timing.
 
 ## Development and verification
 

@@ -33,8 +33,9 @@ pub enum HoldCause {
 pub enum HoldEvent {
     /// The pool now refuses every send, for this cause, until its caller releases it.
     Held(HoldCause),
-    /// The venue answered a request on the pool without a ban. A `418` with the
-    /// venue's own `Retry-After` is a ban, and is not reported.
+    /// The venue answered a REST, SAPI or WebSocket API request on the pool without a
+    /// ban. A `418` with the venue's own `Retry-After` is a ban, and is not reported;
+    /// a stream handshake is never reported as an answer.
     Answered,
 }
 
@@ -42,16 +43,22 @@ pub enum HoldEvent {
 ///
 /// The pool calls the observer with none of its locks held, so the observer may call
 /// back into the pool, for example to release it. It is called on the task that
-/// received the reply, and should return promptly.
+/// received the reply, and should return promptly. Replies are concurrent, so events
+/// can arrive out of state order: an [`HoldEvent::Answered`] from a later reply may
+/// precede the [`HoldEvent::Held`] of an earlier one.
 pub trait HoldObserver: Send + Sync {
-    /// Called once per hold set and once per answer without a ban.
+    /// Called when a hold is set, when a REST, SAPI or WebSocket API reply answers
+    /// without a ban, and when an observer is installed while a hold already stands.
+    /// That installation report means one hold can be reported more than once.
     fn observe(&self, event: HoldEvent);
 }
 
 impl Budgets {
     /// Install the observer of this IP pool's holds of unknown length, replacing any
     /// earlier one, for every owner of the pool. A hold already in place is reported to
-    /// it at once.
+    /// it at once, so that hold can reach one observer more than once: here, and again
+    /// should a concurrent reply set it anew. Events from concurrent replies can arrive
+    /// out of state order.
     ///
     /// # Errors
     /// Returns a configuration error if the pool's lock is poisoned.
@@ -110,10 +117,16 @@ impl Budgets {
         Ok(())
     }
 
-    /// Apply what one received answer says about a ban: a `418`, or any venue retry
-    /// timing this client cannot use, without a `Retry-After` holds the pool; any
-    /// other status but `418` is an answer without a ban.
-    pub(crate) fn observe_ban(&self, status: u16, evidence: &RateEvidence) -> Result<(), Error> {
+    /// Hold the pool without timing when one received answer is a `418` ban, or
+    /// carries venue retry timing this client cannot use, both without a usable
+    /// `Retry-After`. Reports no answer: a stream handshake observes its evidence
+    /// through here, and a handshake is never an answer. Returns whether the answer
+    /// held the pool.
+    pub(crate) fn hold_unknown_ban(
+        &self,
+        status: u16,
+        evidence: &RateEvidence,
+    ) -> Result<bool, Error> {
         // A ban, or any venue retry timing this client cannot use, leaves the owner
         // without an expiry. Refuse every send rather than invent one.
         if evidence.retry_after.is_none() && (status == 418 || evidence.retry_after_unusable) {
@@ -122,7 +135,18 @@ impl Budgets {
             } else {
                 HoldCause::UnusableRetryTiming
             };
-            return self.hold_unknown_rate_timing(cause);
+            self.hold_unknown_rate_timing(cause)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Apply what one received answer says about a ban: a `418`, or any venue retry
+    /// timing this client cannot use, without a `Retry-After` holds the pool; any
+    /// other status but `418` is an answer without a ban.
+    pub(crate) fn observe_ban(&self, status: u16, evidence: &RateEvidence) -> Result<(), Error> {
+        if self.hold_unknown_ban(status, evidence)? {
+            return Ok(());
         }
         if status != 418 {
             let observer = self
@@ -237,7 +261,7 @@ mod tests {
             &FailingClock,
             &meta,
             crate::core::Outcome::ReadFailed,
-            crate::core::response_rates::Transport::WebSocket,
+            crate::core::response_rates::Transport::Http(Cost::default()),
         )
         .unwrap_err();
         assert_eq!(

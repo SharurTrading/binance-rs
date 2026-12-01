@@ -534,6 +534,79 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn throttled_503_message_rejects_a_futures_mutation() {
+        // Pinned in schema/futures-general-info.json as a documented failure:
+        // the system-level throttle states the request was refused, so the
+        // clause, not a code list, must carry this classification.
+        let fixture = HttpFixture::new(
+            503,
+            "",
+            "{\"code\":-1008,\"msg\":\"Request throttled by system-level protection. Reduce-only/close-position orders are exempt. Please try again.\"}",
+            None,
+            false,
+        )
+        .await;
+        let client = RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        let error = client.new_order(&order(), deadline()).await.unwrap_err();
+        let Error::Venue(failure) = error else {
+            panic!("missing venue failure")
+        };
+        assert_eq!(failure.code, Some(-1008));
+        assert_eq!(failure.status, 503);
+        assert_eq!(failure.outcome, Outcome::Rejected);
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
+    }
+
+    #[tokio::test]
+    async fn server_busy_503_message_leaves_a_futures_mutation_unknown() {
+        // -1008 SERVER_BUSY states no disposition of the request, so only a
+        // general-info message pinned as a failure may classify a 503 body.
+        let fixture = HttpFixture::new(
+            503,
+            "",
+            "{\"code\":-1008,\"msg\":\"Server is currently overloaded with other requests. Please try again in a few minutes.\"}",
+            None,
+            false,
+        )
+        .await;
+        let client = RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        let error = client.new_order(&order(), deadline()).await.unwrap_err();
+        let Error::Venue(failure) = error else {
+            panic!("missing venue failure")
+        };
+        assert_eq!(failure.code, Some(-1008));
+        assert_eq!(failure.status, 503);
+        assert_eq!(failure.outcome, Outcome::Unknown);
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
+    }
+
+    #[tokio::test]
+    async fn server_busy_at_429_leaves_a_futures_mutation_unknown() {
+        // A rate-limit status classifies only through a documented refusal
+        // code; -1008 SERVER_BUSY is documented as stating no disposition.
+        let fixture = HttpFixture::new(
+            429,
+            "",
+            "{\"code\":-1008,\"msg\":\"Server is currently overloaded with other requests. Please try again in a few minutes.\"}",
+            None,
+            false,
+        )
+        .await;
+        let client = RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        let error = client.new_order(&order(), deadline()).await.unwrap_err();
+        let Error::Venue(failure) = error else {
+            panic!("missing venue failure")
+        };
+        assert_eq!(failure.code, Some(-1008));
+        assert_eq!(failure.status, 429);
+        assert_eq!(failure.outcome, Outcome::Unknown);
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
+    }
+
+    #[tokio::test]
     async fn rejection_and_unknown_codes_remain_distinct_and_redacted() {
         for (status, body, outcome) in [
             (

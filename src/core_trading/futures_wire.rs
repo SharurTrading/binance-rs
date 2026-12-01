@@ -117,18 +117,15 @@ pub struct BatchFailure {
 }
 impl BatchFailure {
     /// Classify only documented rejection evidence; unknown codes remain unknown.
+    ///
+    /// A member's failure carries no product, so a refusal is a code both Futures
+    /// error-code pages document.
     #[must_use]
     pub fn outcome(&self) -> Outcome {
-        let value = serde_json::json!({"code":self.code});
-        match crate::core::error::failure(
-            "batchMember",
-            true,
-            400,
-            &value,
-            crate::RateEvidence::default(),
-        ) {
-            Error::Venue(v) => v.outcome,
-            _ => Outcome::Unknown,
+        if crate::core_trading::futures::error_codes::batch_member_refused(self.code) {
+            Outcome::Rejected
+        } else {
+            Outcome::Unknown
         }
     }
 }

@@ -11,12 +11,12 @@ mod support;
 mod tests {
     use crate::support::deadline;
     use binance_client::{
-        ClientOrderId, Clock, Credentials, Decimal, Error, ExitReserve, Outcome, Symbol,
-        TransportFailure, WeightPools, spot, usdm,
+        ClientOrderId, Clock, Credentials, Decimal, Error, ExitReserve, HoldCause, HoldEvent,
+        HoldObserver, Outcome, RequestId, Symbol, TransportFailure, WeightPools, spot, usdm,
     };
     use futures_util::{SinkExt, StreamExt};
     use std::sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     };
     use std::time::Duration;
@@ -26,7 +26,7 @@ mod tests {
         task::JoinHandle,
     };
     use tokio_util::sync::CancellationToken;
-    use tokio_websockets::{Limits, ServerBuilder};
+    use tokio_websockets::{Limits, Message, ServerBuilder};
 
     const SENT: u64 = 1_700_000_039_000;
     const RECEIVED: u64 = 1_700_000_041_000;
@@ -392,4 +392,116 @@ mod tests {
         429,
         true
     );
+
+    /// Records every hold event the pool reports.
+    #[derive(Default)]
+    struct HoldRecorder(Mutex<Vec<HoldEvent>>);
+
+    impl HoldRecorder {
+        fn events(&self) -> Vec<HoldEvent> {
+            self.0.lock().unwrap().clone()
+        }
+    }
+
+    impl HoldObserver for HoldRecorder {
+        fn observe(&self, event: HoldEvent) {
+            self.0.lock().unwrap().push(event);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_websocket_api_reply_without_receipt_time_holds_shared_admission() {
+        let clock = ReceiptClock::new();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        let connections = Arc::new(AtomicUsize::new(0));
+        let accepted = Arc::clone(&connections);
+        let observed = Arc::clone(&clock);
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            accepted.fetch_add(1, Ordering::SeqCst);
+            let mut peer = ServerBuilder::new()
+                .limits(Limits::unlimited())
+                .accept(stream)
+                .await
+                .unwrap()
+                .1;
+            let request: serde_json::Value =
+                serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
+            observed.fail_receipt();
+            let reply = serde_json::json!({
+                "id": request["id"],
+                "status": 200,
+                "result": {"serverTime": 1_700_000_041_000_u64}
+            });
+            peer.send(Message::text(reply.to_string())).await.unwrap();
+            while let Some(message) = peer.next().await {
+                if message.unwrap().is_close() {
+                    peer.flush().await.unwrap();
+                    break;
+                }
+            }
+        });
+        let owner = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .websocket_url(&url)
+            .unwrap()
+            .clock(clock.clone());
+        let recorder = Arc::new(HoldRecorder::default());
+        owner.set_hold_observer(recorder.clone()).unwrap();
+        let (client, mut events, driver) = spot::WsClient::connect(owner.clone()).await.unwrap();
+        let driver = tokio::spawn(driver.run());
+
+        let reply = client
+            .time(
+                &spot::ws_requests::Time::new(),
+                RequestId::new("clock").unwrap(),
+                deadline(),
+            )
+            .await;
+        // The reply arrives but its counters cannot be assigned to a window: the
+        // request fails without forged evidence, and no weight is dated.
+        assert!(
+            matches!(
+                reply,
+                Err(Error::Transport {
+                    outcome: Outcome::ReadFailed,
+                    failure: None,
+                    meta: None,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+        // The generation retires with the gap for that request, reported to the
+        // event consumer; a gap is the caller's answer, not the driver's result.
+        drop(client);
+        let mut gap = None;
+        while let Some(event) = events.recv().await {
+            if let spot::ApiEvent::Gap { error, .. } = event {
+                gap = Some(error);
+            }
+        }
+        driver.await.unwrap().unwrap();
+        assert!(
+            matches!(gap, Some(Error::Gap("clock unavailable after response"))),
+            "{gap:?}"
+        );
+        // The pool holds for the unreadable receipt clock, exactly as a REST reply
+        // holds it, and the observer learns it at once.
+        assert_eq!(
+            recorder.events(),
+            [HoldEvent::Held(HoldCause::ReceiptClock)]
+        );
+        assert_eq!(owner.pool_usage().unwrap().request_weight.used, 0);
+        // The held pool refuses the next socket before any wire byte, until the
+        // caller resolves the timing.
+        assert_eq!(connections.load(Ordering::SeqCst), 1);
+        assert!(matches!(
+            websocket_error(owner, false).await,
+            Some(Error::CooldownTimingUnknown)
+        ));
+        assert_eq!(connections.load(Ordering::SeqCst), 1);
+        server.await.unwrap();
+    }
 }

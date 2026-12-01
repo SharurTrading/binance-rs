@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Budgets, Clock, Cost, Credentials, Error, Operation, Outcome, RateEvidence, RequestId,
-    ResponseMeta, Security, StreamControl,
+    Budgets, Clock, Cost, Credentials, Error, HoldCause, Operation, Outcome, RateEvidence,
+    RequestId, ResponseMeta, Security, StreamControl,
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
@@ -779,10 +779,15 @@ impl SocketDriver {
             .and_then(Value::as_u64)
             .and_then(|s| u16::try_from(s).ok())
             .ok_or(Error::Gap("WebSocket response status"))?;
-        let now = self
-            .clock
-            .now_millis()
-            .map_err(|_| Error::Gap("clock unavailable after response"))?;
+        let Ok(now) = self.clock.now_millis() else {
+            // The reply's counters cannot be assigned to a window on any transport,
+            // so the pool holds exactly as for a REST reply, and this request still
+            // fails with the gap.
+            self.budgets
+                .hold_unknown_rate_timing(HoldCause::ReceiptClock)
+                .map_err(|_| Error::Gap("clock unavailable after response"))?;
+            return Err(Error::Gap("clock unavailable after response"));
+        };
         let (rates, rate_gap) = self.response_rates(&p, value, status, now)?;
         let meta = ResponseMeta {
             time_unit: self.time_unit,

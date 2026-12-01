@@ -248,50 +248,19 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<()
     crate::core::validate_parameters(p, &[], &[], &[])
 }
 
-// Spot documents every 5xx as execution-unknown; Futures 503 message rules do not apply.
+// Spot documents every 5xx as execution-unknown, and a 408 is no verdict on the request;
+// the Futures 503 message rules do not apply.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    if status >= 500 {
-        return false;
-    }
-    value
-        .get("code")
-        .and_then(Value::as_i64)
-        .is_some_and(definitive_code)
+    crate::core::error::refusal_status(status)
+        && value
+            .get("code")
+            .and_then(Value::as_i64)
+            .is_some_and(definitive_code)
 }
 
-// -1018 PARAM_OVERFLOW and -1108 BAD_ASSET are left out: the error page states for
-// neither, as it does for -1013, that the request did not reach the matching engine.
+/// Whether `code` is a refusal the Spot error-code page documents.
 pub(crate) fn definitive_code(c: i64) -> bool {
-    matches!(
-        c,
-        -1013
-            | -1015
-            | -1021
-            | -1022
-            | -1100
-            | -1101
-            | -1102
-            | -1103
-            | -1104
-            | -1105
-            | -1106
-            | -1111
-            | -1114
-            | -1115
-            | -1116
-            | -1117
-            | -1118
-            | -1119
-            | -1120
-            | -1121
-            | -1127
-            | -1128
-            | -1130
-            | -2010
-            | -2011
-            | -2014
-            | -2015
-    )
+    super::error_codes::DEFINITIVE.contains(&c)
 }
 // Partial response semantics are specific to Spot cancel/replace. Keep the shared
 // transport unaware of product codes and never retain sensitive leg bodies in errors.

@@ -211,7 +211,12 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, now: u64) -> Result<(),
     Ok(())
 }
 
-// Current Futures general-info 503 variants and error-code reference.
+/// Whether a venue answer is a documented refusal of the request. The rule is the one
+/// both Futures products share, over the codes this product's error-code page documents.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    crate::core::error::futures_definitive(status, value)
+    crate::core_trading::futures::error_codes::definitive(
+        status,
+        value,
+        &super::error_codes::DEFINITIVE,
+    )
 }

@@ -42,10 +42,11 @@ pub enum HoldEvent {
 /// Told of an IP pool's holds of unknown length and of its answers without a ban.
 ///
 /// The pool calls the observer with none of its locks held, so the observer may call
-/// back into the pool, for example to release it. It is called on the task that
-/// received the reply, and should return promptly. Replies are concurrent, so events
-/// can arrive out of state order: an [`HoldEvent::Answered`] from a later reply may
-/// precede the [`HoldEvent::Held`] of an earlier one.
+/// back into the pool, for example to release it. It is called on the task that set
+/// the hold, received the reply or installed the observer, and should return
+/// promptly. Replies are concurrent, so events can arrive out of state order: an
+/// [`HoldEvent::Answered`] from a later reply may precede the
+/// [`HoldEvent::Held`] of an earlier one.
 pub trait HoldObserver: Send + Sync {
     /// Called when a hold is set, when a REST, SAPI or WebSocket API reply answers
     /// without a ban, and when an observer is installed while a hold already stands.

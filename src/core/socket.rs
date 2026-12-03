@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Budgets, Clock, Cost, Credentials, Error, HoldCause, Operation, Outcome, RateEvidence,
+    Budgets, Clock, Cost, Credentials, Error, Operation, Outcome, RateEvidence, ReceiptRetry,
     RequestId, ResponseMeta, Security, StreamControl,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -517,14 +517,18 @@ impl SocketDriver {
                     }
                     let body=serde_json::to_string(&serde_json::json!({"id":id.as_str(),"method":op.path.trim_start_matches('/'),"params":params}))
                         .map_err(|_|Error::Validation("WebSocket encoding"))?;
-                    self.budgets.admit(*cost, now)?;
+                    let admitted_at =
+                        self.budgets
+                            .with_receipt_retry(self.clock.as_ref(), now, |now| {
+                                self.budgets.admit(*cost, now).map(|()| now)
+                            })?;
                     let authority_time = self.clock.now_millis()?;
                     (op.validate_time)(&params, authority_time)?;
                     cost.validate_authority(op.name, authority_time)?;
                     if deadline <= Instant::now() {
                         return Err(Error::Expired(op.name));
                     }
-                    Ok((body, now))
+                    Ok((body, admitted_at))
                 })();
                 let (body, admitted_at) = match prepare {
                     Ok(prepared) => prepared,
@@ -780,11 +784,24 @@ impl SocketDriver {
             .and_then(|s| u16::try_from(s).ok())
             .ok_or(Error::Gap("WebSocket response status"))?;
         let Ok(now) = self.clock.now_millis() else {
-            // The reply's counters cannot be assigned to a window on any transport,
-            // so the pool holds exactly as for a REST reply, and this request still
-            // fails with the gap.
+            let deadline = ws_retry_deadline(value, self.binary_timestamps).map(|deadline| {
+                deadline.map(|deadline| {
+                    if self.binary_timestamps {
+                        deadline.div_ceil(1000)
+                    } else {
+                        deadline
+                    }
+                })
+            });
+            let retry = match deadline {
+                Ok(Some(deadline)) if deadline > p.admitted_at => {
+                    ReceiptRetry::DeadlineMillis(deadline)
+                }
+                Ok(None) => ReceiptRetry::Absent,
+                Ok(Some(_)) | Err(()) => ReceiptRetry::Unusable,
+            };
             self.budgets
-                .hold_unknown_rate_timing(HoldCause::ReceiptClock)
+                .hold_after_receipt_failure(status, retry)
                 .map_err(|_| Error::Gap("clock unavailable after response"))?;
             return Err(Error::Gap("clock unavailable after response"));
         };
@@ -1081,20 +1098,11 @@ fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
             }
         }
     }
-    let deadline = v.get("error").and_then(|e| {
-        e.get("retryAfter")
-            .or_else(|| e.get("data").and_then(|d| d.get("retryAfter")))
-    });
+    let Ok(deadline) = ws_retry_deadline(v, binary_timestamps) else {
+        e.retry_after_unusable = true;
+        return e;
+    };
     if let Some(deadline) = deadline {
-        // The SBE ErrorResponse schema explicitly makes retryAfter optional;
-        // its null sentinel projects to JSON null and means absent timing.
-        if binary_timestamps && deadline.is_null() {
-            return e;
-        }
-        let Some(deadline) = deadline.as_u64() else {
-            e.retry_after_unusable = true;
-            return e;
-        };
         // A venue deadline at or before the local clock proves nothing about how long
         // to wait. Zero would silently read as "no cooldown", so the timing is reported
         // unusable instead: the refusal stands and no expiry is invented.
@@ -1115,6 +1123,18 @@ fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
         }
     }
     e
+}
+
+fn ws_retry_deadline(v: &Value, binary_timestamps: bool) -> Result<Option<u64>, ()> {
+    let deadline = v.get("error").and_then(|e| {
+        e.get("retryAfter")
+            .or_else(|| e.get("data").and_then(|d| d.get("retryAfter")))
+    });
+    // The SBE ErrorResponse schema's null sentinel means absent timing.
+    deadline
+        .filter(|deadline| !(binary_timestamps && deadline.is_null()))
+        .map(|deadline| deadline.as_u64().filter(|deadline| *deadline > 0).ok_or(()))
+        .transpose()
 }
 
 impl Drop for SocketEvents {

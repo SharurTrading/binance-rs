@@ -477,7 +477,11 @@ async fn a_receipt_clock_failure_preserves_native_headers_and_holds_the_pool() {
             .execute_position_mode_control(&request, Instant::now() + Duration::from_secs(5))
             .await
             .unwrap_err();
-        assert!(matches!(error, Error::CooldownTimingUnknown));
+        if status == 418 {
+            assert!(matches!(error, Error::CooldownTimingUnknown), "{error:?}");
+        } else {
+            assert!(matches!(error, Error::ReceiptClockHold), "{error:?}");
+        }
         assert_eq!(error.outcome(), Some(Outcome::NotSent));
         assert_eq!(budgets.usage(NOW).unwrap().request_weight.used, 1);
     }

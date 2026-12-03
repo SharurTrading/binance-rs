@@ -132,9 +132,11 @@ quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
 When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
 and report `RateEvidenceFailed` with the original mutation/read outcome. The shared
-IP pool refuses later attempts with `CooldownTimingUnknown`; it does not date
-counters or relative retry timing at the earlier send time. Restore valid time and
-resolve the received evidence before explicitly releasing the unknown timing hold.
+IP pool refuses later attempts with `ReceiptClockHold` when only receipt timing
+is unresolved. `CooldownTimingUnknown` reports an unknown venue hold, including
+when it also needs a clock reading. The client leaves counters undated and
+anchors any retained relative retry delay only to a fresh reading of the caller's
+clock.
 
 ### User data streams
 

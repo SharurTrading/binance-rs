@@ -206,10 +206,11 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   window; no refund, repricing or retry occurs. Raw headers, URLs and server text
   are not exposed.
   A failed receipt-clock observation returns `RateEvidenceFailed` with received
-  metadata and holds the shared IP pool with `CooldownTimingUnknown`. Counters and
-  relative retry timing are never dated at send time. Restore valid time, resolve
-  the received quota evidence, then explicitly call `release_unknown_ban()`;
-  waiting for a quota window or changing the reserve does not clear that hold.
+  metadata. Later admission reports `ReceiptClockHold` when unavailable receipt
+  timing holds the pool. Counters and relative retry timing are never dated at
+  send time. Restore valid time and resolve the received quota evidence before
+  releasing the receipt-clock hold. The hold stays in force across quota
+  windows and reserve changes.
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
   reports one malformed complete WebSocket message without closing the
@@ -732,7 +733,7 @@ waits for capacity. It is refused before sending, with nothing sent, in these ca
 | The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when the window rolls |
 | A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it ends |
 | A `418` ban the venue gave no timing for stands | `Error::CooldownTimingUnknown`, until `release_unknown_ban()` |
-| Receipt-time rate evidence remains unresolved after a clock failure | `Error::CooldownTimingUnknown`, until time/evidence is resolved and `release_unknown_ban()` is called |
+| Receipt-time rate evidence remains unresolved after a clock failure | `Error::ReceiptClockHold` when there is no active unknown venue hold |
 | The caller's deadline has passed | `Error::Expired` |
 
 Size the reserve for every read an exit makes as well as its cancels and closes:
@@ -821,9 +822,27 @@ A hold already standing when the observer is installed is reported to it at once
 one hold can reach an observer more than once. Replies are concurrent, so events can
 arrive out of state order. A stream handshake reports no answer, so a socket
 reconnect never reads as the venue answering again. The pool calls the observer with
-none of its locks held, so the observer may release the pool from its callback. A
-`418` with the venue's own `Retry-After` is reported as neither: that cooldown is the
-venue's timing.
+none of its locks held, so the observer may release the pool from its callback.
+A `418` with the venue's own `Retry-After` reports neither a ban hold nor an
+answer. A failed receipt clock on that reply still reports its clock hold.
+
+For a timed probe or receipt-clock recovery, get a credential-free
+`HoldControl`
+from a Spot, USDⓈ-M, COIN-M, or SAPI configuration, or from an explicit
+budget owner, with `hold_control()`. Read `snapshot()` on an observer hint or
+before deciding whether release is due. A venue hold and failed receipt
+clock can stand together. Only `release_if_current(&token)` can confirm that
+the evidence the caller waited on is still the hold being released. When a
+reply refreshes the evidence during a single episode, the token changes and
+`same_episode()` still identifies the ongoing episode. The snapshot also
+reports the number of venue episodes since the last non-ban answer observed
+with neither hold active.
+
+A known relative `Retry-After` received with an unreadable clock starts its
+wait at a fresh clock sample during admission. If the venue gave an absolute
+WebSocket deadline after request admission, that deadline remains the
+earliest valid time to send again. The exact receipt instant remains unknown.
+Neither explicit nor conditional release clears these venue cooldowns.
 
 ## Development and verification
 

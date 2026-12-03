@@ -203,9 +203,10 @@ pub(super) struct State {
     // Each counter is re-derivable: release it at the end of its aligned venue interval.
     counts: BTreeMap<&'static str, (u64, u64)>,
     pub(super) cooldown: u64,
-    /// Why every send is refused for venue timing this client cannot tell, while
-    /// one is.
-    pub(super) cooldown_timing_unknown: Option<HoldCause>,
+    /// Explicit relative timing observed without a valid venue clock reading.
+    receipt_retry: Option<Arc<Duration>>,
+    /// Independent receipt-clock and venue holds on this pool.
+    pub(super) holds: HoldSnapshot,
     /// Told of every unknown-timing hold and every answer without a ban.
     pub(super) hold_observer: Option<Arc<dyn HoldObserver>>,
     observed_weight: (u64, u64),
@@ -233,8 +234,11 @@ impl State {
         }
     }
     pub(super) fn check_cooldown(&self, now: u64) -> Result<(), Error> {
-        if self.cooldown_timing_unknown.is_some() {
+        if self.holds.venue().is_some() {
             return Err(Error::CooldownTimingUnknown);
+        }
+        if self.holds.receipt_clock().is_some() || self.receipt_retry.is_some() {
+            return Err(Error::ReceiptClockHold);
         }
         if now < self.cooldown {
             return Err(Error::Admission {
@@ -575,7 +579,7 @@ impl Budgets {
             // beyond the representable range saturates at the widest one, which refuses
             // longer than the venue asked; an error here would discard an answer the
             // venue has already sent.
-            let delay = u64::try_from(delay.as_nanos().div_ceil(1_000_000)).unwrap_or(u64::MAX);
+            let delay = retry_delay_millis(delay);
             ip.cooldown = ip.cooldown.max(now.saturating_add(delay));
         }
         for (name, count) in &e.counters {
@@ -1045,8 +1049,13 @@ mod account;
 mod hold;
 mod usage;
 pub use account::AccountKey;
-pub use hold::{HoldCause, HoldEvent, HoldObserver};
+pub(crate) use hold::ReceiptRetry;
+pub use hold::{HoldCause, HoldControl, HoldEvent, HoldObserver, HoldSnapshot, HoldToken};
 pub use usage::{AccountUsage, LimitSource, PoolUsage, WindowUsage};
+
+fn retry_delay_millis(delay: Duration) -> u64 {
+    u64::try_from(delay.as_nanos().div_ceil(1_000_000)).unwrap_or(u64::MAX)
+}
 
 #[cfg(test)]
 mod capacity_tests;

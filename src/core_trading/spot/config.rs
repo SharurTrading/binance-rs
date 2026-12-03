@@ -161,6 +161,12 @@ impl Config {
     pub fn release_unknown_ban(&self) -> Result<(), Error> {
         self.budgets.release_unknown_ban()
     }
+    /// Get a credential-free handle for this configuration's IP pool holds.
+    #[must_use]
+    pub fn hold_control(&self) -> crate::HoldControl {
+        self.budgets.hold_control()
+    }
+
     /// Install the observer of holds of unknown length on the pool this
     /// configuration's clients draw on; see [`Budgets::set_hold_observer`](crate::Budgets::set_hold_observer).
     ///

@@ -28,7 +28,7 @@ pub(crate) fn observe(
     };
     let Ok(now) = clock.now_millis() else {
         budgets
-            .hold_unknown_rate_timing(crate::core::HoldCause::ReceiptClock)
+            .hold_after_receipt_failure(meta.status, (&meta.rates).into())
             .map_err(|_| failed())?;
         return Err(failed());
     };

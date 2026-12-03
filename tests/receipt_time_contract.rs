@@ -236,15 +236,12 @@ mod tests {
                 assert_eq!(venue.connections(), 1);
                 let first = first.unwrap_err();
                 evidence(&first, $status, Outcome::ReadFailed, "checkServerTime");
-                assert!(
-                    matches!(second, Err(Error::CooldownTimingUnknown)),
-                    "{second:?}"
-                );
+                assert!(matches!(second, Err(Error::ReceiptClockHold)), "{second:?}");
                 assert_eq!(observer.pool_usage().unwrap().request_weight.used, 0);
                 clock.now.store(1_700_000_161_000, Ordering::SeqCst);
                 assert!(matches!(
                     sibling.check_server_time(&request, deadline()).await,
-                    Err(Error::CooldownTimingUnknown)
+                    Err(Error::ReceiptClockHold)
                 ));
                 assert_eq!(venue.connections(), 1);
                 venue.finish().await;
@@ -262,6 +259,107 @@ mod tests {
         429,
         "Retry-After: 2\r\n"
     );
+
+    #[tokio::test]
+    async fn a_single_untimed_http_ban_still_holds_after_its_receipt_clock_recovers() {
+        let clock = ReceiptClock::new();
+        let venue = Venue::new(
+            Arc::clone(&clock),
+            Reply::Http {
+                status: 418,
+                body: "{\"code\":-1003,\"msg\":\"synthetic ban\"}",
+                retry: "",
+            },
+        )
+        .await;
+        let owner = usdm::Config::with_pools(usdm::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .rest_url(&venue.url)
+            .unwrap()
+            .clock(clock);
+        let control = owner.hold_control();
+        let client = usdm::RestClient::new(owner).unwrap();
+        let request = usdm::rest_requests::CheckServerTime::new();
+        let first = client
+            .check_server_time(&request, deadline())
+            .await
+            .unwrap_err();
+        evidence(&first, 418, Outcome::ReadFailed, "checkServerTime");
+        let held = control.snapshot().unwrap();
+        assert_eq!(held.venue().unwrap().cause(), HoldCause::Ban);
+        let both_active = client.check_server_time(&request, deadline()).await;
+        assert!(
+            matches!(both_active, Err(Error::CooldownTimingUnknown)),
+            "{both_active:?}"
+        );
+        assert!(
+            control
+                .release_if_current(held.receipt_clock().unwrap())
+                .unwrap()
+        );
+
+        let next = client.check_server_time(&request, deadline()).await;
+
+        assert!(
+            matches!(next, Err(Error::CooldownTimingUnknown)),
+            "{next:?}"
+        );
+        assert_eq!(control.snapshot().unwrap().venue(), held.venue());
+        assert_eq!(venue.connections(), 1);
+        venue.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_known_http_retry_delay_survives_explicit_release_after_a_receipt_clock_failure() {
+        let clock = ReceiptClock::new();
+        let venue = Venue::new(
+            Arc::clone(&clock),
+            Reply::Http {
+                status: 429,
+                body: "{\"code\":-1003,\"msg\":\"synthetic cooldown\"}",
+                retry: "Retry-After: 2\r\n",
+            },
+        )
+        .await;
+        let owner = usdm::Config::with_pools(usdm::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .rest_url(&venue.url)
+            .unwrap()
+            .clock(clock.clone());
+        let control = owner.hold_control();
+        let client = usdm::RestClient::new(owner).unwrap();
+        let request = usdm::rest_requests::CheckServerTime::new();
+        let first = client
+            .check_server_time(&request, deadline())
+            .await
+            .unwrap_err();
+        evidence(&first, 429, Outcome::ReadFailed, "checkServerTime");
+        let released = control.release_all().unwrap();
+        assert_eq!(
+            released.receipt_clock().unwrap().cause(),
+            HoldCause::ReceiptClock
+        );
+        assert!(released.venue().is_none());
+
+        let next = client.check_server_time(&request, deadline()).await;
+        assert!(
+            matches!(next, Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(2)),
+            "{next:?}"
+        );
+        clock.now.store(1_700_000_042_999, Ordering::SeqCst);
+        let before_expiry = client.check_server_time(&request, deadline()).await;
+        assert!(
+            matches!(before_expiry, Err(Error::Admission { retry_after }) if retry_after == Duration::from_millis(1)),
+            "{before_expiry:?}"
+        );
+        assert_eq!(venue.connections(), 1);
+
+        clock.now.store(1_700_000_043_000, Ordering::SeqCst);
+        let at_expiry = client.check_server_time(&request, deadline()).await;
+        assert!(matches!(at_expiry, Err(Error::Venue(_))), "{at_expiry:?}");
+        assert_eq!(venue.connections(), 2);
+        venue.finish().await;
+    }
 
     #[tokio::test]
     async fn a_mutation_receipt_clock_failure_preserves_unknown_outcome_and_caller_identity() {
@@ -299,7 +397,7 @@ mod tests {
         };
         assert_eq!(client_order_ids["newClientOrderId"], "receipt-order");
         assert_eq!(meta.client_order_ids["newClientOrderId"], "receipt-order");
-        assert!(matches!(second, Err(Error::CooldownTimingUnknown)));
+        assert!(matches!(second, Err(Error::ReceiptClockHold)));
         venue.finish().await;
     }
 
@@ -345,14 +443,14 @@ mod tests {
                 let first = first.unwrap();
                 evidence(&first, $status, Outcome::ReadFailed, "connect");
                 assert!(
-                    matches!(second, Some(Error::CooldownTimingUnknown)),
+                    matches!(second, Some(Error::ReceiptClockHold)),
                     "{second:?}"
                 );
                 assert_eq!(observer.pool_usage().unwrap().request_weight.used, 0);
                 clock.now.store(1_700_000_161_000, Ordering::SeqCst);
                 assert!(matches!(
                     websocket_error(owner, $recovery).await,
-                    Some(Error::CooldownTimingUnknown)
+                    Some(Error::ReceiptClockHold)
                 ));
                 assert_eq!(venue.connections(), 1);
                 venue.finish().await;
@@ -409,8 +507,10 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_websocket_api_reply_without_receipt_time_holds_shared_admission() {
+    async fn websocket_api_receipt_failure(
+        status: u16,
+        contents: serde_json::Value,
+    ) -> (spot::Config, Arc<ReceiptClock>, Arc<HoldRecorder>) {
         let clock = ReceiptClock::new();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}", listener.local_addr().unwrap());
@@ -429,11 +529,11 @@ mod tests {
             let request: serde_json::Value =
                 serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
             observed.fail_receipt();
-            let reply = serde_json::json!({
-                "id": request["id"],
-                "status": 200,
-                "result": {"serverTime": 1_700_000_041_000_u64}
-            });
+            let reply = if status == 200 {
+                serde_json::json!({ "id": request["id"], "status": status, "result": contents })
+            } else {
+                serde_json::json!({ "id": request["id"], "status": status, "error": contents })
+            };
             peer.send(Message::text(reply.to_string())).await.unwrap();
             while let Some(message) = peer.next().await {
                 if message.unwrap().is_close() {
@@ -487,21 +587,120 @@ mod tests {
             matches!(gap, Some(Error::Gap("clock unavailable after response"))),
             "{gap:?}"
         );
-        // The pool holds for the unreadable receipt clock, exactly as a REST reply
-        // holds it, and the observer learns it at once.
-        assert_eq!(
-            recorder.events(),
-            [HoldEvent::Held(HoldCause::ReceiptClock)]
-        );
         assert_eq!(owner.pool_usage().unwrap().request_weight.used, 0);
         // The held pool refuses the next socket before any wire byte, until the
         // caller resolves the timing.
         assert_eq!(connections.load(Ordering::SeqCst), 1);
         assert!(matches!(
-            websocket_error(owner, false).await,
-            Some(Error::CooldownTimingUnknown)
+            websocket_error(owner.clone(), false).await,
+            Some(Error::CooldownTimingUnknown | Error::ReceiptClockHold)
         ));
         assert_eq!(connections.load(Ordering::SeqCst), 1);
         server.await.unwrap();
+        (owner, clock, recorder)
+    }
+
+    #[tokio::test]
+    async fn a_websocket_api_reply_without_receipt_time_holds_shared_admission() {
+        let (owner, _, recorder) = websocket_api_receipt_failure(
+            200,
+            serde_json::json!({"serverTime": 1_700_000_041_000_u64}),
+        )
+        .await;
+
+        assert_eq!(
+            recorder.events(),
+            [HoldEvent::Held(HoldCause::ReceiptClock)]
+        );
+        assert!(owner.hold_control().snapshot().unwrap().venue().is_none());
+        assert!(matches!(
+            websocket_error(owner, false).await,
+            Some(Error::ReceiptClockHold)
+        ));
+    }
+
+    #[tokio::test]
+    async fn an_undated_websocket_ban_survives_its_receipt_clock_recovery() {
+        let (owner, _, _) = websocket_api_receipt_failure(
+            418,
+            serde_json::json!({"code": -1003, "msg": "synthetic ban"}),
+        )
+        .await;
+
+        let control = owner.hold_control();
+        let held = control.snapshot().unwrap();
+        assert_eq!(held.venue().unwrap().cause(), HoldCause::Ban);
+        assert!(
+            control
+                .release_if_current(held.receipt_clock().unwrap())
+                .unwrap()
+        );
+        let next = websocket_error(owner, false).await;
+        assert!(
+            matches!(next, Some(Error::CooldownTimingUnknown)),
+            "{next:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn retry_timing_expired_before_websocket_admission_is_unusable_without_a_receipt_clock() {
+        let (owner, _, _) = websocket_api_receipt_failure(
+            429,
+            serde_json::json!({"code": -1003, "retryAfter": 1_700_000_038_999_u64}),
+        )
+        .await;
+
+        let control = owner.hold_control();
+        let held = control.snapshot().unwrap();
+        assert_eq!(
+            held.venue().unwrap().cause(),
+            HoldCause::UnusableRetryTiming
+        );
+        assert!(
+            control
+                .release_if_current(held.receipt_clock().unwrap())
+                .unwrap()
+        );
+        let next = websocket_error(owner, false).await;
+        assert!(
+            matches!(next, Some(Error::CooldownTimingUnknown)),
+            "{next:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_known_websocket_retry_deadline_survives_explicit_release_of_the_receipt_clock() {
+        let (owner, clock, _) = websocket_api_receipt_failure(
+            418,
+            serde_json::json!({"code": -1003, "retryAfter": 1_700_000_043_000_u64}),
+        )
+        .await;
+        let released = owner.hold_control().release_all().unwrap();
+        assert_eq!(
+            released.receipt_clock().unwrap().cause(),
+            HoldCause::ReceiptClock
+        );
+        assert!(released.venue().is_none());
+        let next = websocket_error(owner.clone(), false).await;
+        assert!(
+            matches!(next, Some(Error::Admission { retry_after }) if retry_after == Duration::from_secs(2)),
+            "{next:?}"
+        );
+
+        let venue = crate::support::HttpFixture::new(
+            200,
+            "",
+            "{\"serverTime\":1700000043000}",
+            None,
+            false,
+        )
+        .await;
+        let client = spot::RestClient::new(owner.rest_url(&venue.url).unwrap()).unwrap();
+        clock.now.store(1_700_000_043_000, Ordering::SeqCst);
+        client
+            .time(&spot::rest_requests::Time::new(), deadline())
+            .await
+            .unwrap();
+        venue.finish().await;
     }
 }

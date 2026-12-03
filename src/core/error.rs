@@ -209,13 +209,17 @@ pub enum Error {
         /// Earliest estimated delay for a new attempt; no automatic retry is performed.
         retry_after: Duration,
     },
-    /// Venue timing was unusable, an IP ban supplied none, or the receipt clock failed.
+    /// Venue timing was unusable or an IP ban supplied none.
     /// No expiry is invented: shared owners refuse sends until the caller resolves
-    /// the timing uncertainty and calls `release_unknown_ban` on a configuration or client of the
-    /// pool ([`crate::Budgets::release_unknown_ban`] for an explicit owner). The release
-    /// clears only this refusal; a cooldown with a known `Retry-After` still holds.
+    /// the timing uncertainty. Automatic recovery clears only the evidence it
+    /// observed through [`crate::HoldControl::release_if_current`]. Explicit release
+    /// clears all unknown timing while a known `Retry-After` still holds.
     #[error("shared IP rate timing is unknown")]
     CooldownTimingUnknown,
+    /// Admission was refused because receipt time or retry timing still needed a
+    /// valid clock reading. No unknown venue hold was active at this refusal.
+    #[error("shared IP pool is held for unavailable receipt timing")]
+    ReceiptClockHold,
     /// An unsent command expired.
     #[error("deadline expired before sending {0}")]
     Expired(&'static str),
@@ -305,6 +309,7 @@ impl Error {
             | Self::CredentialsRequired
             | Self::Admission { .. }
             | Self::CooldownTimingUnknown
+            | Self::ReceiptClockHold
             | Self::Expired(_)
             | Self::NotSent { .. }
             | Self::DuplicateRequestId => Some(Outcome::NotSent),

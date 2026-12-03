@@ -161,7 +161,9 @@ impl PendingAdmission {
             return Err(Error::Expired("connect"));
         }
         self.budgets
-            .validate_handshake_charge(&self.charge, self.clock.now_millis()?)
+            .with_receipt_retry(self.clock.as_ref(), self.clock.now_millis()?, |now| {
+                self.budgets.validate_handshake_charge(&self.charge, now)
+            })
     }
 }
 
@@ -316,7 +318,9 @@ async fn connect_on_setup(
         .ok_or(Error::Configuration("socket timeout range"))?;
     let capture = Arc::new(Mutex::new(Head::default()));
     let admitted_at = clock.now_millis()?;
-    let charge = budgets.admit_handshake(policy.handshake, admitted_at)?;
+    let charge = budgets.with_receipt_retry(clock.as_ref(), admitted_at, |now| {
+        budgets.admit_handshake(policy.handshake, now)
+    })?;
     let admission = WriteAdmission::Pending(Box::new(PendingAdmission {
         budgets: budgets.clone(),
         clock: Arc::clone(&clock),

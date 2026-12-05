@@ -54,7 +54,9 @@ scope before reading the body. The general-info says SAPI rate violations return
 escalation. An unexpected `418` still conservatively applies its ban evidence
 across endpoint and UID owners sharing that IP. Missing/malformed ban retry timing refuses subsequent sends
 with `CooldownTimingUnknown`; no retry delay or restored authority is fabricated.
-The caller releases it with `release_unknown_ban`.
+The caller can release the exact observed hold through the configuration's
+`hold_control()` handle. An unreadable receipt clock with no unknown venue hold
+refuses admission with `ReceiptClockHold`.
 No Spot/Futures aggregate budget is borrowed.
 The pure [`cancelLimitOrder`](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#cancel-limit-order)
 request can use a caller-configured SAPI exit reserve at its documented 200 UID weight;

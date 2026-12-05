@@ -14,10 +14,10 @@ SPDX-License-Identifier: MIT-0
 An **unofficial**, independent Rust inner client for Binance APIs, maintained by
 [SharurTrading](https://github.com/SharurTrading). This project is not affiliated with or endorsed by Binance.
 
-> **Warning: unreleased and untested for live trading.** This crate is under active
-> development and is not ready for production use. Synthetic tests and read-only
-> public probes do not establish live trading readiness. `publish = false` remains
-> in force.
+> [!WARNING]
+> Unreleased and untested for live trading. This crate is under active development
+> and is not ready for production use. Synthetic tests and read-only public probes
+> do not establish live trading readiness. `publish = false` remains in force.
 
 External-wallet withdrawals and withdrawal destination/configuration APIs are
 excluded from this crate. Internal Binance transfers and read-only withdrawal

@@ -8,7 +8,8 @@ use crate::core::{Budgets, Clock, Cost, Error, Outcome, ResponseMeta, TransportF
 #[derive(Clone, Copy)]
 pub(crate) enum Transport {
     Http(Cost),
-    WebSocket,
+    /// An upgrade handshake: its evidence holds the pool, but it is never an answer.
+    Handshake,
 }
 
 pub(crate) fn observe(
@@ -27,15 +28,15 @@ pub(crate) fn observe(
     };
     let Ok(now) = clock.now_millis() else {
         budgets
-            .hold_unknown_rate_timing(crate::core::HoldCause::ReceiptClock)
+            .hold_after_receipt_failure(meta.status, (&meta.rates).into())
             .map_err(|_| failed())?;
         return Err(failed());
     };
     match transport {
         Transport::Http(cost) => budgets.observe_cost(cost, &meta.rates, now, meta.status),
-        Transport::WebSocket => budgets
-            .observe_ban(meta.status, &meta.rates)
-            .and_then(|()| budgets.observe(&meta.rates, now, true)),
+        Transport::Handshake => budgets
+            .hold_unknown_ban(meta.status, &meta.rates)
+            .and_then(|_| budgets.observe(&meta.rates, now, true)),
     }
     .map_err(|_| failed())?;
     Ok(now)

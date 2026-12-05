@@ -823,14 +823,17 @@ impl SessionDriver {
                 super::RequestKind::CancelOrder | super::RequestKind::CancelAll
             ),
         )?;
-        self.config.budgets.spot.admit(
-            Cost {
-                orders10: count,
-                orders60: count,
-                orders_day: count,
-                ..Cost::default()
-            },
+        let cost = Cost {
+            orders10: count,
+            orders60: count,
+            orders_day: count,
+            ..Cost::default()
+        };
+        let budgets = &self.config.budgets.spot;
+        budgets.with_receipt_retry(
+            self.config.clock.as_ref(),
             self.config.clock.now_millis()?,
+            |now| budgets.admit(cost, now),
         )?;
         message.commit();
         Ok((header, bytes))

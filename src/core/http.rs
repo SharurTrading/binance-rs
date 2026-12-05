@@ -271,7 +271,11 @@ impl HttpClient {
         let wire = self.prepare(op, request, &mut params, deadline)?;
         let now = self.clock.now_millis()?;
         let cost = admission.applied(request.cost_with_parameters(&params)?);
-        self.budgets.admit(cost, now)?;
+        let admitted_at = self
+            .budgets
+            .with_receipt_retry(self.clock.as_ref(), now, |now| {
+                self.budgets.admit(cost, now).map(|()| now)
+            })?;
         let authority_time = self.clock.now_millis()?;
         (op.validate_time)(&params, authority_time)?;
         request.validate_authority_with_parameters(&params, authority_time)?;
@@ -351,7 +355,7 @@ impl HttpClient {
             && let Some(success) = op.success_weight
         {
             self.budgets
-                .refund_weight(cost.weight.saturating_sub(success), now, false)
+                .refund_weight(cost.weight.saturating_sub(success), admitted_at, false)
                 .map_err(|_| {
                     transport_after_response(&meta, outcome, TransportFailure::RateEvidenceFailed)
                 })?;

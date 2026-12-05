@@ -43,7 +43,9 @@ impl Guard {
             return Err(Error::Expired(self.operation));
         }
         self.budgets
-            .validate_handshake_charge(&self.charge, self.clock.now_millis()?)
+            .with_receipt_retry(self.clock.as_ref(), self.clock.now_millis()?, |now| {
+                self.budgets.validate_handshake_charge(&self.charge, now)
+            })
     }
 }
 
@@ -172,7 +174,11 @@ impl HttpClient {
             ..request.cost_with_parameters(&params)?
         };
         let now = self.clock.now_millis()?;
-        let charge = self.budgets.admit_precharged(cost, now, op.name)?;
+        let charge = self
+            .budgets
+            .with_receipt_retry(self.clock.as_ref(), now, |now| {
+                self.budgets.admit_precharged(cost, now, op.name)
+            })?;
         let attempt_deadline = Instant::now()
             .checked_add(self.timeout)
             .ok_or(Error::Configuration("HTTP timeout range"))?

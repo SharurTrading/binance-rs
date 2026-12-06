@@ -150,11 +150,12 @@ clock.
   for you.
 - A lapsed key arrives as a `listenKeyExpired` event. Treat everything after it as
   unknown until you have read the account again.
-- Closing a key ended the stream without `listenKeyExpired`. Seen once on USDⓈ-M
-  Demo, on 2026-10-15: after `DELETE /fapi/v1/listenKey` no `listenKeyExpired` event
-  arrived. The socket closed about 4 ms after the close reply, and a new stream had
-  to be opened. Treat the socket closing as the signal; do not wait
-  for `listenKeyExpired`.
+- Closing a key does not close the socket. Recorded on USDⓈ-M Demo and COIN-M Demo
+  on 2026-12-06: after `DELETE /fapi/v1/listenKey` or `DELETE /dapi/v1/listenKey`
+  the venue pushes `listenKeyExpired` 2 to 6 ms after the close reply, and the
+  socket stays open. On those environments the event time arrives as a string where
+  the documentation shows a number; the client decodes both. The event, not a
+  closed socket, is the signal.
 - Core trading sockets and Portfolio Margin have a documented 24-hour life.
   The client ends those generations with a gap at the limit. Other Advanced
   products use their own documented lifetime; see the

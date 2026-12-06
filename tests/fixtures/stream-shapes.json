@@ -8605,6 +8605,46 @@
         "eR": "INSUFFICIENT_LIQUIDITY"
       },
       "id": "stream-0246"
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "listenKeyExpired",
+      "model": "binance_client::core_trading::usdm::stream_models::ListenKeyExpiredEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+      "event": "listenKeyExpired",
+      "id": "stream-0247",
+      "provenance": "recorded-demo-websocket-probe",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams"
+      ],
+      "note": "Recorded from the venue's Demo environment by a direct WebSocket probe on 2026-12-06, after DELETE /fapi/v1/listenKey: both products' Demo environments send the event time as a string where the documentation shows a number.",
+      "response": {
+        "e": "listenKeyExpired",
+        "E": "1796519741415",
+        "listenKey": "synthetic-listen-key"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "listenKeyExpired",
+      "model": "binance_client::core_trading::coinm::stream_models::ListenKeyExpiredEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+      "event": "listenKeyExpired",
+      "id": "stream-0248",
+      "provenance": "recorded-demo-websocket-probe",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+      ],
+      "note": "Recorded from the venue's Demo environment by a direct WebSocket probe on 2026-12-06, after DELETE /dapi/v1/listenKey: both products' Demo environments send the event time as a string where the documentation shows a number.",
+      "response": {
+        "e": "listenKeyExpired",
+        "E": "1796519787901",
+        "listenKey": "synthetic-listen-key"
+      }
     }
   ]
 }

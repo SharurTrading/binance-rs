@@ -134,6 +134,20 @@ pub(crate) fn integer_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i
         .transpose()
 }
 
+pub(crate) fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    match Value::deserialize(d)? {
+        Value::String(value) => value
+            .parse()
+            .map_err(|_| serde::de::Error::custom("integer or integer string required")),
+        Value::Number(value) => value
+            .as_i64()
+            .ok_or_else(|| serde::de::Error::custom("integer outside signed 64-bit range")),
+        _ => Err(serde::de::Error::custom(
+            "integer or integer string required",
+        )),
+    }
+}
+
 pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<Symbol>, D::Error> {
@@ -170,6 +184,11 @@ mod tests {
     struct RequiredEmptySentinel {
         #[serde(deserialize_with = "decimal_empty")]
         amount: Option<Decimal>,
+    }
+    #[derive(Debug, Deserialize)]
+    struct RequiredInteger {
+        #[serde(deserialize_with = "integer")]
+        amount: i64,
     }
 
     #[test]
@@ -226,5 +245,40 @@ mod tests {
         assert!(serde_json::from_str::<EmptySentinel>(r#"{"amount":"null"}"#).is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>("{}").is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>(r#"{"amount":null}"#).is_err());
+    }
+
+    #[test]
+    fn required_integer_accepts_json_number_and_integer_string() {
+        for (text, expected) in [
+            (r#"{"amount":1736996475556}"#, 1_736_996_475_556),
+            (r#"{"amount":"1736996475556"}"#, 1_736_996_475_556),
+            (r#"{"amount":-9223372036854775808}"#, i64::MIN),
+            (r#"{"amount":"-9223372036854775808"}"#, i64::MIN),
+        ] {
+            assert_eq!(
+                serde_json::from_str::<RequiredInteger>(text)
+                    .unwrap()
+                    .amount,
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn required_integer_refuses_non_integer_evidence() {
+        for text in [
+            r#"{"amount":"not-a-time"}"#,
+            r#"{"amount":"1.5"}"#,
+            r#"{"amount":1.5}"#,
+            r#"{"amount":true}"#,
+            r#"{"amount":null}"#,
+            r#"{"amount":9223372036854775808}"#,
+            r#"{"amount":""}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<RequiredInteger>(text).is_err(),
+                "{text}"
+            );
+        }
     }
 }

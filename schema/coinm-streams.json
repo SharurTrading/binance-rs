@@ -5156,7 +5156,9 @@
           },
           "E": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "x-deserialize-with": "crate::core::wire::integer",
+            "description": "Event time. The documentation shows a JSON number; the Demo environment sends the same instant as a JSON string. Both shapes decode. Recorded 2026-12-06."
           },
           "listenKey": {
             "type": "string"

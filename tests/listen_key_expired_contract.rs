@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! The venue's `listenKeyExpired` event time decodes in both recorded shapes.
-//!
-//! The official USDⓈ-M and COIN-M user-data-stream pages show the event time `E`
-//! as a JSON number; the venue's Demo environments send the same instant as a
-//! JSON string (recorded 2026-12-06 by a direct WebSocket probe). Both shapes
-//! decode to the event, and a non-numeric time is a record loss, never an
-//! invented instant.
+//! The venue's `listenKeyExpired` event time decodes in the shape this repository
+//! pins and in the shape the venue's Demo environments send. The documented shape
+//! is the JSON number pinned by `schema/usdm-streams.json` and
+//! `schema/coinm-streams.json`, exercised by the corpus cases `stream-0030`,
+//! `stream-0059`, `stream-0085` and `stream-0115`; the recorded shape is the JSON
+//! string of the Demo frames below. Both decode to the event, and a non-numeric
+//! time is a record loss, never an invented instant. The official pages' addresses:
 //! <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams>
 //! <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 
@@ -34,15 +34,18 @@ use support::FixedClock;
 use tokio::net::TcpListener;
 use tokio_websockets::{Limits, Message, ServerBuilder};
 
-// The Demo frames recorded on 2026-12-06 after `DELETE /fapi/v1/listenKey` and
-// `DELETE /dapi/v1/listenKey`: each venue sent its own event time, as a JSON
-// string. The listen key is synthetic; the recorded ones are never reproduced.
+// Demo frames recorded on 2026-12-06 on the private routes this client opens:
+// USDⓈ-M on `wss://demo-fstream.binance.com/private/ws/<listenKey>` after the
+// `DELETE /fapi/v1/listenKey` reply, COIN-M on `wss://demo-dstream.binance.com/ws/<listenKey>`
+// after the `DELETE /dapi/v1/listenKey` reply. Each venue sent its own event
+// time as a JSON string. The listen keys are synthetic; the recorded ones are
+// never reproduced.
 fn demo_usdm_frame() -> Value {
-    json!({"e":"listenKeyExpired","E":"1796519741415","listenKey":"synthetic-listen-key"})
+    json!({"e":"listenKeyExpired","E":"1796528057821","listenKey":"synthetic-listen-key"})
 }
 
 fn demo_coinm_frame() -> Value {
-    json!({"e":"listenKeyExpired","E":"1796519787901","listenKey":"synthetic-listen-key"})
+    json!({"e":"listenKeyExpired","E":"1796525863186","listenKey":"synthetic-listen-key"})
 }
 
 // The documented number shape, from each product page's field example.
@@ -80,7 +83,7 @@ fn usdm_demo_string_event_time_decodes_to_listen_key_expired_event() {
         serde_json::from_value::<usdm::stream_models::ListenKeyExpiredEvent>(demo_usdm_frame())
             .unwrap();
     assert_eq!(event.e, "listenKeyExpired");
-    assert_eq!(event.upper_e, 1_796_519_741_415);
+    assert_eq!(event.upper_e, 1_796_528_057_821);
 }
 
 #[test]
@@ -98,7 +101,7 @@ fn coinm_demo_string_event_time_decodes_to_listen_key_expired_event() {
         serde_json::from_value::<coinm::stream_models::ListenKeyExpiredEvent>(demo_coinm_frame())
             .unwrap();
     assert_eq!(event.e, "listenKeyExpired");
-    assert_eq!(event.upper_e, 1_796_519_787_901);
+    assert_eq!(event.upper_e, 1_796_525_863_186);
 }
 
 #[test]
@@ -159,23 +162,24 @@ async fn usdm_demo_frame_arrives_on_the_user_stream_and_non_numeric_time_is_a_re
         Some(StreamEvent::Established(_))
     ));
     let Some(StreamEvent::Data {
+        generation,
         payload: StreamPayload::User(UserPayload::ListenKeyExpired(event)),
         ..
     }) = streams.recv().await
     else {
         panic!("decoded listenKeyExpired event required, got a loss or gap instead");
     };
-    assert_eq!(event.upper_e, 1_796_519_741_415);
-    // The non-numeric frame loses its record on the same generation; no
-    // event time is invented for it.
-    assert!(matches!(
-        streams.recv().await,
-        Some(StreamEvent::RecordLoss {
-            stream: None,
-            error: Error::Gap(_),
-            ..
-        })
-    ));
+    assert_eq!(event.upper_e, 1_796_528_057_821);
+    let Some(StreamEvent::RecordLoss {
+        generation: lost_generation,
+        stream: None,
+        error: Error::Gap(_),
+        ..
+    }) = streams.recv().await
+    else {
+        panic!("record loss required for the non-numeric event time");
+    };
+    assert_eq!(generation, lost_generation);
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(StreamEvent::Retired(_))) {}
     driver.await.unwrap().unwrap();
@@ -217,21 +221,24 @@ async fn coinm_demo_frame_arrives_on_the_user_stream_and_non_numeric_time_is_a_r
         Some(CoinmStreamEvent::Established(_))
     ));
     let Some(CoinmStreamEvent::Data {
+        generation,
         payload: CoinmStreamPayload::User(CoinmUserPayload::ListenKeyExpired(event)),
         ..
     }) = streams.recv().await
     else {
         panic!("decoded listenKeyExpired event required, got a loss or gap instead");
     };
-    assert_eq!(event.upper_e, 1_796_519_787_901);
-    assert!(matches!(
-        streams.recv().await,
-        Some(CoinmStreamEvent::RecordLoss {
-            stream: None,
-            error: Error::Gap(_),
-            ..
-        })
-    ));
+    assert_eq!(event.upper_e, 1_796_525_863_186);
+    let Some(CoinmStreamEvent::RecordLoss {
+        generation: lost_generation,
+        stream: None,
+        error: Error::Gap(_),
+        ..
+    }) = streams.recv().await
+    else {
+        panic!("record loss required for the non-numeric event time");
+    };
+    assert_eq!(generation, lost_generation);
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(CoinmStreamEvent::Retired(_))) {}
     driver.await.unwrap().unwrap();

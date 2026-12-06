@@ -16,9 +16,9 @@ and you want to know how Binance actually behaves before you rely on it. The
 does and what you must do about it.
 
 Most findings come from Binance's own pages, from this client's tests, and from a
-small number of USDⓈ-M, COIN-M and Spot Demo sessions recorded in October 2026. Where
-something was seen only on Demo, or only a few times, the text says so. Nothing here
-is a promise about production behaviour.
+small number of USDⓈ-M, COIN-M and Spot Demo sessions recorded in October and
+December 2026. Where something was seen only on Demo, or only a few times, the text
+says so. Nothing here is a promise about production behaviour.
 
 | Word | Meaning here |
 | --- | --- |
@@ -150,12 +150,17 @@ clock.
   for you.
 - A lapsed key arrives as a `listenKeyExpired` event. Treat everything after it as
   unknown until you have read the account again.
-- Closing a key does not close the socket. Recorded on USDⓈ-M Demo and COIN-M Demo
-  on 2026-12-06: after `DELETE /fapi/v1/listenKey` or `DELETE /dapi/v1/listenKey`
-  the venue pushes `listenKeyExpired` 2 to 6 ms after the close reply, and the
-  socket stays open. On those environments the event time arrives as a string where
-  the documentation shows a number; the client decodes both. The event, not a
-  closed socket, is the signal.
+- Closing a key has ended the subscription two recorded ways, and the difference is
+  not explained. On USDⓈ-M Demo, on 2026-10-15, one run: after
+  `DELETE /fapi/v1/listenKey` no `listenKeyExpired` event arrived, and the socket
+  closed about 4 ms after the close reply. On USDⓈ-M Demo and COIN-M Demo, on
+  2026-12-06, on the routes this client opens (`/private/ws/<listenKey>` for
+  USDⓈ-M, `/ws/<listenKey>` for COIN-M), the venue pushed `listenKeyExpired` 2 to
+  6 ms after the close reply, and the socket stayed open — 150 s on USDⓈ-M and 12 s
+  on COIN-M. The production venues have not been observed. On the Demo environments
+  the event time arrives as a string where the documentation shows a number; the
+  client decodes both. Treat either the event or a closed socket as the end of that
+  subscription, and do not wait for one when the other has arrived.
 - Core trading sockets and Portfolio Margin have a documented 24-hour life.
   The client ends those generations with a gap at the limit. Other Advanced
   products use their own documented lifetime; see the

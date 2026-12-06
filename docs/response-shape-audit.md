@@ -21,9 +21,10 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **624 methods**: 534 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **979 JSON method cases**, **248 stream cases covering 138 routes/event
-kinds**, and **323 binary cases**. All fixtures are synthetic or derived from public
-documentation; authentication samples and download URLs are replaced.
+There are **981 JSON method cases**, **248 stream cases covering 138 routes/event
+kinds**, and **323 binary cases**. All fixtures are synthetic, derived from public
+documentation, or recorded from the venue's Demo environments with listen keys
+replaced; authentication samples and download URLs are replaced.
 
 | Product | REST | Catalog WS | Manual WS |
 | --- | ---: | ---: | ---: |

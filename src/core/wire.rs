@@ -120,32 +120,32 @@ pub(crate) fn identity_string_option<'de, D: Deserializer<'de>>(
         .transpose()
 }
 
+// For a field the documentation shows as a JSON number and a venue environment
+// sends as a string; both encodings that overflow name the same refusal.
+pub(crate) fn integer_value(value: Value) -> Result<i64, &'static str> {
+    match value {
+        Value::Number(value) => value.as_i64().ok_or("integer outside signed 64-bit range"),
+        Value::String(value) => match value.parse::<i64>() {
+            Ok(parsed) => Ok(parsed),
+            Err(error) => match error.kind() {
+                std::num::IntErrorKind::PosOverflow | std::num::IntErrorKind::NegOverflow => {
+                    Err("integer outside signed 64-bit range")
+                }
+                _ => Err("integer or integer string required"),
+            },
+        },
+        _ => Err("integer or integer string required"),
+    }
+}
+
 pub(crate) fn integer_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
     Option::<Value>::deserialize(d)?
-        .map(|v| match v {
-            Value::String(s) => s.parse().map_err(serde::de::Error::custom),
-            Value::Number(n) => n
-                .as_i64()
-                .ok_or_else(|| serde::de::Error::custom("integer outside signed 64-bit range")),
-            _ => Err(serde::de::Error::custom(
-                "integer or integer string required",
-            )),
-        })
+        .map(|v| integer_value(v).map_err(serde::de::Error::custom))
         .transpose()
 }
 
 pub(crate) fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
-    match Value::deserialize(d)? {
-        Value::String(value) => value
-            .parse()
-            .map_err(|_| serde::de::Error::custom("integer or integer string required")),
-        Value::Number(value) => value
-            .as_i64()
-            .ok_or_else(|| serde::de::Error::custom("integer outside signed 64-bit range")),
-        _ => Err(serde::de::Error::custom(
-            "integer or integer string required",
-        )),
-    }
+    integer_value(Value::deserialize(d)?).map_err(serde::de::Error::custom)
 }
 
 pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
@@ -189,6 +189,11 @@ mod tests {
     struct RequiredInteger {
         #[serde(deserialize_with = "integer")]
         amount: i64,
+    }
+    #[derive(Debug, Deserialize)]
+    struct OptionalInteger {
+        #[serde(default, deserialize_with = "integer_option")]
+        amount: Option<i64>,
     }
 
     #[test]
@@ -278,6 +283,64 @@ mod tests {
             assert!(
                 serde_json::from_str::<RequiredInteger>(text).is_err(),
                 "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn overflowing_strings_report_the_range_sentence_on_both_parsers() {
+        for text in [
+            r#"{"amount":"9223372036854775808"}"#,
+            r#"{"amount":"-9223372036854775809"}"#,
+        ] {
+            let required = serde_json::from_str::<RequiredInteger>(text)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                required.contains("integer outside signed 64-bit range"),
+                "required parser: {required}"
+            );
+            let optional = serde_json::from_str::<OptionalInteger>(text)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                optional.contains("integer outside signed 64-bit range"),
+                "optional parser: {optional}"
+            );
+        }
+    }
+
+    #[test]
+    fn integer_strings_keep_i64_from_str_semantics_on_both_parsers() {
+        for (text, expected) in [
+            (r#"{"amount":"+5"}"#, Some(5)),
+            (r#"{"amount":"007"}"#, Some(7)),
+        ] {
+            assert_eq!(
+                serde_json::from_str::<RequiredInteger>(text)
+                    .unwrap()
+                    .amount,
+                expected.unwrap()
+            );
+            assert_eq!(
+                serde_json::from_str::<OptionalInteger>(text)
+                    .unwrap()
+                    .amount,
+                expected
+            );
+        }
+        for text in [
+            r#"{"amount":" 5"}"#,
+            r#"{"amount":1.0}"#,
+            r#"{"amount":[]}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<RequiredInteger>(text).is_err(),
+                "required parser: {text}"
+            );
+            assert!(
+                serde_json::from_str::<OptionalInteger>(text).is_err(),
+                "optional parser: {text}"
             );
         }
     }

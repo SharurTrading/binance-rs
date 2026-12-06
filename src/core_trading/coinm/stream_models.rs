@@ -1901,9 +1901,9 @@ pub struct ListenKeyExpiredEvent {
     /// Wire key: `e`; required.
     #[serde(rename = "e")]
     pub e: String,
-    /// Exact `E` wire field.
+    /// Event time. The documentation shows a JSON number; the Demo environment sends the same instant as a JSON string. Both shapes decode. Recorded 2026-12-06.
     /// Wire key: `E`; required.
-    #[serde(rename = "E")]
+    #[serde(rename = "E", deserialize_with = "crate::core::wire::integer")]
     pub upper_e: i64,
     /// Exact `listenKey` wire field.
     /// Wire key: `listenKey`; optional.

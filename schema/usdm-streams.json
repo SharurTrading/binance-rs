@@ -5079,7 +5079,15 @@
           },
           "E": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "x-deserialize-with": "crate::core::wire::integer",
+            "description": "Event time. The documentation shows a JSON number; the Demo environment sends the same instant as a JSON string. Both shapes decode. Recorded 2026-12-06.",
+            "x-evidence": {
+              "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+              "checked": "2026-12-06",
+              "issue": "https://github.com/SharurTrading/binance-rs/issues/208",
+              "reason": "The official page shows the event time as a JSON number; the 2026-12-06 Demo probe on wss://demo-fstream.binance.com/private/ws/<listenKey>, the route this client opens, recorded it as a JSON string. Both shapes decode."
+            }
           },
           "listenKey": {
             "type": "string"

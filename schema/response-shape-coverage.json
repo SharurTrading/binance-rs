@@ -8104,7 +8104,8 @@
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
         "cases": [
           "stream-0030",
-          "stream-0115"
+          "stream-0115",
+          "stream-0247"
         ]
       },
       {
@@ -8384,7 +8385,8 @@
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
         "cases": [
           "stream-0059",
-          "stream-0085"
+          "stream-0085",
+          "stream-0248"
         ]
       },
       {
@@ -9184,7 +9186,7 @@
         ]
       }
     ],
-    "cases": 246
+    "cases": 248
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

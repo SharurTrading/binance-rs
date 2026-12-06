@@ -8605,6 +8605,46 @@
         "eR": "INSUFFICIENT_LIQUIDITY"
       },
       "id": "stream-0246"
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "listenKeyExpired",
+      "model": "binance_client::core_trading::usdm::stream_models::ListenKeyExpiredEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+      "event": "listenKeyExpired",
+      "id": "stream-0247",
+      "provenance": "recorded-demo-websocket-probe",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams"
+      ],
+      "note": "Recorded from the USD-M Demo environment on wss://demo-fstream.binance.com/private/ws/<listenKey>, the private route this client opens, by a direct WebSocket probe on 2026-12-06 03:34 UTC, 3 ms after the DELETE /fapi/v1/listenKey reply: the event time arrives as a string where the documentation shows a number.",
+      "response": {
+        "e": "listenKeyExpired",
+        "E": "1796528057821",
+        "listenKey": "synthetic-listen-key"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "listenKeyExpired",
+      "model": "binance_client::core_trading::coinm::stream_models::ListenKeyExpiredEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+      "event": "listenKeyExpired",
+      "id": "stream-0248",
+      "provenance": "recorded-demo-websocket-probe",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+      ],
+      "note": "Recorded from the COIN-M Demo environment on wss://demo-dstream.binance.com/ws/<listenKey>, the private route this client opens, by a direct WebSocket probe on 2026-12-06 02:57 UTC, 4 ms after the DELETE /dapi/v1/listenKey reply: the event time arrives as a string where the documentation shows a number.",
+      "response": {
+        "e": "listenKeyExpired",
+        "E": "1796525863186",
+        "listenKey": "synthetic-listen-key"
+      }
     }
   ]
 }

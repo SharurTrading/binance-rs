@@ -173,12 +173,14 @@ async fn usdm_demo_frame_arrives_on_the_user_stream_and_non_numeric_time_is_a_re
     let Some(StreamEvent::RecordLoss {
         generation: lost_generation,
         stream: None,
-        error: Error::Gap(_),
+        error: Error::MalformedEvent { kind, field, .. },
         ..
     }) = streams.recv().await
     else {
         panic!("record loss required for the non-numeric event time");
     };
+    assert_eq!(kind, "listenKeyExpired");
+    assert_eq!(field, "E");
     assert_eq!(generation, lost_generation);
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(StreamEvent::Retired(_))) {}
@@ -232,12 +234,14 @@ async fn coinm_demo_frame_arrives_on_the_user_stream_and_non_numeric_time_is_a_r
     let Some(CoinmStreamEvent::RecordLoss {
         generation: lost_generation,
         stream: None,
-        error: Error::Gap(_),
+        error: Error::MalformedEvent { kind, field, .. },
         ..
     }) = streams.recv().await
     else {
         panic!("record loss required for the non-numeric event time");
     };
+    assert_eq!(kind, "listenKeyExpired");
+    assert_eq!(field, "E");
     assert_eq!(generation, lost_generation);
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(CoinmStreamEvent::Retired(_))) {}

@@ -455,6 +455,21 @@ pub struct CancelOrderResponse {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
+    /// Native `PriceMatch` values documented for this product.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<super::enums::PriceMatch>,
+    /// Native `SelfTradePreventionMode` values documented for this product.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -573,6 +588,21 @@ pub struct ModifyOrderResponse {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
+    /// Native `PriceMatch` values documented for this product.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<super::enums::PriceMatch>,
+    /// Native `SelfTradePreventionMode` values documented for this product.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -687,6 +717,21 @@ pub struct NewOrderResponse {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
+    /// Native `PriceMatch` values documented for this product.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<super::enums::PriceMatch>,
+    /// Native `SelfTradePreventionMode` values documented for this product.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

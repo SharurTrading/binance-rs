@@ -1789,6 +1789,10 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Wire key: `ps`; required.
     #[serde(rename = "ps")]
     pub ps: super::enums::PositionSide,
+    /// Margin asset of this position row, as stated by the venue.
+    /// Wire key: `ma`; optional.
+    #[serde(rename = "ma", skip_serializing_if = "Option::is_none")]
+    pub ma: Option<crate::Asset>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

@@ -61,7 +61,8 @@ pub enum UserPayload {
 /// Partial balance and position updates contain only changed entries.
 ///
 /// # Errors
-/// Returns a continuity gap for malformed known records or missing event kind.
+/// Returns a named field diagnostic for malformed known records, or a
+/// continuity gap for a missing event kind.
 pub fn user_payload(mut value: Value) -> Result<UserPayload, Error> {
     let value = if value.get("stream").is_some() {
         value
@@ -76,66 +77,54 @@ pub fn user_payload(mut value: Value) -> Result<UserPayload, Error> {
         .and_then(Value::as_str)
         .ok_or(Error::Gap("Options user event kind"))?;
     match event {
-        "ACCOUNT_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::AccountUpdate(Box::new(v)))
-        }
+        "ACCOUNT_UPDATE" => crate::core::decode::decode_event("ACCOUNT_UPDATE", value)
+            .map(|v| UserPayload::AccountUpdate(Box::new(v))),
         "BALANCE_POSITION_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::BalancePositionUpdate(Box::new(v)))
+            crate::core::decode::decode_event("BALANCE_POSITION_UPDATE", value)
+                .map(|v| UserPayload::BalancePositionUpdate(Box::new(v)))
         }
-        "GREEK_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::GreekUpdate(Box::new(v)))
-        }
-        "listenKeyExpired" => {
-            serde_json::from_value(value).map(|v| UserPayload::ListenKeyExpired(Box::new(v)))
-        }
+        "GREEK_UPDATE" => crate::core::decode::decode_event("GREEK_UPDATE", value)
+            .map(|v| UserPayload::GreekUpdate(Box::new(v))),
+        "listenKeyExpired" => crate::core::decode::decode_event("listenKeyExpired", value)
+            .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
         "ORDER_TRADE_UPDATE" => {
-            let record: super::stream_models::OrderTradeUpdateEvent = serde_json::from_value(value)
-                .map_err(|_| Error::Gap("malformed Options order event"))?;
+            let record: super::stream_models::OrderTradeUpdateEvent =
+                crate::core::decode::decode_event("ORDER_TRADE_UPDATE", value)?;
             if record.o.n != crate::Decimal::ZERO && record.o.upper_n.is_none() {
                 return Err(Error::Gap("Options commission asset required"));
             }
             Ok(UserPayload::OrderTradeUpdate(Box::new(record)))
         }
-        "RISK_LEVEL_CHANGE" => {
-            serde_json::from_value(value).map(|v| UserPayload::RiskLevelChange(Box::new(v)))
-        }
-        _ => return Ok(UserPayload::Unknown(value.into())),
+        "RISK_LEVEL_CHANGE" => crate::core::decode::decode_event("RISK_LEVEL_CHANGE", value)
+            .map(|v| UserPayload::RiskLevelChange(Box::new(v))),
+        _ => Ok(UserPayload::Unknown(value.into())),
     }
-    .map_err(|_| Error::Gap("malformed Options user event"))
 }
 
 pub(crate) fn market_payload(kind: &str, value: Value) -> Result<MarketPayload, Error> {
     match kind {
-        "indexPriceStreams" => {
-            serde_json::from_value(value).map(|v| MarketPayload::IndexPriceStreams(Box::new(v)))
-        }
-        "klineCandlestickStreams" => serde_json::from_value(value)
+        "indexPriceStreams" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::IndexPriceStreams(Box::new(v))),
+        "klineCandlestickStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::KlineCandlestickStreams(Box::new(v))),
-        "optionMarkPrice" => {
-            serde_json::from_value(value).map(|v| MarketPayload::OptionMarkPrice(Box::new(v)))
-        }
-        "newSymbolInfo" => {
-            serde_json::from_value(value).map(|v| MarketPayload::NewSymbolInfo(Box::new(v)))
-        }
-        "openInterest" => {
-            serde_json::from_value(value).map(|v| MarketPayload::OpenInterest(Box::new(v)))
-        }
-        "diffBookDepthStreams" => {
-            serde_json::from_value(value).map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v)))
-        }
-        "individualSymbolBookTickerStreams" => serde_json::from_value(value)
+        "optionMarkPrice" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::OptionMarkPrice(Box::new(v))),
+        "newSymbolInfo" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::NewSymbolInfo(Box::new(v))),
+        "openInterest" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::OpenInterest(Box::new(v))),
+        "diffBookDepthStreams" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v))),
+        "individualSymbolBookTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolBookTickerStreams(Box::new(v))),
-        "partialBookDepthStreams" => serde_json::from_value(value)
+        "partialBookDepthStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::PartialBookDepthStreams(Box::new(v))),
-        "hour24Ticker" => {
-            serde_json::from_value(value).map(|v| MarketPayload::Hour24Ticker(Box::new(v)))
-        }
-        "tradeStreams" => {
-            serde_json::from_value(value).map(|v| MarketPayload::TradeStreams(Box::new(v)))
-        }
-        _ => return Ok(MarketPayload::Unknown(value.into())),
+        "hour24Ticker" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::Hour24Ticker(Box::new(v))),
+        "tradeStreams" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::TradeStreams(Box::new(v))),
+        _ => Ok(MarketPayload::Unknown(value.into())),
     }
-    .map_err(|_| Error::Gap("malformed Options market event"))
 }
 
 /// Asset for monetary valuations explicitly denominated by Options documentation.

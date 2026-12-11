@@ -48,6 +48,18 @@ are listed under [venue enumerations](spot-coinm-coverage.md#provenance).
 - [User-data lifecycle and event semantics](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
 - [Portfolio Margin Pro's separate account/API boundary](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin-pro/quick-start)
 
+## Single-symbol exchange information
+
+Neither futures market's exchange-information endpoint takes a symbol
+parameter: the catalogues list none, and a live check on 2026-12-12 confirmed
+a `symbol` query returns the full listing unchanged. `exchange_information_for_symbol`
+on each market's REST client therefore performs the documented whole-market
+read (IP weight 1, stated limits adopted as usual) and returns only the
+requested symbol's row; a listing without that row is `Error::Gap`, never an
+invented definition. The consumer avoids decoding and searching the whole
+listing, while the wire payload stays exactly what the venue documents
+([#203](https://github.com/SharurTrading/binance-rs/issues/203)).
+
 ## Verification boundary
 
 Deterministic synthetic tests exercise identity validation, signature payloads and
@@ -158,15 +170,20 @@ already in the catalog checked on 2026-09-26. The REST catalog also lists the `1
 interval for continuous-contract klines now, so that builder accepts it.
 
 The stream catalog now lists `spt`, `spv` and `splv` on `ALGO_UPDATE` for a
-`CHASE` order that no request page, enum or change-log entry defines. They are not
-typed: the event keeps them among its unknown fields exactly as sent, and the
-stream snapshot keeps its 2026-09-26 source hash. Typing them is tracked in
-[#179](https://github.com/SharurTrading/binance-rs/issues/179).
+`CHASE` order. The current official ws-streams schema (fetched 2026-12-12)
+documents each field's meaning — sub price type, sub price value, and sub price
+limit value, meaningful only for a CHASE order — with wire type string and no
+numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
+exactly as sent, and no builder places a CHASE order, since no request page
+documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
 
 The [2025-11-06 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06) mentions `GTE_GTC` orders, a time in
-force that neither the common definitions nor the catalog list. A reply that
-carries it decodes as `TimeInForce::Unknown`, exactly as sent, and no builder sends
-it. Recording evidence for it is tracked in [#181](https://github.com/SharurTrading/binance-rs/issues/181).
+force that neither the common definitions nor the catalog list. The authorized
+Demo recording of 2026-12-12
+(`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on the
+close-position algo receipt, its query reply, and the `ALGO_UPDATE` echo on
+both futures markets, so it now decodes as `TimeInForce::GteGtc`; no builder
+sends it ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
 Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
 and returns the last seven days when no time is given; older rows come from a

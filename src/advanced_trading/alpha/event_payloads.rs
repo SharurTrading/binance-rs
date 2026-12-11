@@ -44,52 +44,91 @@ pub enum Payload {
 /// Returns a gap for malformed known evidence, including financial parse failures.
 pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, crate::Error> {
     match kind {
-        Some("aggregateTradeStream") => {
-            decode_market(value, Some("aggTrade"), Payload::AggregateTradeStream)
+        Some("aggregateTradeStream") => decode_market(
+            "aggregateTradeStream",
+            value,
+            Some("aggTrade"),
+            Payload::AggregateTradeStream,
+        ),
+        Some("allBookTickerStream") => decode_market(
+            "allBookTickerStream",
+            value,
+            Some("bookTicker"),
+            Payload::AllBookTickerStream,
+        ),
+        Some("allMiniTickerStream") => decode_market(
+            "allMiniTickerStream",
+            value,
+            Some("24hrMiniTicker"),
+            Payload::AllMiniTickerStream,
+        ),
+        Some("allTickerStream") => decode_market(
+            "allTickerStream",
+            value,
+            Some("24hrTicker"),
+            Payload::AllTickerStream,
+        ),
+        Some("allTokens24hTickerStream") => decode_market(
+            "allTokens24hTickerStream",
+            value,
+            Some("tickerList"),
+            Payload::AllTokens24hTickerStream,
+        ),
+        Some("bookTickerStream") => decode_market(
+            "bookTickerStream",
+            value,
+            Some("bookTicker"),
+            Payload::BookTickerStream,
+        ),
+        Some("partialDepthStream") => decode_market(
+            "partialDepthStream",
+            value,
+            Some("depthUpdate"),
+            Payload::PartialDepthStream,
+        ),
+        Some("fullDepthStream") => decode_market(
+            "fullDepthStream",
+            value,
+            Some("depthUpdate"),
+            Payload::FullDepthStream,
+        ),
+        Some("klineStream") => {
+            decode_market("klineStream", value, Some("kline"), Payload::KlineStream)
         }
-        Some("allBookTickerStream") => {
-            decode_market(value, Some("bookTicker"), Payload::AllBookTickerStream)
+        Some("contractKlineStream") => decode_market(
+            "contractKlineStream",
+            value,
+            Some("kline"),
+            Payload::ContractKlineStream,
+        ),
+        Some("miniTickerStream") => decode_market(
+            "miniTickerStream",
+            value,
+            Some("24hrMiniTicker"),
+            Payload::MiniTickerStream,
+        ),
+        Some("tickerStream") => decode_market(
+            "tickerStream",
+            value,
+            Some("24hrTicker"),
+            Payload::TickerStream,
+        ),
+        Some("tradeStream") => {
+            decode_market("tradeStream", value, Some("trade"), Payload::TradeStream)
         }
-        Some("allMiniTickerStream") => {
-            decode_market(value, Some("24hrMiniTicker"), Payload::AllMiniTickerStream)
-        }
-        Some("allTickerStream") => {
-            decode_market(value, Some("24hrTicker"), Payload::AllTickerStream)
-        }
-        Some("allTokens24hTickerStream") => {
-            decode_market(value, Some("tickerList"), Payload::AllTokens24hTickerStream)
-        }
-        Some("bookTickerStream") => {
-            decode_market(value, Some("bookTicker"), Payload::BookTickerStream)
-        }
-        Some("partialDepthStream") => {
-            decode_market(value, Some("depthUpdate"), Payload::PartialDepthStream)
-        }
-        Some("fullDepthStream") => {
-            decode_market(value, Some("depthUpdate"), Payload::FullDepthStream)
-        }
-        Some("klineStream") => decode_market(value, Some("kline"), Payload::KlineStream),
-        Some("contractKlineStream") => {
-            decode_market(value, Some("kline"), Payload::ContractKlineStream)
-        }
-        Some("miniTickerStream") => {
-            decode_market(value, Some("24hrMiniTicker"), Payload::MiniTickerStream)
-        }
-        Some("tickerStream") => decode_market(value, Some("24hrTicker"), Payload::TickerStream),
-        Some("tradeStream") => decode_market(value, Some("trade"), Payload::TradeStream),
         _ => Ok(Payload::Unknown(value.into())),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    serde_json::from_value(value)
-        .map(|value| wrap(Box::new(value)))
-        .map_err(|_| crate::Error::Gap("malformed native stream event"))
+    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
@@ -102,5 +141,5 @@ fn decode_market<T: serde::de::DeserializeOwned>(
     }) {
         return Ok(Payload::Unknown(value.into()));
     }
-    decode_value(value, wrap)
+    decode_value(kind, value, wrap)
 }

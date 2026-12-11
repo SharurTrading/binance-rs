@@ -1,0 +1,151 @@
+{
+  "run": "futures-followups-181-coinm-ws-2026-12-12",
+  "observedAt": "2026-12-12",
+  "credentialed": true,
+  "authorization": "operator-supplied testnet credentials; placed order was modified then cancelled by the probe",
+  "endpoint": "wss://testnet.binancefuture.com/ws-dapi/v1",
+  "note": "Session logon refused HMAC keys (-4056); each order request was signed individually (apiKey, timestamp, signature).",
+  "place": {
+    "id": "178502821",
+    "status": 200,
+    "result": {
+      "orderId": 4740199574,
+      "symbol": "BTCUSD_PERP",
+      "status": "NEW",
+      "clientOrderId": "probe209cm1",
+      "price": "40000.0",
+      "origQty": "1",
+      "executedQty": "0",
+      "cumQty": "0",
+      "timeInForce": "GTC",
+      "type": "LIMIT",
+      "reduceOnly": false,
+      "closePosition": false,
+      "side": "BUY",
+      "positionSide": "BOTH",
+      "stopPrice": "0.0",
+      "workingType": "CONTRACT_PRICE",
+      "priceProtect": false,
+      "origType": "LIMIT",
+      "priceMatch": "NONE",
+      "selfTradePreventionMode": "EXPIRE_MAKER",
+      "goodTillDate": 0,
+      "pair": "BTCUSD",
+      "updateTime": 1797024237640
+    },
+    "rateLimits": [
+      {
+        "rateLimitType": "REQUEST_WEIGHT",
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": -1,
+        "count": -1
+      },
+      {
+        "rateLimitType": "ORDERS",
+        "interval": "SECOND",
+        "intervalNum": 10,
+        "limit": 300,
+        "count": 1
+      },
+      {
+        "rateLimitType": "ORDERS",
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 1200,
+        "count": 4
+      }
+    ]
+  },
+  "modify": {
+    "id": "972111851",
+    "status": 200,
+    "result": {
+      "orderId": 4740199574,
+      "symbol": "BTCUSD_PERP",
+      "status": "NEW",
+      "clientOrderId": "probe209cm1",
+      "price": "40000.0",
+      "origQty": "2",
+      "executedQty": "0",
+      "cumQty": "0",
+      "timeInForce": "GTC",
+      "type": "LIMIT",
+      "reduceOnly": false,
+      "closePosition": false,
+      "side": "BUY",
+      "positionSide": "BOTH",
+      "stopPrice": "0.0",
+      "workingType": "CONTRACT_PRICE",
+      "priceProtect": false,
+      "origType": "LIMIT",
+      "priceMatch": "NONE",
+      "selfTradePreventionMode": "EXPIRE_MAKER",
+      "goodTillDate": 0,
+      "pair": "BTCUSD",
+      "updateTime": 1797024237775
+    },
+    "rateLimits": [
+      {
+        "rateLimitType": "REQUEST_WEIGHT",
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": -1,
+        "count": -1
+      },
+      {
+        "rateLimitType": "ORDERS",
+        "interval": "SECOND",
+        "intervalNum": 10,
+        "limit": 300,
+        "count": 2
+      },
+      {
+        "rateLimitType": "ORDERS",
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 1200,
+        "count": 5
+      }
+    ]
+  },
+  "cancel": {
+    "id": "125102515",
+    "status": 200,
+    "result": {
+      "orderId": 4740199574,
+      "symbol": "BTCUSD_PERP",
+      "status": "CANCELED",
+      "clientOrderId": "probe209cm1",
+      "price": "40000.0",
+      "origQty": "2",
+      "executedQty": "0",
+      "cumQty": "0",
+      "timeInForce": "GTC",
+      "type": "LIMIT",
+      "reduceOnly": false,
+      "closePosition": false,
+      "side": "BUY",
+      "positionSide": "BOTH",
+      "stopPrice": "0.0",
+      "workingType": "CONTRACT_PRICE",
+      "priceProtect": false,
+      "origType": "LIMIT",
+      "priceMatch": "NONE",
+      "selfTradePreventionMode": "EXPIRE_MAKER",
+      "goodTillDate": 0,
+      "pair": "BTCUSD",
+      "updateTime": 1797024237909
+    },
+    "rateLimits": [
+      {
+        "rateLimitType": "REQUEST_WEIGHT",
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 6000,
+        "count": 58
+      }
+    ]
+  },
+  "finalOpenOrders": []
+}

@@ -84,7 +84,7 @@ macro_rules! user_stream {
                     ..
                 })
             ));
-            assert!(matches!(stream.recv().await, Some(StreamEvent::RecordLoss { stream: None, error: binance_client::Error::Gap(_), .. })));
+            assert!(matches!(stream.recv().await, Some(StreamEvent::RecordLoss { stream: None, error: binance_client::Error::MalformedEvent { kind: _, field, expected: _ }, .. }) if field == "E"));
             assert!(matches!(stream.recv().await, Some(StreamEvent::Data { payload: $product::event_payloads::Payload::$variant(_), .. })));
             assert!(matches!(
                 stream.recv().await,
@@ -265,12 +265,19 @@ async fn alpha_record_loss_names_the_redacted_stream_its_envelope_carried() {
     // A lost depth record names its stream, still redacted as `Data` names are.
     let Some(StreamEvent::RecordLoss {
         stream: Some(lost),
-        error: binance_client::Error::Gap(_),
+        error:
+            binance_client::Error::MalformedEvent {
+                kind,
+                field,
+                expected: _,
+            },
         ..
     }) = streams.recv().await
     else {
         panic!("depth record loss naming its stream")
     };
+    assert_eq!(kind, "fullDepthStream");
+    assert!(field.starts_with('b'), "{field}");
     assert_eq!(lost.as_str(), "alpha_173usdt@fulldepth@500ms");
     assert!(!format!("{lost:?}").contains("alpha_173usdt"));
     // An envelope that names a stream but carries no `data` lost that stream's record.

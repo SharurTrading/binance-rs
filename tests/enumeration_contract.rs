@@ -221,16 +221,16 @@ fn futures_order_models_type_known_and_future_order_evidence() {
 
 #[test]
 fn unknown_contract_spellings_without_evidence_stay_unknown() {
-    for spelling in ["CURRENT_WEEK", "NEXT_WEEK", "CURRENT_QUARTER DELIVERING"] {
-        let value: usdm::enums::ContractType = serde_json::from_value(json!(spelling)).unwrap();
-        assert!(matches!(&value, usdm::enums::ContractType::Unknown(v) if v == spelling));
-        assert_eq!(serde_json::to_value(value).unwrap(), json!(spelling));
-    }
-    for spelling in ["CURRENT_QUARTER DELIVERING", "TRADIFI_PERPETUAL"] {
-        let value: coinm::enums::ContractType = serde_json::from_value(json!(spelling)).unwrap();
-        assert!(matches!(&value, coinm::enums::ContractType::Unknown(v) if v == spelling));
-        assert_eq!(serde_json::to_value(value).unwrap(), json!(spelling));
-    }
+    // Spellings the 2026-12-12 Demo run proved now decode to named variants;
+    // their disposition is asserted against the recording itself in
+    // `dated_demo_exchange_information_dispositions_hold_in_their_own_market`.
+    let value: coinm::enums::ContractType =
+        serde_json::from_value(json!("TRADIFI_PERPETUAL")).unwrap();
+    assert!(matches!(&value, coinm::enums::ContractType::Unknown(v) if v == "TRADIFI_PERPETUAL"));
+    assert_eq!(
+        serde_json::to_value(value).unwrap(),
+        json!("TRADIFI_PERPETUAL")
+    );
     for spelling in ["SETTLING", "PRE_SETTLE", "CLOSE"] {
         let value: coinm::enums::ContractStatus = serde_json::from_value(json!(spelling)).unwrap();
         assert!(matches!(&value, coinm::enums::ContractStatus::Unknown(v) if v == spelling));
@@ -645,6 +645,179 @@ async fn capture_public_contract_facts(
     std::fs::write(&path, serde_json::to_vec_pretty(&evidence)?)?;
     println!("Public enum evidence written to {}", path.display());
     Ok(())
+}
+
+/// The #80 follow-up run of 2026-12-12: public production and Demo
+/// exchange-information GETs, no credentials or mutations. Writes dated
+/// minimal contract facts beside the October runs, never an account payload.
+/// Demo listings carry weekly and delivering spellings production does not.
+#[tokio::test]
+#[ignore = "explicit operator invocation required: public production and Demo exchangeInfo GETs"]
+async fn record_exchange_information_enum_evidence_2026_12_12()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    let run_time = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    let deadline = || tokio::time::Instant::now() + Duration::from_secs(15);
+    let um_prod = usdm::RestClient::new(usdm::Config::new(usdm::Environment::Production)?)?;
+    let um_demo = usdm::RestClient::new(usdm::Config::new(usdm::Environment::Demo)?)?;
+    let cm_prod = coinm::RestClient::new(coinm::Config::new(coinm::Environment::Production)?)?;
+    let cm_demo = coinm::RestClient::new(coinm::Config::new(coinm::Environment::Demo)?)?;
+    let um_prod_result = um_prod
+        .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
+        .await;
+    let um_demo_result = um_demo
+        .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
+        .await;
+    let cm_prod_result = cm_prod
+        .exchange_information(
+            &coinm::rest_requests::ExchangeInformation::new(),
+            deadline(),
+        )
+        .await;
+    let cm_demo_result = cm_demo
+        .exchange_information(
+            &coinm::rest_requests::ExchangeInformation::new(),
+            deadline(),
+        )
+        .await;
+    let um = |result: Result<
+        binance_client::Response<usdm::rest_models::ExchangeInformationResponse>,
+        binance_client::Error,
+    >| match result {
+        Ok(response) => {
+            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.status})).collect::<Vec<_>>())})
+        }
+        Err(error) => json!({"safeFailure":error.to_string()}),
+    };
+    let cm = |result: Result<
+        binance_client::Response<coinm::rest_models::ExchangeInformationResponse>,
+        binance_client::Error,
+    >| match result {
+        Ok(response) => {
+            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.contract_status})).collect::<Vec<_>>())})
+        }
+        Err(error) => json!({"safeFailure":error.to_string()}),
+    };
+    let evidence = json!({"run":"futures-followups-exchange-info-2026-12-12","observedAtUnixSeconds":run_time,"credentialed":false,
+        "usdm":{"production":{"endpoint":"https://fapi.binance.com/fapi/v1/exchangeInfo","evidence":um(um_prod_result)},"demo":{"endpoint":"https://demo-fapi.binance.com/fapi/v1/exchangeInfo","evidence":um(um_demo_result)}},
+        "coinm":{"production":{"endpoint":"https://dapi.binance.com/dapi/v1/exchangeInfo","evidence":cm(cm_prod_result)},"demo":{"endpoint":"https://demo-dapi.binance.com/dapi/v1/exchangeInfo","evidence":cm(cm_demo_result)}}});
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/demo-exchange-info-2026-12-12.json");
+    std::fs::create_dir_all(path.parent().ok_or("fixture path has no parent")?)?;
+    std::fs::write(&path, serde_json::to_vec_pretty(&evidence)?)?;
+    println!("Exchange-info enum evidence written to {}", path.display());
+    Ok(())
+}
+
+fn assert_demo_listing(evidence: &serde_json::Value, market: &str, venue: &str) {
+    let listing = &evidence[market][venue]["evidence"];
+    assert_eq!(listing["httpStatus"], 200, "{market}/{venue}");
+    let symbols = listing["symbols"].as_array().unwrap();
+    assert!(!symbols.is_empty(), "{market}/{venue}");
+    for symbol in symbols {
+        binance_client::Symbol::new(symbol["symbol"].as_str().unwrap()).unwrap();
+        let contract = symbol["contractType"].clone();
+        let status = symbol["status"].clone();
+        if market == "usdm" {
+            let decoded: usdm::enums::ContractType =
+                serde_json::from_value(contract.clone()).unwrap();
+            assert!(
+                !matches!(decoded, usdm::enums::ContractType::Unknown(_)),
+                "usdm/{venue} contractType {contract}"
+            );
+            assert_eq!(serde_json::to_value(decoded).unwrap(), contract);
+            let decoded: usdm::enums::ContractStatus =
+                serde_json::from_value(status.clone()).unwrap();
+            assert!(
+                !matches!(decoded, usdm::enums::ContractStatus::Unknown(_)),
+                "usdm/{venue} status {status}"
+            );
+            assert_eq!(serde_json::to_value(decoded).unwrap(), status);
+        } else {
+            let decoded: coinm::enums::ContractType =
+                serde_json::from_value(contract.clone()).unwrap();
+            assert!(
+                !matches!(decoded, coinm::enums::ContractType::Unknown(_)),
+                "coinm/{venue} contractType {contract}"
+            );
+            assert_eq!(serde_json::to_value(decoded).unwrap(), contract);
+            let decoded: coinm::enums::ContractStatus =
+                serde_json::from_value(status.clone()).unwrap();
+            assert!(
+                !matches!(decoded, coinm::enums::ContractStatus::Unknown(_)),
+                "coinm/{venue} status {status}"
+            );
+            assert_eq!(serde_json::to_value(decoded).unwrap(), status);
+        }
+    }
+}
+
+#[test]
+fn dated_demo_exchange_information_dispositions_hold_in_their_own_market() {
+    let evidence: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/demo-exchange-info-2026-12-12.json")).unwrap();
+    assert_eq!(
+        evidence["run"],
+        "futures-followups-exchange-info-2026-12-12"
+    );
+    assert!(evidence["observedAtUnixSeconds"].as_u64().is_some());
+    assert_eq!(evidence["credentialed"], false);
+    for (market, venue) in [
+        ("usdm", "production"),
+        ("usdm", "demo"),
+        ("coinm", "production"),
+        ("coinm", "demo"),
+    ] {
+        assert_demo_listing(&evidence, market, venue);
+    }
+    // The spellings this run proves, in the market that carried them.
+    let usdm_demo = &evidence["usdm"]["demo"]["evidence"]["symbols"];
+    let demo_types: Vec<&str> = usdm_demo
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["contractType"].as_str().unwrap())
+        .collect();
+    for (spelling, variant) in [
+        ("CURRENT_WEEK", usdm::enums::ContractType::CurrentWeek),
+        ("NEXT_WEEK", usdm::enums::ContractType::NextWeek),
+        (
+            "CURRENT_QUARTER DELIVERING",
+            usdm::enums::ContractType::CurrentQuarterDeliveringSpaced,
+        ),
+    ] {
+        assert!(demo_types.contains(&spelling), "usdm demo {spelling}");
+        assert_eq!(
+            serde_json::from_value::<usdm::enums::ContractType>(json!(spelling)).unwrap(),
+            variant
+        );
+        assert_eq!(variant.as_str(), spelling);
+    }
+    let coinm_demo = &evidence["coinm"]["demo"]["evidence"]["symbols"];
+    let coinm_demo_types: Vec<&str> = coinm_demo
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["contractType"].as_str().unwrap())
+        .collect();
+    assert!(coinm_demo_types.contains(&"CURRENT_QUARTER DELIVERING"));
+    assert_eq!(
+        serde_json::from_value::<coinm::enums::ContractType>(json!("CURRENT_QUARTER DELIVERING"))
+            .unwrap(),
+        coinm::enums::ContractType::CurrentQuarterDeliveringSpaced
+    );
+    // Still unobserved in their own market on this run: exact Unknown retention.
+    assert_eq!(
+        serde_json::from_value::<coinm::enums::ContractType>(json!("TRADIFI_PERPETUAL")).unwrap(),
+        coinm::enums::ContractType::Unknown("TRADIFI_PERPETUAL".to_owned())
+    );
+    for spelling in ["SETTLING", "PRE_SETTLE", "CLOSE"] {
+        assert_eq!(
+            serde_json::from_value::<coinm::enums::ContractStatus>(json!(spelling)).unwrap(),
+            coinm::enums::ContractStatus::Unknown(spelling.to_owned()),
+            "coinm status {spelling}"
+        );
+    }
 }
 
 #[test]

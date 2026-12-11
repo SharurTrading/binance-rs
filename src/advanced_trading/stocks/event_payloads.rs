@@ -44,32 +44,52 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
         },
     );
     match kind {
-        Some("priceStream") => decode_market(value, Some("price"), Payload::PriceStream),
-        Some("quoteStream") => decode_market(value, Some("quote"), Payload::QuoteStream),
-        Some("klineStream") => decode_market(value, Some("kline"), Payload::KlineStream),
-        Some("calendarStream") => decode_market(value, Some("calendar"), Payload::CalendarStream),
-        Some("tradabilityStream") => {
-            decode_market(value, Some("tradability"), Payload::TradabilityStream)
+        Some("priceStream") => {
+            decode_market("priceStream", value, Some("price"), Payload::PriceStream)
         }
-        Some("tradingStatusStream") => {
-            decode_market(value, Some("tradingStatus"), Payload::TradingStatusStream)
+        Some("quoteStream") => {
+            decode_market("quoteStream", value, Some("quote"), Payload::QuoteStream)
         }
-        Some("orderReportStream") => {
-            decode_market(value, Some("orderReport"), Payload::OrderReportStream)
+        Some("klineStream") => {
+            decode_market("klineStream", value, Some("kline"), Payload::KlineStream)
         }
+        Some("calendarStream") => decode_market(
+            "calendarStream",
+            value,
+            Some("calendar"),
+            Payload::CalendarStream,
+        ),
+        Some("tradabilityStream") => decode_market(
+            "tradabilityStream",
+            value,
+            Some("tradability"),
+            Payload::TradabilityStream,
+        ),
+        Some("tradingStatusStream") => decode_market(
+            "tradingStatusStream",
+            value,
+            Some("tradingStatus"),
+            Payload::TradingStatusStream,
+        ),
+        Some("orderReportStream") => decode_market(
+            "orderReportStream",
+            value,
+            Some("orderReport"),
+            Payload::OrderReportStream,
+        ),
         _ => Ok(Payload::Unknown(value.into())),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    serde_json::from_value(value)
-        .map(|value| wrap(Box::new(value)))
-        .map_err(|_| crate::Error::Gap("malformed native stream event"))
+    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
@@ -82,5 +102,5 @@ fn decode_market<T: serde::de::DeserializeOwned>(
     }) {
         return Ok(Payload::Unknown(value.into()));
     }
-    decode_value(value, wrap)
+    decode_value(kind, value, wrap)
 }

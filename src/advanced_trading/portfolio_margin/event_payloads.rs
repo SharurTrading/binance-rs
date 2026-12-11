@@ -55,71 +55,97 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
                 "native account update has no balance or position evidence",
             ));
         }
-        let commission = match event {
-            "ORDER_TRADE_UPDATE" => value.get("o"),
-            "executionReport" => Some(&value),
-            _ => None,
-        };
-        if let Some(commission) = commission {
-            if let Some(amount) = commission.get("n") {
-                let amount = super::wire::parse_decimal(amount)
-                    .map_err(|_| crate::Error::Gap("native commission amount"))?;
-                if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {
-                    return Err(crate::Error::Gap("native commission asset required"));
-                }
-            } else if commission.get("N").is_some_and(|asset| !asset.is_null()) {
-                return Err(crate::Error::Gap("native commission amount required"));
-            }
-        }
+        commission_gap(event, &value)?;
 
         return match event {
-            "ACCOUNT_CONFIG_UPDATE" => decode_value(value, Payload::AccountConfigUpdate),
-            "ACCOUNT_UPDATE" => decode_value(value, Payload::AccountUpdate),
-            "ALGO_UPDATE" => decode_value(value, Payload::AlgoOrderUpdate),
-            "balanceUpdate" => decode_value(value, Payload::BalanceUpdate),
-            "CONDITIONAL_ORDER_TRADE_UPDATE" => {
-                decode_value(value, Payload::ConditionalOrderTradeUpdate)
+            "ACCOUNT_CONFIG_UPDATE" => {
+                decode_value("ACCOUNT_CONFIG_UPDATE", value, Payload::AccountConfigUpdate)
             }
-            "executionReport" => decode_value(value, Payload::ExecutionReport),
-            "liabilityChange" => decode_value(value, Payload::LiabilityChange),
-            "listenKeyExpired" => decode_value(value, Payload::ListenKeyExpired),
-            "openOrderLoss" => decode_value(value, Payload::OpenOrderLoss),
-            "ORDER_TRADE_UPDATE" => decode_value(value, Payload::OrderTradeUpdate),
-            "outboundAccountPosition" => decode_value(value, Payload::OutboundAccountPosition),
-            "riskLevelChange" => decode_value(value, Payload::RiskLevelChange),
+            "ACCOUNT_UPDATE" => decode_value("ACCOUNT_UPDATE", value, Payload::AccountUpdate),
+            "ALGO_UPDATE" => decode_value("ALGO_UPDATE", value, Payload::AlgoOrderUpdate),
+            "balanceUpdate" => decode_value("balanceUpdate", value, Payload::BalanceUpdate),
+            "CONDITIONAL_ORDER_TRADE_UPDATE" => decode_value(
+                "CONDITIONAL_ORDER_TRADE_UPDATE",
+                value,
+                Payload::ConditionalOrderTradeUpdate,
+            ),
+            "executionReport" => decode_value("executionReport", value, Payload::ExecutionReport),
+            "liabilityChange" => decode_value("liabilityChange", value, Payload::LiabilityChange),
+            "listenKeyExpired" => {
+                decode_value("listenKeyExpired", value, Payload::ListenKeyExpired)
+            }
+            "openOrderLoss" => decode_value("openOrderLoss", value, Payload::OpenOrderLoss),
+            "ORDER_TRADE_UPDATE" => {
+                decode_value("ORDER_TRADE_UPDATE", value, Payload::OrderTradeUpdate)
+            }
+            "outboundAccountPosition" => decode_value(
+                "outboundAccountPosition",
+                value,
+                Payload::OutboundAccountPosition,
+            ),
+            "riskLevelChange" => decode_value("riskLevelChange", value, Payload::RiskLevelChange),
             _ => Ok(Payload::Unknown(value.into())),
         };
     }
     match kind {
-        Some("accountConfigUpdate") => decode_market(value, None, Payload::AccountConfigUpdate),
-        Some("accountUpdate") => decode_market(value, None, Payload::AccountUpdate),
-        Some("algoOrderUpdate") => decode_market(value, None, Payload::AlgoOrderUpdate),
-        Some("balanceUpdate") => decode_market(value, None, Payload::BalanceUpdate),
-        Some("conditionalOrderTradeUpdate") => {
-            decode_market(value, None, Payload::ConditionalOrderTradeUpdate)
+        Some("accountConfigUpdate") => decode_market(
+            "accountConfigUpdate",
+            value,
+            None,
+            Payload::AccountConfigUpdate,
+        ),
+        Some("accountUpdate") => {
+            decode_market("accountUpdate", value, None, Payload::AccountUpdate)
         }
-        Some("executionReport") => decode_market(value, None, Payload::ExecutionReport),
-        Some("liabilityChange") => decode_market(value, None, Payload::LiabilityChange),
-        Some("listenKeyExpired") => decode_market(value, None, Payload::ListenKeyExpired),
-        Some("openOrderLoss") => decode_market(value, None, Payload::OpenOrderLoss),
-        Some("orderTradeUpdate") => decode_market(value, None, Payload::OrderTradeUpdate),
-        Some("outboundAccountPosition") => {
-            decode_market(value, None, Payload::OutboundAccountPosition)
+        Some("algoOrderUpdate") => {
+            decode_market("algoOrderUpdate", value, None, Payload::AlgoOrderUpdate)
         }
-        Some("riskLevelChange") => decode_market(value, None, Payload::RiskLevelChange),
+        Some("balanceUpdate") => {
+            decode_market("balanceUpdate", value, None, Payload::BalanceUpdate)
+        }
+        Some("conditionalOrderTradeUpdate") => decode_market(
+            "conditionalOrderTradeUpdate",
+            value,
+            None,
+            Payload::ConditionalOrderTradeUpdate,
+        ),
+        Some("executionReport") => {
+            decode_market("executionReport", value, None, Payload::ExecutionReport)
+        }
+        Some("liabilityChange") => {
+            decode_market("liabilityChange", value, None, Payload::LiabilityChange)
+        }
+        Some("listenKeyExpired") => {
+            decode_market("listenKeyExpired", value, None, Payload::ListenKeyExpired)
+        }
+        Some("openOrderLoss") => {
+            decode_market("openOrderLoss", value, None, Payload::OpenOrderLoss)
+        }
+        Some("orderTradeUpdate") => {
+            decode_market("orderTradeUpdate", value, None, Payload::OrderTradeUpdate)
+        }
+        Some("outboundAccountPosition") => decode_market(
+            "outboundAccountPosition",
+            value,
+            None,
+            Payload::OutboundAccountPosition,
+        ),
+        Some("riskLevelChange") => {
+            decode_market("riskLevelChange", value, None, Payload::RiskLevelChange)
+        }
         _ => Ok(Payload::Unknown(value.into())),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    serde_json::from_value(value)
-        .map(|value| wrap(Box::new(value)))
-        .map_err(|_| crate::Error::Gap("malformed native stream event"))
+    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
@@ -132,5 +158,25 @@ fn decode_market<T: serde::de::DeserializeOwned>(
     }) {
         return Ok(Payload::Unknown(value.into()));
     }
-    decode_value(value, wrap)
+    decode_value(kind, value, wrap)
+}
+
+fn commission_gap(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
+    let commission = match event {
+        "ORDER_TRADE_UPDATE" => value.get("o"),
+        "executionReport" => Some(value),
+        _ => None,
+    };
+    if let Some(commission) = commission {
+        if let Some(amount) = commission.get("n") {
+            let amount = super::wire::parse_decimal(amount)
+                .map_err(|_| crate::Error::Gap("native commission amount"))?;
+            if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {
+                return Err(crate::Error::Gap("native commission asset required"));
+            }
+        } else if commission.get("N").is_some_and(|asset| !asset.is_null()) {
+            return Err(crate::Error::Gap("native commission amount required"));
+        }
+    }
+    Ok(())
 }

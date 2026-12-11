@@ -774,6 +774,15 @@ fn response_limit_statements(
         .ok_or(Error::Gap("rate limits array required"))?;
     array
         .iter()
+        .filter(|entry| {
+            // The venue's uncounted sentinel (`limit: -1, count: -1`, recorded
+            // on COIN-M WebSocket API replies in
+            // tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json) states
+            // that this window does not count the request; it is not a
+            // malformed statement and adopts nothing.
+            !(entry.get("limit").and_then(serde_json::Value::as_i64) == Some(-1)
+                && entry.get("count").and_then(serde_json::Value::as_i64) == Some(-1))
+        })
         .map(|entry| {
             let statement = StatedLimit {
                 kind: entry

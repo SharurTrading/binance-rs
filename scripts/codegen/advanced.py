@@ -85,19 +85,13 @@ pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::
 '''
         if product=='portfolio_margin':
             event_text+='''        if event=="ACCOUNT_UPDATE" && value.get("a").is_none_or(|a|a.get("B").is_none()&&a.get("P").is_none()) {return Err(crate::Error::Gap("native account update has no balance or position evidence"));}
-        let commission=match event {"ORDER_TRADE_UPDATE"=>value.get("o"),"executionReport"=>Some(&value),_=>None};
-        if let Some(commission)=commission {
-            if let Some(amount)=commission.get("n") {
-                let amount=super::wire::parse_decimal(amount).map_err(|_|crate::Error::Gap("native commission amount"))?;
-                if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {return Err(crate::Error::Gap("native commission asset required"));}
-            } else if commission.get("N").is_some_and(|asset|!asset.is_null()) {return Err(crate::Error::Gap("native commission amount required"));}
-        }
+        commission_gap(event,&value)?;
 '''
         event_text+='''
         return match event{
 '''
         for event,name in user:
-            event_text+=f'            {g.lit(event)}=>decode_value(value,Payload::{name}),\n'
+            event_text+=f'            {g.lit(event)}=>decode_value({g.lit(event)},value,Payload::{name}),\n'
         event_text+='            _=>Ok(Payload::Unknown(value.into())),\n        };\n    }\n'
     if product=='stocks':
         event_text+='''    let kind=kind.or_else(||match value.get("e").and_then(serde_json::Value::as_str){
@@ -112,15 +106,28 @@ pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::
         guard = ''
         if operation and operation.get('x-event-type'):
             guard = g.lit(operation['x-event-type'])
-        event_text+=f'        Some({g.lit(key)})=>decode_market(value,{guard or "None" if not guard else "Some("+guard+")"},Payload::{name}),\n'
+        event_text+=f'        Some({g.lit(key)})=>decode_market({g.lit(key)},value,{guard or "None" if not guard else "Some("+guard+")"},Payload::{name}),\n'
     event_text+='        _=>Ok(Payload::Unknown(value.into())),\n    }\n}\n'
     event_text+='''
-fn decode_value<T:serde::de::DeserializeOwned>(value:serde_json::Value,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
-    serde_json::from_value(value).map(|value|wrap(Box::new(value))).map_err(|_|crate::Error::Gap("malformed native stream event"))
+fn decode_value<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
+    crate::core::decode::decode_event(kind,value).map(|value|wrap(Box::new(value)))
 }
-fn decode_market<T:serde::de::DeserializeOwned>(value:serde_json::Value,event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
+fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
     if event.is_some_and(|expected|value.get("e").and_then(serde_json::Value::as_str).is_some_and(|actual|actual!=expected)){return Ok(Payload::Unknown(value.into()));}
-    decode_value(value,wrap)
+    decode_value(kind,value,wrap)
+}
+'''
+    if product=='portfolio_margin':
+        event_text+='''
+fn commission_gap(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
+    let commission=match event {"ORDER_TRADE_UPDATE"=>value.get("o"),"executionReport"=>Some(value),_=>None};
+    if let Some(commission)=commission {
+        if let Some(amount)=commission.get("n") {
+            let amount=super::wire::parse_decimal(amount).map_err(|_|crate::Error::Gap("native commission amount"))?;
+            if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {return Err(crate::Error::Gap("native commission asset required"));}
+        } else if commission.get("N").is_some_and(|asset|!asset.is_null()) {return Err(crate::Error::Gap("native commission amount required"));}
+    }
+    Ok(())
 }
 '''
     g.write(g.product_root(product)/'event_payloads.rs',g.HEADER+event_text)

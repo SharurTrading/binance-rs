@@ -72,13 +72,10 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
                     .unwrap()
             )
         );
-        // The margin asset is retained evidence even while untyped.
-        assert!(
-            position
-                .extra
-                .get("ma")
-                .is_some_and(serde_json::Value::is_string)
-        );
+        // The margin asset is typed on the row, not buried in unknown fields.
+        assert_eq!(position.ma.as_deref(), raw_position["ma"].as_str());
+        assert_eq!(position.ma.as_deref(), Some("USDT"));
+        assert!(!position.extra.contains_key("ma"));
         for field in ["ep", "cr", "up"] {
             let exact =
                 binance_client::Decimal::from_str_exact(raw_position[field].as_str().unwrap())
@@ -145,14 +142,16 @@ fn captured_coinm_cross_margin_update_decodes_exactly() {
                     .unwrap()
             )
         );
-        // The margin asset is retained evidence even while untyped.
-        assert!(
-            position
-                .extra
-                .as_value()
-                .get("ma")
-                .is_some_and(serde_json::Value::is_string)
+        // The margin asset is typed on the row, not buried in unknown fields.
+        assert_eq!(
+            position.ma.as_ref().map(binance_client::Asset::as_str),
+            raw_position["ma"].as_str()
         );
+        assert_eq!(
+            position.ma.as_ref().map(binance_client::Asset::as_str),
+            Some("BTC")
+        );
+        assert!(position.extra.as_value().get("ma").is_none());
         for field in ["ep", "cr", "up"] {
             let exact =
                 binance_client::Decimal::from_str_exact(raw_position[field].as_str().unwrap())
@@ -247,11 +246,13 @@ fn account_updates_preserve_absent_isolated_wallet_without_fabricating_zero() {
     let linear: usdm::stream_models::AccountUpdateEventAUpperPItem =
         serde_json::from_value(value.clone()).unwrap();
     assert_eq!(linear.iw, None);
+    assert_eq!(linear.ma, None);
     let mut inverse = value;
     inverse["s"] = json!("BTCUSD_PERP");
     let inverse: coinm::stream_models::AccountUpdateEventAUpperPItem =
         serde_json::from_value(inverse).unwrap();
     assert_eq!(inverse.iw, None);
+    assert_eq!(inverse.ma, None);
 }
 
 #[test]
@@ -326,7 +327,7 @@ macro_rules! conditional_wallet_socket {
             assert_eq!(positions[0].iw, None);
             assert_eq!(positions[0].mt, "cross");
             assert_eq!(positions[0].pa, binance_client::Decimal::ONE);
-            assert!(matches!(stream.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: binance_client::Error::Gap(_) }) if g == generation));
+            assert!(matches!(stream.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: binance_client::Error::MalformedEvent { kind, field, .. } }) if g == generation && kind == "ACCOUNT_UPDATE" && field == "a.P[0].iw"));
             stream.close().await.unwrap();
             assert!(matches!(stream.recv().await, Some(StreamEvent::Retired(g)) if g == generation));
             driver.await.unwrap().unwrap();

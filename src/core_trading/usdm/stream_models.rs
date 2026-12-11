@@ -2056,6 +2056,10 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Wire key: `ps`; required.
     #[serde(rename = "ps")]
     pub ps: super::enums::PositionSide,
+    /// Margin asset of this position row, as stated by the venue.
+    /// Wire key: `ma`; optional.
+    #[serde(rename = "ma", skip_serializing_if = "Option::is_none")]
+    pub ma: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -2214,6 +2218,18 @@ pub struct AlgoUpdateEventO {
     /// Wire key: `ia`; optional.
     #[serde(rename = "ia", skip_serializing_if = "Option::is_none")]
     pub ia: Option<bool>,
+    /// Sub price type, only meaningful for CHASE order.
+    /// Wire key: `spt`; optional.
+    #[serde(rename = "spt", skip_serializing_if = "Option::is_none")]
+    pub spt: Option<String>,
+    /// Sub price value, only meaningful for CHASE order.
+    /// Wire key: `spv`; optional.
+    #[serde(rename = "spv", skip_serializing_if = "Option::is_none")]
+    pub spv: Option<String>,
+    /// Sub price limit value, only meaningful for CHASE order.
+    /// Wire key: `splv`; optional.
+    #[serde(rename = "splv", skip_serializing_if = "Option::is_none")]
+    pub splv: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

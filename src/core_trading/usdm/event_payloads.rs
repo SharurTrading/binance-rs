@@ -94,68 +94,54 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
         | "queryOrder"
         | "closeUserDataStream"
         | "keepaliveUserDataStream"
-        | "startUserDataStream" => return api_payload_0(operation, value),
+        | "startUserDataStream" => api_payload_0(operation, value),
         "sessionLogon" | "sessionStatus" | "sessionLogout" => {
-            serde_json::from_value(value).map(ApiPayload::Session)
+            crate::core::decode::decode_event(operation, value).map(ApiPayload::Session)
         }
-        _ => return Err(Error::Gap("unrecognized correlated API operation")),
+        _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
-    .map_err(|_| Error::Gap("malformed correlated API response"))
 }
 
 fn api_payload_0(operation: &str, value: Value) -> Result<ApiPayload, Error> {
     match operation {
-        "accountInformation" => {
-            serde_json::from_value(value).map(|v| ApiPayload::AccountInformation(Box::new(v)))
-        }
-        "accountInformationV2" => {
-            serde_json::from_value(value).map(|v| ApiPayload::AccountInformationV2(Box::new(v)))
-        }
-        "futuresAccountBalance" => {
-            serde_json::from_value(value).map(|v| ApiPayload::FuturesAccountBalance(Box::new(v)))
-        }
-        "futuresAccountBalanceV2" => {
-            serde_json::from_value(value).map(|v| ApiPayload::FuturesAccountBalanceV2(Box::new(v)))
-        }
-        "orderBook" => serde_json::from_value(value).map(|v| ApiPayload::OrderBook(Box::new(v))),
-        "symbolOrderBookTicker" => {
-            serde_json::from_value(value).map(|v| ApiPayload::SymbolOrderBookTicker(Box::new(v)))
-        }
-        "symbolPriceTicker" => {
-            serde_json::from_value(value).map(|v| ApiPayload::SymbolPriceTicker(Box::new(v)))
-        }
-        "cancelAlgoOrder" => {
-            serde_json::from_value(value).map(|v| ApiPayload::CancelAlgoOrder(Box::new(v)))
-        }
-        "cancelOrder" => {
-            serde_json::from_value(value).map(|v| ApiPayload::CancelOrder(Box::new(v)))
-        }
-        "modifyOrder" => {
-            serde_json::from_value(value).map(|v| ApiPayload::ModifyOrder(Box::new(v)))
-        }
-        "newAlgoOrder" => {
-            serde_json::from_value(value).map(|v| ApiPayload::NewAlgoOrder(Box::new(v)))
-        }
-        "newOrder" => serde_json::from_value(value).map(|v| ApiPayload::NewOrder(Box::new(v))),
-        "positionInformation" => {
-            serde_json::from_value(value).map(|v| ApiPayload::PositionInformation(Box::new(v)))
-        }
-        "positionInformationV2" => {
-            serde_json::from_value(value).map(|v| ApiPayload::PositionInformationV2(Box::new(v)))
-        }
-        "queryOrder" => serde_json::from_value(value).map(|v| ApiPayload::QueryOrder(Box::new(v))),
-        "closeUserDataStream" => {
-            serde_json::from_value(value).map(|v| ApiPayload::CloseUserDataStream(Box::new(v)))
-        }
-        "keepaliveUserDataStream" => {
-            serde_json::from_value(value).map(|v| ApiPayload::KeepaliveUserDataStream(Box::new(v)))
-        }
-        "startUserDataStream" => {
-            serde_json::from_value(value).map(|v| ApiPayload::StartUserDataStream(Box::new(v)))
-        }
-        _ => return Err(Error::Gap("unrecognized correlated API operation")),
+        "accountInformation" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::AccountInformation(Box::new(v))),
+        "accountInformationV2" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::AccountInformationV2(Box::new(v))),
+        "futuresAccountBalance" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::FuturesAccountBalance(Box::new(v))),
+        "futuresAccountBalanceV2" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::FuturesAccountBalanceV2(Box::new(v))),
+        "orderBook" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::OrderBook(Box::new(v))),
+        "symbolOrderBookTicker" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::SymbolOrderBookTicker(Box::new(v))),
+        "symbolPriceTicker" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::SymbolPriceTicker(Box::new(v))),
+        "cancelAlgoOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::CancelAlgoOrder(Box::new(v))),
+        "cancelOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::CancelOrder(Box::new(v))),
+        "modifyOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::ModifyOrder(Box::new(v))),
+        "newAlgoOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::NewAlgoOrder(Box::new(v))),
+        "newOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::NewOrder(Box::new(v))),
+        "positionInformation" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::PositionInformation(Box::new(v))),
+        "positionInformationV2" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::PositionInformationV2(Box::new(v))),
+        "queryOrder" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::QueryOrder(Box::new(v))),
+        "closeUserDataStream" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::CloseUserDataStream(Box::new(v))),
+        "keepaliveUserDataStream" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::KeepaliveUserDataStream(Box::new(v))),
+        "startUserDataStream" => crate::core::decode::decode_event(operation, value)
+            .map(|v| ApiPayload::StartUserDataStream(Box::new(v))),
+        _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
-    .map_err(|_| Error::Gap("malformed correlated API response"))
 }
 /// Every documented market-stream payload, with provider distinctions intact.
 #[derive(Clone, Debug, PartialEq)]
@@ -222,61 +208,54 @@ pub enum MarketPayload {
 
 pub(crate) fn market_payload(kind: &str, value: Value) -> Result<MarketPayload, Error> {
     match kind {
-        "aggregateTradeStreams" => {
-            serde_json::from_value(value).map(|v| MarketPayload::AggregateTradeStreams(Box::new(v)))
-        }
-        "allMarketLiquidationOrderStreams" => serde_json::from_value(value)
+        "aggregateTradeStreams" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::AggregateTradeStreams(Box::new(v))),
+        "allMarketLiquidationOrderStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::AllMarketLiquidationOrderStreams(Box::new(v))),
-        "allMarketMiniTickersStream" => serde_json::from_value(value)
+        "allMarketMiniTickersStream" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::AllMarketMiniTickersStream(Box::new(v))),
-        "allMarketTickersStreams" => serde_json::from_value(value)
+        "allMarketTickersStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::AllMarketTickersStreams(Box::new(v))),
-        "compositeIndexSymbolInformationStreams" => serde_json::from_value(value)
+        "compositeIndexSymbolInformationStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::CompositeIndexSymbolInformationStreams(Box::new(v))),
-        "continuousContractKlineCandlestickStreams" => serde_json::from_value(value)
-            .map(|v| MarketPayload::ContinuousContractKlineCandlestickStreams(Box::new(v))),
-        "contractInfoStream" => {
-            serde_json::from_value(value).map(|v| MarketPayload::ContractInfoStream(Box::new(v)))
+        "continuousContractKlineCandlestickStreams" => {
+            crate::core::decode::decode_event(kind, value)
+                .map(|v| MarketPayload::ContinuousContractKlineCandlestickStreams(Box::new(v)))
         }
-        "individualSymbolMiniTickerStream" => serde_json::from_value(value)
+        "contractInfoStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::ContractInfoStream(Box::new(v))),
+        "individualSymbolMiniTickerStream" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolMiniTickerStream(Box::new(v))),
-        "individualSymbolTickerStreams" => serde_json::from_value(value)
+        "individualSymbolTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolTickerStreams(Box::new(v))),
-        "klineCandlestickStreams" => serde_json::from_value(value)
+        "klineCandlestickStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::KlineCandlestickStreams(Box::new(v))),
-        "liquidationOrderStreams" => serde_json::from_value(value)
+        "liquidationOrderStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::LiquidationOrderStreams(Box::new(v))),
-        "markPriceStream" => {
-            serde_json::from_value(value).map(|v| MarketPayload::MarkPriceStream(Box::new(v)))
-        }
-        "markPriceStreamForAllMarket" => serde_json::from_value(value)
+        "markPriceStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::MarkPriceStream(Box::new(v))),
+        "markPriceStreamForAllMarket" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::MarkPriceStreamForAllMarket(Box::new(v))),
-        "assetIndex" => {
-            serde_json::from_value(value).map(|v| MarketPayload::AssetIndex(Box::new(v)))
-        }
-        "tradingSessionStream" => {
-            serde_json::from_value(value).map(|v| MarketPayload::TradingSessionStream(Box::new(v)))
-        }
-        "allBookTickersStream" => {
-            serde_json::from_value(value).map(|v| MarketPayload::AllBookTickersStream(Box::new(v)))
-        }
-        "diffBookDepthStreams" => {
-            serde_json::from_value(value).map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v)))
-        }
-        "individualSymbolBookTickerStreams" => serde_json::from_value(value)
+        "assetIndex" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::AssetIndex(Box::new(v))),
+        "tradingSessionStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::TradingSessionStream(Box::new(v))),
+        "allBookTickersStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::AllBookTickersStream(Box::new(v))),
+        "diffBookDepthStreams" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v))),
+        "individualSymbolBookTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolBookTickerStreams(Box::new(v))),
-        "partialBookDepthStreams" => serde_json::from_value(value)
+        "partialBookDepthStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::PartialBookDepthStreams(Box::new(v))),
-        "rpiDiffBookDepthStreams" => serde_json::from_value(value)
+        "rpiDiffBookDepthStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::RpiDiffBookDepthStreams(Box::new(v))),
-        "assetIndexForAsset" => {
-            serde_json::from_value(value).map(|v| MarketPayload::AssetIndexForAsset(Box::new(v)))
-        }
+        "assetIndexForAsset" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::AssetIndexForAsset(Box::new(v))),
         // An unrecognized stream kind is retained evidence, not a continuity
-        // break; `Error::Gap` is reserved for malformed payloads of known kinds.
-        _ => return Ok(MarketPayload::Unknown(value.into())),
+        // break; a malformed payload of a known kind names its field.
+        _ => Ok(MarketPayload::Unknown(value.into())),
     }
-    .map_err(|_| Error::Gap("malformed market payload"))
 }
 
 /// Every documented user-data event, plus an explicit unknown-future alternative.
@@ -324,33 +303,29 @@ pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
     }
     match event {
         "ACCOUNT_CONFIG_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::AccountConfigUpdate(Box::new(v)))
+            crate::core::decode::decode_event("ACCOUNT_CONFIG_UPDATE", value)
+                .map(|v| UserPayload::AccountConfigUpdate(Box::new(v)))
         }
-        "ACCOUNT_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::AccountUpdate(Box::new(v)))
+        "ACCOUNT_UPDATE" => crate::core::decode::decode_event("ACCOUNT_UPDATE", value)
+            .map(|v| UserPayload::AccountUpdate(Box::new(v))),
+        "ALGO_UPDATE" => crate::core::decode::decode_event("ALGO_UPDATE", value)
+            .map(|v| UserPayload::AlgoUpdate(Box::new(v))),
+        "CONDITIONAL_ORDER_TRIGGER_REJECT" => {
+            crate::core::decode::decode_event("CONDITIONAL_ORDER_TRIGGER_REJECT", value)
+                .map(|v| UserPayload::ConditionalOrderTriggerReject(Box::new(v)))
         }
-        "ALGO_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::AlgoUpdate(Box::new(v)))
-        }
-        "CONDITIONAL_ORDER_TRIGGER_REJECT" => serde_json::from_value(value)
-            .map(|v| UserPayload::ConditionalOrderTriggerReject(Box::new(v))),
-        "GRID_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::GridUpdate(Box::new(v)))
-        }
-        "listenKeyExpired" => {
-            serde_json::from_value(value).map(|v| UserPayload::ListenKeyExpired(Box::new(v)))
-        }
-        "MARGIN_CALL" => {
-            serde_json::from_value(value).map(|v| UserPayload::MarginCall(Box::new(v)))
-        }
-        "ORDER_TRADE_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::OrderTradeUpdate(Box::new(v)))
-        }
-        "STRATEGY_UPDATE" => {
-            serde_json::from_value(value).map(|v| UserPayload::StrategyUpdate(Box::new(v)))
-        }
-        "TRADE_LITE" => serde_json::from_value(value).map(|v| UserPayload::TradeLite(Box::new(v))),
-        _ => return Ok(UserPayload::Unknown(value.into())),
+        "GRID_UPDATE" => crate::core::decode::decode_event("GRID_UPDATE", value)
+            .map(|v| UserPayload::GridUpdate(Box::new(v))),
+        "listenKeyExpired" => crate::core::decode::decode_event("listenKeyExpired", value)
+            .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
+        "MARGIN_CALL" => crate::core::decode::decode_event("MARGIN_CALL", value)
+            .map(|v| UserPayload::MarginCall(Box::new(v))),
+        "ORDER_TRADE_UPDATE" => crate::core::decode::decode_event("ORDER_TRADE_UPDATE", value)
+            .map(|v| UserPayload::OrderTradeUpdate(Box::new(v))),
+        "STRATEGY_UPDATE" => crate::core::decode::decode_event("STRATEGY_UPDATE", value)
+            .map(|v| UserPayload::StrategyUpdate(Box::new(v))),
+        "TRADE_LITE" => crate::core::decode::decode_event("TRADE_LITE", value)
+            .map(|v| UserPayload::TradeLite(Box::new(v))),
+        _ => Ok(UserPayload::Unknown(value.into())),
     }
-    .map_err(|_| Error::Gap("malformed execution/account event"))
 }

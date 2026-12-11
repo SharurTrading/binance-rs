@@ -23,6 +23,7 @@ pub mod rest_requests;
 pub mod stream_models;
 mod stream_names;
 pub mod streams;
+mod symbol_information;
 mod validation;
 mod websocket;
 pub mod wire;

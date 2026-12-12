@@ -133,10 +133,7 @@ fn undocumented_values_are_kept_exactly_and_reencode_unchanged() {
         "CURRENT_QUARTER DELIVERING",
         &usdm::enums::ContractType::CurrentQuarterDeliveringSpaced,
     );
-    decodes_and_reencodes(
-        "CURRENT_WEEK",
-        &usdm::enums::ContractType::CurrentWeek,
-    );
+    decodes_and_reencodes("CURRENT_WEEK", &usdm::enums::ContractType::CurrentWeek);
     decodes_and_reencodes("NEXT_WEEK", &usdm::enums::ContractType::NextWeek);
     decodes_and_reencodes(
         "TRADIFI_PERPETUAL",

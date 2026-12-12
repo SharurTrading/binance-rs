@@ -5050,8 +5050,8 @@
                     },
                     "ma": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset",
-                      "description": "Margin asset of this position row, as stated by the venue.",
+                      "x-rust-type": "super::wire::MarginAsset",
+                      "description": "Margin asset of this position row, as stated by the venue; a statement that is not readable asset text is retained exactly, never refused.",
                       "x-evidence": {
                         "source": "https://github.com/SharurTrading/binance-rs/issues/144",
                         "checked": "2026-12-12",
@@ -5334,7 +5334,7 @@
               },
               "ma": {
                 "type": "string",
-                "x-rust-type": "crate::Asset"
+                "x-rust-type": "super::wire::MarginAsset"
               },
               "N": {
                 "type": "string",

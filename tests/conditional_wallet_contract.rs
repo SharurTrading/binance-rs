@@ -73,8 +73,14 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
             )
         );
         // The margin asset is typed on the row, not buried in unknown fields.
-        assert_eq!(position.ma.as_deref(), raw_position["ma"].as_str());
-        assert_eq!(position.ma.as_deref(), Some("USDT"));
+        assert_eq!(
+            position.ma.as_ref().and_then(|ma| ma.as_str()),
+            raw_position["ma"].as_str()
+        );
+        assert_eq!(
+            position.ma.as_ref().and_then(|ma| ma.as_str()),
+            Some("USDT")
+        );
         assert!(!position.extra.contains_key("ma"));
         for field in ["ep", "cr", "up"] {
             let exact =
@@ -144,13 +150,10 @@ fn captured_coinm_cross_margin_update_decodes_exactly() {
         );
         // The margin asset is typed on the row, not buried in unknown fields.
         assert_eq!(
-            position.ma.as_ref().map(binance_client::Asset::as_str),
+            position.ma.as_ref().and_then(|ma| ma.as_str()),
             raw_position["ma"].as_str()
         );
-        assert_eq!(
-            position.ma.as_ref().map(binance_client::Asset::as_str),
-            Some("BTC")
-        );
+        assert_eq!(position.ma.as_ref().and_then(|ma| ma.as_str()), Some("BTC"));
         assert!(position.extra.as_value().get("ma").is_none());
         for field in ["ep", "cr", "up"] {
             let exact =
@@ -357,4 +360,51 @@ fn inverse_break_even_price_refuses_malformed_or_unrepresentable_money() {
                 .is_err()
         );
     }
+}
+
+#[test]
+fn unreadable_margin_asset_keeps_the_whole_account_statement() {
+    use binance_client::coinm::wire::MarginAsset as CoinmMarginAsset;
+    use binance_client::usdm::wire::MarginAsset as UsdmMarginAsset;
+    // A non-text or empty margin asset on one row refuses nothing: balances,
+    // quantities and the row itself survive, with the statement retained.
+    for bad in [json!(7), json!(""), json!(true), json!({"x": 1})] {
+        let mut row = position();
+        row["ma"] = bad.clone();
+        let mut frame = json!({"e":"ACCOUNT_UPDATE","E":1,"T":1,"a":{"m":"ORDER","B":[{"a":"USDT","wb":"101.25","cw":"101.25","bc":"0"}],"P":[row]}});
+        let decoded: usdm::stream_models::AccountUpdateEvent =
+            serde_json::from_value(frame.clone()).unwrap();
+        let balances = decoded.a.balances.as_ref().unwrap();
+        assert_eq!(balances[0].wb, binance_client::Decimal::new(10125, 2));
+        let position = &decoded.a.positions.as_ref().unwrap()[0];
+        assert_eq!(position.pa, binance_client::Decimal::ONE);
+        let Some(UsdmMarginAsset::Unreadable(retained)) = &position.ma else {
+            panic!("unreadable margin asset retained, got {:?}", position.ma);
+        };
+        assert_eq!(retained.as_value(), &bad);
+        // The retained evidence serializes back exactly as the venue sent it.
+        frame["a"]["P"][0]["ma"] = bad.clone();
+        assert_eq!(
+            serde_json::to_value(&decoded).unwrap()["a"]["P"][0]["ma"],
+            bad
+        );
+
+        let mut inverse = frame;
+        inverse["a"]["P"][0]["s"] = json!("BTCUSD_PERP");
+        inverse["a"]["B"][0]["a"] = json!("BTC");
+        let decoded: coinm::stream_models::AccountUpdateEvent =
+            serde_json::from_value(inverse).unwrap();
+        let position = &decoded.a.positions.as_ref().unwrap()[0];
+        assert!(matches!(position.ma, Some(CoinmMarginAsset::Unreadable(_))));
+    }
+    // Absent and null statements stay absent; neither is an unreadable asset.
+    let row = position();
+    let decoded: usdm::stream_models::AccountUpdateEventAUpperPItem =
+        serde_json::from_value(row.clone()).unwrap();
+    assert_eq!(decoded.ma, None);
+    let mut null_row = row;
+    null_row["ma"] = serde_json::Value::Null;
+    let decoded: usdm::stream_models::AccountUpdateEventAUpperPItem =
+        serde_json::from_value(null_row).unwrap();
+    assert_eq!(decoded.ma, None);
 }

@@ -465,7 +465,10 @@ contract's margin asset. These USDⓈ-M payloads state that asset, and we record
 The client's Account V3 position row has no margin asset field. A fill that arrives
 with none of these at hand needs the listing before its money can be booked.
 
-The COIN-M client types `ma` on the position row too. Our COIN-M `ACCOUNT_UPDATE` captures of
+Both clients type `ma` as a retained `MarginAsset`: readable asset text is
+validated, and any other statement (a number, an empty string) is kept exactly
+as `Unreadable`, so one row's unreadable margin asset never loses the whole
+partial statement. The COIN-M client types `ma` on the position row too. Our COIN-M `ACCOUNT_UPDATE` captures of
 2026-10-11 and 2026-10-17 show it on a position row (`BTC` on `BTCUSD_PERP`). COIN-M's
 `ORDER_TRADE_UPDATE` also carries `ma` on the order row (`BTC` on 2026-10-17), which the
 COIN-M client models; USDⓈ-M's does not.

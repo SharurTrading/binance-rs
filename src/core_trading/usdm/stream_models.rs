@@ -2056,10 +2056,10 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Wire key: `ps`; required.
     #[serde(rename = "ps")]
     pub ps: super::enums::PositionSide,
-    /// Margin asset of this position row, as stated by the venue.
+    /// Margin asset of this position row, as stated by the venue; a statement that is not readable asset text is retained exactly, never refused.
     /// Wire key: `ma`; optional.
     #[serde(rename = "ma", skip_serializing_if = "Option::is_none")]
-    pub ma: Option<String>,
+    pub ma: Option<super::wire::MarginAsset>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

@@ -12,7 +12,7 @@ pub(crate) use crate::core::wire::{
     decimal_rows, parse_decimal,
 };
 
-pub use super::super::futures_wire::{BatchFailure, BatchResult, PriceLevel};
+pub use super::super::futures_wire::{BatchFailure, BatchResult, MarginAsset, PriceLevel};
 
 /// A Futures REST candlestick's documented twelve columns.
 #[derive(Clone, Debug, PartialEq)]

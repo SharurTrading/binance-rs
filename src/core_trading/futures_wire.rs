@@ -72,6 +72,60 @@ impl Serialize for PriceLevel {
     }
 }
 
+/// A position row's stated margin asset (`ma`), retained even when the
+/// venue's statement is not readable asset text.
+///
+/// A readable statement is validated as an [`Asset`](crate::Asset). Any
+/// other JSON — a number, an empty or control-bearing string, a structured
+/// value — is kept exactly as sent in `Unreadable`, so one row's unreadable
+/// margin asset can never refuse the whole partial account statement or
+/// lose its valid balances and positions. Consumers decide what an
+/// unreadable statement means for that row alone.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum MarginAsset {
+    /// The stated asset identity, exactly as the venue spelled it.
+    Named(crate::Asset),
+    /// Stated evidence that is not asset identity text, retained exactly;
+    /// never logged implicitly.
+    Unreadable(UnknownMessage),
+}
+impl MarginAsset {
+    /// The stated asset, when the venue stated readable asset text.
+    #[must_use]
+    pub fn as_asset(&self) -> Option<&crate::Asset> {
+        match self {
+            Self::Named(asset) => Some(asset),
+            Self::Unreadable(_) => None,
+        }
+    }
+    /// The stated asset's spelling, when it is readable asset text.
+    #[must_use]
+    pub fn as_str(&self) -> Option<&str> {
+        self.as_asset().map(crate::Asset::as_str)
+    }
+}
+impl Serialize for MarginAsset {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Named(asset) => s.serialize_str(asset.as_str()),
+            Self::Unreadable(value) => value.serialize(s),
+        }
+    }
+}
+impl<'de> Deserialize<'de> for MarginAsset {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(d)?;
+        Ok(match &value {
+            Value::String(text) => match crate::Asset::new(text.clone()) {
+                Ok(asset) => Self::Named(asset),
+                Err(_) => Self::Unreadable(value.into()),
+            },
+            _ => Self::Unreadable(value.into()),
+        })
+    }
+}
+
 /// A member of a batch: successes and failures remain in original input order.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]

@@ -451,7 +451,7 @@ whole balance list.
 | `rp` | Realised PnL the venue states for that fill |
 | `ep` | Entry price in the position statement. It was rounded to eight places in our samples (see [Entry price precision](#entry-price-precision)), so work out averages from the fills yourself |
 | `wb` | Wallet balance in the statement |
-| `ma` | Margin asset of a position row in the statement. It was `USDT` in all 19 USDⓈ-M Demo position rows we recorded (2026-10-13 to 2026-10-16). This is a gap in the client: `usdm::stream_models::AccountUpdateEventAUpperPItem` has no field for it, so it stays only in the row's `extra` (tracked in [#144](https://github.com/SharurTrading/binance-rs/issues/144)) |
+| `ma` | Margin asset of a position row in the statement, typed as `ma` on `AccountUpdateEventAUpperPItem` in both futures markets. It was `USDT` in all 19 USDⓈ-M Demo position rows we recorded (2026-10-13 to 2026-10-16) and `BTC` on the COIN-M capture of 2026-10-11 ([#144](https://github.com/SharurTrading/binance-rs/issues/144)) |
 
 USDⓈ-M `ORDER_TRADE_UPDATE` carries no margin asset. `N` is the commission's asset,
 which can differ from the contract's, and `rp` names no currency: it is in the
@@ -465,7 +465,7 @@ contract's margin asset. These USDⓈ-M payloads state that asset, and we record
 The client's Account V3 position row has no margin asset field. A fill that arrives
 with none of these at hand needs the listing before its money can be booked.
 
-The COIN-M client leaves `ma` in `extra` too. Our COIN-M `ACCOUNT_UPDATE` captures of
+The COIN-M client types `ma` on the position row too. Our COIN-M `ACCOUNT_UPDATE` captures of
 2026-10-11 and 2026-10-17 show it on a position row (`BTC` on `BTCUSD_PERP`). COIN-M's
 `ORDER_TRADE_UPDATE` also carries `ma` on the order row (`BTC` on 2026-10-17), which the
 COIN-M client models; USDⓈ-M's does not.

@@ -566,6 +566,34 @@
                       "updateTime": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "priceMatch": {
+                        "$ref": "#/components/schemas/PriceMatch",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "selfTradePreventionMode": {
+                        "$ref": "#/components/schemas/SelfTradePreventionMode",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "goodTillDate": {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "Same authorized Demo recording as priceMatch/selfTradePreventionMode (tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json): COIN-M order.place, order.modify and order.cancel results carry goodTillDate, which the REST results already model."
+                        }
                       }
                     },
                     "required": [
@@ -803,6 +831,34 @@
                       "updateTime": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "priceMatch": {
+                        "$ref": "#/components/schemas/PriceMatch",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "selfTradePreventionMode": {
+                        "$ref": "#/components/schemas/SelfTradePreventionMode",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "goodTillDate": {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "Same authorized Demo recording as priceMatch/selfTradePreventionMode (tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json): COIN-M order.place, order.modify and order.cancel results carry goodTillDate, which the REST results already model."
+                        }
                       }
                     },
                     "required": [
@@ -1115,6 +1171,34 @@
                       "updateTime": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "priceMatch": {
+                        "$ref": "#/components/schemas/PriceMatch",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "selfTradePreventionMode": {
+                        "$ref": "#/components/schemas/SelfTradePreventionMode",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "The pinned WebSocket API catalog omits priceMatch and selfTradePreventionMode from COIN-M order results while the REST results carry them. The authorized Demo recording in tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json (run futures-followups-181-coinm-ws-2026-12-12) recorded both fields on order.place, order.modify and order.cancel results."
+                        }
+                      },
+                      "goodTillDate": {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-evidence": {
+                          "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "checked": "2026-12-12",
+                          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                          "reason": "Same authorized Demo recording as priceMatch/selfTradePreventionMode (tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json): COIN-M order.place, order.modify and order.cancel results carry goodTillDate, which the REST results already model."
+                        }
                       }
                     },
                     "required": [
@@ -1974,12 +2058,19 @@
           "GTC",
           "IOC",
           "FOK",
-          "GTX"
+          "GTX",
+          "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition"
-        ]
+        ],
+        "x-evidence": {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06",
+          "checked": "2026-12-12",
+          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+          "reason": "The 2025-11-06 change log names GTE_GTC as the duration of close-position conditional orders. Authorized Demo captures on 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) recorded timeInForce GTE_GTC on the newAlgoOrder receipt, the queryAlgoOrder reply and the ALGO_UPDATE o.f field on both futures markets."
+        }
       },
       "RateLimitInterval": {
         "type": "string",

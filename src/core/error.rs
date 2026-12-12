@@ -272,6 +272,17 @@ pub enum Error {
     /// Malformed stream data or disproven depth continuity.
     #[error("stream continuity lost: {0}")]
     Gap(&'static str),
+    /// A known stream event failed to decode; only safe field evidence is
+    /// retained and the failing field's wire value never appears.
+    #[error("malformed {kind} event at {field}: expected {expected}")]
+    MalformedEvent {
+        /// Venue event kind, stream kind, or correlated operation.
+        kind: String,
+        /// Path of the field that failed to decode, by wire field names.
+        field: String,
+        /// Type the model expected at that path; never a wire value.
+        expected: String,
+    },
     /// A managed task could not be joined.
     #[error("socket task failed")]
     Task,
@@ -299,6 +310,7 @@ impl Error {
             Self::Transport { outcome, .. } => Some(*outcome),
             Self::ControlRefused { .. } => Some(Outcome::Rejected),
             Self::Gap(_)
+            | Self::MalformedEvent { .. }
             | Self::BinaryDecode { .. }
             | Self::FixDecode { .. }
             | Self::Task

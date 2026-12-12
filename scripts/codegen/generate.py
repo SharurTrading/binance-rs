@@ -727,19 +727,19 @@ def generate_events(coverage):
     '''
     chunks=[ws[i:i+20] for i in range(0,len(ws),20)]
     for i,chunk in enumerate(chunks):
-        text+='        '+'|'.join(lit(o['name']) for o in chunk)+f'=>return api_payload_{i}(operation,value),\n'
-    text+='''        "sessionLogon"|"sessionStatus"|"sessionLogout"=>serde_json::from_value(value).map(ApiPayload::Session),
-            _=>return Err(Error::Gap("unrecognized correlated API operation")),
-        }.map_err(|_|Error::Gap("malformed correlated API response"))
+        text+='        '+'|'.join(lit(o['name']) for o in chunk)+f'=>api_payload_{i}(operation,value),\n'
+    text+='''        "sessionLogon"|"sessionStatus"|"sessionLogout"=>crate::core::decode::decode_event(operation,value).map(ApiPayload::Session),
+            _=>Err(Error::Gap("unrecognized correlated API operation")),
+        }
     }
     
     '''
     for i,chunk in enumerate(chunks):
         text+=f'fn api_payload_{i}(operation:&str,value:Value)->Result<ApiPayload,Error> {{\n    match operation {{\n'
         for o in chunk:
-            n=pascal(o['name']);text+=f'        "{o["name"]}"=>serde_json::from_value(value).map(|v|ApiPayload::{n}(Box::new(v))),\n'
-        text+='''        _=>return Err(Error::Gap("unrecognized correlated API operation")),
-        }.map_err(|_|Error::Gap("malformed correlated API response"))
+            n=pascal(o['name']);text+=f'        "{o["name"]}"=>crate::core::decode::decode_event(operation,value).map(|v|ApiPayload::{n}(Box::new(v))),\n'
+        text+='''        _=>Err(Error::Gap("unrecognized correlated API operation")),
+        }
     }
     '''
     text+='''    /// Every documented market-stream payload, with provider distinctions intact.
@@ -759,11 +759,11 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     match kind {
 '''
     for o in coverage['streams']:
-     text+=f'        "{o["name"][0].lower()+o["name"][1:]}"=>serde_json::from_value(value).map(|v|MarketPayload::{o["name"]}(Box::new(v))),\n'
+     text+=f'        "{o["name"][0].lower()+o["name"][1:]}"=>crate::core::decode::decode_event(kind,value).map(|v|MarketPayload::{o["name"]}(Box::new(v))),\n'
     text+='''        // An unrecognized stream kind is retained evidence, not a continuity
-        // break; `Error::Gap` is reserved for malformed payloads of known kinds.
-        _=>return Ok(MarketPayload::Unknown(value.into())),
-        }.map_err(|_|Error::Gap("malformed market payload"))
+        // break; a malformed payload of a known kind names its field.
+        _=>Ok(MarketPayload::Unknown(value.into())),
+        }
     }
 
     /// Every documented user-data event, plus an explicit unknown-future alternative.
@@ -798,9 +798,9 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     for n,s in ss.items():
      if n=='User Data Stream Events' or 'e' not in s.get('properties',{}):continue
      name=pascal(n);event=s['properties']['e']['enum'][0]
-     text+=f'        "{event}"=>serde_json::from_value(value).map(|v|UserPayload::{name}(Box::new(v))),\n'
-    text+='''        _=>return Ok(UserPayload::Unknown(value.into())),
-        }.map_err(|_|Error::Gap("malformed execution/account event"))
+     text+=f'        "{event}"=>crate::core::decode::decode_event("{event}",value).map(|v|UserPayload::{name}(Box::new(v))),\n'
+    text+='''        _=>Ok(UserPayload::Unknown(value.into())),
+        }
     }
     '''
     write((product_root(PRODUCT)/'event_payloads.rs'), HEADER+text)

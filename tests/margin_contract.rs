@@ -761,7 +761,7 @@ mod sockets {
             assert_eq!(value.a.as_str(), "ETH");
         }
         assert!(
-            matches!(risk.recv().await,Some(margin::RiskEvent::RecordLoss{generation:g,error:Error::Gap("malformed Margin user event"),})if g==generation)
+            matches!(risk.recv().await,Some(margin::RiskEvent::RecordLoss{generation:g,error:Error::MalformedEvent{kind,..},})if g==generation && kind=="USER_LIABILITY_CHANGE")
         );
         continue_tx.send(()).unwrap();
         assert!(

@@ -365,7 +365,7 @@ async fn options_market_record_loss_names_the_stream_its_envelope_carried() {
         matches!(streams.recv().await,Some(options::StreamEvent::RecordLoss{generation:g,stream:None,error:Error::Gap("malformed JSON event")}) if g==generation)
     );
     assert!(
-        matches!(streams.recv().await,Some(options::StreamEvent::RecordLoss{generation:g,stream:Some(name),error:Error::Gap(_)}) if g==generation && name=="btc-261030-90000-c@optionTrade")
+        matches!(streams.recv().await,Some(options::StreamEvent::RecordLoss{generation:g,stream:Some(name),error:Error::MalformedEvent{kind,..}}) if g==generation && name=="btc-261030-90000-c@optionTrade" && kind=="tradeStreams")
     );
     assert!(
         matches!(streams.recv().await,Some(options::StreamEvent::RecordLoss{generation:g,stream:None,error:Error::Gap("unexpected combined stream envelope")}) if g==generation)

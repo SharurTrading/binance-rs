@@ -28,27 +28,36 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
             .ok_or(crate::Error::Gap("native user event type required"))?;
 
         return match event {
-            "PM_PRO_ACCOUNT_UPDATE" => decode_value(value, Payload::PmProAccountUpdate),
-            "riskLevelChange" => decode_value(value, Payload::Risklevelchange),
+            "PM_PRO_ACCOUNT_UPDATE" => {
+                decode_value("PM_PRO_ACCOUNT_UPDATE", value, Payload::PmProAccountUpdate)
+            }
+            "riskLevelChange" => decode_value("riskLevelChange", value, Payload::Risklevelchange),
             _ => Ok(Payload::Unknown(value.into())),
         };
     }
     match kind {
-        Some("pmProAccountUpdate") => decode_market(value, None, Payload::PmProAccountUpdate),
-        Some("risklevelchange") => decode_market(value, None, Payload::Risklevelchange),
+        Some("pmProAccountUpdate") => decode_market(
+            "pmProAccountUpdate",
+            value,
+            None,
+            Payload::PmProAccountUpdate,
+        ),
+        Some("risklevelchange") => {
+            decode_market("risklevelchange", value, None, Payload::Risklevelchange)
+        }
         _ => Ok(Payload::Unknown(value.into())),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    serde_json::from_value(value)
-        .map(|value| wrap(Box::new(value)))
-        .map_err(|_| crate::Error::Gap("malformed native stream event"))
+    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
+    kind: &str,
     value: serde_json::Value,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
@@ -61,5 +70,5 @@ fn decode_market<T: serde::de::DeserializeOwned>(
     }) {
         return Ok(Payload::Unknown(value.into()));
     }
-    decode_value(value, wrap)
+    decode_value(kind, value, wrap)
 }

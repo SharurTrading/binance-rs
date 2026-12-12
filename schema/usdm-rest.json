@@ -3992,7 +3992,7 @@
         "market-data"
       ],
       "operationId": "markPrice",
-      "x-weight": "**1** with symbol, **10**\u00a0without symbol",
+      "x-weight": "**1** with symbol, **10** without symbol",
       "parameters": [
         {
           "name": "symbol",
@@ -11120,12 +11120,24 @@
           "CURRENT_QUARTER",
           "NEXT_QUARTER",
           "PERPETUAL_DELIVERING",
-          "TRADIFI_PERPETUAL"
+          "TRADIFI_PERPETUAL",
+          "CURRENT_WEEK",
+          "NEXT_WEEK",
+          "CURRENT_QUARTER DELIVERING"
         ],
         "x-sources": [
           "https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition",
           "https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data"
-        ]
+        ],
+        "x-rust-variants": {
+          "CURRENT_QUARTER DELIVERING": "CurrentQuarterDeliveringSpaced"
+        },
+        "x-evidence": {
+          "source": "https://github.com/SharurTrading/binance-rs/issues/80",
+          "checked": "2026-12-12",
+          "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+          "reason": "No official page lists CURRENT_WEEK, NEXT_WEEK or CURRENT_QUARTER DELIVERING for this market. The dated read-only Demo exchange-information capture in tests/fixtures/demo-exchange-info-2026-12-12.json (run futures-followups-exchange-info-2026-12-12) carries all three spellings on USD-M symbols; production listings of the same date do not."
+        }
       },
       "FundingRateType": {
         "type": "string",
@@ -11163,12 +11175,19 @@
           "FOK",
           "GTX",
           "GTD",
-          "RPI"
+          "RPI",
+          "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition"
-        ]
+        ],
+        "x-evidence": {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06",
+          "checked": "2026-12-12",
+          "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+          "reason": "The 2025-11-06 change log names GTE_GTC as the duration of close-position conditional orders. Authorized Demo captures on 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) recorded timeInForce GTE_GTC on the newAlgoOrder receipt, the queryAlgoOrder reply and the ALGO_UPDATE o.f field on both futures markets."
+        }
       },
       "SelfTradePreventionMode": {
         "type": "string",

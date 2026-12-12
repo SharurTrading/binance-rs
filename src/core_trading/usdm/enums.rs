@@ -319,6 +319,12 @@ pub enum ContractType {
     PerpetualDelivering,
     /// Venue `TRADIFI_PERPETUAL`.
     TradifiPerpetual,
+    /// Venue `CURRENT_WEEK`.
+    CurrentWeek,
+    /// Venue `NEXT_WEEK`.
+    NextWeek,
+    /// Venue `CURRENT_QUARTER DELIVERING`.
+    CurrentQuarterDeliveringSpaced,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
     Unknown(String),
 }
@@ -334,6 +340,9 @@ impl ContractType {
             Self::NextQuarter => "NEXT_QUARTER",
             Self::PerpetualDelivering => "PERPETUAL_DELIVERING",
             Self::TradifiPerpetual => "TRADIFI_PERPETUAL",
+            Self::CurrentWeek => "CURRENT_WEEK",
+            Self::NextWeek => "NEXT_WEEK",
+            Self::CurrentQuarterDeliveringSpaced => "CURRENT_QUARTER DELIVERING",
             Self::Unknown(value) => value,
         }
     }
@@ -354,6 +363,9 @@ impl<'de> serde::Deserialize<'de> for ContractType {
             "NEXT_QUARTER" => Self::NextQuarter,
             "PERPETUAL_DELIVERING" => Self::PerpetualDelivering,
             "TRADIFI_PERPETUAL" => Self::TradifiPerpetual,
+            "CURRENT_WEEK" => Self::CurrentWeek,
+            "NEXT_WEEK" => Self::NextWeek,
+            "CURRENT_QUARTER DELIVERING" => Self::CurrentQuarterDeliveringSpaced,
             _ => Self::Unknown(value),
         })
     }
@@ -1102,6 +1114,8 @@ pub enum TimeInForce {
     Gtd,
     /// Venue `RPI`.
     Rpi,
+    /// Venue `GTE_GTC`.
+    GteGtc,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
     Unknown(String),
 }
@@ -1116,6 +1130,7 @@ impl TimeInForce {
             Self::Gtx => "GTX",
             Self::Gtd => "GTD",
             Self::Rpi => "RPI",
+            Self::GteGtc => "GTE_GTC",
             Self::Unknown(value) => value,
         }
     }
@@ -1135,6 +1150,7 @@ impl<'de> serde::Deserialize<'de> for TimeInForce {
             "GTX" => Self::Gtx,
             "GTD" => Self::Gtd,
             "RPI" => Self::Rpi,
+            "GTE_GTC" => Self::GteGtc,
             _ => Self::Unknown(value),
         })
     }

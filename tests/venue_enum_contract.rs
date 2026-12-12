@@ -123,14 +123,18 @@ fn usdm_funding_rate_type_reads_every_documented_value() {
 
 #[test]
 fn undocumented_values_are_kept_exactly_and_reencode_unchanged() {
+    // Evidenced by the 2026-12-12 Demo listings (#80): these spellings are
+    // named variants now, distinct from the underscored delivering spelling.
     decodes_and_reencodes(
         "CURRENT_QUARTER DELIVERING",
-        &coinm::enums::ContractType::Unknown("CURRENT_QUARTER DELIVERING".to_owned()),
+        &coinm::enums::ContractType::CurrentQuarterDeliveringSpaced,
     );
     decodes_and_reencodes(
-        "CURRENT_WEEK",
-        &usdm::enums::ContractType::Unknown("CURRENT_WEEK".to_owned()),
+        "CURRENT_QUARTER DELIVERING",
+        &usdm::enums::ContractType::CurrentQuarterDeliveringSpaced,
     );
+    decodes_and_reencodes("CURRENT_WEEK", &usdm::enums::ContractType::CurrentWeek);
+    decodes_and_reencodes("NEXT_WEEK", &usdm::enums::ContractType::NextWeek);
     decodes_and_reencodes(
         "TRADIFI_PERPETUAL",
         &coinm::enums::ContractType::Unknown("TRADIFI_PERPETUAL".to_owned()),
@@ -156,10 +160,7 @@ fn undocumented_values_are_kept_exactly_and_reencode_unchanged() {
         "trading",
         &spot::enums::SymbolStatus::Unknown("trading".to_owned()),
     );
-    assert_eq!(
-        usdm::enums::ContractType::Unknown("NEXT_WEEK".to_owned()).as_str(),
-        "NEXT_WEEK"
-    );
+    assert_eq!(usdm::enums::ContractType::NextWeek.as_str(), "NEXT_WEEK");
 }
 
 #[test]
@@ -395,8 +396,10 @@ fn an_undocumented_contract_status_on_the_stream_is_retained_not_refused() {
         event.cs,
         usdm::enums::ContractStatus::Unknown("AUCTION_MATCH".to_owned())
     );
+    // The spaced delivering spelling is evidenced (#80) and named, while the
+    // undocumented status above stays exactly as sent.
     assert_eq!(
         event.ct,
-        usdm::enums::ContractType::Unknown("CURRENT_QUARTER DELIVERING".to_owned())
+        usdm::enums::ContractType::CurrentQuarterDeliveringSpaced
     );
 }

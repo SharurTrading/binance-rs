@@ -87,7 +87,9 @@ fn liability_array_preserves_empty_evidence_and_refuses_invalid_assets() {
     for asset in ["", "US\nDT"] {
         let mut value = liability_change();
         value["L"][1]["a"] = json!(asset);
-        assert!(matches!(user_payload(value), Err(Error::Gap(_))));
+        assert!(
+            matches!(user_payload(value), Err(Error::MalformedEvent { field, .. }) if field == "L[1].a")
+        );
     }
 }
 
@@ -116,29 +118,36 @@ fn future_fields_stay_accessible_with_redacted_diagnostics() {
 }
 
 #[test]
-fn malformed_announced_margin_level_change_is_an_explicit_gap() {
-    for field in ["e", "E", "l", "s"] {
+fn malformed_announced_margin_level_change_names_the_failing_field() {
+    // A missing discriminator is a gap; every other missing field is named.
+    let mut value = level_change();
+    value.as_object_mut().unwrap().remove("e");
+    assert!(matches!(user_payload(value), Err(Error::Gap(_))));
+    for field in ["E", "l", "s"] {
         let mut value = level_change();
         value.as_object_mut().unwrap().remove(field);
         assert!(
-            matches!(user_payload(value), Err(Error::Gap(_))),
+            matches!(user_payload(value), Err(Error::MalformedEvent { field: named, .. }) if named == field),
             "missing {field}"
         );
     }
     for level in ["not-a-level", "", "0.12345678901234567890123456789"] {
         let mut value = level_change();
         value["l"] = json!(level);
-        assert!(matches!(user_payload(value), Err(Error::Gap(_))));
+        assert!(matches!(
+            user_payload(value),
+            Err(Error::MalformedEvent { .. })
+        ));
     }
 }
 
 #[test]
-fn malformed_announced_liability_change_is_an_explicit_gap() {
+fn malformed_announced_liability_change_names_the_failing_field() {
     for field in ["E", "t", "L"] {
         let mut value = liability_change();
         value.as_object_mut().unwrap().remove(field);
         assert!(
-            matches!(user_payload(value), Err(Error::Gap(_))),
+            matches!(user_payload(value), Err(Error::MalformedEvent { field: named, .. }) if named == field),
             "missing {field}"
         );
     }
@@ -146,7 +155,7 @@ fn malformed_announced_liability_change_is_an_explicit_gap() {
         let mut value = liability_change();
         value["L"][1].as_object_mut().unwrap().remove(field);
         assert!(
-            matches!(user_payload(value), Err(Error::Gap(_))),
+            matches!(user_payload(value), Err(Error::MalformedEvent { field: named, .. }) if named == format!("L[1].{field}")),
             "missing liability {field}"
         );
     }
@@ -154,7 +163,10 @@ fn malformed_announced_liability_change_is_an_explicit_gap() {
         for amount in ["not-an-amount", "", "0.12345678901234567890123456789"] {
             let mut value = liability_change();
             value["L"][1][field] = json!(amount);
-            assert!(matches!(user_payload(value), Err(Error::Gap(_))));
+            assert!(matches!(
+                user_payload(value),
+                Err(Error::MalformedEvent { .. })
+            ));
         }
     }
 }

@@ -253,10 +253,27 @@ calls the funding information read `getFundingRateInfo`; the binding keeps its n
 USDⓈ-M trailing ceiling does not name COIN-M, whose algo orders keep 0.1 to 10.
 
 The WebSocket API catalog lists `priceMatch` and `selfTradePreventionMode` on the
-order status reply only. A place, modify or cancel reply that carries them keeps
-them among its unknown fields exactly as sent, and a `GTE_GTC` time in force,
-which no COIN-M page lists, decodes as `TimeInForce::Unknown`. Recording evidence
-for both is tracked in [#181](https://github.com/SharurTrading/binance-rs/issues/181).
+order status reply only. The authorized Demo recording of 2026-12-12
+(`tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`) captured both fields,
+plus `goodTillDate`, on the COIN-M place, modify and cancel results, so all
+three are typed there now. The same run captured `GTE_GTC` on a COIN-M
+close-position algo receipt and echo, so it decodes as `TimeInForce::GteGtc`
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The venue also
+sends COIN-M `ALGO_UPDATE` events, which the pinned stream catalog does not yet
+model; they stay retained `Unknown` evidence under
+[#215](https://github.com/SharurTrading/binance-rs/issues/215).
+
+The 2026-12-12 read-only exchange-information run
+(`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
+listings beside production: Demo carries `CURRENT_WEEK`, `NEXT_WEEK` and the
+spaced `CURRENT_QUARTER DELIVERING` contract types (the last on both markets),
+which now decode to named variants, including
+`CurrentQuarterDeliveringSpaced`. COIN-M `TRADIFI_PERPETUAL` and the
+`SETTLING`/`PRE_SETTLE`/`CLOSE` statuses remain unobserved in their own market
+and stay `Unknown` ([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
+The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
+WebSocket API replies is skipped rather than treated as a malformed statement,
+so a counted reply no longer retires the socket generation.
 
 ## Verification and remaining work
 

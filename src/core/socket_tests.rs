@@ -75,6 +75,33 @@ async fn cancelled_waiter_gets_one_late_answer_with_original_attribution()
 }
 
 #[tokio::test]
+async fn uncounted_rate_limit_sentinel_keeps_the_answer_without_a_gap()
+-> Result<(), Box<dyn std::error::Error>> {
+    // The venue's `limit: -1, count: -1` statement (recorded on COIN-M
+    // WebSocket API order replies, 2026-12-12) says the window does not count
+    // this request: the answer stands, no limit is adopted from it, and the
+    // counted ORDERS statement beside it still applies.
+    let (mut driver, mut events, _peer) = fixture().await?;
+    let (pending, rx) = pending()?;
+    driver.pending.insert("correlated".into(), pending);
+    let payload = json!({"orderId":7,"clientOrderId":"retained:1"});
+    let frame = json!({"id":"correlated","status":200,"result":payload,
+        "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":-1,"count":-1},
+                      {"rateLimitType":"ORDERS","interval":"SECOND","intervalNum":10,"limit":300,"count":1}],
+        "futureEnvelope":{"retained":true}});
+    driver.response(frame.clone())?;
+    let (received, meta) = rx.await??;
+    assert_eq!(received, payload);
+    assert!(!meta.rates.stated_limits_unusable);
+    assert_eq!(meta.rates.counters["x-mbx-order-count-10s"], 1);
+    assert!(driver.pending.is_empty());
+    // A successful correlated answer goes to its waiter only: no gap, late
+    // answer, or duplicate frame is emitted on the event stream.
+    assert!(events.rx.try_recv().is_err());
+    Ok(())
+}
+
+#[tokio::test]
 async fn malformed_limits_deliver_correlated_answer_and_full_frame_before_gap()
 -> Result<(), Box<dyn std::error::Error>> {
     let (mut driver, mut events, _peer) = fixture().await?;

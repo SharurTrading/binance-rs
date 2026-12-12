@@ -929,7 +929,7 @@ mod tests {
         // reported lost; the next diff on the same generation keeps its chain ids.
         assert!(matches!(
             streams.recv().await,
-            Some(StreamEvent::RecordLoss { generation: g, stream: Some(name), error: Error::Gap(_) }) if g == generation && name == "btcusdt@depth@100ms"
+            Some(StreamEvent::RecordLoss { generation: g, stream: Some(name), error: Error::MalformedEvent { kind, field, .. } }) if g == generation && name == "btcusdt@depth@100ms" && kind == "diffBookDepthStreams" && field == "b[0]"
         ));
         let Some(StreamEvent::Data {
             generation: g,

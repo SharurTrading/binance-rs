@@ -3,6 +3,7 @@
 
 pub(crate) mod control;
 mod credentials;
+pub(crate) mod decode;
 pub(crate) mod error;
 pub(crate) mod http;
 mod identity;

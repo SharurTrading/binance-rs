@@ -38,46 +38,42 @@ pub enum UserPayload {
 /// Decode a documented Margin event without inventing missing fields or decimals.
 ///
 /// # Errors
-/// Returns an explicit gap for malformed known events or a missing event discriminator.
+/// Returns a named field diagnostic for malformed known events, or an
+/// explicit gap for a missing event discriminator.
 pub fn user_payload(value: Value) -> Result<UserPayload, crate::Error> {
     let kind = value
         .get("e")
         .and_then(Value::as_str)
-        .ok_or(crate::Error::Gap("Margin event type required"))?;
-    match kind {
-        "marginLevelChange" => {
-            serde_json::from_value(value).map(|v| UserPayload::MarginLevelChange(Box::new(v)))
-        }
-        "liabilityChange" => {
-            serde_json::from_value(value).map(|v| UserPayload::LiabilityChange(Box::new(v)))
-        }
-        "MARGIN_LEVEL_STATUS_CHANGE" => {
-            serde_json::from_value(value).map(|v| UserPayload::MarginLevelStatusChange(Box::new(v)))
-        }
-        "USER_LIABILITY_CHANGE" => {
-            serde_json::from_value(value).map(|v| UserPayload::UserLiabilityChange(Box::new(v)))
-        }
-        "balanceUpdate" => {
-            serde_json::from_value(value).map(|v| UserPayload::BalanceUpdate(Box::new(v)))
-        }
-        "outboundAccountPosition" => {
-            serde_json::from_value(value).map(|v| UserPayload::OutboundAccountPosition(Box::new(v)))
-        }
-        "executionReport" => {
-            serde_json::from_value(value).map(|v| UserPayload::ExecutionReport(Box::new(v)))
-        }
-        "listStatus" => serde_json::from_value(value).map(|v| UserPayload::ListStatus(Box::new(v))),
-        "listenKeyExpired" => {
-            serde_json::from_value(value).map(|v| UserPayload::ListenKeyExpired(Box::new(v)))
-        }
-        "eventStreamTerminated" => {
-            return value
-                .get("E")
-                .and_then(Value::as_i64)
-                .map(|event_time| UserPayload::EventStreamTerminated { event_time })
-                .ok_or(crate::Error::Gap("Margin termination event time required"));
-        }
-        _ => return Ok(UserPayload::Unknown(value.into())),
+        .ok_or(crate::Error::Gap("Margin event type required"))?
+        .to_owned();
+    match kind.as_str() {
+        "marginLevelChange" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::MarginLevelChange(Box::new(v))),
+        "liabilityChange" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::LiabilityChange(Box::new(v))),
+        "MARGIN_LEVEL_STATUS_CHANGE" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::MarginLevelStatusChange(Box::new(v))),
+        "USER_LIABILITY_CHANGE" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::UserLiabilityChange(Box::new(v))),
+        "balanceUpdate" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::BalanceUpdate(Box::new(v))),
+        "outboundAccountPosition" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::OutboundAccountPosition(Box::new(v))),
+        "executionReport" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::ExecutionReport(Box::new(v))),
+        "listStatus" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::ListStatus(Box::new(v))),
+        "listenKeyExpired" => crate::core::decode::decode_event(&kind, value)
+            .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
+        "eventStreamTerminated" => value
+            .get("E")
+            .and_then(Value::as_i64)
+            .map(|event_time| UserPayload::EventStreamTerminated { event_time })
+            .ok_or(crate::Error::MalformedEvent {
+                kind: "eventStreamTerminated".to_owned(),
+                field: "E".to_owned(),
+                expected: "a 64-bit integer".to_owned(),
+            }),
+        _ => Ok(UserPayload::Unknown(value.into())),
     }
-    .map_err(|_| crate::Error::Gap("malformed Margin user event"))
 }

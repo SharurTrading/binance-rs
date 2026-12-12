@@ -290,6 +290,8 @@ pub enum ContractType {
     NextQuarterDelivering,
     /// Venue `PERPETUAL_DELIVERING`.
     PerpetualDelivering,
+    /// Venue `CURRENT_QUARTER DELIVERING`.
+    CurrentQuarterDeliveringSpaced,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
     Unknown(String),
 }
@@ -304,6 +306,7 @@ impl ContractType {
             Self::CurrentQuarterDelivering => "CURRENT_QUARTER_DELIVERING",
             Self::NextQuarterDelivering => "NEXT_QUARTER_DELIVERING",
             Self::PerpetualDelivering => "PERPETUAL_DELIVERING",
+            Self::CurrentQuarterDeliveringSpaced => "CURRENT_QUARTER DELIVERING",
             Self::Unknown(value) => value,
         }
     }
@@ -323,6 +326,7 @@ impl<'de> serde::Deserialize<'de> for ContractType {
             "CURRENT_QUARTER_DELIVERING" => Self::CurrentQuarterDelivering,
             "NEXT_QUARTER_DELIVERING" => Self::NextQuarterDelivering,
             "PERPETUAL_DELIVERING" => Self::PerpetualDelivering,
+            "CURRENT_QUARTER DELIVERING" => Self::CurrentQuarterDeliveringSpaced,
             _ => Self::Unknown(value),
         })
     }
@@ -1001,6 +1005,8 @@ pub enum TimeInForce {
     Fok,
     /// Venue `GTX`.
     Gtx,
+    /// Venue `GTE_GTC`.
+    GteGtc,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
     Unknown(String),
 }
@@ -1013,6 +1019,7 @@ impl TimeInForce {
             Self::Ioc => "IOC",
             Self::Fok => "FOK",
             Self::Gtx => "GTX",
+            Self::GteGtc => "GTE_GTC",
             Self::Unknown(value) => value,
         }
     }
@@ -1030,6 +1037,7 @@ impl<'de> serde::Deserialize<'de> for TimeInForce {
             "IOC" => Self::Ioc,
             "FOK" => Self::Fok,
             "GTX" => Self::Gtx,
+            "GTE_GTC" => Self::GteGtc,
             _ => Self::Unknown(value),
         })
     }

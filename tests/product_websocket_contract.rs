@@ -74,7 +74,7 @@ async fn spot_private_record_loss_keeps_queued_and_new_balance_evidence() {
         matches!(events.recv().await, Some(spot::ApiEvent::UserData { generation: g, subscription_id: 7, payload: spot::event_payloads::UserPayload::OutboundAccountPosition(ref value) }) if g == generation && value.upper_b[0].f == Decimal::new(125, 2))
     );
     assert!(
-        matches!(events.recv().await, Some(spot::ApiEvent::RecordLoss { generation: g, error: Error::Gap(_) }) if g == generation)
+        matches!(events.recv().await, Some(spot::ApiEvent::RecordLoss { generation: g, error: Error::MalformedEvent { kind, field, .. } }) if g == generation && kind == "outboundAccountPosition" && field == "B[0].f")
     );
     assert!(
         matches!(events.recv().await, Some(spot::ApiEvent::UserData { generation: g, subscription_id: 7, payload: spot::event_payloads::UserPayload::OutboundAccountPosition(ref value) }) if g == generation && value.upper_b[0].f == Decimal::new(125, 2))
@@ -802,7 +802,7 @@ macro_rules! membership_contract {
                 assert!(matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: Error::Gap("malformed JSON event") }) if g == generation));
                 expect_trade(&mut events, generation, &name).await;
                 // A readable envelope whose payload does not decode names its stream.
-                assert!(matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: Some(s), error: Error::Gap(_) }) if g == generation && s == $wire_a));
+                assert!(matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: Some(s), error: Error::MalformedEvent { field, .. } }) if g == generation && s == $wire_a && field == "p"));
                 expect_trade(&mut events, generation, &name).await;
                 assert!(matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: Error::Gap("unexpected combined stream envelope") }) if g == generation));
                 assert!(matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: Some(s), error: Error::Gap("unexpected combined stream envelope") }) if g == generation && s == $wire_a));

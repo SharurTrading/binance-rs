@@ -93,8 +93,10 @@ async fn uncounted_rate_limit_sentinel_keeps_the_answer_without_a_gap()
     let (received, meta) = rx.await??;
     assert_eq!(received, payload);
     assert!(!meta.rates.stated_limits_unusable);
-    assert!(matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if value == frame));
+    assert_eq!(meta.rates.counters["x-mbx-order-count-10s"], 1);
     assert!(driver.pending.is_empty());
+    // A successful correlated answer goes to its waiter only: no gap, late
+    // answer, or duplicate frame is emitted on the event stream.
     assert!(events.rx.try_recv().is_err());
     Ok(())
 }

@@ -36,7 +36,7 @@ Seven separate JSON product clients are available under `binance_client::core_tr
 | Spot (JSON catalog) | 48 | 52 + 3 session methods | 15 | 6 |
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
-| COIN-M (initial coverage) | 67 | 10 + 3 session methods | 19 | 7 |
+| COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 7 |
 | Margin | 66 bindings | Listen-token subscription | Risk/execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 

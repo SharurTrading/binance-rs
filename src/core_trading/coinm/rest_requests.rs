@@ -3882,6 +3882,119 @@ impl Request for AllOrders {
     }
 }
 
+/// Validated request builder for [`queryAllAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryAllAlgoOrders {
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
+    limit: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryAllAlgoOrders {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `startTime` parameter (optional).
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// Set the provider `endTime` parameter (optional).
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Set the provider `limit` parameter (optional).
+    #[must_use]
+    pub fn limit(mut self, value: i64) -> Self {
+        self.limit = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+    /// The weight admission charges this request against its pool's minute weight
+    /// window, as the venue documents it for these parameters; read before sending.
+    ///
+    /// # Errors
+    /// Refuses a request dispatch would refuse before admission.
+    pub fn weight(&self) -> Result<u64, Error> {
+        let p = parameters(self)?;
+        self.validate_with_parameters(&p)?;
+        Ok(self.cost_with_parameters(&p)?.request_weight())
+    }
+}
+impl Request for QueryAllAlgoOrders {
+    type Response = super::rest_models::QueryAllAlgoOrdersResponse;
+    const OP: Operation = Operation {
+        name: "queryAllAlgoOrders",
+        path: "/dapi/v1/allAlgoOrders",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 5,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["symbol"],
+            &[],
+            &[("limit", -9_223_372_036_854_775_808, 1_000)],
+        )?;
+        super::validation::validate("queryAllAlgoOrders", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
 /// Validated request builder for [`autoCancelAllOpenOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#auto-cancel-all-open-orders).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct AutoCancelAllOpenOrders {
@@ -7370,6 +7483,18 @@ impl super::RestClient {
         request: &OpenAlgoOrders,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::OpenAlgoOrdersResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_all_algo_orders(
+        &self,
+        request: &QueryAllAlgoOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryAllAlgoOrdersResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 }

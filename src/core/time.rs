@@ -64,20 +64,21 @@ pub trait Clock: Send + Sync {
 /// Wrap an in-flight operation in the caller's monotonic wait source.
 /// Completed evidence wins over an elapsed timer when both are ready, as with
 /// Tokio's timeout. Admission to a new send must check the deadline separately.
-pub(crate) async fn timeout_at<T>(
-    clock: &dyn Clock,
+pub(crate) fn timeout_at<'a, T>(
+    clock: &'a dyn Clock,
     deadline: Instant,
-    future: impl Future<Output = T>,
-) -> Result<T, DeadlineElapsed> {
-    let mut future = std::pin::pin!(future);
+    future: impl Future<Output = T> + 'a,
+) -> impl Future<Output = Result<T, DeadlineElapsed>> + 'a {
+    // TLS handshakes carry substantial state. Pin their operation once rather
+    // than embedding it again in every enclosing transport future.
+    let mut future = Box::pin(future);
     let mut wait = clock.wait_until(deadline);
-    std::future::poll_fn(|context| {
+    std::future::poll_fn(move |context| {
         if let std::task::Poll::Ready(value) = future.as_mut().poll(context) {
             return std::task::Poll::Ready(Ok(value));
         }
         wait.as_mut().poll(context).map(|()| Err(DeadlineElapsed))
     })
-    .await
 }
 
 pub(crate) struct DeadlineElapsed;

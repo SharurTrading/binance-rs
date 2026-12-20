@@ -190,37 +190,37 @@ async fn held_setup(change: Change) {
 
 #[tokio::test]
 async fn setup_refuses_an_elapsed_authority_before_any_http_byte() {
-    Box::pin(held_setup(Change::Deadline)).await;
+    held_setup(Change::Deadline).await;
 }
 
 #[tokio::test]
 async fn setup_refuses_a_shared_native_429_before_any_http_byte() {
-    Box::pin(held_setup(Change::TimedCooldown)).await;
+    held_setup(Change::TimedCooldown).await;
 }
 
 #[tokio::test]
 async fn setup_refuses_a_shared_native_418_before_any_http_byte() {
-    Box::pin(held_setup(Change::UntimedBan)).await;
+    held_setup(Change::UntimedBan).await;
 }
 
 #[tokio::test]
 async fn setup_refuses_a_crossed_native_window_before_any_http_byte() {
-    Box::pin(held_setup(Change::Window)).await;
+    held_setup(Change::Window).await;
 }
 
 #[tokio::test]
 async fn setup_refuses_a_backwards_clock_before_any_http_byte() {
-    Box::pin(held_setup(Change::Backwards)).await;
+    held_setup(Change::Backwards).await;
 }
 
 #[tokio::test]
 async fn setup_preserves_a_first_write_clock_failure_as_unsent() {
-    Box::pin(held_setup(Change::Clock)).await;
+    held_setup(Change::Clock).await;
 }
 
 #[tokio::test]
 async fn setup_refuses_a_reduced_native_limit_without_recharging() {
-    Box::pin(held_setup(Change::Limit)).await;
+    held_setup(Change::Limit).await;
 }
 
 #[derive(Clone, Copy)]

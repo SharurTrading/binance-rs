@@ -45,6 +45,11 @@ impl Clock for ManualClock {
     }
 }
 
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "synthetic loopback fixture setup and outcome assertions"
+)]
 async fn stalled_mutation(body: bool) {
     let mut fixture = if body {
         HttpFixture::new(200, "X-MBX-USED-WEIGHT-1M: 22\r\n", "{", Some(100), true).await

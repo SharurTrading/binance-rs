@@ -261,6 +261,9 @@ fn coinm_rest_8(operation: &str, value: Value) -> Result<(), String> {
         "openAlgoOrders" => typed::<
             binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse,
         >(value, |_| false),
+        "queryAllAlgoOrders" => typed::<
+            binance_client::core_trading::coinm::rest_models::QueryAllAlgoOrdersResponse,
+        >(value, |_| false),
         _ => Err("response fixture dispatch missing operation".into()),
     }
 }

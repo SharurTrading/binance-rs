@@ -835,6 +835,15 @@
     },
     {
       "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::QueryAllAlgoOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "method": "GET",
+      "path": "/dapi/v1/allAlgoOrders"
+    },
+    {
+      "product": "coinm",
       "transport": "ws",
       "operation": "accountInformation",
       "model": "binance_client::core_trading::coinm::ws_models::AccountInformationResponse",
@@ -34793,6 +34802,48 @@
       "source_sha256": "3772f6c6ec460bed628c0f7b10156b15d8bb8a0a22d4835ae6d6e0773ac2a273",
       "source_heading": "Using quoteNotionalLimit",
       "id": "json-0981"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "variant": "official-catalog.synthetic",
+      "response": [
+        {
+          "algoId": 42,
+          "clientAlgoId": "synthetic-ended-algo",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "CANCELED",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "null",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750485492076,
+          "updateTime": 1750514545091,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-0982"
     }
   ]
 }

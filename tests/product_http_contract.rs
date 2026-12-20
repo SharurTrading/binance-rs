@@ -225,6 +225,85 @@ async fn spot_success_refunds_weight_but_rejection_and_venue_counters_do_not() {
 }
 
 #[tokio::test]
+async fn coinm_algo_history_validates_and_sends_a_signed_symbol_scoped_read() {
+    use coinm::rest_requests::QueryAllAlgoOrders;
+
+    let mut f = HttpFixture::new(
+        200,
+        "",
+        r#"[{"algoId":42,"algoStatus":"CANCELED","triggerPrice":"750.000","icebergQuantity":"null"}]"#,
+        None,
+        false,
+    )
+    .await;
+    let config = coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .rest_url(&f.url)
+        .unwrap()
+        .clock(Arc::new(FixedClock(1_700_000_001_000)))
+        .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+    let client = coinm::RestClient::new(config).unwrap();
+    let symbol = Symbol::new("BTCUSD_PERP").unwrap();
+    let missing_symbol = QueryAllAlgoOrders::new();
+    let excessive_limit = QueryAllAlgoOrders::new().symbol(symbol.clone()).limit(1001);
+    for invalid in [missing_symbol, excessive_limit] {
+        assert!(matches!(invalid.weight(), Err(Error::Validation(_))));
+        assert!(matches!(
+            client.query_all_algo_orders(&invalid, deadline()).await,
+            Err(Error::Validation(_))
+        ));
+    }
+    assert_eq!(f.connections_accepted(), 0);
+
+    let request = QueryAllAlgoOrders::new()
+        .symbol(symbol)
+        .algo_id(42)
+        .start_time(1_699_999_998_000)
+        .end_time(1_700_000_000_000)
+        .limit(1000)
+        .recv_window(5000)
+        .build()
+        .unwrap();
+    assert_eq!(request.weight().unwrap(), 5);
+    let response = client
+        .query_all_algo_orders(&request, deadline())
+        .await
+        .unwrap();
+    let row = &response.data[0];
+    assert_eq!(row.algo_id, 42);
+    assert_eq!(row.algo_status, Some(coinm::enums::AlgoStatus::Canceled));
+    assert_eq!(row.trigger_price, Some(Decimal::from(750)));
+    assert_eq!(row.iceberg_quantity, None);
+
+    let wire = f.requests.recv().await.unwrap();
+    let query = wire
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("GET /dapi/v1/allAlgoOrders?")
+        .unwrap()
+        .strip_suffix(" HTTP/1.1")
+        .unwrap();
+    let (payload, signature) = query.rsplit_once("&signature=").unwrap();
+    let params: std::collections::BTreeMap<_, _> =
+        url::form_urlencoded::parse(payload.as_bytes()).collect();
+    assert_eq!(params["symbol"], "BTCUSD_PERP");
+    assert_eq!(params["algoId"], "42");
+    assert_eq!(params["startTime"], "1699999998000");
+    assert_eq!(params["endTime"], "1700000000000");
+    assert_eq!(params["limit"], "1000");
+    assert_eq!(params["recvWindow"], "5000");
+    assert_eq!(params["timestamp"], "1700000001000");
+    assert_eq!(signature.len(), 64);
+    assert!(
+        wire.lines()
+            .any(|line| line.eq_ignore_ascii_case("x-mbx-apikey: synthetic-api-key"))
+    );
+    assert_eq!(f.connections_accepted(), 1);
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn coinm_successful_price_match_mode_decodes_without_replaying_mutation() {
     let f = HttpFixture::new(
         200,

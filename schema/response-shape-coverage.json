@@ -1061,6 +1061,18 @@
     },
     {
       "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::QueryAllAlgoOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "method": "GET",
+      "path": "/dapi/v1/allAlgoOrders",
+      "cases": [
+        "json-0982"
+      ]
+    },
+    {
+      "product": "coinm",
       "transport": "ws",
       "operation": "accountInformation",
       "model": "binance_client::core_trading::coinm::ws_models::AccountInformationResponse",
@@ -7828,8 +7840,8 @@
       ]
     }
   ],
-  "count": 624,
-  "cases": 981,
+  "count": 625,
+  "cases": 982,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

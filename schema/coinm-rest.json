@@ -4593,6 +4593,236 @@
       "tags": [
         "trade"
       ],
+      "operationId": "queryAllAlgoOrders",
+      "x-ip-weight": 5,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-evidence": "Official COIN-M query-all-algo-orders documentation checked 2026-12-20. The additional optional activatePrice, callbackRate, actualQty and isActivated fields retain the existing client API and match the pinned COIN-M openAlgoOrders response; their presence in history is not established by the history endpoint documentation.",
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "crate::Symbol"
+          }
+        },
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "x-setter-doc": "Start of the history interval in milliseconds. Binance requires an interval\nshorter than seven days and defaults to the latest seven days when no interval\nis supplied. The venue validates the interval."
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "x-setter-doc": "End of the history interval in milliseconds. See `Self::start_time` for the venue interval rule."
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "default": 500,
+            "maximum": 1000
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "algoId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "clientAlgoId": {
+                      "type": "string",
+                      "x-rust-type": "crate::ClientOrderId"
+                    },
+                    "algoType": {
+                      "$ref": "#/components/schemas/AlgoType"
+                    },
+                    "orderType": {
+                      "$ref": "#/components/schemas/OrderType"
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
+                    },
+                    "side": {
+                      "$ref": "#/components/schemas/OrderSide"
+                    },
+                    "positionSide": {
+                      "$ref": "#/components/schemas/PositionSide"
+                    },
+                    "timeInForce": {
+                      "$ref": "#/components/schemas/TimeInForce"
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "algoStatus": {
+                      "$ref": "#/components/schemas/AlgoStatus"
+                    },
+                    "triggerPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "price": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "icebergQuantity": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-decimal-unavailable": "null"
+                    },
+                    "selfTradePreventionMode": {
+                      "$ref": "#/components/schemas/SelfTradePreventionMode"
+                    },
+                    "workingType": {
+                      "$ref": "#/components/schemas/WorkingType"
+                    },
+                    "priceMatch": {
+                      "$ref": "#/components/schemas/PriceMatch"
+                    },
+                    "closePosition": {
+                      "type": "boolean"
+                    },
+                    "priceProtect": {
+                      "type": "boolean"
+                    },
+                    "reduceOnly": {
+                      "type": "boolean"
+                    },
+                    "activatePrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-decimal-unavailable": ""
+                    },
+                    "callbackRate": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-decimal-unavailable": ""
+                    },
+                    "createTime": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "updateTime": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "triggerTime": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "goodTillDate": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "actualOrderId": {
+                      "type": "string"
+                    },
+                    "actualPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "actualQty": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "isActivated": {
+                      "type": "boolean"
+                    },
+                    "tpTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "tpPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "slTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "slPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "tpOrderType": {
+                      "$ref": "#/components/schemas/OrderType"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/dapi/v1/allAlgoOrders",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders"
+    },
+    {
+      "tags": [
+        "trade"
+      ],
       "operationId": "autoCancelAllOpenOrders",
       "x-ip-weight": 10,
       "x-security-type": "TRADE",

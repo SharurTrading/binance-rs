@@ -39,7 +39,7 @@ struct Guard {
 
 impl Guard {
     fn validate(&self) -> Result<(), Error> {
-        if Instant::now() >= self.deadline {
+        if self.clock.monotonic_now() >= self.deadline {
             return Err(Error::Expired(self.operation));
         }
         self.budgets
@@ -179,7 +179,11 @@ impl HttpClient {
             .with_receipt_retry(self.clock.as_ref(), now, |now| {
                 self.budgets.admit_precharged(cost, now, op.name)
             })?;
-        let attempt_deadline = Instant::now()
+        let checked_at = self.clock.monotonic_now();
+        if checked_at >= deadline {
+            return Err(Error::Expired(op.name));
+        }
+        let attempt_deadline = checked_at
             .checked_add(self.timeout)
             .ok_or(Error::Configuration("HTTP timeout range"))?
             .min(deadline);
@@ -192,16 +196,24 @@ impl HttpClient {
             operation: op.name,
         };
         let attempt = async {
-            let transport = tokio::time::timeout_at(attempt_deadline, setup(wire.url().clone()))
-                .await
-                .map_err(|_| {
-                    mode_failure(
-                        op.name,
-                        Outcome::NotSent,
-                        TransportFailure::ResponseHeadersTimeout,
-                    )
-                })??;
-            if Instant::now() >= attempt_deadline {
+            let transport = super::super::time::timeout_at(
+                self.clock.as_ref(),
+                attempt_deadline,
+                setup(wire.url().clone()),
+            )
+            .await
+            .map_err(|_| {
+                if attempt_deadline == deadline {
+                    // The whole caller bound expired before the guarded exchange began.
+                    return Error::Expired(op.name);
+                }
+                mode_failure(
+                    op.name,
+                    Outcome::NotSent,
+                    TransportFailure::ResponseHeadersTimeout,
+                )
+            })??;
+            if self.clock.monotonic_now() >= attempt_deadline {
                 return Err(Error::Expired(op.name));
             }
             self.mode_exchange::<R>(
@@ -307,22 +319,26 @@ impl HttpClient {
                 )
             })?;
         let exchange = async {
-            let response = tokio::time::timeout_at(deadline, sender.send_request(request))
-                .await
-                .map_err(|_| {
-                    mode_failure(
-                        op.name,
-                        Outcome::Unknown,
-                        TransportFailure::ResponseHeadersTimeout,
-                    )
-                })?
-                .map_err(|_| {
-                    mode_failure(
-                        op.name,
-                        Outcome::Unknown,
-                        TransportFailure::ResponseHeadersFailed,
-                    )
-                })?;
+            let response = super::super::time::timeout_at(
+                self.clock.as_ref(),
+                deadline,
+                sender.send_request(request),
+            )
+            .await
+            .map_err(|_| {
+                mode_failure(
+                    op.name,
+                    Outcome::Unknown,
+                    TransportFailure::ResponseHeadersTimeout,
+                )
+            })?
+            .map_err(|_| {
+                mode_failure(
+                    op.name,
+                    Outcome::Unknown,
+                    TransportFailure::ResponseHeadersFailed,
+                )
+            })?;
             let status = response.status().as_u16();
             let binary_content = response
                 .headers()
@@ -343,23 +359,27 @@ impl HttpClient {
                 Outcome::Unknown,
                 crate::core::response_rates::Transport::Http(cost),
             )?;
-            let body = tokio::time::timeout_at(deadline, response.into_body().collect())
-                .await
-                .map_err(|_| {
-                    transport_after_response(
-                        &meta,
-                        Outcome::Unknown,
-                        TransportFailure::ResponseBodyTimeout,
-                    )
-                })?
-                .map_err(|_| {
-                    transport_after_response(
-                        &meta,
-                        Outcome::Unknown,
-                        TransportFailure::ResponseBodyFailed,
-                    )
-                })?
-                .to_bytes();
+            let body = super::super::time::timeout_at(
+                self.clock.as_ref(),
+                deadline,
+                response.into_body().collect(),
+            )
+            .await
+            .map_err(|_| {
+                transport_after_response(
+                    &meta,
+                    Outcome::Unknown,
+                    TransportFailure::ResponseBodyTimeout,
+                )
+            })?
+            .map_err(|_| {
+                transport_after_response(
+                    &meta,
+                    Outcome::Unknown,
+                    TransportFailure::ResponseBodyFailed,
+                )
+            })?
+            .to_bytes();
             let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
             self.decode_response(op, status, value, meta, observed_at)
         };

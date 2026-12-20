@@ -475,3 +475,57 @@ async fn shorter_configured_timeout_bounds_response_body_and_retains_evidence() 
     .await;
     assert_body_timeout_evidence(error, usage);
 }
+
+struct PreSendClock {
+    before: Instant,
+    due: Instant,
+    reads: AtomicUsize,
+}
+
+impl Clock for PreSendClock {
+    fn now_millis(&self) -> Result<u64, Error> {
+        Ok(1_700_000_001_000)
+    }
+
+    fn monotonic_now(&self) -> Instant {
+        if self.reads.fetch_add(1, Ordering::Relaxed) < 2 {
+            self.before
+        } else {
+            self.due
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_expired_final_attempt_sample_refuses_the_http_request_before_send()
+-> Result<(), Box<dyn std::error::Error>> {
+    use futures_util::FutureExt as _;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let endpoint = url::Url::parse(&format!("http://{}", listener.local_addr()?))?;
+    let before = Instant::now();
+    let deadline = before + Duration::from_secs(5);
+    let clock = Arc::new(PreSendClock {
+        before,
+        due: deadline,
+        reads: AtomicUsize::new(0),
+    });
+    let client = HttpClient::new(
+        endpoint,
+        Some(Credentials::hmac("fixture-key", "fixture-secret")?),
+        clock,
+        Budgets::new(super::super::BudgetLimits::usdm())?,
+        Duration::from_secs(10),
+        None,
+    )?;
+    let request = crate::usdm::rest_requests::NewOrder::new()
+        .symbol(crate::Symbol::new("BTCUSDT")?)
+        .side("BUY")
+        .type_value("MARKET")
+        .quantity(crate::Decimal::ONE)
+        .new_client_order_id(crate::ClientOrderId::new("fixture/pre-send")?);
+    let observed = client.execute(&request, deadline).now_or_never();
+    assert!(matches!(observed, Some(Err(Error::Expired(_)))));
+    assert!(listener.accept().now_or_never().is_none());
+    Ok(())
+}

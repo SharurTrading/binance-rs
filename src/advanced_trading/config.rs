@@ -184,7 +184,7 @@ impl<P: Product> Config<P> {
     /// # Errors
     /// Refuses zero or unrepresentable durations.
     pub fn timeout(mut self, value: Duration) -> Result<Self, Error> {
-        if value.is_zero() || tokio::time::Instant::now().checked_add(value).is_none() {
+        if value.is_zero() || self.clock.monotonic_now().checked_add(value).is_none() {
             return Err(Error::Configuration("transport timeout"));
         }
         self.timeout = value;

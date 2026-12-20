@@ -157,7 +157,7 @@ struct PendingAdmission {
 
 impl PendingAdmission {
     fn validate(&self) -> Result<(), Error> {
-        if Instant::now() >= self.deadline {
+        if self.clock.monotonic_now() >= self.deadline {
             return Err(Error::Expired("connect"));
         }
         self.budgets
@@ -313,7 +313,8 @@ async fn connect_on_setup(
     timeout: Duration,
     policy: &SocketPolicy,
 ) -> Result<SocketStream, Error> {
-    let deadline = Instant::now()
+    let deadline = clock
+        .monotonic_now()
         .checked_add(timeout)
         .ok_or(Error::Configuration("socket timeout range"))?;
     let capture = Arc::new(Mutex::new(Head::default()));
@@ -336,7 +337,7 @@ async fn connect_on_setup(
         };
         builder.connect_on(stream).await.map(|(socket, _)| socket)
     };
-    let result = tokio::time::timeout_at(deadline, attempt).await;
+    let result = super::time::timeout_at(clock.as_ref(), deadline, attempt).await;
     let (meta, sent, refusal) = {
         let mut head = capture
             .lock()

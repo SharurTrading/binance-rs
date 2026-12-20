@@ -208,7 +208,7 @@ impl Config {
     /// # Errors
     /// Refuses a zero or unrepresentable timeout.
     pub fn timeout(mut self, timeout: Duration) -> Result<Self, Error> {
-        if timeout.is_zero() || tokio::time::Instant::now().checked_add(timeout).is_none() {
+        if timeout.is_zero() || self.clock.monotonic_now().checked_add(timeout).is_none() {
             return Err(Error::Configuration("zero or unrepresentable timeout"));
         }
         self.timeout = timeout;

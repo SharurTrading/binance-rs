@@ -163,6 +163,10 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   unsent expiration failures return `Outcome::NotSent`. REST response headers and
   body share the earlier of that absolute deadline and the configured per-attempt
   transport timeout; receiving headers never renews the response budget.
+  REST and WebSocket deadlines use the configured `Clock::monotonic_now` and
+  `Clock::wait_until`. Their defaults use Tokio time. A custom implementation
+  overrides both methods together and constructs request deadlines from that
+  same clock; advancing the injected clock then expires pending transport work.
 - Mutations are attempted once. Timeout, disconnect, malformed/truncated replies,
   and unknown future errors remain `Outcome::Unknown` unless documented evidence
   proves rejection. Query venue truth; a timeout does not cancel an order.

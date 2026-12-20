@@ -325,6 +325,15 @@ impl Socket {
             stats: stats.clone(),
             stop: stop.clone(),
         };
+        let lifetime = policy
+            .max_generation_age
+            .map(|age| {
+                clock
+                    .monotonic_now()
+                    .checked_add(age)
+                    .ok_or(Error::Configuration("socket lifetime range"))
+            })
+            .transpose()?;
         let driver = SocketDriver {
             ws,
             commands,
@@ -336,7 +345,7 @@ impl Socket {
             stop,
             stats,
             generation,
-            lifetime: policy.max_generation_age.map(|age| Instant::now() + age),
+            lifetime,
             incoming_limit: policy.incoming_limit,
             incoming: VecDeque::new(),
             next_control: 1,
@@ -488,7 +497,7 @@ impl SocketDriver {
                     let _ = reply.send(Err(Error::DuplicateRequestId));
                     return Ok(());
                 }
-                if deadline <= Instant::now() || reply.is_closed() {
+                if deadline <= self.clock.monotonic_now() || reply.is_closed() {
                     let _ = reply.send(Err(Error::Expired(op.name)));
                     return Ok(());
                 }
@@ -525,7 +534,7 @@ impl SocketDriver {
                     let authority_time = self.clock.now_millis()?;
                     (op.validate_time)(&params, authority_time)?;
                     cost.validate_authority(op.name, authority_time)?;
-                    if deadline <= Instant::now() {
+                    if deadline <= self.clock.monotonic_now() {
                         return Err(Error::Expired(op.name));
                     }
                     Ok((body, admitted_at))
@@ -550,8 +559,9 @@ impl SocketDriver {
                     },
                 );
                 let outcome = tokio::select! {
+                    biased;
                     ()=self.stop.cancelled()=>Err(Error::Closed),
-                    value=tokio::time::timeout_at(deadline.min(Instant::now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
+                    value=super::time::timeout_at(self.clock.as_ref(),deadline.min(self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
                         value.map_err(|_|Error::Gap("WebSocket send timeout"))?.map_err(|_|Error::Gap("WebSocket send failure"))
                     }
                 };
@@ -590,7 +600,7 @@ impl SocketDriver {
         deadline: Instant,
         reply: ControlReply,
     ) -> Result<(), Error> {
-        if deadline <= Instant::now() || reply.is_closed() {
+        if deadline <= self.clock.monotonic_now() || reply.is_closed() {
             let _ = reply.send(Err(Error::Expired(control.method())));
             return Ok(());
         }
@@ -632,8 +642,9 @@ impl SocketDriver {
             },
         );
         tokio::select! {
+            biased;
             ()=self.stop.cancelled()=>Err(Error::Closed),
-            value=tokio::time::timeout_at(deadline.min(Instant::now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
+            value=super::time::timeout_at(self.clock.as_ref(),deadline.min(self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
                 value.map_err(|_|Error::Gap("WebSocket send timeout"))?.map_err(|_|Error::Gap("WebSocket send failure"))
             }
         }
@@ -665,7 +676,7 @@ impl SocketDriver {
         Ok(())
     }
     fn expire(&mut self) {
-        let now = Instant::now();
+        let now = self.clock.monotonic_now();
         for p in self.controls.values_mut() {
             if p.deadline <= now
                 && let Some(reply) = p.reply.take()
@@ -902,8 +913,8 @@ impl SocketDriver {
                 .min();
             let step = tokio::select! {
                 ()=self.stop.cancelled()=>break,
-                ()=async {match wake {Some(deadline)=>tokio::time::sleep_until(deadline).await,None=>std::future::pending::<()>().await}}=>{
-                    if lifetime.is_some_and(|deadline|Instant::now()>=deadline) {failure=Some(Error::Gap("documented 24-hour generation lifetime"));break;}
+                ()=async {match wake {Some(deadline)=>self.clock.wait_until(deadline).await,None=>std::future::pending::<()>().await}}=>{
+                    if lifetime.is_some_and(|deadline|self.clock.monotonic_now()>=deadline) {failure=Some(Error::Gap("documented 24-hour generation lifetime"));break;}
                     continue;
                 }
                 command=self.commands.recv()=>match command {
@@ -927,7 +938,7 @@ impl SocketDriver {
                             close = CloseHandshake::IncomingRateExhausted;
                             Err(Error::Gap("documented ping/pong rate exceeded"))
                         } else {
-                            tokio::time::timeout(self.timeout,self.ws.flush()).await.map_err(|_|Error::Gap("pong timeout")).and_then(|v|v.map_err(|_|Error::Gap("pong failure")))
+                            super::time::timeout_at(self.clock.as_ref(),self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?,self.ws.flush()).await.map_err(|_|Error::Gap("pong timeout")).and_then(|v|v.map_err(|_|Error::Gap("pong failure")))
                         }
                     },
                     Some(Ok(message)) if message.is_close()=>{failure=Some(Error::Gap("venue closed socket"));break;},
@@ -981,9 +992,18 @@ impl SocketDriver {
                 let _ = reply.send(Err(control_lost(p.control)));
             }
         }
-        if matches!(close, CloseHandshake::Allowed) {
-            let _ = tokio::time::timeout(self.timeout, self.ws.close()).await;
-        }
+        let close_refusal = if matches!(close, CloseHandshake::Allowed) {
+            match self.clock.monotonic_now().checked_add(self.timeout) {
+                Some(deadline) => {
+                    let _ = super::time::timeout_at(self.clock.as_ref(), deadline, self.ws.close())
+                        .await;
+                    None
+                }
+                None => Some(Error::Configuration("socket timeout range")),
+            }
+        } else {
+            None
+        };
         // Commands admitted to the inbox but never sent get explicit unsent outcomes.
         self.commands.close();
         let mut close_replies = Vec::new();
@@ -1021,7 +1041,7 @@ impl SocketDriver {
             let _ = reply.send(());
         }
         // A local failure is the caller's answer; only continuity failures are gaps.
-        if let Some(error) = refusal {
+        if let Some(error) = refusal.or(close_refusal) {
             return Err(error);
         }
         Ok(())

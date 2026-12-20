@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::Error;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    future::Future,
+    pin::Pin,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tokio::time::Instant;
 
 /// Explicit units for provider timestamps; receive windows remain milliseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -23,13 +28,28 @@ impl TimeUnit {
     }
 }
 
-/// Time source for request signing and aligned venue budget windows.
+/// Time source for request signing, aligned venue budget windows and REST/WebSocket transport deadlines.
 pub trait Clock: Send + Sync {
     /// UTC milliseconds since the Unix epoch.
     ///
     /// # Errors
     /// Return an error when a valid venue timestamp cannot be produced.
     fn now_millis(&self) -> Result<u64, Error>;
+
+    /// A monotonic instant in the coordinate used by this clock's transport deadlines.
+    /// The default uses Tokio's runtime clock. Caller-supplied deadlines must use
+    /// this same coordinate. Override together with [`Self::wait_until`].
+    fn monotonic_now(&self) -> Instant {
+        Instant::now()
+    }
+
+    /// Wake once the monotonic clock reaches `deadline`. Dropping the future
+    /// cancels the wait. The default uses Tokio's runtime timer. Override together
+    /// with [`Self::monotonic_now`].
+    fn wait_until(&self, deadline: Instant) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(tokio::time::sleep_until(deadline))
+    }
+
     /// UTC microseconds. The default preserves a millisecond clock's resolution.
     ///
     /// # Errors
@@ -40,6 +60,27 @@ pub trait Clock: Send + Sync {
             .ok_or(Error::Configuration("clock overflow"))
     }
 }
+
+/// Wrap an in-flight operation in the caller's monotonic wait source.
+/// Completed evidence wins over an elapsed timer when both are ready, as with
+/// Tokio's timeout. Admission to a new send must check the deadline separately.
+pub(crate) async fn timeout_at<T>(
+    clock: &dyn Clock,
+    deadline: Instant,
+    future: impl Future<Output = T>,
+) -> Result<T, DeadlineElapsed> {
+    let mut future = std::pin::pin!(future);
+    let mut wait = clock.wait_until(deadline);
+    std::future::poll_fn(|context| {
+        if let std::task::Poll::Ready(value) = future.as_mut().poll(context) {
+            return std::task::Poll::Ready(Ok(value));
+        }
+        wait.as_mut().poll(context).map(|()| Err(DeadlineElapsed))
+    })
+    .await
+}
+
+pub(crate) struct DeadlineElapsed;
 
 /// Wall-clock implementation; deterministic tests inject their own clock.
 #[derive(Debug, Default)]

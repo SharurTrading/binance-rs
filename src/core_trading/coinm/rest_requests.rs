@@ -3916,13 +3916,17 @@ impl QueryAllAlgoOrders {
         self.algo_id = Some(value);
         self
     }
-    /// Set the provider `startTime` parameter (optional).
+    /// Start of the history interval in milliseconds. Binance requires an interval
+    /// shorter than seven days and defaults to the latest seven days when no interval
+    /// is supplied. The venue validates the interval.
+    /// Wire key: `startTime`; optional.
     #[must_use]
     pub fn start_time(mut self, value: i64) -> Self {
         self.start_time = Some(value);
         self
     }
-    /// Set the provider `endTime` parameter (optional).
+    /// End of the history interval in milliseconds. See `Self::start_time` for the venue interval rule.
+    /// Wire key: `endTime`; optional.
     #[must_use]
     pub fn end_time(mut self, value: i64) -> Self {
         self.end_time = Some(value);
@@ -7183,6 +7187,18 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
+    /// [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_all_algo_orders(
+        &self,
+        request: &QueryAllAlgoOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryAllAlgoOrdersResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
     /// [autoCancelAllOpenOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#auto-cancel-all-open-orders).
     ///
     /// # Errors
@@ -7483,18 +7499,6 @@ impl super::RestClient {
         request: &OpenAlgoOrders,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::OpenAlgoOrdersResponse>, Error> {
-        self.inner.execute(request, deadline).await
-    }
-
-    /// [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
-    ///
-    /// # Errors
-    /// Returns input/admission errors before sending, or typed venue/transport evidence.
-    pub async fn query_all_algo_orders(
-        &self,
-        request: &QueryAllAlgoOrders,
-        deadline: tokio::time::Instant,
-    ) -> Result<crate::Response<super::rest_models::QueryAllAlgoOrdersResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 }

@@ -253,6 +253,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders"
     },
     {
+      "name": "queryAllAlgoOrders",
+      "method": "GET",
+      "path": "/dapi/v1/allAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders"
+    },
+    {
       "name": "autoCancelAllOpenOrders",
       "method": "POST",
       "path": "/dapi/v1/countdownCancelAll",

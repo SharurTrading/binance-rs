@@ -278,7 +278,8 @@ impl HttpClient {
         let authority_time = self.clock.now_millis()?;
         (op.validate_time)(&params, authority_time)?;
         request.validate_authority_with_parameters(&params, authority_time)?;
-        if self.clock.monotonic_now() >= deadline {
+        let checked_at = monotonic_now();
+        if checked_at >= deadline {
             return Err(Error::Expired(op.name));
         }
         let outcome = if op.mutation {
@@ -286,32 +287,14 @@ impl HttpClient {
         } else {
             Outcome::ReadFailed
         };
-        let attempt_deadline = monotonic_now()
+        let attempt_deadline = checked_at
             .checked_add(self.timeout)
-            .map_or(deadline, |transport_deadline| {
-                transport_deadline.min(deadline)
-            });
+            .ok_or(Error::Configuration("HTTP timeout range"))?
+            .min(deadline);
+        let response = self
+            .send_headers(wire, op, outcome, &client_order_ids, attempt_deadline)
+            .await?;
         let clock = self.clock.as_ref();
-        let response = super::time::timeout_at(clock, attempt_deadline, self.client.execute(wire))
-            .await
-            .map_err(|_| Error::Transport {
-                client_order_ids: client_order_ids.clone(),
-                operation: op.name,
-                outcome,
-                failure: Some(TransportFailure::ResponseHeadersTimeout),
-                meta: None,
-            })?
-            .map_err(|error| Error::Transport {
-                client_order_ids: client_order_ids.clone(),
-                operation: op.name,
-                outcome,
-                failure: Some(if error.is_timeout() {
-                    TransportFailure::ResponseHeadersTimeout
-                } else {
-                    TransportFailure::ResponseHeadersFailed
-                }),
-                meta: None,
-            })?;
         let status = response.status().as_u16();
         let binary_content = response
             .headers()
@@ -361,6 +344,40 @@ impl HttpClient {
                 })?;
         }
         self.decode_response(op, status, value, meta, observed_at)
+    }
+
+    /// Enforce the unsent bound on the first poll while preserving completed response evidence.
+    async fn send_headers(
+        &self,
+        wire: reqwest::Request,
+        op: Operation,
+        outcome: Outcome,
+        client_order_ids: &BTreeMap<String, String>,
+        deadline: Instant,
+    ) -> Result<reqwest::Response, Error> {
+        let clock = self.clock.as_ref();
+        let failure = |cause| Error::Transport {
+            client_order_ids: client_order_ids.clone(),
+            operation: op.name,
+            outcome,
+            failure: Some(cause),
+            meta: None,
+        };
+        let send = async {
+            if clock.monotonic_now() >= deadline {
+                return Err(Error::Expired(op.name));
+            }
+            self.client.execute(wire).await.map_err(|error| {
+                failure(if error.is_timeout() {
+                    TransportFailure::ResponseHeadersTimeout
+                } else {
+                    TransportFailure::ResponseHeadersFailed
+                })
+            })
+        };
+        super::time::timeout_at(clock, deadline, send)
+            .await
+            .map_err(|_| failure(TransportFailure::ResponseHeadersTimeout))?
     }
 
     /// Decode only documented empty bodies and product-local service envelopes.

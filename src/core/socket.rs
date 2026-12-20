@@ -184,6 +184,31 @@ fn control_lost(control: StreamControl) -> Error {
     }
 }
 
+/// A frame that has been polled for writing may be visible to the venue even
+/// when the send future returns an error or is cancelled.
+enum FrameWrite {
+    Unsent(Error),
+    Attempted(Result<(), Error>),
+}
+
+fn refuse_unsent<T>(
+    reply: oneshot::Sender<Result<T, Error>>,
+    operation: &'static str,
+    client_order_ids: BTreeMap<String, String>,
+    error: Error,
+) -> Result<(), Error> {
+    if matches!(error, Error::Closed) {
+        let _ = reply.send(Err(Error::NotSent {
+            client_order_ids,
+            operation,
+            reason: "socket generation retired before send",
+        }));
+        return Err(error);
+    }
+    let _ = reply.send(Err(error));
+    Ok(())
+}
+
 /// Which duty charges the connection's sliding incoming-message window.
 #[derive(Clone, Copy)]
 enum IncomingCharge {
@@ -534,9 +559,6 @@ impl SocketDriver {
                     let authority_time = self.clock.now_millis()?;
                     (op.validate_time)(&params, authority_time)?;
                     cost.validate_authority(op.name, authority_time)?;
-                    if deadline <= self.clock.monotonic_now() {
-                        return Err(Error::Expired(op.name));
-                    }
                     Ok((body, admitted_at))
                 })();
                 let (body, admitted_at) = match prepare {
@@ -546,29 +568,96 @@ impl SocketDriver {
                         return Ok(());
                     }
                 };
-                self.pending.insert(
-                    id.as_str().to_owned(),
-                    Pending {
-                        admitted_at,
-                        weight: cost.ws_weight,
-                        client_order_ids,
-                        op: *op,
-                        id,
-                        deadline,
-                        reply: Some(reply),
-                    },
-                );
-                let outcome = tokio::select! {
-                    biased;
-                    ()=self.stop.cancelled()=>Err(Error::Closed),
-                    value=super::time::timeout_at(self.clock.as_ref(),deadline.min(self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
-                        value.map_err(|_|Error::Gap("WebSocket send timeout"))?.map_err(|_|Error::Gap("WebSocket send failure"))
+                match self
+                    .send_frame(body, op.name, deadline, || reply.is_closed(), false)
+                    .await
+                {
+                    FrameWrite::Unsent(error) => {
+                        refuse_unsent(reply, op.name, client_order_ids, error)
                     }
-                };
-                outcome
+                    FrameWrite::Attempted(outcome) => {
+                        self.pending.insert(
+                            id.as_str().to_owned(),
+                            Pending {
+                                admitted_at,
+                                weight: cost.ws_weight,
+                                client_order_ids,
+                                op: *op,
+                                id,
+                                deadline,
+                                reply: Some(reply),
+                            },
+                        );
+                        outcome
+                    }
+                }
             }
         }
     }
+    /// Send once inside the earlier caller and per-write bounds. The driver
+    /// does not read responses while this operation owns the socket, so the
+    /// caller can add correlation state after it knows whether writing began.
+    async fn send_frame(
+        &mut self,
+        body: String,
+        operation: &'static str,
+        deadline: Instant,
+        caller_closed: impl Fn() -> bool,
+        control: bool,
+    ) -> FrameWrite {
+        if self.stop.is_cancelled() {
+            return FrameWrite::Unsent(Error::Closed);
+        }
+        let now = self.clock.monotonic_now();
+        if deadline <= now || caller_closed() {
+            return FrameWrite::Unsent(Error::Expired(operation));
+        }
+        let Some(attempt_deadline) = now
+            .checked_add(self.timeout)
+            .map(|limit| limit.min(deadline))
+        else {
+            return FrameWrite::Unsent(Error::Configuration("socket timeout range"));
+        };
+        let clock = Arc::clone(&self.clock);
+        let stop = self.stop.clone();
+        let mut attempted = false;
+        let send = async {
+            if clock.monotonic_now() >= attempt_deadline || caller_closed() {
+                return FrameWrite::Unsent(Error::Expired(operation));
+            }
+            if stop.is_cancelled() {
+                return FrameWrite::Unsent(Error::Closed);
+            }
+            if control
+                && let Err(retry_after) =
+                    self.charge_incoming(Instant::now(), IncomingCharge::Control)
+            {
+                return FrameWrite::Unsent(Error::Admission { retry_after });
+            }
+            attempted = true;
+            FrameWrite::Attempted(
+                self.ws
+                    .send(Message::text(body))
+                    .await
+                    .map_err(|_| Error::Gap("WebSocket send failure")),
+            )
+        };
+        let result = tokio::select! {
+            biased;
+            () = stop.cancelled() => None,
+            value = super::time::timeout_at(clock.as_ref(), attempt_deadline, send) => Some(value),
+        };
+        match result {
+            Some(Ok(write)) => write,
+            None if attempted => FrameWrite::Attempted(Err(Error::Closed)),
+            None => FrameWrite::Unsent(Error::Closed),
+            Some(Err(_)) if attempted => {
+                FrameWrite::Attempted(Err(Error::Gap("WebSocket send timeout")))
+            }
+            Some(Err(_)) => FrameWrite::Unsent(Error::Expired(operation)),
+        }
+    }
+
     /// Charge one venue-incoming message to the connection's sliding second, or
     /// return how long until the oldest charge leaves the window. The window's
     /// last slot stays reserved for a pong, so a stream control is refused one
@@ -627,25 +716,25 @@ impl SocketDriver {
             }
         }
         .to_string();
-        if let Err(retry_after) = self.charge_incoming(Instant::now(), IncomingCharge::Control) {
-            let _ = reply.send(Err(Error::Admission { retry_after }));
-            return Ok(());
-        }
-        self.next_control = next;
-        self.controls.insert(
-            id,
-            PendingControl {
-                control,
-                streams,
-                deadline,
-                reply: Some(reply),
-            },
-        );
-        tokio::select! {
-            biased;
-            ()=self.stop.cancelled()=>Err(Error::Closed),
-            value=super::time::timeout_at(self.clock.as_ref(),deadline.min(self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?),self.ws.send(Message::text(body)))=>{
-                value.map_err(|_|Error::Gap("WebSocket send timeout"))?.map_err(|_|Error::Gap("WebSocket send failure"))
+        match self
+            .send_frame(body, control.method(), deadline, || reply.is_closed(), true)
+            .await
+        {
+            FrameWrite::Unsent(error) => {
+                refuse_unsent(reply, control.method(), BTreeMap::new(), error)
+            }
+            FrameWrite::Attempted(outcome) => {
+                self.next_control = next;
+                self.controls.insert(
+                    id,
+                    PendingControl {
+                        control,
+                        streams,
+                        deadline,
+                        reply: Some(reply),
+                    },
+                );
+                outcome
             }
         }
     }
@@ -885,6 +974,18 @@ impl SocketDriver {
             None => Ok(()),
         }
     }
+    async fn flush_pong(&mut self) -> Result<(), Error> {
+        let deadline = self
+            .clock
+            .monotonic_now()
+            .checked_add(self.timeout)
+            .ok_or(Error::Configuration("socket timeout range"))?;
+        super::time::timeout_at(self.clock.as_ref(), deadline, self.ws.flush())
+            .await
+            .map_err(|_| Error::Gap("pong timeout"))?
+            .map_err(|_| Error::Gap("pong failure"))
+    }
+
     /// Run on the caller's runtime. This future owns the socket and every lifecycle write;
     /// it spawns no tasks. The caller joins the task if it chooses to spawn this future.
     pub async fn run(mut self) -> Result<(), Error> {
@@ -938,7 +1039,7 @@ impl SocketDriver {
                             close = CloseHandshake::IncomingRateExhausted;
                             Err(Error::Gap("documented ping/pong rate exceeded"))
                         } else {
-                            super::time::timeout_at(self.clock.as_ref(),self.clock.monotonic_now().checked_add(self.timeout).ok_or(Error::Configuration("socket timeout range"))?,self.ws.flush()).await.map_err(|_|Error::Gap("pong timeout")).and_then(|v|v.map_err(|_|Error::Gap("pong failure")))
+                            self.flush_pong().await
                         }
                     },
                     Some(Ok(message)) if message.is_close()=>{failure=Some(Error::Gap("venue closed socket"));break;},

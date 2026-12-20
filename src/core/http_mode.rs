@@ -179,9 +179,11 @@ impl HttpClient {
             .with_receipt_retry(self.clock.as_ref(), now, |now| {
                 self.budgets.admit_precharged(cost, now, op.name)
             })?;
-        let attempt_deadline = self
-            .clock
-            .monotonic_now()
+        let checked_at = self.clock.monotonic_now();
+        if checked_at >= deadline {
+            return Err(Error::Expired(op.name));
+        }
+        let attempt_deadline = checked_at
             .checked_add(self.timeout)
             .ok_or(Error::Configuration("HTTP timeout range"))?
             .min(deadline);
@@ -201,6 +203,10 @@ impl HttpClient {
             )
             .await
             .map_err(|_| {
+                if attempt_deadline == deadline {
+                    // The whole caller bound expired before the guarded exchange began.
+                    return Error::Expired(op.name);
+                }
                 mode_failure(
                     op.name,
                     Outcome::NotSent,

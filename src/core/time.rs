@@ -77,6 +77,11 @@ pub(crate) fn timeout_at<'a, T>(
         if let std::task::Poll::Ready(value) = future.as_mut().poll(context) {
             return std::task::Poll::Ready(Ok(value));
         }
+        // The operation may have exhausted Tokio's cooperative budget. Read
+        // the deadline before polling a wait that might yield to that budget.
+        if clock.monotonic_now() >= deadline {
+            return std::task::Poll::Ready(Err(DeadlineElapsed));
+        }
         wait.as_mut().poll(context).map(|()| Err(DeadlineElapsed))
     })
 }
@@ -121,4 +126,28 @@ pub(crate) fn validate_url(value: &str, websocket: bool) -> Result<url::Url, Err
         ));
     }
     Ok(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::FutureExt as _;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_expired_timer_wins_after_an_operation_exhausts_the_cooperative_budget() {
+        let operation = async {
+            for _ in 0..1024 {
+                tokio::task::consume_budget().await;
+            }
+            std::future::pending::<()>().await;
+        };
+        let result = timeout_at(&SystemClock, Instant::now(), operation).now_or_never();
+        assert!(matches!(result, Some(Err(DeadlineElapsed))));
+    }
+
+    #[tokio::test]
+    async fn evidence_already_ready_at_the_deadline_is_preserved() {
+        let result = timeout_at(&SystemClock, Instant::now(), std::future::ready(17)).await;
+        assert_eq!(result.ok(), Some(17));
+    }
 }

@@ -4355,7 +4355,7 @@ pub struct OrderListPlaceOco {
     #[serde(rename = "aboveClientOrderId", skip_serializing_if = "Option::is_none")]
     above_client_order_id: Option<ClientOrderId>,
     #[serde(rename = "aboveIcebergQty", skip_serializing_if = "Option::is_none")]
-    above_iceberg_qty: Option<i64>,
+    above_iceberg_qty: Option<Decimal>,
     #[serde(rename = "abovePrice", skip_serializing_if = "Option::is_none")]
     above_price: Option<Decimal>,
     #[serde(rename = "aboveStopPrice", skip_serializing_if = "Option::is_none")]
@@ -4382,7 +4382,7 @@ pub struct OrderListPlaceOco {
     #[serde(rename = "belowClientOrderId", skip_serializing_if = "Option::is_none")]
     below_client_order_id: Option<ClientOrderId>,
     #[serde(rename = "belowIcebergQty", skip_serializing_if = "Option::is_none")]
-    below_iceberg_qty: Option<i64>,
+    below_iceberg_qty: Option<Decimal>,
     #[serde(rename = "belowPrice", skip_serializing_if = "Option::is_none")]
     below_price: Option<Decimal>,
     #[serde(rename = "belowStopPrice", skip_serializing_if = "Option::is_none")]
@@ -4468,7 +4468,7 @@ impl OrderListPlaceOco {
     }
     /// Set the provider `aboveIcebergQty` parameter (optional).
     #[must_use]
-    pub fn above_iceberg_qty(mut self, value: i64) -> Self {
+    pub fn above_iceberg_qty(mut self, value: Decimal) -> Self {
         self.above_iceberg_qty = Some(value);
         self
     }
@@ -4540,7 +4540,7 @@ impl OrderListPlaceOco {
     }
     /// Set the provider `belowIcebergQty` parameter (optional).
     #[must_use]
-    pub fn below_iceberg_qty(mut self, value: i64) -> Self {
+    pub fn below_iceberg_qty(mut self, value: Decimal) -> Self {
         self.below_iceberg_qty = Some(value);
         self
     }

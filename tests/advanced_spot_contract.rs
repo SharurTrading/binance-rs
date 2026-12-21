@@ -195,3 +195,22 @@ async fn oco_reserves_two_order_slots_shared_by_client_clones() {
     assert_eq!(f.connections_accepted(), 1);
     f.finish().await;
 }
+
+#[test]
+fn fractional_oco_icebergs_preserve_both_leg_amounts_on_rest_and_websocket() {
+    let above = Decimal::new(125, 5);
+    let below = Decimal::new(75, 5);
+    let rest = spot::rest_requests::OrderListOco::new()
+        .above_iceberg_qty(above)
+        .below_iceberg_qty(below);
+    let socket = spot::ws_requests::OrderListPlaceOco::new()
+        .above_iceberg_qty(above)
+        .below_iceberg_qty(below);
+    for payload in [
+        serde_json::to_value(rest).unwrap(),
+        serde_json::to_value(socket).unwrap(),
+    ] {
+        assert_eq!(payload["aboveIcebergQty"], "0.00125");
+        assert_eq!(payload["belowIcebergQty"], "0.00075");
+    }
+}

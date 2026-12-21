@@ -66,7 +66,11 @@ October 14 query is date-gated. Token issuance uses the documented API-key-only
 `USER_STREAM` contract. Announced UTA stream scope is tracked in
 [issue #76](https://github.com/SharurTrading/binance-rs/issues/76).
 Advanced Spot JSON bindings include order lists, SOR, amend,
-cancel/replace partial evidence, and explicit microsecond units. COIN-M migrated
+cancel/replace partial evidence, and explicit microsecond units.
+Spot OCO requests accept independent decimal display quantities on the two
+legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
+and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#new-order-list---oco-trade).
+COIN-M migrated
 algo evidence remains tracked in
 [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,

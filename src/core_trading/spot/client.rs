@@ -3,7 +3,9 @@
 
 //! Native REST transport and shared client configuration.
 
-use super::Config;
+use super::{Config, rest_models::AggTradesResponse, rest_requests::AggTrades};
+use crate::RequestReceipt;
+use tokio::time::Instant;
 
 /// Cloneable REST client; clones share transport pools and venue budgets.
 #[derive(Clone)]
@@ -82,5 +84,15 @@ impl RestClient {
             )?
             .time_unit(config.time_unit),
         })
+    }
+
+    /// The same read as [`Self::agg_trades`] with local admission evidence on
+    /// both success and failure. See [`RequestReceipt`] for cancellation semantics.
+    pub async fn agg_trades_with_admission(
+        &self,
+        request: &AggTrades,
+        deadline: Instant,
+    ) -> RequestReceipt<AggTradesResponse> {
+        self.inner.execute_with_admission(request, deadline).await
     }
 }

@@ -284,6 +284,23 @@ the pool's count, and a `Retry-After` or `418` holds every client of the pool. A
 request the pool cannot take is refused unsent as `Error::Admission` with its retry
 delay.
 
+### Trade read admission evidence
+
+The Spot `agg_trades_with_admission` method and both Futures products'
+`compressed_aggregate_trades_list_with_admission` and `old_trades_lookup_with_admission`
+methods return a `RequestReceipt` with the unchanged native response or error in
+`result` and the invocation's own `RequestAdmission` in `admission`.
+
+| Admission | Meaning |
+| --- | --- |
+| `NotAdmitted` | This invocation did not consume native admission capacity. |
+| `Admitted` | The local pool charged this invocation before attempting to send. |
+
+A deadline or clock failure can occur on either side of admission. An admitted
+receipt does not establish that the venue received the request, and another client's
+request cannot change an invocation's admission evidence. The receipt is returned
+when the future completes. Dropping the future does not refund admitted capacity.
+
 ### Futures WebSocket API weight
 
 The futures pool keeps two minute weight counters: REST weight, which USDⓈ-M and

@@ -291,11 +291,18 @@ where
     let deadline = start + caller_lifetime;
     let observe_at = start + observe_after;
     let mut sampled_at = start;
-    let response = client.send_with_clock(&request, deadline, Admission::Priced, move || {
-        let now = sampled_at;
-        sampled_at = start + sample_gap;
-        now
-    });
+    let mut admission_evidence = RequestAdmission::NotAdmitted;
+    let response = client.send_with_clock(
+        &request,
+        deadline,
+        Admission::Priced,
+        &mut admission_evidence,
+        move || {
+            let now = sampled_at;
+            sampled_at = start + sample_gap;
+            now
+        },
+    );
     tokio::pin!(response);
     let setup: Result<Vec<u8>, String> = async {
         let wire = tokio::select! {

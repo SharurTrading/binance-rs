@@ -105,6 +105,32 @@ pub struct Response<T> {
     pub meta: ResponseMeta,
 }
 
+/// Whether a particular HTTP request consumed local admission capacity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RequestAdmission {
+    /// This attempt did not pass admission and did not consume its native cost.
+    NotAdmitted,
+    /// Admission charged this attempt's native cost, even if sending later failed.
+    Admitted,
+}
+
+/// The result and local admission evidence for one completed HTTP read.
+///
+/// Admission is independent of the response or error, and refers only to this
+/// invocation even when other clients share the budget. Admission does not prove
+/// that the request reached the venue. Dropping the future before it returns
+/// yields no receipt and does not refund an admitted attempt.
+#[derive(Debug)]
+#[non_exhaustive]
+#[must_use]
+pub struct RequestReceipt<T> {
+    /// Whether the local rate budget granted admission to this attempt.
+    pub admission: RequestAdmission,
+    /// The original native response or typed failure from the same attempt.
+    pub result: Result<Response<T>, Error>,
+}
+
 /// Typed evidence for an unsuccessful venue response, with venue text redacted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]

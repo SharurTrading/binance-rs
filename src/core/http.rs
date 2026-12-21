@@ -3,8 +3,8 @@
 
 use super::{
     Budgets, Clock, Cost, Credentials, Error, ExitRead, Operation, Outcome, RateEvidence,
-    ReadStreamControl, RecoveryRead, Request, Response, ResponseMeta, Security, TransportFailure,
-    request,
+    ReadStreamControl, RecoveryRead, Request, RequestAdmission, RequestReceipt, Response,
+    ResponseMeta, Security, TransportFailure, request,
 };
 use serde::de::DeserializeOwned;
 use std::{borrow::Borrow, collections::BTreeMap, sync::Arc, time::Duration};
@@ -212,6 +212,15 @@ impl HttpClient {
         request: &R,
         deadline: Instant,
     ) -> Result<Response<R::Response>, Error> {
+        self.execute_with_admission(request, deadline).await.result
+    }
+
+    /// Execute an ordinary HTTP request with its own local admission evidence.
+    pub async fn execute_with_admission<R: Request>(
+        &self,
+        request: &R,
+        deadline: Instant,
+    ) -> RequestReceipt<R::Response> {
         self.send(request, deadline, Admission::Priced).await
     }
 
@@ -221,7 +230,9 @@ impl HttpClient {
         request: &R,
         deadline: Instant,
     ) -> Result<Response<R::Response>, Error> {
-        self.send(request, deadline, Admission::ExitRead).await
+        self.send(request, deadline, Admission::ExitRead)
+            .await
+            .result
     }
 
     /// Send a bounded account-recovery read, admitted from reserved capacity.
@@ -233,7 +244,9 @@ impl HttpClient {
         if R::OP.mutation {
             return Err(Error::Configuration("recovery request must be read-only"));
         }
-        self.send(request, deadline, Admission::RecoveryRead).await
+        self.send(request, deadline, Admission::RecoveryRead)
+            .await
+            .result
     }
 
     /// Send an explicitly selected account-event stream lifecycle control.
@@ -244,6 +257,7 @@ impl HttpClient {
     ) -> Result<Response<R::Response>, Error> {
         self.send(request, deadline, Admission::ReadStreamControl)
             .await
+            .result
     }
 
     async fn send<R: Request>(
@@ -251,9 +265,21 @@ impl HttpClient {
         request: &R,
         deadline: Instant,
         admission: Admission,
-    ) -> Result<Response<R::Response>, Error> {
-        self.send_with_clock(request, deadline, admission, || self.clock.monotonic_now())
-            .await
+    ) -> RequestReceipt<R::Response> {
+        let mut admission_evidence = RequestAdmission::NotAdmitted;
+        let result = self
+            .send_with_clock(
+                request,
+                deadline,
+                admission,
+                &mut admission_evidence,
+                || self.clock.monotonic_now(),
+            )
+            .await;
+        RequestReceipt {
+            admission: admission_evidence,
+            result,
+        }
     }
 
     async fn send_with_clock<R: Request>(
@@ -261,6 +287,7 @@ impl HttpClient {
         request: &R,
         deadline: Instant,
         admission: Admission,
+        admission_evidence: &mut RequestAdmission,
         mut monotonic_now: impl FnMut() -> Instant,
     ) -> Result<Response<R::Response>, Error> {
         let mut params = request::parameters(request)?;
@@ -275,6 +302,7 @@ impl HttpClient {
             .with_receipt_retry(self.clock.as_ref(), now, |now| {
                 self.budgets.admit(cost, now).map(|()| now)
             })?;
+        *admission_evidence = RequestAdmission::Admitted;
         let authority_time = self.clock.now_millis()?;
         (op.validate_time)(&params, authority_time)?;
         request.validate_authority_with_parameters(&params, authority_time)?;

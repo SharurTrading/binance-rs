@@ -158,11 +158,13 @@ mod tests {
     impl Clock for ConcurrentRefusalClock {
         fn now_millis(&self) -> Result<u64, Error> {
             self.entered.notify_one();
-            self.release
-                .lock()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(10))
-                .unwrap();
+            tokio::task::block_in_place(|| {
+                self.release
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(10))
+                    .unwrap();
+            });
             Err(Error::Configuration("synthetic clock failure"))
         }
     }
@@ -211,7 +213,7 @@ mod tests {
         release.send(()).unwrap();
         let refused = pending.await.unwrap();
         assert_eq!(admitted.admission, RequestAdmission::Admitted);
-        assert!(admitted.result.unwrap().data.is_empty());
+        assert_eq!(admitted.result.unwrap().data, []);
         assert_eq!(refused.admission, RequestAdmission::NotAdmitted);
         assert!(matches!(
             refused.result,

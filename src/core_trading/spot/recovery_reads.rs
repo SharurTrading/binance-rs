@@ -7,9 +7,12 @@
 //! methods retain ordinary admission; no mutation is eligible through this API.
 
 use super::rest_models::{
-    ExchangeInfoResponse, GetAccountResponse, GetOpenOrdersResponse, MyTradesResponse, TimeResponse,
+    ExchangeInfoResponse, GetAccountResponse, GetOpenOrdersResponse, MyTradesResponse,
+    OpenOrderListResponse, TimeResponse,
 };
-use super::rest_requests::{ExchangeInfo, GetAccount, GetOpenOrders, MyTrades, Time};
+use super::rest_requests::{
+    ExchangeInfo, GetAccount, GetOpenOrders, MyTrades, OpenOrderList, Time,
+};
 use crate::{Error, Response};
 use tokio::time::Instant;
 
@@ -20,6 +23,8 @@ impl crate::core::RecoveryRead for GetAccount {}
 impl crate::core::RecoveryRead for GetOpenOrders {}
 
 impl crate::core::RecoveryRead for MyTrades {}
+
+impl crate::core::RecoveryRead for OpenOrderList {}
 
 impl crate::core::RecoveryRead for Time {}
 
@@ -99,6 +104,26 @@ impl super::RestClient {
         request: &MyTrades,
         deadline: Instant,
     ) -> Result<Response<MyTradesResponse>, Error> {
+        self.inner.execute_recovery_read(request, deadline).await
+    }
+
+    /// The same native read as [`Self::open_order_list`], admitted from reserved capacity
+    /// for bounded account recovery.
+    ///
+    /// Sent at most once, without waiting for capacity or retrying. Dropping the
+    /// future does not roll back a sent read or refund its charged native costs.
+    /// The caller owns recovery scheduling and the shared reserve policy.
+    ///
+    /// # Errors
+    /// As [`Self::open_order_list`], including native request validation and transport
+    /// failures. Before sending: [`Error::Admission`] when the whole native window
+    /// is spent or a timed venue cooldown is active; [`Error::CooldownTimingUnknown`]
+    /// for a ban with no timing; [`Error::Expired`] when `deadline` has passed.
+    pub async fn open_order_list_for_recovery(
+        &self,
+        request: &OpenOrderList,
+        deadline: Instant,
+    ) -> Result<Response<OpenOrderListResponse>, Error> {
         self.inner.execute_recovery_read(request, deadline).await
     }
 

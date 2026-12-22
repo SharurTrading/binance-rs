@@ -907,6 +907,77 @@ async fn definitive_margin_codes_match_independent_product_snapshot() {
             fixture.finish().await;
         }
     }
+    // Every code read from the current pages carries its wording and sits in the matching set.
+    for (field, evidence) in [
+        ("definitive", "documented_refusals"),
+        ("never_definitive", "documented_unknown"),
+    ] {
+        let codes = snapshot[field].as_array().unwrap();
+        for entry in snapshot["evidence"][evidence].as_array().unwrap() {
+            assert!(codes.contains(&entry["code"]), "{field} omits {entry}");
+            assert!(!entry["message"].as_str().unwrap().is_empty(), "{entry}");
+        }
+    }
+    let codes =
+        |field: &str| -> Vec<i64> { serde_json::from_value(snapshot[field].clone()).unwrap() };
+    for refusal in [
+        -3036, -3038, -3041, -3043, -3045, -3064, -3086, -3111, -3113, -3114, -3116, -3118, -3999,
+    ] {
+        assert!(codes("definitive").contains(&refusal), "{refusal}");
+    }
+    for open in [-3007, -3029, -3037, -3042, -3044] {
+        assert!(codes("never_definitive").contains(&open), "{open}");
+    }
+}
+
+/// Sends one cross-margin borrow and returns its outcome with the number of requests sent.
+async fn borrow_answered(status: u16, body: &str) -> (Option<Outcome>, usize) {
+    let fixture = HttpFixture::new(status, "", body, None, false).await;
+    let client = margin::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+    let request = margin::rest_requests::MarginAccountBorrowRepay::new()
+        .asset(Asset::new("BTC").unwrap())
+        .is_isolated("FALSE")
+        .amount(Decimal::ONE)
+        .type_value("BORROW");
+    let error = client
+        .margin_account_borrow_repay(&request, deadline())
+        .await
+        .unwrap_err();
+    let sent = fixture.connections_accepted();
+    fixture.finish().await;
+    (error.outcome(), sent)
+}
+
+#[tokio::test]
+async fn borrow_the_venue_has_no_assets_for_is_rejected_after_one_request() {
+    let body = r#"{"code":-3045,"msg":"The system doesn't have enough asset now."}"#;
+    assert_eq!(
+        borrow_answered(400, body).await,
+        (Some(Outcome::Rejected), 1)
+    );
+    // A backend timeout or a venue failure is no verdict, whatever code it carries.
+    for status in [408, 500] {
+        assert_eq!(
+            borrow_answered(status, body).await,
+            (Some(Outcome::Unknown), 1),
+            "{status}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn borrow_answered_with_an_open_ended_code_stays_unknown_after_one_request() {
+    for body in [
+        r#"{"code":-3007,"msg":"You have pending transaction, please try again later."}"#,
+        r#"{"code":-3044,"msg":"System busy."}"#,
+        r#"{"code":-3046,"msg":"A code the page does not document."}"#,
+    ] {
+        assert_eq!(
+            borrow_answered(400, body).await,
+            (Some(Outcome::Unknown), 1),
+            "{body}"
+        );
+    }
 }
 
 fn quota(limit: u64, count: u64) -> margin::rest_models::QueryCurrentMarginOrderCountUsageResponse {

@@ -66,7 +66,14 @@ October 14 query is date-gated. Token issuance uses the documented API-key-only
 `USER_STREAM` contract. Announced UTA stream scope is tracked in
 [issue #76](https://github.com/SharurTrading/binance-rs/issues/76).
 Advanced Spot JSON bindings include order lists, SOR, amend,
-cancel/replace partial evidence, and explicit microsecond units. COIN-M migrated
+cancel/replace partial evidence, and explicit microsecond units.
+Spot OCO requests accept independent decimal display quantities on the two
+legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
+and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
+A `LIMIT_MAKER` leg goes below in a buy pair and above in a sell pair, and only one leg
+may be one. An OTOCO's pending side decides; an OPOCO pair only sells, so its
+`LIMIT_MAKER` is always above.
+COIN-M migrated
 algo evidence remains tracked in
 [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,
@@ -283,6 +290,23 @@ statements of one window in a reply, the stricter binds. Every `X-MBX-USED-WEIGH
 the pool's count, and a `Retry-After` or `418` holds every client of the pool. A
 request the pool cannot take is refused unsent as `Error::Admission` with its retry
 delay.
+
+### Trade read admission evidence
+
+The Spot `agg_trades_with_admission` method and both Futures products'
+`compressed_aggregate_trades_list_with_admission` and `old_trades_lookup_with_admission`
+methods return a `RequestReceipt` with the unchanged native response or error in
+`result` and the invocation's own `RequestAdmission` in `admission`.
+
+| Admission | Meaning |
+| --- | --- |
+| `NotAdmitted` | This invocation did not consume native admission capacity. |
+| `Admitted` | The local pool charged this invocation before attempting to send. |
+
+A deadline or clock failure can occur on either side of admission. An admitted
+receipt does not establish that the venue received the request, and another client's
+request cannot change an invocation's admission evidence. The receipt is returned
+when the future completes. Dropping the future does not refund admitted capacity.
 
 ### Futures WebSocket API weight
 
@@ -679,7 +703,7 @@ mutation is eligible through these methods.
 | --- | --- |
 | USDⓈ-M REST | `futures_account_balance_v3`, `futures_account_configuration`, `get_current_position_mode`, `account_information_v3`, `position_information_v3`, `current_all_open_orders`, `current_all_algo_open_orders`, `account_trade_list`, `query_order`, `check_server_time`, `exchange_information` |
 | COIN-M REST | `futures_account_balance`, `get_current_position_mode`, `account_information`, `position_information`, `current_all_open_orders`, `open_algo_orders`, `account_trade_list`, `check_server_time`, `exchange_information` |
-| Spot REST | `get_account`, `get_open_orders`, `my_trades`, `time`, `exchange_info` |
+| Spot REST | `get_account`, `get_open_orders`, `open_order_list`, `my_trades`, `time`, `exchange_info` |
 
 Ordinary and recovery metadata reads validate the whole stated limit set before
 adoption. Invalid statements leave all prior limits unchanged and return `ReadFailed`

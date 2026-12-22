@@ -72,7 +72,20 @@
     -3025,
     -3026,
     -3027,
-    -3028
+    -3028,
+    -3036,
+    -3038,
+    -3041,
+    -3043,
+    -3045,
+    -3064,
+    -3086,
+    -3111,
+    -3113,
+    -3114,
+    -3116,
+    -3118,
+    -3999
   ],
   "never_definitive": [
     -1000,
@@ -86,7 +99,162 @@
     -1016,
     -3000,
     -3007,
+    -3029,
+    -3037,
+    -3042,
+    -3044,
     -999999
   ],
-  "rule": "All 5xx are ambiguous; request refusal, unsupported operation, authorization, documented matching-engine rejection, and enumerated SAPI validation/permission failures are definitive only below 500. -1209 is documented on the token stream page; future codes remain unknown."
+  "rule": "All 5xx and 408 are ambiguous; request refusal, unsupported operation, authorization, documented matching-engine rejection, and enumerated SAPI validation/permission failures are definitive only below 500. -1209 is documented on the token stream page; future codes remain unknown.",
+  "evidence": {
+    "scope": "Margin codes from -3029 to -3999, and -3007. Earlier codes keep the reading dated by `checked`.",
+    "checked": "2026-12-22",
+    "page_last_modified": "2026-12-19",
+    "sha256": "5f4245038344c73ae0cc13ce3932fe7ac142fff16f8f005d7060227dd50711bd",
+    "sha256_of": "markdown served at the source URL with .md appended",
+    "change_log_source": "https://developers.binance.com/en/docs/products/margin-trading/change-log",
+    "change_log_sha256": "6b07e786acced6fb2db6dab2e5d39d29cd804c12902004e48b9d7aa69384fafb",
+    "never_refusal_status": {
+      "408": "Not documented on the Margin pages; a timeout waiting for the venue's backend server is no verdict on the request."
+    },
+    "documented_refusals": [
+      {
+        "code": -3036,
+        "name": "ACCOUNT_BAN_REPAY",
+        "message": "This account is not allowed to repay.",
+        "reason": "The account may not perform the operation.",
+        "source": "error-code"
+      },
+      {
+        "code": -3038,
+        "name": "LISTEN_KEY_NOT_FOUND",
+        "message": "Listen key not found.",
+        "reason": "The listen key the request names does not exist, so there was nothing to act on.",
+        "source": "error-code"
+      },
+      {
+        "code": -3041,
+        "name": "BALANCE_NOT_CLEARED",
+        "message": "Balance is not enough",
+        "reason": "The balance the operation needs is missing.",
+        "source": "error-code"
+      },
+      {
+        "code": -3043,
+        "name": "TRANSFER_IN_NOT_ALLOWED",
+        "message": "Transferring in not allowed.",
+        "reason": "The operation is not allowed.",
+        "source": "error-code"
+      },
+      {
+        "code": -3045,
+        "name": "SYSTEM",
+        "message": "The system doesn't have enough asset now.",
+        "reason": "The venue lacks the asset it would have to lend, so no loan was made.",
+        "source": "error-code",
+        "best_practice": {
+          "source": "https://developers.binance.com/en/docs/products/margin-trading/best-practice",
+          "checked": "2026-12-22",
+          "page_last_modified": "2026-12-19",
+          "sha256": "c8774e15876b947a28e6f98b9e910c30cb0891734279c9f93446284dfb76fb81",
+          "message": [
+            "This can occur to both manual Margin borrow requests and auto-borrow Margin orders that require actual borrowing.",
+            "The Margin system's assets available for borrowing are less than the requested borrowing amount.",
+            "The system's inventory is critically low, leading to the rejection of all borrowing requests, irrespective of the amount."
+          ]
+        }
+      },
+      {
+        "code": -3064,
+        "name": "EXCEED_PRICE_LIMIT",
+        "message": "Limit price needs to be within (-15%,15%) of current index price for this margin trading pair. This rule only impact limit sell price lower than index price and limit buy price higher than index price.",
+        "reason": "The order price breaks a stated validation rule.",
+        "source": "error-code"
+      },
+      {
+        "code": -3086,
+        "message": "Listen key operations on this endpoint are not available for this account because its Margin User Data Stream has been migrated. Use POST/PUT/DELETE /sapi/v2/margin/listen-key to create, refresh, or close a listen key.",
+        "reason": "The endpoint does not serve this account.",
+        "source": "change-log 2026-09-25"
+      },
+      {
+        "code": -3111,
+        "name": "TRAILING_STOP_LIMIT_ONLY",
+        "message": "Trailing stop order only supports limit type.",
+        "reason": "The order type is unsupported.",
+        "source": "error-code"
+      },
+      {
+        "code": -3113,
+        "name": "BSTOCK_RESTRICTION",
+        "message": "Operation is temporarily restricted due to bStocks collateral risk management rules. Check details: https://www.binance.com/en/support/faq/ed7f5bf3c7b741d486c50e4ebe16d4c8",
+        "reason": "A named rule restricts the operation.",
+        "source": "error-code"
+      },
+      {
+        "code": -3114,
+        "name": "BSTOCK_TRADE_NOT_ELIGIBLE",
+        "message": "bStocks related margin features are currently unavailable. Please ensure you have completed the Suitability Assessment Questionnaire. Check the questionnaire here: https://www.binance.com/en/margin/bstocks-quiz",
+        "reason": "The account is not eligible for the feature.",
+        "source": "error-code"
+      },
+      {
+        "code": -3116,
+        "message": "STOP_LOSS and TAKE_PROFIT orders, whether placed standalone or as a leg of an order list, are not supported for this account.",
+        "reason": "The order type is unsupported for the account.",
+        "source": "change-log 2026-09-25"
+      },
+      {
+        "code": -3118,
+        "message": "The endpoint is not supported for this account.",
+        "reason": "The page says the request will fail; the endpoint does not serve this account.",
+        "source": "change-log 2026-09-30"
+      },
+      {
+        "code": -3999,
+        "name": "NOT_WHITELIST_USER",
+        "message": "This function is only available for invited users.",
+        "reason": "The function is not available to the account.",
+        "source": "error-code"
+      }
+    ],
+    "documented_unknown": [
+      {
+        "code": -3007,
+        "name": "HAS_PENDING_TRANSACTION",
+        "message": "You have pending transaction, please try again later.",
+        "reason": "The page does not say whether the pending transaction is an earlier one or this request.",
+        "source": "error-code"
+      },
+      {
+        "code": -3029,
+        "name": "TRANSFER_FAILED",
+        "message": "Transfer failed.",
+        "reason": "A failure during execution, with no cause and no statement that nothing moved.",
+        "source": "error-code"
+      },
+      {
+        "code": -3037,
+        "name": "PNL_CLEARING",
+        "message": "PNL is clearing. Wait a second.",
+        "reason": "A passing venue state; the disposition of the request is not stated.",
+        "source": "error-code"
+      },
+      {
+        "code": -3042,
+        "name": "PRICE_INDEX_NOT_FOUND",
+        "message": "PriceIndex not available for this margin pair.",
+        "reason": "Reports missing venue data, not what became of the request that needed it.",
+        "source": "error-code"
+      },
+      {
+        "code": -3044,
+        "name": "SYSTEM_BUSY",
+        "message": "System busy.",
+        "reason": "A venue load state; the disposition of the request is not stated.",
+        "source": "error-code"
+      }
+    ],
+    "unclassified": "Page codes from -4001 onward belong to wallet, savings, futures, algo, loan, leveraged-token, swap, gift-code and Portfolio Margin operations. The page ties none of them to a Margin mutation, so all of them stay unknown here."
+  }
 }

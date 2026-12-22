@@ -256,6 +256,30 @@ fn assert_request_operation<R: Request>(wire: &[u8]) {
     assert_eq!(parts.next(), None);
 }
 
+async fn send_with_sample_gap<R: Request>(
+    client: &HttpClient,
+    request: &R,
+    deadline: Instant,
+    start: Instant,
+    sample_gap: Duration,
+) -> Result<Response<R::Response>, Error> {
+    let mut sampled_at = start;
+    let mut admission_evidence = RequestAdmission::NotAdmitted;
+    client
+        .send_with_clock(
+            request,
+            deadline,
+            Admission::Priced,
+            &mut admission_evidence,
+            move || {
+                let now = sampled_at;
+                sampled_at = start + sample_gap;
+                now
+            },
+        )
+        .await
+}
+
 async fn stalled_response_error<R: Request>(
     request: R,
     response_headers: Option<&'static str>,
@@ -290,12 +314,7 @@ where
     let start = Instant::now();
     let deadline = start + caller_lifetime;
     let observe_at = start + observe_after;
-    let mut sampled_at = start;
-    let response = client.send_with_clock(&request, deadline, Admission::Priced, move || {
-        let now = sampled_at;
-        sampled_at = start + sample_gap;
-        now
-    });
+    let response = send_with_sample_gap(&client, &request, deadline, start, sample_gap);
     tokio::pin!(response);
     let setup: Result<Vec<u8>, String> = async {
         let wire = tokio::select! {

@@ -23,6 +23,212 @@ mod tests {
     use super::*;
     use support::{HttpFixture, KeepAliveFault, config, deadline};
 
+    use binance_client::{Clock, Credentials, RequestAdmission, WeightPools, coinm, spot, usdm};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::time::Instant;
+
+    const FIXTURE_TIME: u64 = 1_700_000_001_000;
+
+    struct ExpiringClock {
+        now: Instant,
+        deadline: Instant,
+        expire_on_poll: usize,
+        monotonic_polls: AtomicUsize,
+    }
+
+    impl Clock for ExpiringClock {
+        fn now_millis(&self) -> Result<u64, Error> {
+            Ok(FIXTURE_TIME)
+        }
+
+        fn monotonic_now(&self) -> Instant {
+            if self.monotonic_polls.fetch_add(1, Ordering::SeqCst) >= self.expire_on_poll {
+                self.deadline
+            } else {
+                self.now
+            }
+        }
+    }
+
+    struct FailingWallClock {
+        fail_on_sample: usize,
+        samples: AtomicUsize,
+    }
+
+    impl Clock for FailingWallClock {
+        fn now_millis(&self) -> Result<u64, Error> {
+            if self.samples.fetch_add(1, Ordering::SeqCst) == self.fail_on_sample {
+                Err(Error::Configuration("synthetic clock failure"))
+            } else {
+                Ok(FIXTURE_TIME)
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn spot_receipt_distinguishes_identical_expiration_before_and_after_admission() {
+        let fixture = HttpFixture::new(200, "", "[]", None, false).await;
+        let request = spot::rest_requests::AggTrades::new().symbol(Symbol::new("BTCUSDT").unwrap());
+        for (expire_on_poll, expected, used) in [
+            (0, RequestAdmission::NotAdmitted, 0),
+            (1, RequestAdmission::Admitted, 4),
+        ] {
+            let now = Instant::now();
+            let expires = now + Duration::from_secs(3);
+            let client = spot::RestClient::new(
+                spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+                    .unwrap()
+                    .rest_url(&fixture.url)
+                    .unwrap()
+                    .clock(Arc::new(ExpiringClock {
+                        now,
+                        deadline: expires,
+                        expire_on_poll,
+                        monotonic_polls: AtomicUsize::new(0),
+                    })),
+            )
+            .unwrap();
+            let receipt = client.agg_trades_with_admission(&request, expires).await;
+            assert!(matches!(receipt.result, Err(Error::Expired("aggTrades"))));
+            assert_eq!(receipt.admission, expected);
+            assert_eq!(client.pool_usage().unwrap().request_weight.used, used);
+        }
+        assert_eq!(fixture.connections_accepted(), 0);
+        fixture.finish().await;
+    }
+
+    #[tokio::test]
+    async fn futures_history_receipts_distinguish_identical_clock_failures() {
+        let fixture = HttpFixture::new(200, "", "[]", None, false).await;
+        let usdm_request =
+            usdm::rest_requests::OldTradesLookup::new().symbol(Symbol::new("BTCUSDT").unwrap());
+        let coinm_request = coinm::rest_requests::OldTradesLookup::new()
+            .symbol(Symbol::new("BTCUSD_PERP").unwrap());
+        for (fail_on_sample, expected, used) in [
+            (0, RequestAdmission::NotAdmitted, 0),
+            (2, RequestAdmission::Admitted, 200),
+        ] {
+            let clock = || {
+                Arc::new(FailingWallClock {
+                    fail_on_sample,
+                    samples: AtomicUsize::new(0),
+                })
+            };
+            let usdm_client =
+                RestClient::new(config().rest_url(&fixture.url).unwrap().clock(clock())).unwrap();
+            let coinm_client = coinm::RestClient::new(
+                coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
+                    .unwrap()
+                    .rest_url(&fixture.url)
+                    .unwrap()
+                    .credentials(
+                        Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap(),
+                    )
+                    .clock(clock()),
+            )
+            .unwrap();
+            let usdm_receipt = usdm_client
+                .old_trades_lookup_with_admission(&usdm_request, deadline())
+                .await;
+            let coinm_receipt = coinm_client
+                .old_trades_lookup_with_admission(&coinm_request, deadline())
+                .await;
+            assert!(matches!(
+                usdm_receipt.result,
+                Err(Error::Configuration("synthetic clock failure"))
+            ));
+            assert!(matches!(
+                coinm_receipt.result,
+                Err(Error::Configuration("synthetic clock failure"))
+            ));
+            assert_eq!(usdm_receipt.admission, expected);
+            assert_eq!(coinm_receipt.admission, expected);
+            assert_eq!(usdm_client.pool_usage().unwrap().request_weight.used, used);
+            assert_eq!(coinm_client.pool_usage().unwrap().request_weight.used, used);
+        }
+        assert_eq!(fixture.connections_accepted(), 0);
+        fixture.finish().await;
+    }
+
+    struct ConcurrentRefusalClock {
+        entered: Arc<tokio::sync::Notify>,
+        release: Mutex<std::sync::mpsc::Receiver<()>>,
+    }
+
+    impl Clock for ConcurrentRefusalClock {
+        fn now_millis(&self) -> Result<u64, Error> {
+            self.entered.notify_one();
+            tokio::task::block_in_place(|| {
+                self.release
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(10))
+                    .unwrap();
+            });
+            Err(Error::Configuration("synthetic clock failure"))
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_futures_receipts_are_independent_of_shared_pool_changes() {
+        let fixture = HttpFixture::new(200, "", "[]", None, false).await;
+        let budgets = Budgets::new(BudgetLimits::usdm().weight_per_minute(20)).unwrap();
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let (release, released) = std::sync::mpsc::channel();
+        let usdm_client = RestClient::new(
+            config()
+                .rest_url(&fixture.url)
+                .unwrap()
+                .budgets(budgets.clone())
+                .clock(Arc::new(ConcurrentRefusalClock {
+                    entered: entered.clone(),
+                    release: Mutex::new(released),
+                })),
+        )
+        .unwrap();
+        let coinm_client = coinm::RestClient::new(
+            coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
+                .unwrap()
+                .rest_url(&fixture.url)
+                .unwrap()
+                .budgets(budgets.for_account())
+                .clock(Arc::new(support::FixedClock(FIXTURE_TIME))),
+        )
+        .unwrap();
+        let pending = tokio::spawn(async move {
+            let request = usdm::rest_requests::CompressedAggregateTradesList::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap());
+            usdm_client
+                .compressed_aggregate_trades_list_with_admission(&request, deadline())
+                .await
+        });
+        tokio::time::timeout(Duration::from_secs(3), entered.notified())
+            .await
+            .expect("the first request must enter its clock");
+        let request = coinm::rest_requests::CompressedAggregateTradesList::new()
+            .symbol(Symbol::new("BTCUSD_PERP").unwrap());
+        let admitted = coinm_client
+            .compressed_aggregate_trades_list_with_admission(&request, deadline())
+            .await;
+        release.send(()).unwrap();
+        let refused = pending.await.unwrap();
+        assert_eq!(admitted.admission, RequestAdmission::Admitted);
+        assert_eq!(admitted.result.unwrap().data, []);
+        assert_eq!(refused.admission, RequestAdmission::NotAdmitted);
+        assert!(matches!(
+            refused.result,
+            Err(Error::Configuration("synthetic clock failure"))
+        ));
+        let limit_refusal = coinm_client
+            .compressed_aggregate_trades_list_with_admission(&request, deadline())
+            .await;
+        assert_eq!(limit_refusal.admission, RequestAdmission::NotAdmitted);
+        assert!(matches!(limit_refusal.result, Err(Error::Admission { .. })));
+        assert_eq!(coinm_client.pool_usage().unwrap().request_weight.used, 20);
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
+    }
+
     fn order() -> NewOrder {
         NewOrder::new()
             .symbol(Symbol::new("BTCUSDT").unwrap())

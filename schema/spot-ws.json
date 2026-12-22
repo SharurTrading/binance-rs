@@ -9889,8 +9889,13 @@
                       "type": "string"
                     },
                     "aboveIcebergQty": {
-                      "type": "integer",
-                      "format": "int64"
+                      "type": "number",
+                      "format": "float",
+                      "x-evidence": {
+                        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-12-03",
+                        "checked": "2026-12-22",
+                        "reason": "The catalog schema gave an integer; the 2026-12-03 changelog corrects this parameter from LONG to DECIMAL and leaves API behavior unchanged."
+                      }
                     },
                     "abovePrice": {
                       "type": "number",
@@ -9949,8 +9954,13 @@
                       "type": "string"
                     },
                     "belowIcebergQty": {
-                      "type": "integer",
-                      "format": "int64"
+                      "type": "number",
+                      "format": "float",
+                      "x-evidence": {
+                        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-12-03",
+                        "checked": "2026-12-22",
+                        "reason": "The catalog schema gave an integer; the 2026-12-03 changelog corrects this parameter from LONG to DECIMAL and leaves API behavior unchanged."
+                      }
                     },
                     "belowPrice": {
                       "type": "number",

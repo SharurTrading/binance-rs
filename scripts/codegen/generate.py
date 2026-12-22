@@ -431,6 +431,30 @@ def request_fields(op, kind):
     return props, required
 
 
+# Spot pairs whose leg below may be a LIMIT_MAKER although the pinned schemas and the
+# parameter tables omit it. Error -1165 BUY_OCO_LIMIT_MUST_BE_BELOW states the rule: "A
+# limit order in a buy OCO must be below." The OCO rules price it there, OTOCO pending
+# legs follow the OCO rules, and the WebSocket OCO example sends it:
+# https://github.com/binance/binance-spot-api-docs/blob/master/errors.md
+# https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade
+# https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---otoco-trade
+# https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade
+# The WebSocket OTOCO example is no evidence: it sends a SELL pair with LIMIT_MAKER
+# below, which -1166 SELL_OCO_LIMIT_MUST_BE_ABOVE contradicts. OPOCO is absent because its
+# pending pair only sells: https://github.com/binance/binance-spot-api-docs/blob/master/faqs/opo.md
+LIMIT_MAKER_BELOW = {
+    ('orderListOco', 'belowType'), ('orderListPlaceOco', 'belowType'),
+    ('orderListOtoco', 'pendingBelowType'), ('orderListPlaceOtoco', 'pendingBelowType'),
+}
+
+
+def request_enum(schema, operation, field):
+    values = schema['enum']
+    if PRODUCT == 'spot' and (operation, field) in LIMIT_MAKER_BELOW and 'LIMIT_MAKER' not in values:
+        return [*values, 'LIMIT_MAKER']
+    return values
+
+
 def request_type(models, schema, name, field):
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
@@ -499,7 +523,7 @@ def generate(kind):
                 setters += [f'    /// {summary}',
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
             if s.get('enum'):
-                enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in s['enum'])+'])')
+                enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
             if typ=='i64' and ('minimum' in s or 'maximum' in s):
                 bounds.append('('+lit(key)+', '+format(s.get('minimum',-9223372036854775808),'_')+', '+format(s.get('maximum',9223372036854775807),'_')+')')
         margin_open_orders = ((PRODUCT == 'margin' and op['operationId'] == 'queryMarginAccountsOpenOrders')

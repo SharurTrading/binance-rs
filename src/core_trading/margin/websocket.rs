@@ -33,12 +33,14 @@ pub(super) fn socket_policy(ws_weight: u64) -> SocketPolicy {
         binary_decoder: None,
         api_key_header: false,
         max_generation_age: Some(std::time::Duration::from_hours(24)),
+        connection_window: None,
     }
 }
 
 /// Explicit production Margin socket endpoints and caller-owned connection budgets.
 /// The API weight/connection owner defaults to the process Spot production pool.
 /// SAPI REST has independent endpoint scopes; explicit `budgets` selects another owner.
+/// The v2 user-data socket answers to the Futures production pool, whose host serves it.
 /// Margin uses the [same API route](https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream);
 /// its [API limits](https://developers.binance.com/legacy-docs/binance-spot-api-docs/websocket-api/rate-limits)
 /// accumulate weight per IP across all connections and limit connections per IP.
@@ -49,6 +51,7 @@ pub struct WsConfig {
     pub(super) user_data: url::Url,
     pub(super) clock: Arc<dyn Clock>,
     pub(super) budgets: Budgets,
+    pub(super) user_data_budgets: Budgets,
     pub(super) timeout: Duration,
 }
 impl WsConfig {
@@ -96,6 +99,11 @@ impl WsConfig {
             user_data: crate::core::validate_url("wss://fstream.binance.com", true)?,
             clock: Arc::new(SystemClock),
             budgets: pools.draw(VenuePool::Spot, PoolEnvironment::Production, account)?,
+            user_data_budgets: pools.draw(
+                VenuePool::Futures,
+                PoolEnvironment::Production,
+                account,
+            )?,
             timeout: Duration::from_secs(10),
         })
     }
@@ -109,8 +117,9 @@ impl WsConfig {
         self.clock = value;
         self
     }
-    /// The venue pool this configuration's sockets draw on, the production Spot
+    /// The venue pool the listen-token and risk sockets draw on, the production Spot
     /// pool; `None` once [`WsConfig::budgets`] replaces it with an explicit owner.
+    /// The v2 user-data socket's is [`WsConfig::user_data_pool_key`].
     #[must_use]
     pub fn pool_key(&self) -> Option<crate::PoolKey> {
         self.budgets.pool_key()
@@ -120,6 +129,21 @@ impl WsConfig {
     #[must_use]
     pub fn budgets(mut self, value: Budgets) -> Self {
         self.budgets = value;
+        self
+    }
+    /// The venue pool whose holds govern the v2 user-data socket: the production
+    /// Futures pool, whose host serves it. `None` once
+    /// [`WsConfig::user_data_budgets`] replaces it with an explicit owner.
+    #[must_use]
+    pub fn user_data_pool_key(&self) -> Option<crate::PoolKey> {
+        self.user_data_budgets.pool_key()
+    }
+    /// Select the owner whose holds govern the v2 user-data socket. A refusal or ban
+    /// there holds this owner only. The attempt is still counted in the five-minute
+    /// connection window of [`WsConfig::budgets`], whose holds it neither reads nor sets.
+    #[must_use]
+    pub fn user_data_budgets(mut self, value: Budgets) -> Self {
+        self.user_data_budgets = value;
         self
     }
     /// Override the WebSocket API endpoint, permitting insecure exact loopback fixtures.
@@ -404,6 +428,31 @@ impl std::fmt::Debug for UnexpectedControl {
             .finish_non_exhaustive()
     }
 }
+/// Stop a socket that answered a control request this product never sends, keeping
+/// the whole answer.
+pub(super) fn unexpected_control(
+    events: &SocketEvents,
+    (generation, control, streams): (u64, StreamControl, Vec<String>),
+    result: Result<Option<Vec<String>>, Error>,
+    reason: &'static str,
+) -> UnexpectedControl {
+    events.stop();
+    UnexpectedControl {
+        generation,
+        control,
+        streams,
+        result,
+        error: Error::Gap(reason),
+    }
+}
+/// Stop a socket that delivered something its product cannot carry.
+pub(super) fn stopped(events: &SocketEvents, error: Error) -> Error {
+    events.stop();
+    error
+}
+/// The failure of a JSON socket that delivered a native binary payload.
+pub(super) const UNEXPECTED_BINARY: Error =
+    Error::Configuration("unexpected native binary socket payload");
 /// Single consumer preserving all accepted Margin user events in source order.
 pub struct ApiEvents {
     inner: SocketEvents,
@@ -417,16 +466,12 @@ impl ApiEvents {
                 control,
                 streams,
                 result,
-            } => {
-                self.inner.stop();
-                ApiEvent::UnexpectedControl(UnexpectedControl {
-                    generation,
-                    control,
-                    streams,
-                    result,
-                    error: Error::Gap("unexpected Margin API stream control answer"),
-                })
-            }
+            } => ApiEvent::UnexpectedControl(unexpected_control(
+                &self.inner,
+                (generation, control, streams),
+                result,
+                "unexpected Margin API stream control answer",
+            )),
             SocketEvent::Established(g) => ApiEvent::Established(g),
             SocketEvent::Retired(g) => ApiEvent::Retired(g),
             SocketEvent::RecordLoss { generation, error } => {
@@ -454,13 +499,10 @@ impl ApiEvents {
                     }
                 }
             }
-            SocketEvent::NativeBinary { generation, .. } => {
-                self.inner.stop();
-                ApiEvent::Gap {
-                    generation,
-                    error: Error::Configuration("unexpected native binary socket payload"),
-                }
-            }
+            SocketEvent::NativeBinary { generation, .. } => ApiEvent::Gap {
+                generation,
+                error: stopped(&self.inner, UNEXPECTED_BINARY),
+            },
             SocketEvent::Data {
                 generation,
                 mut value,
@@ -537,29 +579,22 @@ impl RiskStream {
                 control,
                 streams,
                 result,
-            } => {
-                self.events.stop();
-                RiskEvent::UnexpectedControl(UnexpectedControl {
-                    generation,
-                    control,
-                    streams,
-                    result,
-                    error: Error::Gap("unexpected Margin risk stream control answer"),
-                })
-            }
+            } => RiskEvent::UnexpectedControl(unexpected_control(
+                &self.events,
+                (generation, control, streams),
+                result,
+                "unexpected Margin risk stream control answer",
+            )),
             SocketEvent::Established(g) => RiskEvent::Established(g),
             SocketEvent::Retired(g) => RiskEvent::Retired(g),
             SocketEvent::RecordLoss { generation, error } => {
                 RiskEvent::RecordLoss { generation, error }
             }
             SocketEvent::Gap { generation, error } => RiskEvent::Gap { generation, error },
-            SocketEvent::NativeBinary { generation, .. } => {
-                self.events.stop();
-                RiskEvent::Gap {
-                    generation,
-                    error: Error::Configuration("unexpected native binary socket payload"),
-                }
-            }
+            SocketEvent::NativeBinary { generation, .. } => RiskEvent::Gap {
+                generation,
+                error: stopped(&self.events, UNEXPECTED_BINARY),
+            },
             SocketEvent::Data { generation, value } => match user_payload(value) {
                 Ok(payload) => RiskEvent::Data {
                     generation,
@@ -567,13 +602,13 @@ impl RiskStream {
                 },
                 Err(error) => RiskEvent::RecordLoss { generation, error },
             },
-            SocketEvent::Late { generation, .. } => {
-                self.events.stop();
-                RiskEvent::Gap {
-                    generation,
-                    error: Error::Gap("unexpected Margin risk request answer"),
-                }
-            }
+            SocketEvent::Late { generation, .. } => RiskEvent::Gap {
+                generation,
+                error: stopped(
+                    &self.events,
+                    Error::Gap("unexpected Margin risk request answer"),
+                ),
+            },
         })
     }
     /// Request retirement; drain events and join the caller-owned driver.

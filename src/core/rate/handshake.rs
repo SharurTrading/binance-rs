@@ -7,6 +7,24 @@ use crate::Error;
 use crate::core::rate::{Budgets, Cost, State, WindowCharge, reserve};
 use std::{collections::BTreeMap, time::Duration};
 
+const ONE_CONNECTION: Cost = Cost {
+    connections: 1,
+    rolling: None,
+    exit: reserve::ExitEligibility::Ordinary,
+    authority_expiry: None,
+    sapi: None,
+    weight: 0,
+    orders10: 0,
+    orders60: 0,
+    orders_day: 0,
+    raw_requests: 0,
+    ws_weight: 0,
+    funding: false,
+    history: false,
+    quote: false,
+    download: 0,
+};
+
 struct ChargedWindow {
     name: &'static str,
     interval: u64,
@@ -92,6 +110,56 @@ impl Budgets {
         let mut charge = HandshakeCharge::new(cost, now, operation)?;
         self.admit_native(cost, now, Some(&mut charge))?;
         Ok(charge)
+    }
+
+    /// Count one attempt in this owner's five-minute connection window alone. Its
+    /// holds are neither checked nor changed: they concern another host.
+    pub(crate) fn admit_connection_window(&self, now: u64) -> Result<HandshakeCharge, Error> {
+        let mut charge = HandshakeCharge::new(ONE_CONNECTION, now, "connect")?;
+        let mut ip = self
+            .ip
+            .lock()
+            .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        let costs = self.ip_cost(&ip, ONE_CONNECTION);
+        for &(name, interval, limit, amount) in costs.iter().flatten() {
+            if amount == 0 {
+                continue;
+            }
+            let count = ip
+                .current(name, interval, now)
+                .checked_add(amount)
+                .filter(|count| *count <= limit)
+                .ok_or(Error::Admission {
+                    retry_after: Duration::from_millis(interval - now % interval),
+                })?;
+            ip.counts.insert(name, (now / interval, count));
+        }
+        charge.record(&costs, &[]);
+        Ok(charge)
+    }
+
+    /// Recheck that a charged connection still counts in the current window.
+    pub(crate) fn validate_connection_window(
+        &self,
+        charge: &HandshakeCharge,
+        now: u64,
+    ) -> Result<(), Error> {
+        if now < charge.admitted_at {
+            return Err(invalid_charge(charge.operation));
+        }
+        let ip = self
+            .ip
+            .lock()
+            .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        validate(
+            charge.operation,
+            &charge.ip,
+            &self.ip_cost(&ip, charge.cost),
+            &ip,
+            0,
+            false,
+            now,
+        )
     }
 
     pub(crate) fn validate_handshake_charge(

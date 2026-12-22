@@ -302,6 +302,10 @@ pub(crate) struct SocketPolicy {
     pub api_key_header: bool,
     /// A maximum generation age only when documented by the product.
     pub max_generation_age: Option<Duration>,
+    /// Another owner whose five-minute connection window also counts this attempt.
+    /// Only that window is read and charged: the owner's holds never refuse the
+    /// attempt, and nothing the venue answers here reaches the owner.
+    pub connection_window: Option<Budgets>,
 }
 
 impl Socket {

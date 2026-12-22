@@ -828,6 +828,7 @@ pub enum VenuePool {
     /// USDⓈ-M and COIN-M, which share one IP weight limit and one
     /// `X-MBX-USED-WEIGHT-1M` counter
     /// (<https://developers.binance.info/docs/derivatives/coin-margined-futures/Important-CM-UM-Integration-Notice>, A.3).
+    /// Its holds also govern Margin's v2 user-data stream, which the USDⓈ-M stream host serves.
     Futures,
     /// Options' EAPI IP limit, independent of Spot, SAPI and Futures
     /// (<https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition>).

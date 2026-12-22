@@ -26,6 +26,7 @@ async fn fixture()
             binary_decoder: None,
             api_key_header: false,
             max_generation_age: None,
+            connection_window: None,
         },
     );
     let accept = async {

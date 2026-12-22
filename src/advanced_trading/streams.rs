@@ -200,6 +200,7 @@ impl<P: StreamingProduct> Streams<P> {
                 binary_decoder: None,
                 api_key_header: false,
                 max_generation_age: P::MAX_GENERATION_AGE,
+                connection_window: None,
             },
         )
         .await?;

@@ -8,10 +8,12 @@
 //! entries of 2026-09-25 and 2026-11-24 (checked 2026-12-22).
 
 use super::event_payloads::{UnknownMessage, UserPayload, user_payload};
-use super::websocket::{UnexpectedControl, WsConfig, socket_policy};
+use super::websocket::{
+    UNEXPECTED_BINARY, UnexpectedControl, WsConfig, socket_policy, stopped, unexpected_control,
+};
 use super::{KeyValidity, ListenKeyRenewal, UserDataListenKey};
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
-use crate::core::{Socket, SocketEvent};
+use crate::core::{Cost, Socket, SocketEvent};
 use crate::{Clock, Error};
 use serde_json::Value;
 use std::sync::Arc;
@@ -196,8 +198,12 @@ impl UserDataStream {
     /// Connect one key without spawning tasks. Run the driver on the caller's runtime,
     /// drain the events through [`UserDataEvent::Retired`], then join the driver.
     ///
-    /// Each attempt is charged to the documented Margin limit of 300 connections per
-    /// five minutes per IP. Binance states no maximum connection age for this stream,
+    /// The stream's host is the USDⓈ-M stream host, so the production Futures pool is
+    /// checked before dialling and holds whatever refusal or ban the host answers.
+    /// The documented Margin limit of 300 connections per five minutes per IP is
+    /// counted in the connection window of [`WsConfig::budgets`], shared with the other
+    /// Margin and Spot sockets, because Binance does not publish which counter it
+    /// charges. No answer here holds Spot requests. Binance states no maximum connection age for this stream,
     /// so none is applied; a close by the venue is a [`UserDataEvent::Gap`].
     ///
     /// Give this configuration and the REST client the same clock: renewal evidence is
@@ -215,9 +221,11 @@ impl UserDataStream {
             url,
             None,
             config.clock,
-            config.budgets,
+            config.user_data_budgets,
             config.timeout,
             SocketPolicy {
+                handshake: Cost::default(),
+                connection_window: Some(config.budgets),
                 max_generation_age: None,
                 ..socket_policy(0)
             },
@@ -383,30 +391,23 @@ impl UserDataEvents {
                 control,
                 streams,
                 result,
-            } => {
-                self.inner.stop();
-                UserDataEvent::UnexpectedControl(UnexpectedControl {
-                    generation,
-                    control,
-                    streams,
-                    result,
-                    error: Error::Gap("unexpected Margin user-data stream control answer"),
-                })
-            }
-            SocketEvent::NativeBinary { generation, .. } => {
-                self.inner.stop();
-                UserDataEvent::Gap {
-                    generation,
-                    error: Error::Configuration("unexpected native binary socket payload"),
-                }
-            }
-            SocketEvent::Late { generation, .. } => {
-                self.inner.stop();
-                UserDataEvent::Gap {
-                    generation,
-                    error: Error::Gap("unexpected Margin user-data request answer"),
-                }
-            }
+            } => UserDataEvent::UnexpectedControl(unexpected_control(
+                &self.inner,
+                (generation, control, streams),
+                result,
+                "unexpected Margin user-data stream control answer",
+            )),
+            SocketEvent::NativeBinary { generation, .. } => UserDataEvent::Gap {
+                generation,
+                error: stopped(&self.inner, UNEXPECTED_BINARY),
+            },
+            SocketEvent::Late { generation, .. } => UserDataEvent::Gap {
+                generation,
+                error: stopped(
+                    &self.inner,
+                    Error::Gap("unexpected Margin user-data request answer"),
+                ),
+            },
         })
     }
 

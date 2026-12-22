@@ -42,6 +42,7 @@ impl StreamSocket {
                 binary_decoder: None,
                 api_key_header: false,
                 max_generation_age: Some(std::time::Duration::from_hours(24)),
+                connection_window: None,
             },
         )
         .await?;

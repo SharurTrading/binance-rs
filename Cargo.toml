@@ -40,6 +40,9 @@ url = "2.5.8"
 zeroize = { version = "1.9.0", features = ["derive"] }
 
 [dev-dependencies]
+# Collect what the HTTP stack logs, to prove no secret reaches it.
+log = "0.4.34"
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tokio-websockets = { version = "0.13.3", features = ["server"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "test-util", "io-util"] }
 

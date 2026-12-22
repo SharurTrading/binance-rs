@@ -825,5 +825,37 @@
       "the margin account of any event outside cross_only_events",
       "which counter the 300 connections per five minutes charge for this host"
     ]
+  },
+  "risk_data_stream_limits": {
+    "checked": "2026-12-22",
+    "sources": [
+      {
+        "url": "https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream.md",
+        "sha256": "0f8ed45d12e743d7b009e1458bba9198e2cfd0dade3b7237fc9d06f13015b656"
+      },
+      {
+        "url": "https://developers.binance.com/en/docs/products/margin-trading/general-info.md",
+        "sha256": "c25a6b96cafe1cf023443f50d824cc37f6365abb25d33b4feecbc55036fe3b7d"
+      },
+      {
+        "url": "https://developers.binance.com/en/docs/products/margin-trading/change-log.md",
+        "sha256": "6b07e786acced6fb2db6dab2e5d39d29cd804c12902004e48b9d7aa69384fafb"
+      }
+    ],
+    "host": "wss://margin-stream.binance.com",
+    "published": [
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream",
+        "text": "The base websocket endpoint is: **wss://margin-stream.binance.com**"
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
+        "text": "There is a limit of **300 connections per attempt every 5 minutes per IP**."
+      }
+    ],
+    "unpublished": [
+      "Which limit covers this host",
+      "Whether a refusal or ban on this host applies to another host, or the reverse"
+    ]
   }
 }

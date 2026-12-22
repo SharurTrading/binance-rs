@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::{sync::Arc, time::Duration};
 
 // Margin listen-token subscriptions use the Spot API route and its two-weight
-// handshake; risk streams only consume one connection. Both use five incoming
+// handshake; risk streams only count one connection. Both use five incoming
 // messages per second and a 24-hour connection lifetime (verified 2026-10-10).
 // https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream
 // https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/rate-limits
@@ -41,6 +41,8 @@ pub(super) fn socket_policy(ws_weight: u64) -> SocketPolicy {
 /// The API weight/connection owner defaults to the process Spot production pool.
 /// SAPI REST has independent endpoint scopes; explicit `budgets` selects another owner.
 /// The v2 user-data socket answers to the Futures production pool, whose host serves it.
+/// The risk socket answers to its own host's pool, so a refusal there holds no request
+/// or cancel of another product.
 /// Margin uses the [same API route](https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream);
 /// its [API limits](https://developers.binance.com/legacy-docs/binance-spot-api-docs/websocket-api/rate-limits)
 /// accumulate weight per IP across all connections and limit connections per IP.
@@ -52,6 +54,7 @@ pub struct WsConfig {
     pub(super) clock: Arc<dyn Clock>,
     pub(super) budgets: Budgets,
     pub(super) user_data_budgets: Budgets,
+    risk_budgets: Budgets,
     pub(super) timeout: Duration,
 }
 impl WsConfig {
@@ -104,6 +107,11 @@ impl WsConfig {
                 PoolEnvironment::Production,
                 account,
             )?,
+            risk_budgets: pools.draw(
+                VenuePool::MarginRisk,
+                PoolEnvironment::Production,
+                account,
+            )?,
             timeout: Duration::from_secs(10),
         })
     }
@@ -117,18 +125,19 @@ impl WsConfig {
         self.clock = value;
         self
     }
-    /// The venue pool the listen-token and risk sockets draw on, the production Spot
-    /// pool; `None` once [`WsConfig::budgets`] replaces it with an explicit owner.
-    /// The v2 user-data socket's is [`WsConfig::user_data_pool_key`].
+    /// The venue pool the listen-token socket draws on, the production Spot pool;
+    /// `None` once [`WsConfig::budgets`] replaces it with an explicit owner.
+    /// The v2 user-data socket's is [`WsConfig::user_data_pool_key`] and the risk
+    /// socket's is [`WsConfig::risk_pool_key`].
     #[must_use]
     pub fn pool_key(&self) -> Option<crate::PoolKey> {
         self.budgets.pool_key()
     }
     /// Select an explicit API weight/connection owner. Margin SAPI endpoint scopes
     /// remain independent of Spot aggregate weight, including under a common owner.
-    /// The v2 user-data socket takes only its connection window from this owner: a
-    /// refusal there still holds the shared Futures pool until
-    /// [`WsConfig::user_data_budgets`] is set as well.
+    /// The v2 user-data and risk sockets take only their connection window from this
+    /// owner: a refusal there still holds the pool of the host that refused, until
+    /// [`WsConfig::user_data_budgets`] or [`WsConfig::risk_budgets`] is set as well.
     #[must_use]
     pub fn budgets(mut self, value: Budgets) -> Self {
         self.budgets = value;
@@ -148,6 +157,26 @@ impl WsConfig {
     pub fn user_data_budgets(mut self, value: Budgets) -> Self {
         self.user_data_budgets = value;
         self
+    }
+    /// The venue pool whose holds govern the risk socket: that host's own. `None` once
+    /// [`WsConfig::risk_budgets`] replaces it with an explicit owner.
+    #[must_use]
+    pub fn risk_pool_key(&self) -> Option<crate::PoolKey> {
+        self.risk_budgets.pool_key()
+    }
+    /// Select the owner whose holds govern the risk socket. A refusal or ban there
+    /// holds this owner only. The attempt is still counted in the five-minute
+    /// connection window of [`WsConfig::budgets`], whose holds it neither reads nor sets.
+    #[must_use]
+    pub fn risk_budgets(mut self, value: Budgets) -> Self {
+        self.risk_budgets = value;
+        self
+    }
+    /// Read, observe and release the holds of the risk host. No other configuration
+    /// draws on that pool, so a ban the venue gave no timing for is released here.
+    #[must_use]
+    pub fn risk_hold_control(&self) -> crate::HoldControl {
+        self.risk_budgets.hold_control()
     }
     /// Override the WebSocket API endpoint, permitting insecure exact loopback fixtures.
     ///
@@ -546,6 +575,7 @@ pub struct RiskStream {
 impl RiskStream {
     /// Connect a cross-margin risk key without spawning tasks or refreshing it silently.
     /// Caller renews the REST key, drains retirement and joins the driver on shutdown.
+    /// A hold on the risk host refuses before dialling; holds of other hosts do not.
     ///
     /// # Errors
     /// Refuses malformed keys or typed connection admission/transport errors.
@@ -567,9 +597,13 @@ impl RiskStream {
             url,
             None,
             config.clock,
-            config.budgets,
+            config.risk_budgets,
             config.timeout,
-            socket_policy(0),
+            SocketPolicy {
+                handshake: Cost::default(),
+                connection_window: Some(config.budgets),
+                ..socket_policy(0)
+            },
         )
         .await?;
         Ok((Self { socket, events }, ConnectionDriver { inner: driver }))

@@ -260,8 +260,28 @@ Margin and Spot sockets, in the connection window of the Spot pool or of
 `WsConfig::budgets`. Binance does not publish which counter it charges. Only that
 window is shared; holds are not.
 
-`RiskStream` still reports its refusals to the Spot pool
-([#230](https://github.com/SharurTrading/binance-rs/issues/230)).
+#### The risk stream host
+
+Which limit covers `margin-stream.binance.com` is **unpublished** (checked
+**2026-12-22**; the wording and page hashes are pinned in `risk_data_stream_limits` of
+`schema/margin-streams.json`):
+
+- The [risk stream page](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)
+  states no request, connection or ban limit.
+- The [change log entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2023-12-22)
+  that introduced the host states none either.
+- Margin's [general page](https://developers.binance.com/en/docs/products/margin-trading/general-info)
+  allows 300 connections per five minutes per IP. It names no host, and does not say
+  that a refusal on one host applies to another.
+
+The client therefore gives the host a pool of its own, `VenuePool::MarginRisk`, which
+holds only what that host answers. A `429` or `418` there stops every client of the
+registry from dialling it again and holds no Spot, Futures or Margin request or
+cancel. A hold on another host does not stop the risk stream. Its connections are
+counted in the same shared window as the v2 stream's.
+
+No other configuration draws on that pool. Release an untimed ban, or observe holds,
+through `WsConfig::risk_hold_control`; `WsConfig::risk_budgets` selects another owner.
 
 ### The account an event belongs to
 

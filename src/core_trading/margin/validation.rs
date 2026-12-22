@@ -273,9 +273,9 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-// Product-specific pinned refusal codes; never classify a 5xx or future code as refusal.
+// Product-specific pinned refusal codes; never classify a 408, 5xx or future code as refusal.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    status < 500
+    crate::core::error::refusal_status(status)
         && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
             matches!(
                 c,
@@ -349,6 +349,19 @@ pub(crate) fn definitive(status: u16, value: &Value) -> bool {
                     | -3026
                     | -3027
                     | -3028
+                    | -3036
+                    | -3038
+                    | -3041
+                    | -3043
+                    | -3045
+                    | -3064
+                    | -3086
+                    | -3111
+                    | -3113
+                    | -3114
+                    | -3116
+                    | -3118
+                    | -3999
             )
         })
 }
@@ -360,4 +373,32 @@ pub(crate) fn future_open_order_lists(p: &BTreeMap<String, Value>, now: u64) -> 
         ));
     }
     validate_time(p, now)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn refusal_codes_equal_the_pinned_definitive_set_in_both_directions()
+    -> Result<(), serde_json::Error> {
+        let evidence: Value =
+            serde_json::from_str(include_str!("../../../schema/margin-error-codes.json"))?;
+        let pinned: BTreeSet<i64> = serde_json::from_value(evidence["definitive"].clone())?;
+        let classified: BTreeSet<i64> = (-30_000..=0)
+            .filter(|code| super::definitive(400, &json!({"code": code})))
+            .collect();
+        assert_eq!(classified, pinned);
+        Ok(())
+    }
+
+    #[test]
+    fn a_backend_timeout_or_venue_failure_is_never_a_refusal() {
+        let reply = json!({"code": -3045});
+        assert!(super::definitive(400, &reply));
+        for status in [408, 500, 503] {
+            assert!(!super::definitive(status, &reply), "{status}");
+        }
+    }
 }

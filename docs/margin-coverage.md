@@ -96,8 +96,10 @@ a new send. No mutation retries, hidden queues, runtime or credential acquisitio
 are provided. HTTP/WS deadlines and token authority are rechecked before send.
 
 Mutations preserve client IDs and typed uncertain outcomes after a truncated
-body, timeout, transport loss, malformed response or 5xx. Only pinned Margin
-refusal codes are definitive; future codes remain unknown. Borrow/repay APIs
+body, timeout, transport loss, malformed response, 408 or 5xx. Only refusal codes
+pinned in `schema/margin-error-codes.json` are definitive, each code from `-3029`
+on with the venue's wording. A code whose wording leaves the outcome open, such as
+`-3007` or `-3044`, and any undocumented code stay unknown. Borrow/repay APIs
 without client IDs retain venue transaction IDs for history reconciliation.
 Catalog order response supersets preserve ACK/RESULT/FULL optionality without
 fabricating absent financial values. Cancel-all retains individual and order-list

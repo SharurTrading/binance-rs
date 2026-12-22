@@ -21,8 +21,9 @@ enum Segment {
     Index(usize),
 }
 
-#[derive(Default)]
 struct Track {
+    /// What the path is called when the value itself, not a field, is refused.
+    root: &'static str,
     segments: RefCell<Vec<Segment>>,
     failure: RefCell<Option<(String, String)>>,
 }
@@ -46,7 +47,7 @@ impl Track {
             }
         }
         if out.is_empty() {
-            out.push_str("(event)");
+            out.push_str(self.root);
         }
         out
     }
@@ -57,7 +58,7 @@ impl Track {
         }
         if let Some(field) = missing_field(message) {
             let base = self.path();
-            let path = if base == "(event)" {
+            let path = if base == self.root {
                 field
             } else {
                 format!("{base}.{field}")
@@ -72,10 +73,11 @@ impl Track {
     }
 }
 
+/// The absent field serde names. Only a message that starts so is serde's own: other
+/// messages quote the wire value, whose text could read the same.
 fn missing_field(message: &str) -> Option<String> {
-    let start = message.find("missing field `")? + "missing field `".len();
-    let end = message[start..].find('`')? + start;
-    Some(message[start..end].to_owned())
+    let (field, _) = message.strip_prefix("missing field `")?.split_once('`')?;
+    Some(field.to_owned())
 }
 
 /// The expected type from a serde message, with the offending value removed.
@@ -113,33 +115,47 @@ fn expected_type(message: &str) -> Option<String> {
     Some(tail.to_owned())
 }
 
+/// The field a typed model refused, and the type it expected there.
+pub(crate) struct Refused {
+    pub(crate) field: String,
+    pub(crate) expected: String,
+}
+
+/// Decode one value, naming the failing field. `root` names the value itself.
+pub(crate) fn decode_named<T: DeserializeOwned>(
+    root: &'static str,
+    value: Value,
+) -> Result<T, Refused> {
+    let track = Rc::new(Track {
+        root,
+        segments: RefCell::default(),
+        failure: RefCell::default(),
+    });
+    let deserializer = Tracked {
+        inner: value,
+        track: Rc::clone(&track),
+    };
+    T::deserialize(deserializer).map_err(|error| {
+        track.record(None, &error.to_string());
+        let (field, expected) = track
+            .failure
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| (root.to_owned(), "the documented payload".to_owned()));
+        Refused { field, expected }
+    })
+}
+
 /// Decode one known event, naming its kind, failing field and expected type.
 ///
 /// # Errors
 /// Returns [`Error::MalformedEvent`] when the typed model refuses the value.
 pub(crate) fn decode_event<T: DeserializeOwned>(kind: &str, value: Value) -> Result<T, Error> {
-    let track = Rc::new(Track::default());
-    let deserializer = Tracked {
-        inner: value,
-        track: Rc::clone(&track),
-    };
-    match T::deserialize(deserializer) {
-        Ok(decoded) => Ok(decoded),
-        Err(error) => {
-            track.record(None, &error.to_string());
-            let (field, expected) = track.failure.borrow().clone().unwrap_or_else(|| {
-                (
-                    "(event)".to_owned(),
-                    "a documented event payload".to_owned(),
-                )
-            });
-            Err(Error::MalformedEvent {
-                kind: kind.to_owned(),
-                field,
-                expected,
-            })
-        }
-    }
+    decode_named("(event)", value).map_err(|Refused { field, expected }| Error::MalformedEvent {
+        kind: kind.to_owned(),
+        field,
+        expected,
+    })
 }
 
 struct Tracked<D> {

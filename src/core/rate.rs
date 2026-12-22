@@ -107,6 +107,11 @@ impl BudgetLimits {
     /// <https://developers.binance.com/en/docs/products/alpha/general-info>
     #[must_use]
     pub fn alpha() -> Self {
+        Self::unpublished()
+    }
+    /// A host Binance publishes no limit for. None is invented; its own cooldowns and
+    /// bans still bind.
+    pub(crate) fn unpublished() -> Self {
         Self {
             weight_per_minute: u64::MAX,
             ws_weight_per_minute: u64::MAX,
@@ -833,6 +838,11 @@ pub enum VenuePool {
     /// Options' EAPI IP limit, independent of Spot, SAPI and Futures
     /// (<https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition>).
     Options,
+    /// The Margin risk stream host, `margin-stream.binance.com`. Binance does not publish
+    /// which limit covers it, or that it shares one with another host, so only that
+    /// host's own refusals hold this pool
+    /// (<https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream>).
+    MarginRisk,
 }
 
 /// The environment whose venue hosts count a pool's traffic.
@@ -870,8 +880,9 @@ impl PoolKey {
 }
 
 /// One IP weight pool per venue pool and environment: Spot, Options, USDⓈ-M with
-/// COIN-M together, and SAPI endpoint scopes. `Config::new` draws on the process's registry; a registry built
-/// here is independent of it and of every other.
+/// COIN-M together, SAPI endpoint scopes, and the holds of the Margin risk stream host.
+/// `Config::new` draws on the process's registry; a registry built here is independent
+/// of it and of every other.
 ///
 /// The registry also keeps one account owner per venue pool, environment and
 /// [`AccountKey`] for configurations drawn with a key; an unkeyed configuration gets
@@ -931,6 +942,7 @@ impl WeightPools {
                 VenuePool::Options => Budgets::new(BudgetLimits::options())?,
                 VenuePool::PortfolioMargin => Budgets::new(BudgetLimits::portfolio_margin())?,
                 VenuePool::Alpha => Budgets::new(BudgetLimits::alpha())?,
+                VenuePool::MarginRisk => Budgets::new(BudgetLimits::unpublished())?,
             };
             root.key = Some(key);
             registry.ip.insert(key, root.clone());

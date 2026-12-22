@@ -532,7 +532,14 @@ fn check_9(model: &str, value: Value, expectation: &str) -> Result<(), String> {
             typed::<binance_client::spot::ws_models::OpenOrdersCancelAllResponse>(
                 value,
                 expectation,
-                |_| false,
+                |decoded| {
+                    decoded.iter().any(|item| {
+                        matches!(
+                            item,
+                            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+                        )
+                    })
+                },
             )
         }
         "binance_client::spot::ws_models::OpenOrdersStatusResponse" => {

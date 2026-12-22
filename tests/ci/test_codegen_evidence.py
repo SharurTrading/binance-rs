@@ -93,6 +93,41 @@ pub enum Stream {
             self.assertIn('binance_client::models::Stream::Rows(item)', code)
             self.assertIn('binance_client::models::Member::Unknown(_)', code)
 
+    def predicate(self, source, typ):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'src').mkdir()
+            (root/'src/models.rs').write_text(source)
+            return MODULE.EvidenceChecks(SimpleNamespace(ROOT=root)).predicate('binance_client::models::'+typ)
+
+    def test_a_type_that_cannot_be_found_is_refused(self):
+        source = '''pub struct Response {
+    pub rows: Vec<Imported>,
+}
+'''
+        with self.assertRaisesRegex(ValueError, 'cannot find.*Imported'):
+            self.predicate(source, 'Response')
+
+    def test_an_alias_broken_over_two_lines_and_map_values_are_checked(self):
+        source = '''pub enum Member {
+    Known(String),
+    Unknown(super::event_payloads::UnknownMessage),
+}
+pub type Rows =
+    Vec<Member>;
+pub struct Keyed {
+    pub optional: Option<
+        BTreeMap<
+            String,
+            Member,
+        >,
+    >,
+    pub count: i64,
+}
+'''
+        self.assertIn('.iter().any(', self.predicate(source, 'Rows'))
+        self.assertNotEqual(self.predicate(source, 'Keyed'), '|_|false')
+
 
 if __name__ == '__main__':
     unittest.main()

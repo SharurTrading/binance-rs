@@ -53,6 +53,13 @@ requested asset and isolated symbol; this is request provenance, not an
 invented response field. Available inventory uses validated asset map keys and
 exact Decimal values. Partial events never replace a full account snapshot.
 
+One reply of `query_isolated_margin_account_info` lists every isolated account, and
+each is decoded by itself. An account whose row cannot be read is an
+`UnreadableIsolatedAccount` in its place in the list, with its symbol where stated,
+the path of the refused field and the row as sent. The other accounts are returned as
+stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
+list of accounts still fails as a whole.
+
 SAPI budgets follow Margin general info: independent IP **12,000/minute** or
 UID **180,000/minute** per endpoint. Dynamic fees are 1/5 for cross fee queries,
 1/10 for isolated fee queries, and 6/1500 UID for placements depending on borrow
@@ -253,8 +260,36 @@ Margin and Spot sockets, in the connection window of the Spot pool or of
 `WsConfig::budgets`. Binance does not publish which counter it charges. Only that
 window is shared; holds are not.
 
-`RiskStream` still reports its refusals to the Spot pool
-([#230](https://github.com/SharurTrading/binance-rs/issues/230)).
+#### The risk stream host
+
+Which limit covers `margin-stream.binance.com` is **unpublished** (checked
+**2026-12-22**; the wording and page hashes are pinned in `risk_data_stream_limits` of
+`schema/margin-streams.json`):
+
+- The [risk stream page](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)
+  states no request, connection or ban limit.
+- The [change log entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2023-12-22)
+  that introduced the host states none either.
+- Margin's [general page](https://developers.binance.com/en/docs/products/margin-trading/general-info)
+  allows 300 connections per five minutes per IP. It names no host, and does not say
+  that a refusal on one host applies to another.
+
+The client therefore gives the host a pool of its own, `VenuePool::MarginRisk`, which
+holds only what that host answers. A `429` or `418` there stops every client of the
+registry from dialling it again and holds no Spot, Futures or Margin request or
+cancel. A hold on another host does not stop the risk stream. Its connections are
+counted in the same shared window as the v2 stream's.
+
+No other configuration draws on that pool, so whoever uses the risk stream owns two
+things:
+
+- **Releasing an untimed ban.** A `418` without a `Retry-After` holds the pool until
+  `WsConfig::risk_hold_control().release_unknown_ban()`. No Spot or Futures release
+  reaches it.
+- **Pacing its own redials.** Only an answered refusal sets a hold. A ban that merely
+  drops the connection, or never answers, sets none, and the next dial goes out at once.
+
+`WsConfig::risk_budgets` selects another owner for the holds.
 
 ### The account an event belongs to
 

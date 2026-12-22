@@ -10,6 +10,7 @@
 //! install native account quota evidence through [`RestClient::observe_order_limits`].
 
 mod account;
+pub mod account_reads;
 mod authority;
 mod client;
 mod config;
@@ -28,6 +29,7 @@ mod websocket;
 mod wire;
 
 pub use account::{AccountScope, AssetInventory, BorrowCapacity, ListenToken, TransferCapacity};
+pub use account_reads::{IsolatedAccountRead, UnreadableIsolatedAccount};
 pub use authority::TradingSymbolCount;
 pub use client::RestClient;
 pub use config::Config;

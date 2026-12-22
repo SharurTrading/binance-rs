@@ -286,6 +286,7 @@
                     "type": "array",
                     "items": {
                       "type": "object",
+                      "x-account-read": "super::account_reads::IsolatedAccountRead",
                       "properties": {
                         "baseAsset": {
                           "type": "object",

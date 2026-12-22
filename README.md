@@ -362,7 +362,9 @@ WebSocket API catalogs offer no exchange-information method.
 
 Wallet, Convert and Margin REST draw from a separate process SAPI IP pool; their
 endpoint weight counters remain independent. Margin WebSocket API uses the Spot
-pool. Options uses its own pool and native exchange-information limits.
+pool. Margin's v2 user-data stream is served by the USDⓈ-M stream host, so
+[the Futures pool's holds](docs/margin-coverage.md#holds-and-the-connection-limit)
+govern it. Options uses its own pool and native exchange-information limits.
 `with_pools` selects an explicit registry for these products.
 
 A registry owns no clock. Every client drawn from one registry must be given one

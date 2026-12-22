@@ -11,7 +11,8 @@ operation documented on the product's new listen-token page: **66 bindings**.
 The three [v2 listen-key operations](#v2-user-data-stream), checked
 **2026-12-22**, bring this to **69 bindings** on **55 distinct REST paths**. All
 are dispatchable; the open-list query stays date-gated to its 2026-10-14 start.
-`GET /sapi/v2/margin/capital-flow`, announced 2026-12-03, is not bound. Bindings cover
+`GET /sapi/v2/margin/capital-flow`, announced 2026-12-03, is not bound
+([#228](https://github.com/SharurTrading/binance-rs/issues/228)). Bindings cover
 account data/configuration, cross/isolated margin, borrow/repay and liability
 history, market metadata, risk stream key lifecycle, low-latency special keys,
 orders and OCO/OTO/OTOCO lists, liquidation loans, and transfer history/capacity.
@@ -110,7 +111,9 @@ open OTO/OTOCO query binding refuses before that date, rechecking authority
 immediately before send; nullable fill
 commission/commissionAsset fields retain explicit unavailable evidence. Current
 October 10 availability is not claimed from catalog bindings or synthetic CI.
-API keys, secret keys, listen keys and tokens use redacted zeroizing storage;
+API keys, secret keys, listen keys and tokens use redacted zeroizing storage, but
+short-lived copies of a listen key in the socket URL and the HTTP reply body are
+not zeroized ([#229](https://github.com/SharurTrading/binance-rs/issues/229));
 unknown payload diagnostics are redacted. No signed URL or raw body is logged.
 
 ## Socket coverage and lifecycle
@@ -201,16 +204,21 @@ None of these is borrowed from Futures, Spot or the v1 key:
   arrives it ends the generation, with its fields left uninterpreted.
 - **How long a connection may live, and the ping interval.** The client applies no
   maximum age, answers every ping, and reports a venue close as `Gap`.
+- **Which counter a connection is charged to**: Margin's 300 per five minutes is
+  documented without saying whether it covers this host or is shared with Spot.
 - **Which account an event belongs to**, for every kind but two.
 
 ### Key and connection lifecycle
 
-1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted and zeroized.
+1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted, and zeroized
+   except for the copies in
+   [#229](https://github.com/SharurTrading/binance-rs/issues/229).
 2. `UserDataStream::connect` returns a handle, the events and a driver. The caller
    runs and joins the driver; no task is started.
 3. `keepalive_user_data_stream_v2` returns a `ListenKeyRenewal`, valid for one hour
-   counted from the request, so a delayed reply never overstates it. Pass it to
-   `record_renewal`. Nothing renews by itself.
+   counted from the request, so a delayed reply never overstates it. Binance's
+   Chinese text says the same: "有效期延长至本次调用后1小时。" (valid until one hour
+   after this call). Pass it to `record_renewal`. Nothing renews by itself.
 4. The generation ends with `KeyEnded` when the venue ends the key or when the
    recorded hour passes without another recorded renewal, then with `Retired`.
    Events accepted earlier are delivered first. A venue close is a `Gap`.
@@ -220,7 +228,33 @@ None of these is borrowed from Futures, Spot or the v1 key:
 Each operation is sent once. A lost or malformed reply is an unknown outcome and
 yields no renewal evidence. `PUT` and `DELETE` name no key: they act on the
 account's key, so closing it ends every stream that uses it, in any process, and a
-renewal must be recorded only on a stream of the same account.
+renewal must be recorded only on a stream of the same account. Renewal evidence is
+void once a newer key may have been issued for the account, by any process: the
+renewal may have extended the newer key and not this stream's.
+
+The recorded hour is measured on both the monotonic and the wall clock, and ends
+with whichever passes first. The monotonic clock stands still while the machine
+sleeps, so a running driver compares the wall clock at least once a minute, and
+every read of `key_validity` compares it at once. A wall clock set forward therefore
+ends the evidence early. A key end sent by the venue shows in `key_validity` only
+once `recv` has returned it.
+
+### Holds and the connection limit
+
+`fstream.binance.com` is the USDⓈ-M stream host, so the production Futures pool
+governs this socket. That pool is checked before dialling, and a `429` or `418` from
+the host holds it: Futures requests and cancels wait, Spot and Margin ones do not. A
+Spot hold does not stop the stream. Release an untimed ban through a USDⓈ-M or
+COIN-M configuration of the same registry, or through the owner given to
+`WsConfig::user_data_budgets`.
+
+The documented 300 connections per five minutes are counted together with the other
+Margin and Spot sockets, in the connection window of the Spot pool or of
+`WsConfig::budgets`. Binance does not publish which counter it charges. Only that
+window is shared; holds are not.
+
+`RiskStream` still reports its refusals to the Spot pool
+([#230](https://github.com/SharurTrading/binance-rs/issues/230)).
 
 ### The account an event belongs to
 
@@ -231,15 +265,18 @@ No documented field names the account. Every event therefore carries an
 
 | Event | `account` |
 | --- | --- |
-| `marginLevelChange`, `liabilityChange` | `Cross`: "pushed for cross margin accounts only" |
+| `marginLevelChange`, `liabilityChange` with documented fields only | `Cross`: "pushed for cross margin accounts only" |
+| Either of them with any undocumented field, also inside a liability item | `Unknown` |
 | `executionReport`, `listStatus`, `outboundAccountPosition`, `balanceUpdate` | `Unknown` |
 | Any other kind | `Unknown` |
 
 Do not read `Unknown` as cross, and do not derive the account from the symbol: the
-same pair trades in both. An order event can be resolved from the caller's own
-record of where it placed that client order ID, or by reading the order with
-`isIsolated` set each way. A balance event can only be resolved by reading the
-cross and isolated accounts.
+same pair trades in both. Resolve an order event by its venue order ID `i`: match it
+to the ID each placement returned, or read that order with `isIsolated` set each
+way. Do not match on the client order ID. Binance calls it only "a unique id among
+open orders", so it can repeat over time and in both accounts, and a cancellation
+carries the cancel's own ID in `c` and the original one in `C`. A balance event can
+only be resolved by reading the cross and isolated accounts.
 
 ## Sources and verification
 

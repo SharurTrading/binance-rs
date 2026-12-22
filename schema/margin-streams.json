@@ -793,6 +793,12 @@
         "text": "Each successful request extends the listen key validity for 1 hour."
       },
       {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
+        "field": "x-description-cn",
+        "text": "\u6709\u6548\u671f\u5ef6\u957f\u81f3\u672c\u6b21\u8c03\u7528\u540e1\u5c0f\u65f6\u3002",
+        "translation": "The validity is extended until one hour after this call."
+      },
+      {
         "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#closeUserDataStreamV2",
         "text": "After this request, you will receive another WebSocket message"
       },
@@ -803,6 +809,11 @@
       {
         "source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
         "text": "There is a limit of **300 connections per attempt every 5 minutes per IP**."
+      },
+      {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#marginAccountNewOrder",
+        "field": "newClientOrderId",
+        "text": "A unique id among open orders. Automatically generated if not sent."
       }
     ],
     "unpublished": [
@@ -811,7 +822,8 @@
       "the message sent when a key lapses without a DELETE",
       "maximum connection age",
       "server ping interval",
-      "the margin account of any event outside cross_only_events"
+      "the margin account of any event outside cross_only_events",
+      "which counter the 300 connections per five minutes charge for this host"
     ]
   }
 }

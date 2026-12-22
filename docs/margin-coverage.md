@@ -53,6 +53,13 @@ requested asset and isolated symbol; this is request provenance, not an
 invented response field. Available inventory uses validated asset map keys and
 exact Decimal values. Partial events never replace a full account snapshot.
 
+One reply of `query_isolated_margin_account_info` lists every isolated account, and
+each is decoded by itself. An account whose row cannot be read is an
+`UnreadableIsolatedAccount` in its place in the list, with its symbol where stated,
+the path of the refused field and the row as sent. The other accounts are returned as
+stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
+list of accounts still fails as a whole.
+
 SAPI budgets follow Margin general info: independent IP **12,000/minute** or
 UID **180,000/minute** per endpoint. Dynamic fees are 1/5 for cross fee queries,
 1/10 for isolated fee queries, and 6/1500 UID for placements depending on borrow

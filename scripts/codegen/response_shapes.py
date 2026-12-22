@@ -72,9 +72,9 @@ class EvidenceChecks:
         else:
             arms = []
             for variant, inner in members:
-                check = 'true' if variant == 'Unknown' and inner.endswith('UnknownMessage') else self.expression(inner, 'item', local)
+                check = 'true' if variant == 'Unreadable' or variant == 'Unknown' and inner.endswith('UnknownMessage') else self.expression(inner, 'item', local)
                 if check != 'false': arms.append(f'{typ}::{variant}('+('_' if check == 'true' else 'item')+f')=>{check},')
-            expression = (f'matches!(value, {typ}::Unknown(_))' if len(arms) == 1 and arms[0].endswith('::Unknown(_)=>true,')
+            expression = (f'matches!(value, {arms[0].removesuffix("=>true,")})' if len(arms) == 1 and arms[0].endswith('(_)=>true,')
                           else 'match value {'+' '.join(arms)+' _=>false }' if arms else 'false')
         if expression == 'false': return 'false'
         name = f'unknown_{len(self.rendered)}'

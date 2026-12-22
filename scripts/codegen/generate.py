@@ -214,6 +214,12 @@ class Models:
         if enum:
             return enum
         schema = self.resolve(schema)
+        if schema.get('x-account-read'):
+            # Each account of the list is read by itself; its own model stays generated.
+            base = dict(schema)
+            wrapper = base.pop('x-account-read')
+            self.type(base, name, response)
+            return wrapper
         if schema.get('x-batch-member'):
             base = dict(schema)
             base.pop('x-batch-member')

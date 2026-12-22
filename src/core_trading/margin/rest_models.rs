@@ -63,7 +63,7 @@ pub struct QueryIsolatedMarginAccountInfoResponse {
     /// assets list.
     /// Wire key: `assets`; required.
     #[serde(rename = "assets")]
-    pub assets: Vec<QueryIsolatedMarginAccountInfoResponseAssetsItem>,
+    pub assets: Vec<super::account_reads::IsolatedAccountRead>,
     /// total Asset Of Btc.
     /// Wire key: `totalAssetOfBtc`; optional.
     #[serde(

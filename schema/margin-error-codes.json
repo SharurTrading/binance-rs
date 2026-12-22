@@ -151,7 +151,18 @@
         "name": "SYSTEM",
         "message": "The system doesn't have enough asset now.",
         "reason": "The venue lacks the asset it would have to lend, so no loan was made.",
-        "source": "error-code"
+        "source": "error-code",
+        "best_practice": {
+          "source": "https://developers.binance.com/en/docs/products/margin-trading/best-practice",
+          "checked": "2026-12-22",
+          "page_last_modified": "2026-12-19",
+          "sha256": "c8774e15876b947a28e6f98b9e910c30cb0891734279c9f93446284dfb76fb81",
+          "message": [
+            "This can occur to both manual Margin borrow requests and auto-borrow Margin orders that require actual borrowing.",
+            "The Margin system's assets available for borrowing are less than the requested borrowing amount.",
+            "The system's inventory is critically low, leading to the rejection of all borrowing requests, irrespective of the amount."
+          ]
+        }
       },
       {
         "code": -3064,

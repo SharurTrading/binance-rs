@@ -280,8 +280,16 @@ registry from dialling it again and holds no Spot, Futures or Margin request or
 cancel. A hold on another host does not stop the risk stream. Its connections are
 counted in the same shared window as the v2 stream's.
 
-No other configuration draws on that pool. Release an untimed ban, or observe holds,
-through `WsConfig::risk_hold_control`; `WsConfig::risk_budgets` selects another owner.
+No other configuration draws on that pool, so whoever uses the risk stream owns two
+things:
+
+- **Releasing an untimed ban.** A `418` without a `Retry-After` holds the pool until
+  `WsConfig::risk_hold_control().release_unknown_ban()`. No Spot or Futures release
+  reaches it.
+- **Pacing its own redials.** Only an answered refusal sets a hold. A ban that merely
+  drops the connection, or never answers, sets none, and the next dial goes out at once.
+
+`WsConfig::risk_budgets` selects another owner for the holds.
 
 ### The account an event belongs to
 

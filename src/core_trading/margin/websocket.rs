@@ -173,7 +173,9 @@ impl WsConfig {
         self
     }
     /// Read, observe and release the holds of the risk host. No other configuration
-    /// draws on that pool, so a ban the venue gave no timing for is released here.
+    /// draws on that pool, so whoever uses the risk stream must release a ban the venue
+    /// gave no timing for here. It must also pace its own redials: only an answered
+    /// refusal sets a hold, not a ban that merely drops the connection.
     #[must_use]
     pub fn risk_hold_control(&self) -> crate::HoldControl {
         self.risk_budgets.hold_control()

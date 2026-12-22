@@ -5569,7 +5569,6 @@ impl Request for OrderListOpoco {
                         "STOP_LOSS_LIMIT",
                         "TAKE_PROFIT",
                         "TAKE_PROFIT_LIMIT",
-                        "LIMIT_MAKER",
                     ],
                 ),
                 ("pendingBelowTimeInForce", &["GTC", "IOC", "FOK"]),

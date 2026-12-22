@@ -245,8 +245,8 @@ fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     if quote && text(p, "type") != Some("MARKET") {
         return Err(Error::Validation("quote spend requires MARKET"));
     }
-    // Pending legs document this field as DECIMAL, which travels as a string; other
-    // orders document LONG.
+    // Pending legs and WebSocket cancel-replace document this field as DECIMAL, which
+    // travels as a string; other orders document an integer.
     if p.get("trailingDelta")
         .is_some_and(|v| !super::wire::parse_decimal(v).is_ok_and(|v| v > Decimal::ZERO))
     {
@@ -432,6 +432,7 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
 
 fn validate_list(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     required(p, &["listClientOrderId"])?;
+    validate_limit_maker_side(p)?;
     if p.contains_key("workingType") {
         required(p, &["workingClientOrderId"])?;
         validate_leg(p, "working", "workingSide", "workingQuantity")?;
@@ -484,6 +485,27 @@ fn validate_list(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     }
     Ok(())
 }
+// A pair's LIMIT_MAKER rests on the far side of the market from its stop. The venue
+// refuses the other arrangements with -1165, -1166 and -1168:
+// https://github.com/binance/binance-spot-api-docs/blob/master/errors.md
+fn validate_limit_maker_side(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+    let (side, above, below) = if p.contains_key("workingType") {
+        ("pendingSide", "pendingAboveType", "pendingBelowType")
+    } else {
+        ("side", "aboveType", "belowType")
+    };
+    let limit_maker = |leg| text(p, leg) == Some("LIMIT_MAKER");
+    match (text(p, side), limit_maker(above), limit_maker(below)) {
+        (_, true, true) => Err(Error::Validation("pair legs cannot both be LIMIT_MAKER")),
+        (Some("BUY"), true, false) => {
+            Err(Error::Validation("LIMIT_MAKER in a buy pair must be below"))
+        }
+        (Some("SELL"), false, true) => Err(Error::Validation(
+            "LIMIT_MAKER in a sell pair must be above",
+        )),
+        _ => Ok(()),
+    }
+}
 fn validate_leg(
     p: &BTreeMap<String, Value>,
     prefix: &str,
@@ -518,11 +540,14 @@ fn validate_leg(
         }
     }
     validate_order_terms(&leg)?;
-    // Working and pending legs take a display quantity beside GTC or on a LIMIT_MAKER
-    // leg; the legs of a plain OCO take one only beside GTC:
+    // Working and pending LIMIT_MAKER legs may leave out the time in force beside a display
+    // quantity; one they state has to be GTC. The legs of a plain OCO always need GTC:
     // https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade
     let triggered_list = !matches!(prefix, "above" | "below");
-    if triggered_list && text(&leg, "type") == Some("LIMIT_MAKER") {
+    if triggered_list
+        && text(&leg, "type") == Some("LIMIT_MAKER")
+        && !leg.contains_key("timeInForce")
+    {
         return Ok(());
     }
     validate_iceberg(&leg)

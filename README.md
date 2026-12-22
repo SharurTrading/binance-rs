@@ -69,9 +69,10 @@ Advanced Spot JSON bindings include order lists, SOR, amend,
 cancel/replace partial evidence, and explicit microsecond units.
 Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
-and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#new-order-list---oco-trade).
-The leg below the market may be a `LIMIT_MAKER`, so a buy pair can rest its limit under
-the last price; the same holds for the pending pair of an OTOCO or OPOCO.
+and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
+A `LIMIT_MAKER` leg goes below in a buy pair and above in a sell pair, and only one leg
+may be one. An OTOCO's pending side decides; an OPOCO pair only sells, so its
+`LIMIT_MAKER` is always above.
 COIN-M migrated
 algo evidence remains tracked in
 [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).

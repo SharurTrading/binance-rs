@@ -214,3 +214,266 @@ fn fractional_oco_icebergs_preserve_both_leg_amounts_on_rest_and_websocket() {
         assert_eq!(payload["belowIcebergQty"], "0.00075");
     }
 }
+
+fn id(value: &str) -> spot::ClientOrderId {
+    spot::ClientOrderId::new(value).unwrap()
+}
+
+/// A buy pair whose stop sits above the last price; the test supplies the leg below.
+fn buy_oco() -> spot::rest_requests::OrderListOco {
+    spot::rest_requests::OrderListOco::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .side("BUY")
+        .quantity(Decimal::ONE)
+        .above_type("STOP_LOSS")
+        .above_stop_price(Decimal::new(11_000, 2))
+        .below_price(Decimal::new(9_000, 2))
+        .list_client_order_id(id("list"))
+        .above_client_order_id(id("above"))
+        .below_client_order_id(id("below"))
+}
+
+/// A sell order that, once filled, places a buy pair; the test supplies the leg below.
+fn sell_then_buy_otoco() -> spot::rest_requests::OrderListOtoco {
+    spot::rest_requests::OrderListOtoco::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .working_type("LIMIT")
+        .working_side("SELL")
+        .working_price(Decimal::from(100))
+        .working_quantity(Decimal::ONE)
+        .working_time_in_force("GTC")
+        .pending_side("BUY")
+        .pending_quantity(Decimal::ONE)
+        .pending_above_type("STOP_LOSS")
+        .pending_above_stop_price(Decimal::new(11_000, 2))
+        .pending_below_price(Decimal::new(9_000, 2))
+        .list_client_order_id(id("list"))
+        .working_client_order_id(id("working"))
+        .pending_above_client_order_id(id("above"))
+        .pending_below_client_order_id(id("below"))
+}
+
+/// A buy order that, once filled, places a sell order of the given type.
+fn buy_then_sell_oto(pending_type: &str) -> spot::rest_requests::OrderListOto {
+    spot::rest_requests::OrderListOto::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .working_type("LIMIT_MAKER")
+        .working_side("BUY")
+        .working_price(Decimal::from(100))
+        .working_quantity(Decimal::ONE)
+        .pending_type(pending_type)
+        .pending_side("SELL")
+        .pending_quantity(Decimal::ONE)
+        .list_client_order_id(id("list"))
+        .working_client_order_id(id("working"))
+        .pending_client_order_id(id("pending"))
+}
+
+fn sent_parameters(wire: &str) -> std::collections::BTreeMap<String, String> {
+    let target = wire.split_whitespace().nth(1).unwrap();
+    let url = url::Url::parse(&format!("http://fixture{target}")).unwrap();
+    let body = wire
+        .split_once("\r\n\r\n")
+        .map_or("", |(_, body)| body)
+        .as_bytes();
+    url.query_pairs()
+        .chain(url::form_urlencoded::parse(body))
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect()
+}
+
+#[tokio::test]
+async fn buy_oco_sends_a_limit_maker_leg_below_its_stop() {
+    let body = r#"{"orderListId":1,"orders":[{"orderId":2,"clientOrderId":"above"},{"orderId":3,"clientOrderId":"below"}]}"#;
+    let mut fixture = HttpFixture::new(200, "", body, None, false).await;
+    let client = spot::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+    client
+        .order_list_oco(&buy_oco().below_type("LIMIT_MAKER"), deadline())
+        .await
+        .unwrap();
+    let wire = fixture.requests.recv().await.unwrap();
+    assert!(wire.starts_with("POST /api/v3/orderList/oco"), "{wire}");
+    let sent = sent_parameters(&wire);
+    assert_eq!(sent["side"], "BUY");
+    assert_eq!(sent["aboveType"], "STOP_LOSS");
+    assert_eq!(sent["aboveStopPrice"], "110.00");
+    assert_eq!(sent["belowType"], "LIMIT_MAKER");
+    assert_eq!(sent["belowPrice"], "90.00");
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn otoco_sends_a_pending_limit_maker_leg_below_its_stop_and_takes_three_order_slots() {
+    let body = r#"{"orderListId":1,"orders":[{"orderId":2,"clientOrderId":"working"},{"orderId":3,"clientOrderId":"above"},{"orderId":4,"clientOrderId":"below"}]}"#;
+    let mut fixture = HttpFixture::new(200, "", body, None, false).await;
+    let budgets =
+        binance_client::Budgets::new(binance_client::BudgetLimits::spot().orders(3, u64::MAX))
+            .unwrap();
+    let client =
+        spot::RestClient::new(config().budgets(budgets).rest_url(&fixture.url).unwrap()).unwrap();
+    client
+        .order_list_otoco(
+            &sell_then_buy_otoco().pending_below_type("LIMIT_MAKER"),
+            deadline(),
+        )
+        .await
+        .unwrap();
+    // Three slots were all the budget held, so even one more order is refused unsent.
+    let refused = client
+        .order_cancel_replace(&replace(), deadline())
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, Error::Admission { .. }), "{refused:?}");
+    assert_eq!(fixture.connections_accepted(), 1);
+    let wire = fixture.requests.recv().await.unwrap();
+    assert!(wire.starts_with("POST /api/v3/orderList/otoco"), "{wire}");
+    let sent = sent_parameters(&wire);
+    assert_eq!(sent["pendingSide"], "BUY");
+    assert_eq!(sent["pendingAboveType"], "STOP_LOSS");
+    assert_eq!(sent["pendingAboveStopPrice"], "110.00");
+    assert_eq!(sent["pendingBelowType"], "LIMIT_MAKER");
+    assert_eq!(sent["pendingBelowPrice"], "90.00");
+    fixture.finish().await;
+}
+
+#[test]
+fn every_paired_order_list_accepts_a_limit_maker_below_and_refuses_unknown_types() {
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    let opoco = |below: &str| {
+        spot::rest_requests::OrderListOpoco::new()
+            .symbol(symbol())
+            .working_type("LIMIT_MAKER")
+            .working_side("SELL")
+            .working_price(Decimal::from(100))
+            .working_quantity(Decimal::ONE)
+            .pending_side("BUY")
+            .pending_above_type("STOP_LOSS")
+            .pending_above_stop_price(Decimal::from(110))
+            .pending_below_type(below)
+            .pending_below_price(Decimal::from(90))
+            .list_client_order_id(id("list"))
+            .working_client_order_id(id("working"))
+            .pending_above_client_order_id(id("above"))
+            .pending_below_client_order_id(id("below"))
+            .build()
+            .err()
+    };
+    let socket_oco = |below: &str| {
+        spot::ws_requests::OrderListPlaceOco::new()
+            .symbol(symbol())
+            .side("BUY")
+            .quantity(Decimal::ONE)
+            .above_type("STOP_LOSS")
+            .above_stop_price(Decimal::from(110))
+            .below_type(below)
+            .below_price(Decimal::from(90))
+            .list_client_order_id(id("list"))
+            .above_client_order_id(id("above"))
+            .below_client_order_id(id("below"))
+            .build()
+            .err()
+    };
+    let socket_otoco = |below: &str| {
+        spot::ws_requests::OrderListPlaceOtoco::new()
+            .symbol(symbol())
+            .working_type("LIMIT_MAKER")
+            .working_side("SELL")
+            .working_price(Decimal::from(100))
+            .working_quantity(Decimal::ONE)
+            .pending_side("BUY")
+            .pending_quantity(Decimal::ONE)
+            .pending_above_type("STOP_LOSS")
+            .pending_above_stop_price(Decimal::from(110))
+            .pending_below_type(below)
+            .pending_below_price(Decimal::from(90))
+            .list_client_order_id(id("list"))
+            .working_client_order_id(id("working"))
+            .pending_above_client_order_id(id("above"))
+            .pending_below_client_order_id(id("below"))
+            .build()
+            .err()
+    };
+    let outcomes = |below: &str| {
+        [
+            buy_oco().below_type(below).build().err(),
+            sell_then_buy_otoco()
+                .pending_below_type(below)
+                .build()
+                .err(),
+            opoco(below),
+            socket_oco(below),
+            socket_otoco(below),
+        ]
+    };
+    for (index, error) in outcomes("LIMIT_MAKER").into_iter().enumerate() {
+        assert!(error.is_none(), "request {index}: {error:?}");
+    }
+    for unknown in ["LIMIT", "MARKET", "LIMIT_TAKER"] {
+        for error in outcomes(unknown) {
+            assert!(
+                matches!(error, Some(Error::Validation(_))),
+                "{unknown}: {error:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn limit_maker_legs_of_triggered_lists_take_an_iceberg_without_a_time_in_force() {
+    let visible = Decimal::new(1, 1);
+    let limit_maker = buy_then_sell_oto("LIMIT_MAKER").pending_price(Decimal::from(120));
+    assert!(
+        limit_maker
+            .clone()
+            .working_iceberg_qty(visible)
+            .pending_iceberg_qty(visible)
+            .build()
+            .is_ok()
+    );
+    assert!(
+        sell_then_buy_otoco()
+            .pending_below_type("LIMIT_MAKER")
+            .pending_below_iceberg_qty(visible)
+            .build()
+            .is_ok()
+    );
+    for time_in_force in ["IOC", "FOK"] {
+        assert!(matches!(
+            buy_then_sell_oto("LIMIT")
+                .pending_price(Decimal::from(120))
+                .pending_time_in_force(time_in_force)
+                .pending_iceberg_qty(visible)
+                .build(),
+            Err(Error::Validation("iceberg requires GTC"))
+        ));
+    }
+    // The OCO page allows a display quantity only beside a GTC leg.
+    let oco = buy_oco()
+        .below_type("LIMIT_MAKER")
+        .below_iceberg_qty(visible);
+    assert!(matches!(
+        oco.clone().build(),
+        Err(Error::Validation("iceberg requires GTC"))
+    ));
+    assert!(oco.below_time_in_force("GTC").build().is_ok());
+}
+
+#[test]
+fn pending_legs_accept_a_positive_trailing_delta_as_their_only_trigger() {
+    let trailing = |delta: Decimal| {
+        buy_then_sell_oto("STOP_LOSS")
+            .pending_trailing_delta(delta)
+            .build()
+    };
+    let request = trailing(Decimal::from(100)).unwrap();
+    assert_eq!(
+        serde_json::to_value(request).unwrap()["pendingTrailingDelta"],
+        "100"
+    );
+    for refused in [Decimal::ZERO, Decimal::from(-100)] {
+        assert!(matches!(
+            trailing(refused),
+            Err(Error::Validation("positive trailing delta"))
+        ));
+    }
+}

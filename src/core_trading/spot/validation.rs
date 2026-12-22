@@ -156,6 +156,18 @@ fn validate_filter<'a>(
 }
 
 fn validate_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+    validate_order_terms(p)?;
+    validate_iceberg(p)
+}
+
+fn validate_iceberg(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+    if p.contains_key("icebergQty") && text(p, "timeInForce") != Some("GTC") {
+        return Err(Error::Validation("iceberg requires GTC"));
+    }
+    Ok(())
+}
+
+fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     let quantity = p.contains_key("quantity");
     let quote = p.contains_key("quoteOrderQty");
@@ -233,11 +245,10 @@ fn validate_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     if quote && text(p, "type") != Some("MARKET") {
         return Err(Error::Validation("quote spend requires MARKET"));
     }
-    if p.contains_key("icebergQty") && text(p, "timeInForce") != Some("GTC") {
-        return Err(Error::Validation("iceberg requires GTC"));
-    }
+    // Pending legs document this field as DECIMAL, which travels as a string; other
+    // orders document LONG.
     if p.get("trailingDelta")
-        .is_some_and(|v| v.as_i64().is_none_or(|v| v <= 0))
+        .is_some_and(|v| !super::wire::parse_decimal(v).is_ok_and(|v| v > Decimal::ZERO))
     {
         return Err(Error::Validation("positive trailing delta"));
     }
@@ -506,5 +517,13 @@ fn validate_leg(
             }
         }
     }
-    validate_order(&leg)
+    validate_order_terms(&leg)?;
+    // Working and pending legs take a display quantity beside GTC or on a LIMIT_MAKER
+    // leg; the legs of a plain OCO take one only beside GTC:
+    // https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade
+    let triggered_list = !matches!(prefix, "above" | "below");
+    if triggered_list && text(&leg, "type") == Some("LIMIT_MAKER") {
+        return Ok(());
+    }
+    validate_iceberg(&leg)
 }

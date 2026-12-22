@@ -431,6 +431,24 @@ def request_fields(op, kind):
     return props, required
 
 
+def request_enum(schema, field):
+    # The pinned Spot schemas and the parameter tables omit LIMIT_MAKER from the leg
+    # below, but the same pages accept it there. The OCO rules place a buy pair's
+    # LIMIT_MAKER price under the last traded price and `belowPrice` names the type;
+    # OTOCO pending legs follow the OCO rules and its mandatory-parameter table has a
+    # `pendingBelowType` = `LIMIT_MAKER` row; both WebSocket request examples send it:
+    # https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade
+    # https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---otoco-trade
+    # https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade
+    # https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade
+    # OPOCO has the same pending pair; its `pendingBelowIcebergQty` names the type:
+    # https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---opoco-trade
+    values = schema['enum']
+    if PRODUCT == 'spot' and field in ('belowType', 'pendingBelowType') and 'LIMIT_MAKER' not in values:
+        return [*values, 'LIMIT_MAKER']
+    return values
+
+
 def request_type(models, schema, name, field):
     # Spot REST and WebSocket trading specifications define both OCO display amounts
     # as DECIMAL even where the pinned request schemas describe integer quantities.
@@ -503,7 +521,7 @@ def generate(kind):
                 setters += [f'    /// {summary}',
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
             if s.get('enum'):
-                enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in s['enum'])+'])')
+                enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, key))+'])')
             if typ=='i64' and ('minimum' in s or 'maximum' in s):
                 bounds.append('('+lit(key)+', '+format(s.get('minimum',-9223372036854775808),'_')+', '+format(s.get('maximum',9223372036854775807),'_')+')')
         margin_open_orders = ((PRODUCT == 'margin' and op['operationId'] == 'queryMarginAccountsOpenOrders')

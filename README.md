@@ -70,6 +70,8 @@ cancel/replace partial evidence, and explicit microsecond units.
 Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#new-order-list---oco-trade).
+The leg below the market may be a `LIMIT_MAKER`, so a buy pair can rest its limit under
+the last price; the same holds for the pending pair of an OTOCO or OPOCO.
 COIN-M migrated
 algo evidence remains tracked in
 [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).

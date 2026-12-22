@@ -456,10 +456,6 @@ def request_enum(schema, operation, field):
 
 
 def request_type(models, schema, name, field):
-    # Spot REST and WebSocket trading specifications define both OCO display amounts
-    # as DECIMAL even where the pinned request schemas describe integer quantities.
-    if PRODUCT == 'spot' and field in ('aboveIcebergQty', 'belowIcebergQty'):
-        return 'Decimal'
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
     if schema.get('enum'):

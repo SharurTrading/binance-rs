@@ -2293,6 +2293,155 @@ impl Request for StartUserDataStream {
     }
 }
 
+/// Validated request builder for [`closeUserDataStreamV2`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CloseUserDataStreamV2 {}
+impl CloseUserDataStreamV2 {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for CloseUserDataStreamV2 {
+    type Response = super::rest_models::CloseUserDataStreamV2Response;
+    const EMPTY_RESPONSE: bool = true;
+    const OP: Operation = Operation {
+        name: "closeUserDataStreamV2",
+        path: "/sapi/v2/margin/listen-key",
+        method: "DELETE",
+        security: Security::Key,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &[], &[], &[])?;
+        super::validation::validate("closeUserDataStreamV2", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`keepaliveUserDataStreamV2`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct KeepaliveUserDataStreamV2 {}
+impl KeepaliveUserDataStreamV2 {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for KeepaliveUserDataStreamV2 {
+    type Response = super::rest_models::KeepaliveUserDataStreamV2Response;
+    const EMPTY_RESPONSE: bool = true;
+    const OP: Operation = Operation {
+        name: "keepaliveUserDataStreamV2",
+        path: "/sapi/v2/margin/listen-key",
+        method: "PUT",
+        security: Security::Key,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &[], &[], &[])?;
+        super::validation::validate("keepaliveUserDataStreamV2", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`startUserDataStreamV2`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct StartUserDataStreamV2 {}
+impl StartUserDataStreamV2 {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for StartUserDataStreamV2 {
+    type Response = super::rest_models::StartUserDataStreamV2Response;
+    const OP: Operation = Operation {
+        name: "startUserDataStreamV2",
+        path: "/sapi/v2/margin/listen-key",
+        method: "POST",
+        security: Security::Key,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &[], &[], &[])?;
+        super::validation::validate("startUserDataStreamV2", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
 /// Validated request builder for [`createSpecialKey`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct CreateSpecialKey {
@@ -6509,6 +6658,42 @@ impl super::RestClient {
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::StartUserDataStreamResponse>, Error> {
         self.inner.execute(request, deadline).await
+    }
+
+    /// [closeUserDataStreamV2](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn close_user_data_stream_v2(
+        &self,
+        request: &CloseUserDataStreamV2,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CloseUserDataStreamV2Response>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [keepaliveUserDataStreamV2](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn keepalive_user_data_stream_v2(
+        &self,
+        request: &KeepaliveUserDataStreamV2,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::ListenKeyRenewal>, Error> {
+        self.renew_user_data_key(request, deadline).await
+    }
+
+    /// [startUserDataStreamV2](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn start_user_data_stream_v2(
+        &self,
+        request: &StartUserDataStreamV2,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::UserDataListenKey>, Error> {
+        self.issue_user_data_key(request, deadline).await
     }
 
     /// [createSpecialKey](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key).

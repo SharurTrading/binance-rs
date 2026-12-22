@@ -14,7 +14,7 @@ use margin::event_payloads::{UserPayload, user_payload};
 use serde_json::{Value, json};
 
 // The official 2026-09-25 changelog supplies these payload shapes, announced for
-// 2026-10-14. Decoder coverage does not establish the new stream's transport.
+// 2026-10-14. The stream that carries them has its own contract suite.
 // https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25
 fn level_change() -> Value {
     json!({"e":"marginLevelChange","E":1_789_055_758_837_i64,"l":"1.2","s":"MARGIN_CALL"})

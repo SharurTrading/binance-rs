@@ -37,7 +37,7 @@ Seven separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 7 |
-| Margin | 66 bindings | Listen-token subscription | Risk/execution streams | Native Margin events |
+| Margin | 69 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
 Advanced Trading clients are available under `binance_client::advanced_trading`:
@@ -61,10 +61,13 @@ Institutional Loan is outside the crate's retail trading scope.
 [Convert coverage](docs/convert-coverage.md),
 [Margin coverage](docs/margin-coverage.md), and
 [Options coverage](docs/options-coverage.md) record official sources and
-verification limits. Margin has 65 currently dispatchable REST operations; the
-October 14 query is date-gated. Token issuance uses the documented API-key-only
-`USER_STREAM` contract. Announced UTA stream scope is tracked in
-[issue #76](https://github.com/SharurTrading/binance-rs/issues/76).
+verification limits. Margin's open OTO/OTOCO query is gated to its 2026-10-14
+start. Token issuance uses the documented API-key-only `USER_STREAM` contract, as
+do the v2 listen-key operations behind `margin::UserDataStream`. That stream
+carries cross and isolated events together and Binance does not say which account
+an order or balance event belongs to, so each event reports
+[`EventAccount::Unknown`](docs/margin-coverage.md#the-account-an-event-belongs-to)
+unless its kind is documented as cross only. Never treat it as cross.
 Advanced Spot JSON bindings include order lists, SOR, amend,
 cancel/replace partial evidence, and explicit microsecond units.
 Spot OCO requests accept independent decimal display quantities on the two
@@ -359,7 +362,9 @@ WebSocket API catalogs offer no exchange-information method.
 
 Wallet, Convert and Margin REST draw from a separate process SAPI IP pool; their
 endpoint weight counters remain independent. Margin WebSocket API uses the Spot
-pool. Options uses its own pool and native exchange-information limits.
+pool. Margin's v2 user-data stream is served by the USDⓈ-M stream host, so
+[the Futures pool's holds](docs/margin-coverage.md#holds-and-the-connection-limit)
+govern it. Options uses its own pool and native exchange-information limits.
 `with_pools` selects an explicit registry for these products.
 
 A registry owns no clock. Every client drawn from one registry must be given one

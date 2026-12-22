@@ -151,6 +151,8 @@ struct PendingAdmission {
     budgets: Budgets,
     clock: Arc<dyn Clock>,
     charge: crate::core::rate::HandshakeCharge,
+    /// The attempt's place in another owner's connection window.
+    window: Option<(Budgets, crate::core::rate::HandshakeCharge)>,
     deadline: Instant,
     evidence: Arc<Mutex<Head>>,
 }
@@ -163,7 +165,13 @@ impl PendingAdmission {
         self.budgets
             .with_receipt_retry(self.clock.as_ref(), self.clock.now_millis()?, |now| {
                 self.budgets.validate_handshake_charge(&self.charge, now)
-            })
+            })?;
+        match &self.window {
+            Some((owner, charge)) => {
+                owner.validate_connection_window(charge, self.clock.now_millis()?)
+            }
+            None => Ok(()),
+        }
     }
 }
 
@@ -322,10 +330,20 @@ async fn connect_on_setup(
     let charge = budgets.with_receipt_retry(clock.as_ref(), admitted_at, |now| {
         budgets.admit_handshake(policy.handshake, now)
     })?;
+    let window = policy
+        .connection_window
+        .as_ref()
+        .map(|owner| {
+            owner
+                .admit_connection_window(admitted_at)
+                .map(|charge| (owner.clone(), charge))
+        })
+        .transpose()?;
     let admission = WriteAdmission::Pending(Box::new(PendingAdmission {
         budgets: budgets.clone(),
         clock: Arc::clone(&clock),
         charge,
+        window,
         deadline,
         evidence: Arc::clone(&capture),
     }));
@@ -534,6 +552,7 @@ mod tests {
                 binary_decoder: None,
                 api_key_header: false,
                 max_generation_age: None,
+                connection_window: None,
             }
         }
 
@@ -641,6 +660,7 @@ mod tests {
             UntimedBan,
             MinuteWindow,
             ConnectionWindow,
+            OwnerConnectionWindow,
             BackwardClock,
             ClockFailure,
             Limit,
@@ -654,7 +674,10 @@ mod tests {
                     matches!(error, Error::Admission { retry_after } if *retry_after == Duration::from_secs(2))
                 ),
                 Change::UntimedBan => assert!(matches!(error, Error::CooldownTimingUnknown)),
-                Change::MinuteWindow | Change::ConnectionWindow | Change::BackwardClock => {
+                Change::MinuteWindow
+                | Change::ConnectionWindow
+                | Change::OwnerConnectionWindow
+                | Change::BackwardClock => {
                     assert!(matches!(
                         error,
                         Error::NotSent {
@@ -680,6 +703,11 @@ mod tests {
             let mut policy = policy(recovery);
             if matches!(change, Change::ConnectionWindow) {
                 policy.handshake.ws_weight = 0;
+                clock.0.store(899_000, Ordering::SeqCst);
+            }
+            if matches!(change, Change::OwnerConnectionWindow) {
+                policy.handshake = crate::core::Cost::default();
+                policy.connection_window = Some(Budgets::new(BudgetLimits::spot()).unwrap());
                 clock.0.store(899_000, Ordering::SeqCst);
             }
             let charged_at = clock.now_millis().unwrap();
@@ -713,7 +741,9 @@ mod tests {
                 Change::TimedCooldown => shared_refusal(&budgets, Arc::clone(&clock), 429).await,
                 Change::UntimedBan => shared_refusal(&budgets, Arc::clone(&clock), 418).await,
                 Change::MinuteWindow => clock.0.store(661_000, Ordering::SeqCst),
-                Change::ConnectionWindow => clock.0.store(901_000, Ordering::SeqCst),
+                Change::ConnectionWindow | Change::OwnerConnectionWindow => {
+                    clock.0.store(901_000, Ordering::SeqCst);
+                }
                 Change::BackwardClock => clock.0.store(658_999, Ordering::SeqCst),
                 Change::ClockFailure => clock.1.store(true, Ordering::SeqCst),
                 Change::Limit => budgets
@@ -742,7 +772,10 @@ mod tests {
                 "an upgrade reached the venue after setup lost admission"
             );
             check_refusal(&error.unwrap(), change);
-            let expected = if matches!(change, Change::ConnectionWindow) {
+            let expected = if matches!(
+                change,
+                Change::ConnectionWindow | Change::OwnerConnectionWindow
+            ) {
                 0
             } else if matches!(change, Change::TimedCooldown | Change::UntimedBan) {
                 4
@@ -781,6 +814,10 @@ mod tests {
         setup_change!(
             a_charged_connection_window_expiring_during_setup_prevents_upgrade,
             ConnectionWindow
+        );
+        setup_change!(
+            another_owners_connection_window_expiring_during_setup_prevents_upgrade,
+            OwnerConnectionWindow
         );
         setup_change!(
             a_backward_clock_during_setup_prevents_upgrade,
@@ -854,6 +891,7 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock(),
                     charge,
+                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),
@@ -948,6 +986,7 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock.clone(),
                     charge,
+                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),

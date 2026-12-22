@@ -8,9 +8,11 @@ SPDX-License-Identifier: MIT-0
 Checked **2026-10-11** against Binance's official Margin REST catalog: **66
 catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
 operation documented on the product's new listen-token page: **66 bindings**.
-The bindings use **54 distinct REST paths**.
-As of October 11, **65 dispatchable operations** exclude the future open-list
-query. Bindings cover
+The three [v2 listen-key operations](#v2-user-data-stream), checked
+**2026-12-22**, bring this to **69 bindings** on **55 distinct REST paths**. All
+are dispatchable; the open-list query stays date-gated to its 2026-10-14 start.
+`GET /sapi/v2/margin/capital-flow`, announced 2026-12-03, is not bound
+([#228](https://github.com/SharurTrading/binance-rs/issues/228)). Bindings cover
 account data/configuration, cross/isolated margin, borrow/repay and liability
 history, market metadata, risk stream key lifecycle, low-latency special keys,
 orders and OCO/OTO/OTOCO lists, liquidation loans, and transfer history/capacity.
@@ -109,7 +111,9 @@ open OTO/OTOCO query binding refuses before that date, rechecking authority
 immediately before send; nullable fill
 commission/commissionAsset fields retain explicit unavailable evidence. Current
 October 10 availability is not claimed from catalog bindings or synthetic CI.
-API keys, secret keys, listen keys and tokens use redacted zeroizing storage;
+API keys, secret keys, listen keys and tokens use redacted zeroizing storage, but
+short-lived copies of a listen key in the socket URL and the HTTP reply body are
+not zeroized ([#229](https://github.com/SharurTrading/binance-rs/issues/229));
 unknown payload diagnostics are redacted. No signed URL or raw body is logged.
 
 ## Socket coverage and lifecycle
@@ -146,8 +150,8 @@ effective October 14. These retain exact margin level, status, native change kin
 ordered per-asset exact `p`/`i` amounts. The lowercase event kinds remain distinct
 from legacy uppercase risk events. Required fields, asset identities and financial
 values fail explicitly when malformed; partial liability arrays never replace an
-account. Decoder coverage does not establish the announced v2 stream's transport,
-lifecycle or cross/isolated account scope.
+account. The payload alone never says which margin account it belongs to; see
+[the account an event belongs to](#the-account-an-event-belongs-to).
 Unknown events retain original evidence; malformed known events produce an
 explicit nonterminal `RecordLoss`; later messages keep the open generation without
 acknowledgement. Actual transport or session failures still end with `Gap` and
@@ -163,17 +167,116 @@ The documented control-message/connection caps and ping/pong requirements are
 handled by the shared socket transport. No market-data book is invented for
 Margin; consumers can use the existing Spot market-data capability explicitly.
 
-## Documented scope awaiting complete evidence
+## V2 user-data stream
 
-The September 25 changelog announces UTA Margin listen-key lifecycle paths and
-an `fstream.binance.com/private/ws` route effective October 14. It does not
-provide lifecycle parameters, authorization, quotas or account-scope semantics,
-and the current official REST catalog has no UTA operations. The two announced
-payload shapes have decoders as described above; the v2 transport and lifecycle
-bindings are blocked on complete protocol evidence in
-[issue #76](https://github.com/SharurTrading/binance-rs/issues/76). Cross/isolated
-Margin models are not borrowed for UTA accounts, and the announced transport is
-not claimed as implemented coverage.
+`UserDataStream` serves the listen key of `/sapi/v2/margin/listen-key`, which
+Binance says "is available to all users, whereas the legacy listenKey remains
+supported for existing users only". New and migrated accounts receive `-3086` from
+the v1 key and listen-token operations; both older paths are unchanged here.
+
+### What Binance publishes
+
+Checked **2026-12-22**. The exact wording is pinned in
+`user_data_stream_v2` of `schema/margin-streams.json`.
+
+| Fact | Evidence |
+| --- | --- |
+| `POST`, `PUT`, `DELETE /sapi/v2/margin/listen-key` | [Change log 2026-09-25](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) |
+| API key header only, no signature or timestamp | Security type `USER_STREAM` in the [REST schema](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream) and [General Info](https://developers.binance.com/en/docs/products/margin-trading/general-info) |
+| No parameters, not even the key | REST schema |
+| Weight 1 per IP, each endpoint with its own 12,000 a minute | REST schema `x-ip-weight`, General Info |
+| `POST` answers `{"listenKey": ...}`; `PUT` and `DELETE` answer 200 with no documented body | REST schema |
+| Each `PUT` "extends the listen key validity for 1 hour" | REST schema |
+| `DELETE` is followed by an `eventStreamTerminated` message | REST schema |
+| Socket at `wss://fstream.binance.com/private/ws/<listenKey>` | Change log 2026-09-25 |
+| 300 connections per five minutes per IP; five incoming messages a second, pings and pongs included | General Info |
+| Cross and isolated events on one key | [Change log 2026-11-24](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-11-24) |
+
+### What Binance does not publish
+
+None of these is borrowed from Futures, Spot or the v1 key:
+
+- **How long a new key is valid.** `KeyValidity::Unstated` until a renewal is
+  recorded. Renew straight after issuing a key to hold a documented hour.
+- **Whether a second `POST` returns the same key**, extends it or ends the old one.
+- **What the venue sends when a key lapses.** `eventStreamTerminated` is documented
+  after `DELETE` only. `listenKeyExpired` is documented for the older key only; if it
+  arrives it ends the generation, with its fields left uninterpreted.
+- **How long a connection may live, and the ping interval.** The client applies no
+  maximum age, answers every ping, and reports a venue close as `Gap`.
+- **Which counter a connection is charged to**: Margin's 300 per five minutes is
+  documented without saying whether it covers this host or is shared with Spot.
+- **Which account an event belongs to**, for every kind but two.
+
+### Key and connection lifecycle
+
+1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted, and zeroized
+   except for the copies in
+   [#229](https://github.com/SharurTrading/binance-rs/issues/229).
+2. `UserDataStream::connect` returns a handle, the events and a driver. The caller
+   runs and joins the driver; no task is started.
+3. `keepalive_user_data_stream_v2` returns a `ListenKeyRenewal`, valid for one hour
+   counted from the request, so a delayed reply never overstates it. Binance's
+   Chinese text says the same: "有效期延长至本次调用后1小时。" (valid until one hour
+   after this call). Pass it to `record_renewal`. Nothing renews by itself.
+4. The generation ends with `KeyEnded` when the venue ends the key or when the
+   recorded hour passes without another recorded renewal, then with `Retired`.
+   Events accepted earlier are delivered first. A venue close is a `Gap`.
+5. A new key and connection are the caller's decision. A new generation inherits
+   nothing, so read the accounts again.
+
+Each operation is sent once. A lost or malformed reply is an unknown outcome and
+yields no renewal evidence. `PUT` and `DELETE` name no key: they act on the
+account's key, so closing it ends every stream that uses it, in any process, and a
+renewal must be recorded only on a stream of the same account. Renewal evidence is
+void once a newer key may have been issued for the account, by any process: the
+renewal may have extended the newer key and not this stream's.
+
+The recorded hour is measured on both the monotonic and the wall clock, and ends
+with whichever passes first. The monotonic clock stands still while the machine
+sleeps, so a running driver compares the wall clock at least once a minute, and
+every read of `key_validity` compares it at once. A wall clock set forward therefore
+ends the evidence early. A key end sent by the venue shows in `key_validity` only
+once `recv` has returned it.
+
+### Holds and the connection limit
+
+`fstream.binance.com` is the USDⓈ-M stream host, so the production Futures pool
+governs this socket. That pool is checked before dialling, and a `429` or `418` from
+the host holds it: Futures requests and cancels wait, Spot and Margin ones do not. A
+Spot hold does not stop the stream. Release an untimed ban through a USDⓈ-M or
+COIN-M configuration of the same registry, or through the owner given to
+`WsConfig::user_data_budgets`.
+
+The documented 300 connections per five minutes are counted together with the other
+Margin and Spot sockets, in the connection window of the Spot pool or of
+`WsConfig::budgets`. Binance does not publish which counter it charges. Only that
+window is shared; holds are not.
+
+`RiskStream` still reports its refusals to the Spot pool
+([#230](https://github.com/SharurTrading/binance-rs/issues/230)).
+
+### The account an event belongs to
+
+Since 2026-11-24 one key delivers cross and isolated events, which "use the same
+format as cross margin".
+No documented field names the account. Every event therefore carries an
+`EventAccount`:
+
+| Event | `account` |
+| --- | --- |
+| `marginLevelChange`, `liabilityChange` with documented fields only | `Cross`: "pushed for cross margin accounts only" |
+| Either of them with any undocumented field, also inside a liability item | `Unknown` |
+| `executionReport`, `listStatus`, `outboundAccountPosition`, `balanceUpdate` | `Unknown` |
+| Any other kind | `Unknown` |
+
+Do not read `Unknown` as cross, and do not derive the account from the symbol: the
+same pair trades in both. Resolve an order event by its venue order ID `i`: match it
+to the ID each placement returned, or read that order with `isIsolated` set each
+way. Do not match on the client order ID. Binance calls it only "a unique id among
+open orders", so it can repeat over time and in both accounts, and a cancellation
+carries the cancel's own ID in `c` and the original one in `C`. A balance event can
+only be resolved by reading the cross and isolated accounts.
 
 ## Sources and verification
 
@@ -182,6 +285,7 @@ not claimed as implemented coverage.
 - [Margin REST catalog](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api)
 - [Margin changelog and effective dates](https://developers.binance.com/en/docs/products/margin-trading/change-log)
 - [Margin error codes](https://developers.binance.com/en/docs/products/margin-trading/error-code)
+- [V2 listen-key operations](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream)
 - [Risk stream lifecycle and events](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)
 - [Retained token issuance security contract](https://developers.binance.com/legacy-docs/margin_trading/trade-data-stream/Listen-Token-Websocket-API)
 - [Retained authentication table](https://developers.binance.com/legacy-docs/margin_trading/general-info)

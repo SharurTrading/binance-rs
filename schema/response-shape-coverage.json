@@ -1736,6 +1736,42 @@
     {
       "product": "margin",
       "transport": "rest",
+      "operation": "closeUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::CloseUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2",
+      "method": "DELETE",
+      "path": "/sapi/v2/margin/listen-key",
+      "cases": [
+        "json-0983"
+      ]
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "keepaliveUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::KeepaliveUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2",
+      "method": "PUT",
+      "path": "/sapi/v2/margin/listen-key",
+      "cases": [
+        "json-0984"
+      ]
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "startUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::StartUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
+      "method": "POST",
+      "path": "/sapi/v2/margin/listen-key",
+      "cases": [
+        "json-0985"
+      ]
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
       "operation": "createSpecialKey",
       "model": "binance_client::core_trading::margin::rest_models::CreateSpecialKeyResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key",
@@ -7840,8 +7876,8 @@
       ]
     }
   ],
-  "count": 625,
-  "cases": 982,
+  "count": 628,
+  "cases": 985,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

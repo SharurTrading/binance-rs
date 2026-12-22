@@ -19,9 +19,9 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 
 [The generated ledger](../schema/response-shape-coverage.json) maps every method
 to its native Rust response model, official source and independent fixture IDs.
-Its JSON method inventory contains **625 methods**: 535 REST, 80 catalog WebSocket
+Its JSON method inventory contains **628 methods**: 538 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **982 JSON method cases**, **248 stream cases covering 138 routes/event
+There are **985 JSON method cases**, **248 stream cases covering 138 routes/event
 kinds**, and **323 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys
 replaced; authentication samples and download URLs are replaced.
@@ -33,7 +33,7 @@ replaced; authentication samples and download URLs are replaced.
 | Spot | 48 | 52 | 3 sessions |
 | Wallet | 43 | 0 | 0 |
 | Convert | 9 | 0 | 0 |
-| Margin | 66 | 0 | 1 token subscription |
+| Margin | 69 | 0 | 1 token subscription |
 | Options | 44 | 0 | 0 |
 | Portfolio Margin | 102 | 0 | 0 |
 | Portfolio Margin Pro | 24 | 0 | 0 |

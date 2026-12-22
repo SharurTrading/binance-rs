@@ -21,7 +21,7 @@ use std::{sync::Arc, time::Duration};
 // https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream
 // https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/rate-limits
 // https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream
-fn socket_policy(ws_weight: u64) -> SocketPolicy {
+pub(super) fn socket_policy(ws_weight: u64) -> SocketPolicy {
     SocketPolicy {
         handshake: Cost {
             connections: 1,
@@ -46,9 +46,10 @@ fn socket_policy(ws_weight: u64) -> SocketPolicy {
 pub struct WsConfig {
     api: url::Url,
     risk: url::Url,
-    clock: Arc<dyn Clock>,
-    budgets: Budgets,
-    timeout: Duration,
+    pub(super) user_data: url::Url,
+    pub(super) clock: Arc<dyn Clock>,
+    pub(super) budgets: Budgets,
+    pub(super) timeout: Duration,
 }
 impl WsConfig {
     /// Configure documented production API/risk routes without starting tasks.
@@ -92,6 +93,7 @@ impl WsConfig {
         Ok(Self {
             api: crate::core::validate_url("wss://ws-api.binance.com:443/ws-api/v3", true)?,
             risk: crate::core::validate_url("wss://margin-stream.binance.com", true)?,
+            user_data: crate::core::validate_url("wss://fstream.binance.com", true)?,
             clock: Arc::new(SystemClock),
             budgets: pools.draw(VenuePool::Spot, PoolEnvironment::Production, account)?,
             timeout: Duration::from_secs(10),
@@ -134,6 +136,15 @@ impl WsConfig {
     /// Refuses insecure remote or credential-bearing URLs.
     pub fn risk_url(mut self, value: &str) -> Result<Self, Error> {
         self.risk = crate::core::validate_url(value, true)?;
+        Ok(self)
+    }
+    /// Override the v2 user-data stream host, permitting insecure exact loopback
+    /// fixtures. The documented `/private/ws/<listenKey>` path is always appended.
+    ///
+    /// # Errors
+    /// Refuses insecure remote or credential-bearing URLs.
+    pub fn user_data_url(mut self, value: &str) -> Result<Self, Error> {
+        self.user_data = crate::core::validate_url(value, true)?;
         Ok(self)
     }
     /// Set the connect/transport timeout.

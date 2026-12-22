@@ -1158,6 +1158,37 @@ pub struct StartUserDataStreamResponse {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CloseUserDataStreamV2Response {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct KeepaliveUserDataStreamV2Response {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `StartUserDataStreamV2Response` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct StartUserDataStreamV2Response {
+    /// listen Key.
+    /// Wire key: `listenKey`; required.
+    #[serde(rename = "listenKey", deserialize_with = "super::wire::listen_key")]
+    pub listen_key: crate::SensitiveString,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
 /// Provider-native `CreateSpecialKeyResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

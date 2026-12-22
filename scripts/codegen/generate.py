@@ -609,6 +609,12 @@ def generate(kind):
         if PRODUCT == 'margin' and op['operationId'] == 'createUserListenToken':
             return_type='super::ListenToken'
             call='let scope=if request.is_isolated==Some(true){super::AccountScope::Isolated(request.symbol.clone().ok_or(Error::Validation("isolated token symbol required"))?)}else{super::AccountScope::Cross};let response=self.inner.execute(request,deadline).await?;Ok(crate::Response{data:super::ListenToken{scope,receipt:response.data},meta:response.meta})'
+        if PRODUCT == 'margin' and op['operationId'] == 'startUserDataStreamV2':
+            return_type='super::UserDataListenKey'
+            call='self.issue_user_data_key(request, deadline).await'
+        if PRODUCT == 'margin' and op['operationId'] == 'keepaliveUserDataStreamV2':
+            return_type='super::ListenKeyRenewal'
+            call='self.renew_user_data_key(request, deadline).await'
         limit_docs = ['    /// Adopts counted IP limits for every client sharing this pool.'] if kind == 'ws' and (PRODUCT, op['operationId']) == ('spot', 'exchangeInfo') else []
         limit_errors = ['    /// A counted limit without a positive value returns [`Error::Gap`] and leaves',
             '    /// the pool\'s limits unchanged; the attempt remains charged.'] if limit_docs else []

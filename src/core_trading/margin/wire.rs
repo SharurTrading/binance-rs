@@ -15,6 +15,24 @@ pub(crate) fn listen_token<'de, D: Deserializer<'de>>(
     Ok(token)
 }
 
+/// Whether a listen key can name one path segment of the stream route.
+pub(crate) fn usable_listen_key(key: &str) -> bool {
+    !key.is_empty()
+        && !matches!(key, "." | "..")
+        && !key.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// Refuse an unusable issued key during response decoding, before an accepted receipt.
+pub(crate) fn listen_key<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::SensitiveString, D::Error> {
+    let key = crate::SensitiveString::deserialize(deserializer)?;
+    if !usable_listen_key(key.as_str()) {
+        return Err(serde::de::Error::custom("unusable Margin listen key"));
+    }
+    Ok(key)
+}
+
 /// Native expiration is a nonnegative Unix timestamp in milliseconds.
 pub(crate) fn expiration_time<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
     let expiration = i64::deserialize(deserializer)?;

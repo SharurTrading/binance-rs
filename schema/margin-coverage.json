@@ -194,6 +194,24 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream"
     },
     {
+      "name": "closeUserDataStreamV2",
+      "method": "DELETE",
+      "path": "/sapi/v2/margin/listen-key",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2"
+    },
+    {
+      "name": "keepaliveUserDataStreamV2",
+      "method": "PUT",
+      "path": "/sapi/v2/margin/listen-key",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2"
+    },
+    {
+      "name": "startUserDataStreamV2",
+      "method": "POST",
+      "path": "/sapi/v2/margin/listen-key",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2"
+    },
+    {
       "name": "createSpecialKey",
       "method": "POST",
       "path": "/sapi/v1/margin/apiKey",

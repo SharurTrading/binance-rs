@@ -736,5 +736,82 @@
       }
     }
   },
-  "operations": []
+  "operations": [],
+  "user_data_stream_v2": {
+    "checked": "2026-12-22",
+    "sources": [
+      {
+        "url": "https://developers.binance.com/en/docs/products/margin-trading/change-log.md",
+        "sha256": "6b07e786acced6fb2db6dab2e5d39d29cd804c12902004e48b9d7aa69384fafb"
+      },
+      {
+        "url": "https://developers.binance.com/en/docs/products/margin-trading/general-info.md",
+        "sha256": "c25a6b96cafe1cf023443f50d824cc37f6365abb25d33b4feecbc55036fe3b7d"
+      },
+      {
+        "url": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf"
+      }
+    ],
+    "effective": {
+      "cross": "2026-10-14",
+      "isolated": "2026-11-24"
+    },
+    "route": "wss://fstream.binance.com/private/ws/<listenKey>",
+    "events": [
+      "outboundAccountPosition",
+      "balanceUpdate",
+      "executionReport",
+      "listStatus",
+      "marginLevelChange",
+      "liabilityChange",
+      "eventStreamTerminated"
+    ],
+    "cross_only_events": [
+      "marginLevelChange",
+      "liabilityChange"
+    ],
+    "published": [
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "text": "The new listenKey is available to all users, whereas the legacy listenKey remains supported for existing users only."
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "text": "Account Update, Balance Update, and Order Update follow the same payload format as the legacy Margin Trade Data Stream"
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-11-24",
+        "text": "The Margin User Data Stream v2 now also pushes isolated margin account events: Account Update, Balance Update and Order Update use the same format as cross margin. This applies to all users. No separate isolated margin `listenKey` is needed."
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-11-24",
+        "text": "`marginLevelChange` and `liabilityChange` are pushed for cross margin accounts only. Isolated margin accounts do not receive these two events."
+      },
+      {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
+        "text": "Each successful request extends the listen key validity for 1 hour."
+      },
+      {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#closeUserDataStreamV2",
+        "text": "After this request, you will receive another WebSocket message"
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
+        "text": "WebSocket connections have a limit of 5 incoming messages per second."
+      },
+      {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
+        "text": "There is a limit of **300 connections per attempt every 5 minutes per IP**."
+      }
+    ],
+    "unpublished": [
+      "validity of a newly created key",
+      "whether a second POST returns the same key or ends the previous one",
+      "the message sent when a key lapses without a DELETE",
+      "maximum connection age",
+      "server ping interval",
+      "the margin account of any event outside cross_only_events"
+    ]
+  }
 }

@@ -455,6 +455,10 @@ impl Socket {
             .map_err(|_| Error::Closed)?;
         rx.await.map_err(|_| Error::Closed)
     }
+    /// Request retirement without waiting; the driver still drains and joins.
+    pub fn stop(&self) {
+        self.stop.cancel();
+    }
     pub fn generation(&self) -> u64 {
         self.generation
     }

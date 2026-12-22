@@ -17,10 +17,12 @@ mod config;
 pub mod enums;
 pub mod event_payloads;
 mod identity;
+mod listen_key;
 mod rate;
 pub mod rest_models;
 pub mod rest_requests;
 pub mod stream_models;
+mod user_stream;
 mod validation;
 mod websocket;
 mod wire;
@@ -32,6 +34,10 @@ pub use config::Config;
 pub use identity::{
     ClientOrderId, OrderId, OrderListId, OrderListKind, OrderListKindError, PreventedMatchId,
     RecordId, TradeId, TransactionId,
+};
+pub use listen_key::{KeyValidity, ListenKeyRenewal, UserDataListenKey};
+pub use user_stream::{
+    EventAccount, KeyEnd, UserDataDriver, UserDataEvent, UserDataEvents, UserDataStream,
 };
 pub use websocket::{
     ApiEvent, ApiEvents, ConnectionDriver, RiskEvent, RiskStream, SubscribeToken, Subscription,

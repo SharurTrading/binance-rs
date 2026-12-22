@@ -31,6 +31,10 @@
       "sha256": "ebf476dcb489d2d0d345f4f4ea0a6789a777892763143df297a72d9c06a44038"
     },
     {
+      "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf"
+    },
+    {
       "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
       "sha256": "dc134d75a8c2a66198beb3d51bda06bee50e41f8445a2d3eedce3f96fb80a5e6"
     },
@@ -1318,6 +1322,33 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream",
       "method": "POST",
       "path": "/sapi/v1/margin/listen-key"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "closeUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::CloseUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2",
+      "method": "DELETE",
+      "path": "/sapi/v2/margin/listen-key"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "keepaliveUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::KeepaliveUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2",
+      "method": "PUT",
+      "path": "/sapi/v2/margin/listen-key"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "startUserDataStreamV2",
+      "model": "binance_client::core_trading::margin::rest_models::StartUserDataStreamV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
+      "method": "POST",
+      "path": "/sapi/v2/margin/listen-key"
     },
     {
       "product": "margin",
@@ -18768,7 +18799,7 @@
         {
           "activate": true,
           "balance": "1",
-          "walletName": "USD\u24c8-M Futures",
+          "walletName": "USDⓈ-M Futures",
           "assetBalances": [
             {
               "asset": "USDT",
@@ -20151,7 +20182,7 @@
           "ETH",
           "LTC",
           "XRP",
-          "\u5e01\u5b89\u4eba\u751f"
+          "币安人生"
         ],
         "maxCollateralExceededAsset": [
           "ACH",
@@ -34844,6 +34875,35 @@
         }
       ],
       "id": "json-0982"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "closeUserDataStreamV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2",
+      "variant": "official-schema.no-body",
+      "response": {},
+      "id": "json-0983"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "keepaliveUserDataStreamV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2",
+      "variant": "official-schema.no-body",
+      "response": {},
+      "id": "json-0984"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "startUserDataStreamV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "listenKey": "synthetic-listen-key"
+      },
+      "id": "json-0985"
     }
   ]
 }

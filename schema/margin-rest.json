@@ -3208,6 +3208,116 @@
       }
     },
     {
+      "summary": "Close User Data Stream V2 (USER_STREAM)",
+      "description": "Close out a user data stream. The venue then sends an eventStreamTerminated message on the socket.",
+      "tags": [
+        "user-data-stream"
+      ],
+      "operationId": "closeUserDataStreamV2",
+      "externalDocs": {
+        "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2"
+      },
+      "x-security-type": "USER_STREAM",
+      "x-ip-weight": 1,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "path": "/sapi/v2/margin/listen-key",
+      "method": "DELETE",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#close-user-data-stream-v2",
+      "x-quota-evidence": {
+        "x-ip-weight": 1
+      },
+      "x-empty-response": true,
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+        "checked": "2026-12-22"
+      }
+    },
+    {
+      "summary": "Keepalive User Data Stream V2 (USER_STREAM)",
+      "description": "Keep alive a user data stream to prevent a timeout. Each successful request extends the listen key validity for 1 hour.",
+      "tags": [
+        "user-data-stream"
+      ],
+      "operationId": "keepaliveUserDataStreamV2",
+      "externalDocs": {
+        "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2"
+      },
+      "x-security-type": "USER_STREAM",
+      "x-ip-weight": 1,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "path": "/sapi/v2/margin/listen-key",
+      "method": "PUT",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2",
+      "x-quota-evidence": {
+        "x-ip-weight": 1
+      },
+      "x-empty-response": true,
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+        "checked": "2026-12-22"
+      }
+    },
+    {
+      "summary": "Start User Data Stream V2 (USER_STREAM)",
+      "description": "Start a new user data stream.",
+      "tags": [
+        "user-data-stream"
+      ],
+      "operationId": "startUserDataStreamV2",
+      "externalDocs": {
+        "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2"
+      },
+      "x-security-type": "USER_STREAM",
+      "x-ip-weight": 1,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "description": "Start User Data Stream",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "listenKey": {
+                    "type": "string",
+                    "description": "listen Key.",
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "super::wire::listen_key"
+                  }
+                },
+                "required": [
+                  "listenKey"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v2/margin/listen-key",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
+      "x-quota-evidence": {
+        "x-ip-weight": 1
+      },
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+        "checked": "2026-12-22"
+      }
+    },
+    {
       "summary": "Create Special Key(Low-Latency Trading) (TRADE)",
       "description": "**Eligibility**\n\n- Binance Margin offers low-latency trading through a [special key](https://www.binance.com/en/support/faq/frequently-asked-questions-on-margin-special-api-key-3208663e900d4d2e9fec4140e1832f4e), available exclusively to users with VIP level 7 or higher.\n- If you are VIP level 6 or below, please contact your VIP manager for eligibility criterias.\n- All new Margin Special Key users are required to read, understand, and agree to the Margin Special Key Supplemental Product Terms at the master account level before creating a Margin Special Key.\n- Once signed at the master account level, the agreement applies to all sub-accounts. The master account and all sub-accounts (Cross Margin Classic and Portfolio Margin Pro) are authorized to create a Margin Special Key and are subject to the LiquidationLoan policy.\n\nFor more information, please refer to [FAQ](https://www.binance.com/en/support/faq/detail/3208663e900d4d2e9fec4140e1832f4e).\n\n**Supported Products:**\n\n- Cross Margin\n- Isolated Margin\n- Portfolio Margin Pro\n\n**Unsupported Products:**\n\n- Portfolio Margin\n\nWe support several types of API keys:\n\n* Ed25519 (recommended)\n* HMAC\n* RSA\n\nWe recommend to **use Ed25519 API keys** as it should provide the best performance and security out of all supported key types. We accept PKCS#8 (BEGIN PUBLIC KEY). For how to generate an RSA key pair to send API requests on Binance. Please refer to the document below [FAQ](https://www.binance.com/en/support/faq/how-to-generate-an-rsa-key-pair-to-send-api-requests-on-binance-2b79728f331e43079b27440d9d15c5db) .\n\n**How to use the Margin Special Key**\n- Use the below `sapi` endpoint to create your margin special API Key.\n- For accessing the Cross Margin account, do not send the `symbol` parameter.\n- For accessing the Isolated Margin account(s), pass the relevant `symbol` parameter in the API Key creation request.\n- Use the generated API Key (and Secret key, if applicable) to perform margin trading and listenKey generation via **Spot** REST API (`https://api.binance.com/api/v3/*`) endpoints.\n\nRead [REST API](/products/spot/rest-api#signed-trade-and-user_data-endpoint-security) or [WebSocket API](/products/spot/web-socket-api#request-security) documentation to learn how to use different API keys\n\nYou need to enable Permits \u201cEnable Spot & Margin Trading\u201d option for the API Key which requests this endpoint.",
       "tags": [

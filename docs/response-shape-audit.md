@@ -95,8 +95,9 @@ Additional corrections from the all-product audit:
   rejecting fractional or overflowing values. Futures and Portfolio Margin income
   allow an empty symbol for non-trade records. PM UM transaction identity accepts
   documented integer and string forms without a float conversion.
-- COIN-M income transaction identity accepts the documented string and the integer
-  that COIN-M Demo sent on every row on 2026-12-23. Both decode to the same exact text.
+- COIN-M income transaction identity accepts the documented string and, as tolerance,
+  the integer USDⓈ-M sends. Both decode to the same exact text. No COIN-M row has been
+  observed: Demo served the USDⓈ-M rows on the COIN-M route on 2026-12-23.
 - USDⓈ-M and PM quantitative indicators use a typed map for arbitrary instrument
   keys and `ACCOUNT`, with exact Decimal values and thresholds. Shared-host mark
   prices accept the documented unavailable funding-rate sentinel. COIN-M index

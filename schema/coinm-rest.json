@@ -1034,7 +1034,7 @@
                       "x-evidence": {
                         "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history",
                         "checked": "2026-12-23",
-                        "reason": "The page declares and shows text. COIN-M Demo sent an integer on all 109 income rows of one account on 2026-12-23 (COMMISSION, FUNDING_FEE and REALIZED_PNL). Both forms decode to the same exact text. Production is unobserved."
+                        "reason": "The page declares and shows text. USD-M documents and sends an integer for the same field, so both forms are accepted as tolerance and decode to the same exact text. No COIN-M row has been observed: on 2026-12-23 this route on Demo returned the USD-M rows, and none for a COIN-M contract the account had traded."
                       }
                     },
                     "tradeId": {

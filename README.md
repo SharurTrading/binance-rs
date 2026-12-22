@@ -702,7 +702,7 @@ mutation is eligible through these methods.
 | --- | --- |
 | USDⓈ-M REST | `futures_account_balance_v3`, `futures_account_configuration`, `get_current_position_mode`, `account_information_v3`, `position_information_v3`, `current_all_open_orders`, `current_all_algo_open_orders`, `account_trade_list`, `query_order`, `check_server_time`, `exchange_information` |
 | COIN-M REST | `futures_account_balance`, `get_current_position_mode`, `account_information`, `position_information`, `current_all_open_orders`, `open_algo_orders`, `account_trade_list`, `check_server_time`, `exchange_information` |
-| Spot REST | `get_account`, `get_open_orders`, `my_trades`, `time`, `exchange_info` |
+| Spot REST | `get_account`, `get_open_orders`, `open_order_list`, `my_trades`, `time`, `exchange_info` |
 
 Ordinary and recovery metadata reads validate the whole stated limit set before
 adoption. Invalid statements leave all prior limits unchanged and return `ReadFailed`

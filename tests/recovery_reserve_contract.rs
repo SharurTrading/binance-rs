@@ -122,6 +122,20 @@ recovery_read!(
 );
 
 recovery_read!(
+    spot_open_order_list_uses_only_its_native_weight,
+    spot,
+    spot::rest_models::OpenOrderListResponse,
+    "openOrderList",
+    open_order_list,
+    open_order_list_for_recovery,
+    spot::rest_requests::OpenOrderList::new(),
+    6,
+    "/api/v3/openOrderList",
+    time_for_recovery,
+    spot::rest_requests::Time::new()
+);
+
+recovery_read!(
     spot_my_trades_uses_only_its_native_weight,
     spot,
     spot::rest_models::MyTradesResponse,

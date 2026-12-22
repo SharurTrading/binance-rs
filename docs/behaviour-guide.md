@@ -530,6 +530,7 @@ equality.
 | `myTrades` (Spot) | 24 hours at most per request, 1,000 rows; the client refuses `fromId` with a time range |
 | A full page | Proves only that the limit was reached, not that you have everything |
 | Time-range bounds | Send `startTime` and `endTime` as whole milliseconds. A page covers trades stamped up to its own `endTime`, not up to when the reply leaves the venue: seen once on USDⓈ-M Demo (2026-10-15), a page whose reply arrived after an exit fill still omitted that fill, because the fill was stamped after the page's `endTime` |
+| COIN-M income `tranId` | Binance's page shows text. COIN-M Demo sent an integer on all 109 rows of one account (2026-12-23: `COMMISSION`, `FUNDING_FEE`, `REALIZED_PNL`), as USDⓈ-M documents. The client takes both and returns the same exact text. Which one production sends has not been observed |
 | A position opened and closed between two reads | Position Information V3 never names it, because the symbol has no position at either read; only the trade pages and the user stream show it |
 
 Assume venue ids can repeat across accounts. Key orders, trades and positions by

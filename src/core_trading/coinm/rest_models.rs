@@ -584,7 +584,12 @@ pub struct GetIncomeHistoryResponseItem {
     pub time: Option<i64>,
     /// Exact `tranId` wire field.
     /// Wire key: `tranId`; optional.
-    #[serde(rename = "tranId", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "tranId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::identity_string_option"
+    )]
     pub tran_id: Option<String>,
     /// Exact `tradeId` wire field.
     /// Wire key: `tradeId`; optional.

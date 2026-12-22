@@ -25543,7 +25543,7 @@
       "transport": "rest",
       "operation": "getIncomeHistory",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history",
-      "variant": "demo-observed-2026-12-23.integer-transaction.synthetic.0",
+      "variant": "tolerated-integer-transaction.synthetic.0",
       "response": [
         {
           "symbol": "BTCUSD_PERP",

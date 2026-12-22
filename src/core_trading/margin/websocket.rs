@@ -126,6 +126,9 @@ impl WsConfig {
     }
     /// Select an explicit API weight/connection owner. Margin SAPI endpoint scopes
     /// remain independent of Spot aggregate weight, including under a common owner.
+    /// The v2 user-data socket takes only its connection window from this owner: a
+    /// refusal there still holds the shared Futures pool until
+    /// [`WsConfig::user_data_budgets`] is set as well.
     #[must_use]
     pub fn budgets(mut self, value: Budgets) -> Self {
         self.budgets = value;

@@ -233,11 +233,13 @@ impl UserDataStream {
     /// The documented Margin limit of 300 connections per five minutes per IP is
     /// counted in the connection window of [`WsConfig::budgets`], shared with the other
     /// Margin and Spot sockets, because Binance does not publish which counter it
-    /// charges. No answer here holds Spot requests. Binance states no maximum connection age for this stream,
-    /// so none is applied; a close by the venue is a [`UserDataEvent::Gap`].
+    /// charges. No answer here holds Spot requests. Binance states no maximum connection
+    /// age for this stream, so none is applied; a close by the venue is a
+    /// [`UserDataEvent::Gap`].
     ///
-    /// Give this configuration and the REST client the same clock: renewal evidence is
-    /// an instant on the REST client's monotonic clock.
+    /// Give this configuration and the REST client the same clock: renewal evidence
+    /// holds the REST client's wall and monotonic readings. Where the two clocks
+    /// disagree, recording a renewal can end a healthy stream.
     ///
     /// # Errors
     /// Returns typed connection admission and transport errors.

@@ -75,6 +75,8 @@ impl UserDataListenKey {
 /// venue's hour does. The key counts as lapsed as soon as either reading passes, so
 /// a key slept through is not reported as valid, and a wall clock set back cannot
 /// extend one. A wall clock set forward ends it early.
+///
+/// Values order by the monotonic reading first, then by the wall reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ValidUntil {
     instant: Instant,

@@ -106,6 +106,18 @@ async fn a_malformed_amount_names_its_field_and_never_shows_its_value() {
 }
 
 #[tokio::test]
+async fn venue_text_that_reads_like_a_diagnostic_never_becomes_a_field_name() {
+    let mut bad = pair("ETHUSDT", "ETH", "7");
+    bad["quoteAsset"]["borrowEnabled"] = json!("missing field `balance 5000`");
+    let reply = read(&json!({"assets": [bad]})).await.unwrap();
+
+    assert_eq!(
+        unread(&reply.assets[0]).to_string(),
+        "isolated margin account ETHUSDT unreadable at quoteAsset.borrowEnabled: expected a boolean"
+    );
+}
+
+#[tokio::test]
 async fn an_account_that_states_no_symbol_is_reported_without_one() {
     let mut unnamed = pair("ETHUSDT", "ETH", "7");
     unnamed.as_object_mut().unwrap().remove("symbol").unwrap();

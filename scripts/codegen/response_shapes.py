@@ -7,6 +7,15 @@ import subprocess
 import re
 
 
+# Types with nothing inside that could be unknown evidence: values, validated
+# identities, and future fields a model keeps on purpose.
+LEAVES = {'String', 'bool', 'i64', 'u64', 'Value', 'Decimal', 'Symbol', 'SensitiveString', 'Asset',
+          'UnknownMessage', 'PriceLevel', 'Kline', 'MarginAsset', 'AssetInventory', 'Subscription',
+          'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId', 'RecordId',
+          'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
+          'Network', 'BlockTradeSettlementKey'}
+
+
 class EvidenceChecks:
     """Generate structural unknown-evidence checks from the emitted Rust types."""
     def __init__(self, g):
@@ -19,12 +28,12 @@ class EvidenceChecks:
             for match in re.finditer(r'pub (struct|enum) (\w+)(?:<[^\n]+>)? \{\n(.*?)^\}', source, re.M|re.S):
                 kind, name, body = match.groups()
                 if kind == 'struct':
-                    members = [(name, ' '.join(inner.split())) for name, inner in re.findall(r'^    pub (\w+): (.*?),$', body, re.M|re.S)]
+                    members = [(name, ' '.join(inner.split())) for name, inner in re.findall(r'^    pub (\w+): (.*?),$(?=\n {4}[^\s>]|\n?\Z)', body, re.M|re.S)]
                 else:
                     members = [(name, ' '.join(inner.split()).removesuffix(',')) for name, inner in re.findall(r'^    (\w+)\((.*?)\),$', body, re.M|re.S)]
                 self.defs[scope+'::'+name] = (kind, members, scope)
-            for name, typ in re.findall(r'^pub type (\w+) = (.+);$', source, re.M):
-                self.defs[scope+'::'+name] = ('alias', typ, scope)
+            for name, typ in re.findall(r'^pub type (\w+) =\s*([^;]+);$', source, re.M):
+                self.defs[scope+'::'+name] = ('alias', ' '.join(typ.split()), scope)
 
     @staticmethod
     def absolute(typ, scope):
@@ -39,7 +48,14 @@ class EvidenceChecks:
         return typ
 
     def expression(self, typ, value, scope=''):
-        typ = typ.strip()
+        # Undo rustfmt's line breaks inside a long generic type.
+        typ = re.sub(r',?\s*>', '>', re.sub(r'<\s+', '<', typ.strip()))
+        if typ.startswith('BTreeMap<'):
+            inner = self.expression(typ[len('BTreeMap<'):-1].split(',', 1)[1], 'item', scope)
+            return 'false' if inner == 'false' else f'{value.removeprefix("&")}.values().any(|item|{inner})'
+        if typ.startswith('['):
+            inner = self.expression(typ[1:].rsplit(';', 1)[0], 'item', scope)
+            return 'false' if inner == 'false' else f'{value.removeprefix("&")}.iter().any(|item|{inner})'
         for wrapper in ['Vec','Option','Box']:
             if typ.startswith(wrapper+'<') and typ.endswith('>'):
                 inner = self.expression(typ[len(wrapper)+1:-1], 'item', scope)
@@ -62,7 +78,9 @@ class EvidenceChecks:
             name = self.functions[typ]
             return 'false' if name is None else f'{name}({value})'
         definition = self.defs.get(typ)
-        if definition is None: return 'false'
+        if definition is None:
+            if typ.rsplit('::', 1)[-1] in LEAVES: return 'false'
+            raise ValueError(('response type the shape check cannot find', typ))
         kind, members, local = definition
         if kind == 'alias': return self.expression(members, value, local)
         self.functions[typ] = None

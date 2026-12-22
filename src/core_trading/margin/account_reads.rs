@@ -8,7 +8,7 @@
 //! and leaves the others as stated.
 
 use super::event_payloads::UnknownMessage;
-use super::rest_models::QueryIsolatedMarginAccountInfoResponseAssetsItem;
+use super::rest_models;
 use crate::Symbol;
 use crate::core::decode::{Refused, decode_named};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -19,7 +19,7 @@ use serde_json::Value;
 #[serde(untagged)]
 pub enum IsolatedAccountRead {
     /// The account as the venue states it.
-    Account(Box<QueryIsolatedMarginAccountInfoResponseAssetsItem>),
+    Account(Box<super::rest_models::QueryIsolatedMarginAccountInfoResponseAssetsItem>),
     /// The account could not be read. Its balances and debt are unknown, not zero.
     Unreadable(Box<UnreadableIsolatedAccount>),
 }
@@ -31,7 +31,10 @@ impl IsolatedAccountRead {
     /// Returns the failure of this account alone.
     pub fn as_result(
         &self,
-    ) -> Result<&QueryIsolatedMarginAccountInfoResponseAssetsItem, &UnreadableIsolatedAccount> {
+    ) -> Result<
+        &rest_models::QueryIsolatedMarginAccountInfoResponseAssetsItem,
+        &UnreadableIsolatedAccount,
+    > {
         match self {
             Self::Account(account) => Ok(account),
             Self::Unreadable(failure) => Err(failure),
@@ -44,7 +47,10 @@ impl IsolatedAccountRead {
     /// Returns the failure of this account alone.
     pub fn into_result(
         self,
-    ) -> Result<QueryIsolatedMarginAccountInfoResponseAssetsItem, UnreadableIsolatedAccount> {
+    ) -> Result<
+        rest_models::QueryIsolatedMarginAccountInfoResponseAssetsItem,
+        UnreadableIsolatedAccount,
+    > {
         match self {
             Self::Account(account) => Ok(*account),
             Self::Unreadable(failure) => Err(*failure),

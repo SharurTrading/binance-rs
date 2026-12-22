@@ -73,10 +73,11 @@ impl Track {
     }
 }
 
+/// The absent field serde names. Only a message that starts so is serde's own: other
+/// messages quote the wire value, whose text could read the same.
 fn missing_field(message: &str) -> Option<String> {
-    let start = message.find("missing field `")? + "missing field `".len();
-    let end = message[start..].find('`')? + start;
-    Some(message[start..end].to_owned())
+    let (field, _) = message.strip_prefix("missing field `")?.split_once('`')?;
+    Some(field.to_owned())
 }
 
 /// The expected type from a serde message, with the offending value removed.

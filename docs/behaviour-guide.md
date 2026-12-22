@@ -605,7 +605,7 @@ What this client deliberately leaves to you:
 | Old Trades Lookup reach | "One month" has no stated length; the edge has not been measured |
 | COIN-M WebSocket API weight | The pages do not say whether it counts against the USDⓈ-M WebSocket limit; the client charges both |
 | Production rate headers | Demo header accounting may differ from production |
-| Margin user-data migration | Tracked in [#76](https://github.com/SharurTrading/binance-rs/issues/76) |
+| Margin v2 user-data stream | No recorded evidence; the [published gaps](margin-coverage.md#what-binance-does-not-publish) include the account of an order or balance event |
 | Monthly kline opens | Observed on the first UTC day, not documented |
 
 ## Sources

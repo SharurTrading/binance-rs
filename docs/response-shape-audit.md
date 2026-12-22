@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **628 methods**: 538 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **985 JSON method cases**, **248 stream cases covering 138 routes/event
+There are **986 JSON method cases**, **248 stream cases covering 138 routes/event
 kinds**, and **323 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys
 replaced; authentication samples and download URLs are replaced.
@@ -95,6 +95,8 @@ Additional corrections from the all-product audit:
   rejecting fractional or overflowing values. Futures and Portfolio Margin income
   allow an empty symbol for non-trade records. PM UM transaction identity accepts
   documented integer and string forms without a float conversion.
+- COIN-M income transaction identity accepts the documented string and the integer
+  that COIN-M Demo sent on every row on 2026-12-23. Both decode to the same exact text.
 - USDⓈ-M and PM quantitative indicators use a typed map for arbitrary instrument
   keys and `ACCOUNT`, with exact Decimal values and thresholds. Shared-host mark
   prices accept the documented unavailable funding-rate sentinel. COIN-M index

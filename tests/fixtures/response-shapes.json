@@ -25541,6 +25541,46 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "getIncomeHistory",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history",
+      "variant": "demo-observed-2026-12-23.integer-transaction.synthetic.0",
+      "response": [
+        {
+          "symbol": "BTCUSD_PERP",
+          "incomeType": "COMMISSION",
+          "income": "-0.00000061",
+          "asset": "BTC",
+          "info": "COMMISSION",
+          "time": 1570636800000,
+          "tranId": 9689322392,
+          "tradeId": "2059192"
+        },
+        {
+          "symbol": "BTCUSD_PERP",
+          "incomeType": "REALIZED_PNL",
+          "income": "0.00000125",
+          "asset": "BTC",
+          "info": "REALIZED_PNL",
+          "time": 1570636800001,
+          "tranId": 9689322393,
+          "tradeId": "2059192"
+        },
+        {
+          "symbol": "BTCUSD_PERP",
+          "incomeType": "FUNDING_FEE",
+          "income": "-0.00000012",
+          "asset": "BTC",
+          "info": "FUNDING_FEE",
+          "time": 1570636800002,
+          "tranId": 9689322394,
+          "tradeId": ""
+        }
+      ],
+      "id": "json-0986"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "notionalBracketForPair",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#notional-bracket-for-pair",
       "variant": "official-schema.synthetic.0",

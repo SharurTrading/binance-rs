@@ -7,7 +7,7 @@
     clippy::panic,
     reason = "synthetic wire assertions"
 )]
-use binance_client::{Decimal, spot, usdm};
+use binance_client::{Decimal, coinm, spot, usdm};
 use serde_json::{Value, json};
 
 fn example(product: &str, operation: &str) -> Value {
@@ -180,6 +180,34 @@ fn arbitrary_indicator_keys_retain_exact_financial_values() {
         result.indicators.unwrap()["SOLUSDT"][0].value,
         Some(Decimal::new(125, 3))
     );
+}
+
+fn coinm_income(transaction: &serde_json::Value) -> serde_json::Result<Option<String>> {
+    let rows: coinm::rest_models::GetIncomeHistoryResponse = serde_json::from_value(json!([
+        {"symbol":"BTCUSD_PERP","incomeType":"FUNDING_FEE","income":"-0.00000012",
+         "asset":"BTC","info":"FUNDING_FEE","time":1_570_636_800_000_i64,
+         "tranId":transaction,"tradeId":""}
+    ]))?;
+    Ok(rows[0].tran_id.clone())
+}
+
+#[test]
+fn a_documented_text_coinm_income_transaction_keeps_its_spelling() {
+    assert_eq!(
+        coinm_income(&json!("9689322392")).unwrap().as_deref(),
+        Some("9689322392")
+    );
+}
+
+#[test]
+fn an_integer_coinm_income_transaction_keeps_every_digit() {
+    assert_eq!(
+        coinm_income(&json!(9_007_199_254_740_993_i64))
+            .unwrap()
+            .as_deref(),
+        Some("9007199254740993")
+    );
+    assert!(coinm_income(&json!(1.5)).is_err());
 }
 
 #[test]

@@ -359,7 +359,8 @@
       "path": "/dapi/v1/income",
       "cases": [
         "json-0177",
-        "json-0695"
+        "json-0695",
+        "json-0986"
       ]
     },
     {
@@ -7877,7 +7878,7 @@
     }
   ],
   "count": 628,
-  "cases": 985,
+  "cases": 986,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

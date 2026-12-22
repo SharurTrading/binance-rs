@@ -1029,7 +1029,13 @@
                       "format": "int64"
                     },
                     "tranId": {
-                      "type": "string"
+                      "type": "string",
+                      "x-deserialize-with": "crate::core::wire::identity_string_option",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history",
+                        "checked": "2026-12-23",
+                        "reason": "The page declares and shows text. COIN-M Demo sent an integer on all 109 income rows of one account on 2026-12-23 (COMMISSION, FUNDING_FEE and REALIZED_PNL). Both forms decode to the same exact text. Production is unobserved."
+                      }
                     },
                     "tradeId": {
                       "type": "string"

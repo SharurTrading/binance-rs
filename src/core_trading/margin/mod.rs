@@ -35,7 +35,7 @@ pub use identity::{
     ClientOrderId, OrderId, OrderListId, OrderListKind, OrderListKindError, PreventedMatchId,
     RecordId, TradeId, TransactionId,
 };
-pub use listen_key::{KeyValidity, ListenKeyRenewal, UserDataListenKey};
+pub use listen_key::{KeyValidity, ListenKeyRenewal, UserDataListenKey, ValidUntil};
 pub use user_stream::{
     EventAccount, KeyEnd, UserDataDriver, UserDataEvent, UserDataEvents, UserDataStream,
 };

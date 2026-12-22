@@ -10,12 +10,13 @@
 
 use super::rest_models::{KeepaliveUserDataStreamV2Response, StartUserDataStreamV2Response};
 use super::rest_requests::{KeepaliveUserDataStreamV2, StartUserDataStreamV2};
-use crate::{Error, Response, SensitiveString};
+use crate::{Clock, Error, Response, SensitiveString};
 use std::time::Duration;
 use tokio::time::Instant;
 
 /// "Each successful request extends the listen key validity for 1 hour."
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#keepalive-user-data-stream-v2>
+/// "有效期延长至本次调用后1小时。": the validity runs until one hour after this call.
 const RENEWAL: Duration = Duration::from_hours(1);
 
 /// A Margin v2 user-data listen key; redacted in diagnostics and zeroized on drop.
@@ -68,17 +69,64 @@ impl UserDataListenKey {
     }
 }
 
+/// The end of a documented validity, on both of a [`Clock`](crate::Clock)'s readings.
+///
+/// The monotonic reading does not advance while Linux or macOS sleeps, but the
+/// venue's hour does. The key counts as lapsed as soon as either reading passes, so
+/// a key slept through is not reported as valid, and a wall clock set back cannot
+/// extend one. A wall clock set forward ends it early.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ValidUntil {
+    instant: Instant,
+    unix_millis: u64,
+}
+
+impl ValidUntil {
+    fn after(clock: &dyn Clock, validity: Duration) -> Result<Self, Error> {
+        let range = || Error::Configuration("Margin listen-key validity range");
+        let millis = u64::try_from(validity.as_millis()).map_err(|_| range())?;
+        Ok(Self {
+            instant: clock
+                .monotonic_now()
+                .checked_add(validity)
+                .ok_or_else(range)?,
+            unix_millis: clock.now_millis()?.checked_add(millis).ok_or_else(range)?,
+        })
+    }
+
+    /// The end on the monotonic clock, which stands still during system sleep.
+    #[must_use]
+    pub fn instant(&self) -> Instant {
+        self.instant
+    }
+
+    /// The end in UTC milliseconds since the Unix epoch.
+    #[must_use]
+    pub fn unix_millis(&self) -> u64 {
+        self.unix_millis
+    }
+
+    /// Whether either reading has passed. An unreadable wall clock leaves the
+    /// monotonic reading to decide.
+    pub(super) fn has_passed(&self, clock: &dyn Clock) -> bool {
+        clock.monotonic_now() >= self.instant
+            || clock.now_millis().is_ok_and(|now| now >= self.unix_millis)
+    }
+}
+
 /// Evidence of one accepted `PUT /sapi/v2/margin/listen-key`.
 ///
 /// The request names no key and the reply names none either: this proves the
-/// account's current key was extended, not which key that was. Give it to the stream
-/// of the same account with
+/// account's current key was extended, not which key that was. It is void for a
+/// stream's key once a newer key may have been issued for the account, by any
+/// process, because the renewal may then concern the newer key. Give it to the
+/// stream of the same account with
 /// [`UserDataStream::record_renewal`](super::UserDataStream::record_renewal).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListenKeyRenewal {
     receipt: KeepaliveUserDataStreamV2Response,
     requested_at: Instant,
-    valid_until: Instant,
+    valid_until: ValidUntil,
 }
 
 impl ListenKeyRenewal {
@@ -91,7 +139,7 @@ impl ListenKeyRenewal {
     /// One documented hour after the request was made. Counting from the request
     /// rather than from its reply never overstates the validity of a delayed reply.
     #[must_use]
-    pub fn valid_until(&self) -> Instant {
+    pub fn valid_until(&self) -> ValidUntil {
         self.valid_until
     }
 
@@ -108,11 +156,13 @@ impl ListenKeyRenewal {
 pub enum KeyValidity {
     /// No renewal is recorded, and Binance does not state a new key's validity.
     Unstated,
-    /// The latest recorded renewal covers the key until this instant.
-    Until(Instant),
-    /// The recorded validity passed at this instant without another renewal.
-    Lapsed(Instant),
-    /// The generation ended for another reason.
+    /// The latest recorded renewal runs until then. This is void once a newer key may
+    /// have been issued for the account: `PUT` names no key, so a renewal made after
+    /// a second `POST` may concern the newer key and say nothing of this stream's.
+    Until(ValidUntil),
+    /// The recorded validity ran out then, without another recorded renewal.
+    Lapsed(ValidUntil),
+    /// The key or generation ended for another reason, or its driver was dropped.
     Ended,
 }
 
@@ -127,7 +177,7 @@ impl super::RestClient {
         Ok(Response {
             data: UserDataListenKey {
                 receipt: response.data,
-                received_at: Some(self.monotonic_now()),
+                received_at: Some(self.clock().monotonic_now()),
             },
             meta: response.meta,
         })
@@ -139,10 +189,8 @@ impl super::RestClient {
         request: &KeepaliveUserDataStreamV2,
         deadline: Instant,
     ) -> Result<Response<ListenKeyRenewal>, Error> {
-        let requested_at = self.monotonic_now();
-        let valid_until = requested_at
-            .checked_add(RENEWAL)
-            .ok_or(Error::Configuration("Margin listen-key validity range"))?;
+        let requested_at = self.clock().monotonic_now();
+        let valid_until = ValidUntil::after(self.clock(), RENEWAL)?;
         let response = self.inner.execute(request, deadline).await?;
         Ok(Response {
             data: ListenKeyRenewal {

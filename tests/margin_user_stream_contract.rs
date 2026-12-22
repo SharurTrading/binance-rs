@@ -25,7 +25,15 @@ use margin::rest_requests::{
 };
 use margin::{EventAccount, KeyEnd, KeyValidity, UserDataEvent, UserDataListenKey};
 use serde_json::{Value, json};
-use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 use support::HttpFixture;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -39,13 +47,25 @@ use tokio_websockets::{Limits, Message, ServerBuilder, WebSocketStream};
 const HOUR: Duration = Duration::from_hours(1);
 const MINUTE: Duration = Duration::from_mins(1);
 
-struct ManualClock(watch::Sender<Instant>);
+/// A monotonic reading and a wall reading, which starts on a five-minute boundary.
+struct ManualClock(watch::Sender<Instant>, AtomicU64);
 impl ManualClock {
     fn new() -> Arc<Self> {
-        Arc::new(Self(watch::Sender::new(Instant::now())))
+        Arc::new(Self(
+            watch::Sender::new(Instant::now()),
+            AtomicU64::new(1_798_000_200_000),
+        ))
     }
     fn advance(&self, duration: Duration) {
+        self.sleep(duration);
         self.0.send_modify(|time| *time += duration);
+    }
+    /// Suspend the machine: only wall time passes.
+    fn sleep(&self, duration: Duration) {
+        self.1.fetch_add(
+            u64::try_from(duration.as_millis()).unwrap(),
+            Ordering::SeqCst,
+        );
     }
     fn deadline(&self) -> Instant {
         self.monotonic_now() + 5 * MINUTE
@@ -53,7 +73,7 @@ impl ManualClock {
 }
 impl Clock for ManualClock {
     fn now_millis(&self) -> Result<u64, Error> {
-        Ok(1_798_000_000_000)
+        Ok(self.1.load(Ordering::SeqCst))
     }
     fn monotonic_now(&self) -> Instant {
         *self.0.borrow()
@@ -291,7 +311,8 @@ mod listen_key {
         answer.send(()).unwrap();
         let renewal = call.await.unwrap().data;
         assert_eq!(renewal.requested_at(), start);
-        assert_eq!(renewal.valid_until(), start + HOUR);
+        assert_eq!(renewal.valid_until().instant(), start + HOUR);
+        assert_eq!(renewal.valid_until().unix_millis(), 1_798_003_800_000);
     }
 
     #[tokio::test]
@@ -456,6 +477,13 @@ fn execution(symbol: &str) -> Value {
 mod stream {
     use super::*;
 
+    fn until(validity: KeyValidity) -> Instant {
+        let KeyValidity::Until(until) = validity else {
+            panic!("live validity: {validity:?}")
+        };
+        until.instant()
+    }
+
     #[tokio::test]
     async fn the_key_opens_the_documented_private_route_without_credentials() {
         let fixture = connect().await;
@@ -479,6 +507,9 @@ mod stream {
             json!({"e":"outboundAccountPosition","E":5,"u":5,
                 "B":[{"a":"BTC","f":"1.0","l":"0.5"}]}),
             json!({"e":"futureKind","E":6,"isIsolated":true}),
+            // Cross only on the older risk stream; undocumented on this one.
+            json!({"e":"MARGIN_LEVEL_STATUS_CHANGE","E":7,"l":"1.1","s":"MARGIN_CALL"}),
+            json!({"e":"USER_LIABILITY_CHANGE","E":8,"a":"BTC","t":"BORROW","p":"1","i":"0"}),
         ];
         for event in &events {
             fixture.venue.send(event);
@@ -514,6 +545,35 @@ mod stream {
                     }
                 ),
                 "{event:?}"
+            );
+        }
+        fixture.close().await;
+    }
+
+    #[tokio::test]
+    async fn a_cross_only_kind_with_an_undocumented_field_is_unknown() {
+        let mut fixture = connect().await;
+        let item = json!({"a":"USDT","p":"1","i":"0"});
+        let mut marked = item.clone();
+        marked["sy"] = json!("BTCUSDT");
+        for event in [
+            json!({"e":"marginLevelChange","E":1,"l":"1.2","s":"MARGIN_CALL",
+                "isIsolated":true,"sy":"BTCUSDT"}),
+            json!({"e":"marginLevelChange","E":1,"l":"1.2","s":"MARGIN_CALL","isIsolated":null}),
+            json!({"e":"liabilityChange","E":2,"t":"BORROW","L":[item],"isIsolated":true}),
+            json!({"e":"liabilityChange","E":3,"t":"BORROW","L":[item, marked]}),
+        ] {
+            fixture.venue.send(&event);
+            let received = fixture.next().await;
+            assert!(
+                matches!(
+                    received,
+                    UserDataEvent::Data {
+                        account: EventAccount::Unknown,
+                        ..
+                    }
+                ),
+                "{event}: {received:?}"
             );
         }
         fixture.close().await;
@@ -579,21 +639,22 @@ mod stream {
             fixture.next().await,
             UserDataEvent::Data { payload: UserPayload::BalanceUpdate(b), .. } if b.upper_e == 1
         ));
+        let renewal = renew(&fixture.clock).await;
         let event = fixture.next().await;
         let UserDataEvent::KeyEnded { generation, end } = event else {
             panic!("explicit key end: {event:?}")
         };
-        assert_eq!(generation, fixture.stream.generation());
-        assert!(matches!(
-            fixture.next().await,
-            UserDataEvent::Data { payload: UserPayload::BalanceUpdate(b), .. } if b.upper_e == 2
-        ));
-        let renewal = renew(&fixture.clock).await;
+        // Before the driver runs again, so reading the end is what ended the key.
         assert!(matches!(
             fixture.stream.record_renewal(&renewal),
             Err(Error::Closed)
         ));
         assert_eq!(fixture.stream.key_validity(), KeyValidity::Ended);
+        assert_eq!(generation, fixture.stream.generation());
+        assert!(matches!(
+            fixture.next().await,
+            UserDataEvent::Data { payload: UserPayload::BalanceUpdate(b), .. } if b.upper_e == 2
+        ));
         fixture.retired().await;
         end
     }
@@ -612,14 +673,28 @@ mod stream {
 
     #[tokio::test]
     async fn an_expiry_message_ends_the_generation_whatever_its_fields() {
-        for message in [
-            json!({"e":"listenKeyExpired","E":"1699596037418","listenKey":"synthetic-listen-key"}),
-            json!({"e":"listenKeyExpired","E":1_699_596_037_418_i64}),
+        for (message, listen_key, rest) in [
+            (
+                json!({"e":"listenKeyExpired","E":"1699596037418","listenKey":"synthetic-listen-key"}),
+                Some(SensitiveString::new("synthetic-listen-key")),
+                json!({"e":"listenKeyExpired","E":"1699596037418"}),
+            ),
+            (
+                json!({"e":"listenKeyExpired","E":1_699_596_037_418_i64}),
+                None,
+                json!({"e":"listenKeyExpired","E":1_699_596_037_418_i64}),
+            ),
+            (
+                json!({"e":"listenKeyExpired","listenKey":[1]}),
+                None,
+                json!({"e":"listenKeyExpired","listenKey":[1]}),
+            ),
         ] {
             assert_eq!(
-                ended_by(message.clone()).await,
+                ended_by(message).await,
                 KeyEnd::Expired {
-                    payload: message.into()
+                    listen_key,
+                    payload: rest.into()
                 }
             );
         }
@@ -641,8 +716,8 @@ mod stream {
         let start = fixture.clock.monotonic_now();
         let renewal = renew(&fixture.clock).await;
         assert_eq!(
-            fixture.stream.record_renewal(&renewal).unwrap(),
-            KeyValidity::Until(start + HOUR)
+            until(fixture.stream.record_renewal(&renewal).unwrap()),
+            start + HOUR
         );
         fixture.clock.advance(59 * MINUTE);
         fixture.assert_open().await;
@@ -666,7 +741,7 @@ mod stream {
         let event = fixture.next().await;
         assert!(
             matches!(&event, UserDataEvent::KeyEnded { end: KeyEnd::RenewalLapsed { valid_until }, .. }
-                if *valid_until == start + HOUR),
+                if valid_until.instant() == start + HOUR),
             "{event:?}"
         );
         fixture.retired().await;
@@ -680,9 +755,15 @@ mod stream {
         fixture.stream.record_renewal(&older).unwrap();
         fixture.clock.advance(30 * MINUTE);
         let newer = renew(&fixture.clock).await;
-        let extended = KeyValidity::Until(start + HOUR + 30 * MINUTE);
-        assert_eq!(fixture.stream.record_renewal(&newer).unwrap(), extended);
-        assert_eq!(fixture.stream.record_renewal(&older).unwrap(), extended);
+        let extended = start + HOUR + 30 * MINUTE;
+        assert_eq!(
+            until(fixture.stream.record_renewal(&newer).unwrap()),
+            extended
+        );
+        assert_eq!(
+            until(fixture.stream.record_renewal(&older).unwrap()),
+            extended
+        );
         fixture.clock.advance(HOUR);
         assert!(matches!(
             fixture.next().await,
@@ -703,6 +784,62 @@ mod stream {
     }
 
     #[tokio::test]
+    async fn a_key_slept_through_is_never_reported_as_valid() {
+        let fixture = connect().await;
+        let renewal = renew(&fixture.clock).await;
+        fixture.stream.record_renewal(&renewal).unwrap();
+        fixture.clock.sleep(HOUR);
+        assert_eq!(
+            fixture.stream.key_validity(),
+            KeyValidity::Lapsed(renewal.valid_until())
+        );
+        let mut fixture = fixture;
+        assert!(matches!(
+            fixture.next().await,
+            UserDataEvent::KeyEnded {
+                end: KeyEnd::RenewalLapsed { .. },
+                ..
+            }
+        ));
+        fixture.retired().await;
+    }
+
+    #[tokio::test]
+    async fn a_driver_notices_a_slept_through_key_within_a_minute_of_waking() {
+        let mut fixture = connect().await;
+        let renewal = renew(&fixture.clock).await;
+        fixture.stream.record_renewal(&renewal).unwrap();
+        fixture.assert_open().await;
+        fixture.clock.sleep(HOUR);
+        fixture.clock.advance(MINUTE);
+        // Nothing but the driver looks at the validity.
+        assert!(matches!(
+            fixture.next().await,
+            UserDataEvent::KeyEnded { end: KeyEnd::RenewalLapsed { valid_until }, .. }
+                if valid_until == renewal.valid_until()
+        ));
+        fixture.retired().await;
+    }
+
+    #[tokio::test]
+    async fn a_generation_without_a_driver_has_no_live_key() {
+        for renewed in [false, true] {
+            let fixture = connect().await;
+            let renewal = renew(&fixture.clock).await;
+            if renewed {
+                fixture.stream.record_renewal(&renewal).unwrap();
+            }
+            fixture.driver.abort();
+            assert!(fixture.driver.await.unwrap_err().is_cancelled());
+            assert_eq!(fixture.stream.key_validity(), KeyValidity::Ended);
+            assert!(matches!(
+                fixture.stream.record_renewal(&renewal),
+                Err(Error::Closed)
+            ));
+        }
+    }
+
+    #[tokio::test]
     async fn a_cancelled_renewal_leaves_no_evidence_and_the_old_validity_stands() {
         let mut fixture = connect().await;
         let start = fixture.clock.monotonic_now();
@@ -720,10 +857,7 @@ mod stream {
                 sent = venue.requests.recv() => assert!(sent.is_some()),
             }
         }
-        assert_eq!(
-            fixture.stream.key_validity(),
-            KeyValidity::Until(start + HOUR)
-        );
+        assert_eq!(until(fixture.stream.key_validity()), start + HOUR);
         fixture.clock.advance(30 * MINUTE);
         assert!(matches!(
             fixture.next().await,
@@ -826,7 +960,8 @@ mod stream {
             .unwrap()
             .budgets(Budgets::new(limits).unwrap())
             .user_data_url(&url)
-            .unwrap();
+            .unwrap()
+            .clock(ManualClock::new());
         let key = UserDataListenKey::new(SensitiveString::new("synthetic-listen-key")).unwrap();
         let first = margin::UserDataStream::connect(config.clone(), &key)
             .await

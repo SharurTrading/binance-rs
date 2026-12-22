@@ -32,9 +32,9 @@ impl RestClient {
             )?,
         })
     }
-    /// The configured clock's monotonic reading, used for listen-key evidence.
-    pub(super) fn monotonic_now(&self) -> tokio::time::Instant {
-        self.clock.monotonic_now()
+    /// The configured clock, used for listen-key evidence.
+    pub(super) fn clock(&self) -> &dyn crate::Clock {
+        self.clock.as_ref()
     }
     /// Clear an IP ban the venue gave no timing for, on the SAPI pool this client
     /// draws on; see [`Config::release_unknown_ban`].

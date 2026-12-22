@@ -11,13 +11,13 @@ use super::event_payloads::{UnknownMessage, UserPayload, user_payload};
 use super::websocket::{
     UNEXPECTED_BINARY, UnexpectedControl, WsConfig, socket_policy, stopped, unexpected_control,
 };
-use super::{KeyValidity, ListenKeyRenewal, UserDataListenKey};
+use super::{KeyValidity, ListenKeyRenewal, UserDataListenKey, ValidUntil};
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
 use crate::core::{Cost, Socket, SocketEvent};
-use crate::{Clock, Error};
+use crate::{Clock, Error, SensitiveString};
 use serde_json::Value;
-use std::sync::Arc;
-use tokio::{sync::watch, time::Instant};
+use std::{sync::Arc, time::Duration};
+use tokio::sync::watch;
 
 /// Which margin account an event belongs to, as far as Binance states it.
 ///
@@ -32,7 +32,9 @@ use tokio::{sync::watch, time::Instant};
 #[non_exhaustive]
 pub enum EventAccount {
     /// The cross margin account. Only `marginLevelChange` and `liabilityChange`
-    /// qualify; Binance states they "are pushed for cross margin accounts only".
+    /// qualify; Binance states they "are pushed for cross margin accounts only". One
+    /// that carries any undocumented field is [`EventAccount::Unknown`]: the statement
+    /// covers the documented shape, and the new field may name another account.
     Cross,
     /// Nothing Binance sends or documents says which margin account this is.
     Unknown,
@@ -41,8 +43,16 @@ pub enum EventAccount {
 impl EventAccount {
     fn of(payload: &UserPayload) -> Self {
         match payload {
-            UserPayload::MarginLevelChange(_) | UserPayload::LiabilityChange(_) => Self::Cross,
-            UserPayload::MarginLevelStatusChange(_)
+            UserPayload::MarginLevelChange(event) if documented(&event.extra) => Self::Cross,
+            UserPayload::LiabilityChange(event)
+                if documented(&event.extra)
+                    && event.upper_l.iter().all(|item| documented(&item.extra)) =>
+            {
+                Self::Cross
+            }
+            UserPayload::MarginLevelChange(_)
+            | UserPayload::LiabilityChange(_)
+            | UserPayload::MarginLevelStatusChange(_)
             | UserPayload::UserLiabilityChange(_)
             | UserPayload::BalanceUpdate(_)
             | UserPayload::OutboundAccountPosition(_)
@@ -53,6 +63,14 @@ impl EventAccount {
             | UserPayload::Unknown(_) => Self::Unknown,
         }
     }
+}
+
+/// Whether a payload carried no field beyond the documented ones.
+fn documented(extra: &UnknownMessage) -> bool {
+    extra
+        .as_value()
+        .as_object()
+        .is_some_and(serde_json::Map::is_empty)
 }
 
 /// Why a stream's listen key stopped serving its generation.
@@ -71,15 +89,17 @@ pub enum KeyEnd {
     /// The venue sent `listenKeyExpired`. Binance documents it for the older Margin
     /// key only and says nothing of it here, so its fields stay uninterpreted.
     Expired {
-        /// The complete message, redacted in diagnostics.
+        /// The key the message named, when it named one as text.
+        listen_key: Option<SensitiveString>,
+        /// The rest of the message, redacted in diagnostics.
         payload: UnknownMessage,
     },
     /// The hour granted by the latest recorded renewal passed. This is the client's
     /// own evidence, not a venue statement: a renewal made elsewhere and never
     /// recorded here may have kept the key alive.
     RenewalLapsed {
-        /// The instant the recorded validity ran out.
-        valid_until: Instant,
+        /// When the recorded validity ran out.
+        valid_until: ValidUntil,
     },
 }
 
@@ -128,55 +148,65 @@ pub enum UserDataEvent {
 }
 
 /// Validity of one generation's key, shared by its handle, driver and events.
-/// Every transition is applied under the watch's own lock.
+/// Every transition is applied under the watch's own lock. Reading it first records a
+/// lapse that has happened, so no reader reports a passed validity as current.
 #[derive(Clone)]
-struct KeyWatch(Arc<watch::Sender<KeyValidity>>);
+struct KeyWatch {
+    validity: Arc<watch::Sender<KeyValidity>>,
+    clock: Arc<dyn Clock>,
+}
 
 impl KeyWatch {
-    fn new() -> Self {
-        Self(Arc::new(watch::Sender::new(KeyValidity::Unstated)))
+    fn new(clock: Arc<dyn Clock>) -> Self {
+        Self {
+            validity: Arc::new(watch::Sender::new(KeyValidity::Unstated)),
+            clock,
+        }
     }
 
     fn get(&self) -> KeyValidity {
-        *self.0.borrow()
+        self.validity.send_if_modified(|validity| match *validity {
+            KeyValidity::Until(until) if until.has_passed(self.clock.as_ref()) => {
+                *validity = KeyValidity::Lapsed(until);
+                true
+            }
+            _ => false,
+        });
+        *self.validity.borrow()
     }
 
-    /// Extend the validity, never shortening it; `false` once the key has ended.
-    fn extend(&self, until: Instant) -> bool {
-        let mut live = true;
-        self.0.send_if_modified(|validity| match *validity {
+    /// Extend a live validity, never shortening it, and return the result.
+    fn extend(&self, until: ValidUntil) -> KeyValidity {
+        self.get();
+        self.validity.send_if_modified(|validity| match *validity {
             KeyValidity::Until(current) if current >= until => false,
             KeyValidity::Unstated | KeyValidity::Until(_) => {
                 *validity = KeyValidity::Until(until);
                 true
             }
-            KeyValidity::Lapsed(_) | KeyValidity::Ended => {
-                live = false;
-                false
-            }
+            KeyValidity::Lapsed(_) | KeyValidity::Ended => false,
         });
-        live
-    }
-
-    /// Record a lapse unless a renewal arrived first.
-    fn lapse(&self, now: Instant) -> bool {
-        self.0.send_if_modified(|validity| match *validity {
-            KeyValidity::Until(until) if until <= now => {
-                *validity = KeyValidity::Lapsed(until);
-                true
-            }
-            _ => false,
-        })
+        self.get()
     }
 
     fn end(&self) {
-        self.0.send_if_modified(|validity| {
+        self.validity.send_if_modified(|validity| {
             let live = matches!(validity, KeyValidity::Unstated | KeyValidity::Until(_));
             if live {
                 *validity = KeyValidity::Ended;
             }
             live
         });
+    }
+}
+
+/// The driver's hold on the validity: a generation without a driver has no live key,
+/// whether the driver finished, was aborted or never ran.
+struct DrivenKey(KeyWatch);
+
+impl Drop for DrivenKey {
+    fn drop(&mut self) {
+        self.0.end();
     }
 }
 
@@ -231,7 +261,7 @@ impl UserDataStream {
             },
         )
         .await?;
-        let validity = KeyWatch::new();
+        let validity = KeyWatch::new(clock);
         Ok((
             Self {
                 socket: socket.clone(),
@@ -247,8 +277,7 @@ impl UserDataStream {
             UserDataDriver {
                 inner: driver,
                 socket,
-                clock,
-                validity,
+                key: DrivenKey(validity),
             },
         ))
     }
@@ -258,7 +287,9 @@ impl UserDataStream {
     /// From the first recorded renewal on, the generation ends with
     /// [`KeyEnd::RenewalLapsed`] if the validity passes without another. An older
     /// renewal never shortens it. The evidence names no key or account, so the caller
-    /// must pass a renewal made with this stream's own account.
+    /// must pass a renewal made with this stream's own account. The result is void once
+    /// a newer key may have been issued for that account: the renewal may then have
+    /// extended the newer key and not this stream's.
     ///
     /// # Errors
     /// Refuses a renewal requested before this stream's key was received. Returns
@@ -268,13 +299,17 @@ impl UserDataStream {
         if self.key.postdates(renewal) {
             return Err(Error::Validation("renewal predates this Margin listen key"));
         }
-        if !self.validity.extend(renewal.valid_until()) {
-            return Err(Error::Closed);
+        match self.validity.extend(renewal.valid_until()) {
+            validity @ (KeyValidity::Unstated | KeyValidity::Until(_)) => Ok(validity),
+            KeyValidity::Lapsed(_) | KeyValidity::Ended => Err(Error::Closed),
         }
-        Ok(self.validity.get())
     }
 
     /// What is currently known about the key's validity.
+    ///
+    /// A key end the venue sent shows here only once [`UserDataEvents::recv`] has
+    /// returned it: while it waits in the queue, or if nobody reads, the previous
+    /// validity stands. A finished, aborted or dropped driver ends it at once.
     #[must_use]
     pub fn key_validity(&self) -> KeyValidity {
         self.validity.get()
@@ -304,6 +339,18 @@ impl UserDataStream {
     }
 }
 
+/// Move a textual key out of an expiry message into zeroizing storage.
+fn take_key(message: &mut Value) -> Option<SensitiveString> {
+    let fields = message.as_object_mut()?;
+    match fields.remove("listenKey")? {
+        Value::String(key) => Some(SensitiveString::new(key)),
+        other => {
+            fields.insert("listenKey".to_owned(), other);
+            None
+        }
+    }
+}
+
 /// The documented `/private/ws/<listenKey>` route on `host`.
 fn route(mut host: url::Url, key: &UserDataListenKey) -> Result<url::Url, Error> {
     host.path_segments_mut()
@@ -319,8 +366,7 @@ fn route(mut host: url::Url, key: &UserDataListenKey) -> Result<url::Url, Error>
 pub struct UserDataDriver {
     inner: SocketDriver,
     socket: Socket,
-    clock: Arc<dyn Clock>,
-    validity: KeyWatch,
+    key: DrivenKey,
 }
 
 impl UserDataDriver {
@@ -330,33 +376,43 @@ impl UserDataDriver {
     /// # Errors
     /// Returns lifecycle/consumer failures; transport loss is also a gap event.
     pub async fn run(self) -> Result<(), Error> {
-        let mut changes = self.validity.0.subscribe();
-        let run = self.inner.run();
+        let Self { inner, socket, key } = self;
+        let DrivenKey(watch) = &key;
+        let mut changes = watch.validity.subscribe();
+        let run = inner.run();
         tokio::pin!(run);
-        let result = loop {
-            let validity = *changes.borrow_and_update();
+        loop {
+            changes.mark_unchanged();
+            let validity = watch.get();
+            if matches!(validity, KeyValidity::Lapsed(_)) {
+                socket.stop();
+                return run.await;
+            }
             tokio::select! {
                 biased;
-                result = &mut run => break result,
+                result = &mut run => return result,
                 // This driver holds a sender, so the channel cannot close here.
                 _ = changes.changed() => {}
-                () = lapse(self.clock.as_ref(), validity) => {
-                    if self.validity.lapse(self.clock.monotonic_now()) {
-                        self.socket.stop();
-                        break run.await;
-                    }
-                }
+                () = recheck(watch.clock.as_ref(), validity) => {}
             }
-        };
-        self.validity.end();
-        result
+        }
     }
 }
 
-/// Wait for a recorded validity to pass; an unstated one never does.
-async fn lapse(clock: &dyn Clock, validity: KeyValidity) {
+/// How long a running driver goes without comparing the validity with the wall clock,
+/// and so how late it can notice a lapse after the system slept.
+const WALL_CHECK: Duration = Duration::from_mins(1);
+
+/// Wait until a recorded validity should be looked at again; an unstated one never is.
+async fn recheck(clock: &dyn Clock, validity: KeyValidity) {
     match validity {
-        KeyValidity::Until(until) => clock.wait_until(until).await,
+        KeyValidity::Until(until) => {
+            let next = clock
+                .monotonic_now()
+                .checked_add(WALL_CHECK)
+                .map_or(until.instant(), |check| check.min(until.instant()));
+            clock.wait_until(next).await;
+        }
         KeyValidity::Unstated | KeyValidity::Lapsed(_) | KeyValidity::Ended => {
             std::future::pending::<()>().await;
         }
@@ -411,13 +467,14 @@ impl UserDataEvents {
         })
     }
 
-    fn data(&mut self, generation: u64, value: Value) -> UserDataEvent {
+    fn data(&mut self, generation: u64, mut value: Value) -> UserDataEvent {
         let end = match value.get("e").and_then(Value::as_str) {
             Some("eventStreamTerminated") => KeyEnd::Terminated {
                 event_time: value.get("E").and_then(Value::as_i64),
                 payload: value.into(),
             },
             Some("listenKeyExpired") => KeyEnd::Expired {
+                listen_key: take_key(&mut value),
                 payload: value.into(),
             },
             Some(_) => {

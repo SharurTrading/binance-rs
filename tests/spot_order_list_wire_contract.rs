@@ -187,31 +187,27 @@ async fn documented_buy_pair_sends_its_limit_maker_leg_below_on_both_transports(
     }
 }
 
-/// The report of an exit that waits for its size, as Spot Demo sent its order's terms on
-/// 2026-12-23 beside an entry that filled at once. The ids are stand-ins.
-fn waiting_exit() -> serde_json::Value {
-    serde_json::json!({"e":"executionReport","E":1_798_045_203_219_i64,"s":"BTCUSDT",
-        "c":"waiting","S":"SELL","o":"STOP_LOSS","f":"GTC","p":"0.00000000",
-        "P":"45826.15000000","F":"0.00000000","g":1004,"C":"","x":"NEW","X":"PENDING_NEW",
-        "r":"NONE","i":1002,"l":"0.00000000","z":"0.00000000","L":"0.00000000","n":"0",
-        "N":null,"T":1_798_045_203_219_i64,"t":-1,"I":1005,"w":false,"m":false,"M":false,
-        "O":1_798_045_203_219_i64,"Z":"0.00000000","Y":"0.00000000","Q":"0.00000000",
-        "V":"EXPIRE_MAKER"})
+/// The report of an exit whose size its entry's fill still had to give, as Spot Demo sent
+/// it on 2026-12-23. The ids are stand-ins, and an absent commission asset is left out.
+fn waiting_exit() -> Value {
+    json!({"e":"executionReport","E":1_798_046_244_572_i64,"s":"BTCUSDT",
+        "c":"00000000-0000-7000-8000-000000000002","S":"SELL","o":"STOP_LOSS","f":"GTC",
+        "p":"0.00000000","P":"45977.36000000","F":"0.00000000","g":1004,"C":"","x":"NEW",
+        "X":"PENDING_NEW","r":"NONE","i":1002,"l":"0.00000000","z":"0.00000000",
+        "L":"0.00000000","n":"0","T":1_798_046_244_571_i64,"t":-1,"I":1006,"w":false,"m":false,
+        "M":false,"O":1_798_046_244_571_i64,"Z":"0.00000000","Y":"0.00000000",
+        "Q":"0.00000000","V":"EXPIRE_MAKER"})
 }
 
 #[test]
 fn a_waiting_exit_without_a_quantity_is_read_and_states_none() {
+    use spot::stream_models::ExecutionReportEvent;
     let mut row = waiting_exit();
-    let report: binance_client::core_trading::spot::stream_models::ExecutionReportEvent =
-        serde_json::from_value(row.clone()).unwrap();
+    let report: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
     assert_eq!(report.q, None);
-    assert!(serde_json::to_value(&report).unwrap().get("q").is_none());
+    assert_eq!(serde_json::to_value(&report).unwrap().get("q"), None);
 
-    row["q"] = "0.00013000".into();
-    let sized: binance_client::core_trading::spot::stream_models::ExecutionReportEvent =
-        serde_json::from_value(row).unwrap();
-    assert_eq!(
-        sized.q.map(|q| q.to_string()).as_deref(),
-        Some("0.00013000")
-    );
+    row["q"] = json!("0.00013000");
+    let sized: ExecutionReportEvent = serde_json::from_value(row).unwrap();
+    assert_eq!(sized.q, Some(decimal("0.00013000")));
 }

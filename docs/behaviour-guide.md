@@ -94,7 +94,7 @@ things matter when you wrap it:
    venue ban or cooldown.
 3. On Futures, a sell is not an exit. Only an explicit `reduceOnly=true`,
    `closePosition=true`, a pure cancellation, or an exact hedge-mode close
-   (`LONG`+`SELL`, `SHORT`+`BUY`) qualifies.
+   (`LONG`+`SELL`, `SHORT`+`BUY`), regular or conditional algo, qualifies.
 4. A read is not an exit either. An exit that does not yet know what it holds, such
    as one started before your own state was seeded, must read the open orders and
    positions before it can name a cancel or a close. Call the read's `_for_exit`

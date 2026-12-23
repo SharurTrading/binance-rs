@@ -550,3 +550,180 @@ async fn spot_exit_open_orders_read_draws_on_the_reserve_that_refuses_the_ordina
     .await;
     fixture.finish().await;
 }
+
+/// A venue that states `used` orders spent on every answer it refuses.
+#[cfg(test)]
+async fn spent(used: u16) -> HttpFixture {
+    let headers = format!("X-MBX-ORDER-COUNT-10S: {used}\r\nX-MBX-ORDER-COUNT-1M: {used}\r\n");
+    HttpFixture::new(500, &headers, "{}", None, false).await
+}
+
+#[tokio::test]
+async fn usdm_hedge_algo_exits_use_the_reserve_and_openers_never_do() {
+    let mut fixture = spent(297).await;
+    let owner = usdm::Config::with_pools_for_account(
+        usdm::Environment::Demo,
+        &WeightPools::new(),
+        &AccountKey::new("hedge-algo-usdm"),
+    )
+    .unwrap()
+    .rest_url(&fixture.url)
+    .unwrap()
+    .clock(Arc::new(FixedClock(1000)))
+    .credentials(
+        binance_client::Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap(),
+    );
+    owner
+        .set_exit_reserve(ExitReserve::default().orders(3))
+        .unwrap();
+    let client = usdm::RestClient::new(owner).unwrap();
+    let ordinary = client
+        .new_order(&order("ordinary"), deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(ordinary.outcome(), Some(Outcome::Unknown));
+    let algo = |side: &str, position: &str, kind: &str| {
+        usdm::rest_requests::NewAlgoOrder::new()
+            .algo_type("CONDITIONAL")
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .side(side)
+            .position_side(position)
+            .type_value(kind)
+            .quantity(Decimal::ONE)
+            .trigger_price(Decimal::from(10_000))
+            .client_algo_id(ClientOrderId::new("algo").unwrap())
+    };
+    for (side, position) in [
+        ("BUY", "LONG"),
+        ("SELL", "SHORT"),
+        ("SELL", "BOTH"),
+        ("BUY", "BOTH"),
+    ] {
+        let opener = algo(side, position, "STOP_MARKET");
+        refused(
+            &client
+                .new_algo_order(&opener, deadline())
+                .await
+                .unwrap_err(),
+        );
+    }
+    for (side, position, kind) in [
+        ("SELL", "LONG", "STOP_MARKET"),
+        ("BUY", "SHORT", "TAKE_PROFIT_MARKET"),
+    ] {
+        let exit = algo(side, position, kind);
+        let sent = client.new_algo_order(&exit, deadline()).await.unwrap_err();
+        assert_eq!(sent.outcome(), Some(Outcome::Unknown), "{kind}");
+    }
+    let trailing = usdm::rest_requests::NewAlgoOrder::new()
+        .algo_type("CONDITIONAL")
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .side("SELL")
+        .position_side("LONG")
+        .type_value("TRAILING_STOP_MARKET")
+        .quantity(Decimal::ONE)
+        .callback_rate(Decimal::ONE)
+        .client_algo_id(ClientOrderId::new("trailing").unwrap());
+    let sent = client
+        .new_algo_order(&trailing, deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(sent.outcome(), Some(Outcome::Unknown));
+    assert_eq!(fixture.connections_accepted(), 4);
+    received(
+        &mut fixture,
+        &[
+            "POST /fapi/v1/order",
+            "POST /fapi/v1/algoOrder",
+            "POST /fapi/v1/algoOrder",
+            "POST /fapi/v1/algoOrder",
+        ],
+    )
+    .await;
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn coinm_hedge_algo_exits_use_the_reserve_and_openers_never_do() {
+    let mut fixture = spent(297).await;
+    let owner = coinm::Config::with_pools_for_account(
+        coinm::Environment::Demo,
+        &WeightPools::new(),
+        &AccountKey::new("hedge-algo-coinm"),
+    )
+    .unwrap()
+    .rest_url(&fixture.url)
+    .unwrap()
+    .clock(Arc::new(FixedClock(1000)))
+    .credentials(
+        binance_client::Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap(),
+    );
+    owner
+        .set_exit_reserve(ExitReserve::default().orders(3))
+        .unwrap();
+    let client = coinm::RestClient::new(owner).unwrap();
+    let ordinary = client
+        .new_order(&coinm_order("ordinary"), deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(ordinary.outcome(), Some(Outcome::Unknown));
+    let algo = |side: &str, position: &str, kind: &str| {
+        coinm::rest_requests::NewAlgoOrder::new()
+            .algo_type("CONDITIONAL")
+            .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+            .side(side)
+            .position_side(position)
+            .type_value(kind)
+            .quantity(Decimal::ONE)
+            .trigger_price(Decimal::from(10_000))
+            .client_algo_id(ClientOrderId::new("algo").unwrap())
+    };
+    for (side, position) in [
+        ("BUY", "LONG"),
+        ("SELL", "SHORT"),
+        ("SELL", "BOTH"),
+        ("BUY", "BOTH"),
+    ] {
+        let opener = algo(side, position, "STOP_MARKET");
+        refused(
+            &client
+                .new_algo_order(&opener, deadline())
+                .await
+                .unwrap_err(),
+        );
+    }
+    for (side, position, kind) in [
+        ("SELL", "LONG", "STOP_MARKET"),
+        ("BUY", "SHORT", "TAKE_PROFIT_MARKET"),
+    ] {
+        let exit = algo(side, position, kind);
+        let sent = client.new_algo_order(&exit, deadline()).await.unwrap_err();
+        assert_eq!(sent.outcome(), Some(Outcome::Unknown), "{kind}");
+    }
+    let trailing = coinm::rest_requests::NewAlgoOrder::new()
+        .algo_type("CONDITIONAL")
+        .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+        .side("SELL")
+        .position_side("LONG")
+        .type_value("TRAILING_STOP_MARKET")
+        .quantity(Decimal::ONE)
+        .callback_rate(Decimal::ONE)
+        .client_algo_id(ClientOrderId::new("trailing").unwrap());
+    let sent = client
+        .new_algo_order(&trailing, deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(sent.outcome(), Some(Outcome::Unknown));
+    assert_eq!(fixture.connections_accepted(), 4);
+    received(
+        &mut fixture,
+        &[
+            "POST /dapi/v1/order",
+            "POST /dapi/v1/algoOrder",
+            "POST /dapi/v1/algoOrder",
+            "POST /dapi/v1/algoOrder",
+        ],
+    )
+    .await;
+    fixture.finish().await;
+}

@@ -169,7 +169,8 @@ pub(crate) fn reducing_placement(
     }
 }
 
-/// Futures also treats the exact opposing side of a named hedge leg as reducing.
+/// Futures also treats the exact opposing side of a named hedge leg as reducing,
+/// for a regular or a conditional algo placement alike.
 pub(crate) fn futures_reducing_placement(
     operation: &str,
     parameters: &std::collections::BTreeMap<String, serde_json::Value>,
@@ -188,7 +189,7 @@ pub(crate) fn futures_reducing_placement(
     }
 
     match operation {
-        "newOrder" => {
+        "newOrder" | "newAlgoOrder" => {
             reducing_placement(operation, parameters, true, "batchOrders")
                 || hedge_close(parameters.get("side"), parameters.get("positionSide"))
         }
@@ -784,7 +785,7 @@ mod tests {
     }
 
     #[test]
-    fn futures_regular_hedge_side_is_exact_and_every_batch_member_must_reduce() {
+    fn futures_hedge_side_is_exact_for_every_placement_and_every_batch_member_must_reduce() {
         use serde_json::json;
         use std::collections::BTreeMap;
 
@@ -794,7 +795,8 @@ mod tests {
                 ("positionSide".into(), json!(position_side)),
             ]);
             assert!(futures_reducing_placement("newOrder", &parameters));
-            assert!(!futures_reducing_placement("newAlgoOrder", &parameters));
+            assert!(futures_reducing_placement("newAlgoOrder", &parameters));
+            assert!(!futures_reducing_placement("modifyOrder", &parameters));
             assert!(!reducing_placement(
                 "newOrder",
                 &parameters,
@@ -814,6 +816,7 @@ mod tests {
                 ("positionSide".into(), json!(position_side)),
             ]);
             assert!(!futures_reducing_placement("newOrder", &parameters));
+            assert!(!futures_reducing_placement("newAlgoOrder", &parameters));
         }
         let all = BTreeMap::from([(
             "batchOrders".into(),

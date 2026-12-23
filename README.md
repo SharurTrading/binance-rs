@@ -653,7 +653,7 @@ the caller chooses:
 
 | Product/transport | Requests eligible for reserved capacity |
 | --- | --- |
-| USDⓈ-M and COIN-M REST/WebSocket API | Exposed pure order/algo cancellations; new orders/algo orders with explicit `reduceOnly=true` or `closePosition=true`; regular new orders with exact `positionSide=LONG, side=SELL` or `positionSide=SHORT, side=BUY`; creation batches only when every member qualifies |
+| USDⓈ-M and COIN-M REST/WebSocket API | Exposed pure order/algo cancellations; new orders/algo orders with explicit `reduceOnly=true` or `closePosition=true`; new orders/algo orders with exact `positionSide=LONG, side=SELL` or `positionSide=SHORT, side=BUY`; creation batches only when every member qualifies |
 | Options REST | Pure option/block-order cancellations; `newOrder` with `reduceOnly=true`; nonempty `orders` creation batches whose every member has `reduceOnly=true` |
 | Spot REST/WebSocket API | Pure single-order, order-list and all-open-order cancellations |
 | Margin SAPI REST | Pure single-order, OCO and all-open-order cancellations |
@@ -664,8 +664,8 @@ the caller chooses:
 Futures batches use native `batchOrders`; Options batches use native `orders`. Boolean
 flags accept the native boolean `true` or exact string `"true"` where the request model
 supports them. Mixed batches, cancel-replace, amendments, modifications, test orders and
-auto-cancel timers remain ordinary. The hedge-side rule applies only to Futures
-regular placements, not conditional algo placements or Options. A missing or `BOTH`
+auto-cancel timers remain ordinary. The hedge-side rule applies to Futures regular and
+conditional algo placements, not to Options. A missing or `BOTH`
 position side, the opposite hedge-side pairs, and spot sells remain ordinary.
 Binance identifies the exact hedge-side pairs as reducing for its overload rule;
 eligibility does not establish a held position, venue acceptance, or exemption from

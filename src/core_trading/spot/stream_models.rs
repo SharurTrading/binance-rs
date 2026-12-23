@@ -1036,9 +1036,14 @@ pub struct ExecutionReportEvent {
     #[serde(rename = "f", skip_serializing_if = "Option::is_none")]
     pub f: Option<super::enums::TimeInForce>,
     /// Exact `q` wire field.
-    /// Wire key: `q`; required.
-    #[serde(rename = "q", deserialize_with = "super::wire::decimal")]
-    pub q: Decimal,
+    /// Wire key: `q`; optional.
+    #[serde(
+        rename = "q",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub q: Option<Decimal>,
     /// Exact `p` wire field.
     /// Wire key: `p`; required.
     #[serde(rename = "p", deserialize_with = "super::wire::decimal")]

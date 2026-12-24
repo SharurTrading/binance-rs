@@ -12,9 +12,9 @@ pub enum Encoding {
     /// FIX 4.4 ASCII requests and responses, port 9000.
     #[default]
     Ascii,
-    /// ASCII requests, schema 1:1 SBE responses, port 9001.
+    /// ASCII requests, schema 1:2 SBE responses, port 9001.
     AsciiSbe,
-    /// Schema 1:1 SBE requests and responses, port 9002.
+    /// Schema 1:2 SBE requests and responses, port 9002.
     Sbe,
 }
 /// Caller-owned FIX configuration. No runtime or task is started by this builder.

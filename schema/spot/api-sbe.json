@@ -1,11 +1,11 @@
 {
-  "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_4.xml",
-  "sha256": "275f5b04af1ad17a3d72742d9b720722d33253826b905bdd8ab6c72a887033fb",
+  "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+  "sha256": "2c025d0891468d345f8c63cecef0f195212b23cd2dc5ffc94d87b2fa9e31127d",
   "schema": {
     "kind": "messageSchema",
     "package": "spot_sbe",
     "id": "3",
-    "version": "4",
+    "version": "6",
     "semanticVersion": "5.2",
     "byteOrder": "littleEndian",
     "children": [
@@ -947,6 +947,20 @@
               },
               {
                 "kind": "validValue",
+                "name": "Exhausted",
+                "jsonValue": "EXHAUSTED",
+                "sinceVersion": "6",
+                "value": "9"
+              },
+              {
+                "kind": "validValue",
+                "name": "InsufficientQuoteNotionalLimit",
+                "jsonValue": "INSUFFICIENT_QUOTE_NOTIONAL_LIMIT",
+                "sinceVersion": "6",
+                "value": "10"
+              },
+              {
+                "kind": "validValue",
                 "name": "NonRepresentable",
                 "jsonValue": "NON_REPRESENTABLE",
                 "value": "254"
@@ -1494,6 +1508,12 @@
                 "name": "Break",
                 "jsonValue": "BREAK",
                 "value": "3"
+              },
+              {
+                "kind": "validValue",
+                "name": "CancelOnly",
+                "jsonValue": "CANCEL_ONLY",
+                "value": "4"
               },
               {
                 "kind": "validValue",
@@ -2764,6 +2784,30 @@
                 "type": "boolEnum",
                 "presence": "optional",
                 "sinceVersion": "1"
+              },
+              {
+                "kind": "field",
+                "id": "19",
+                "name": "opoAllowed",
+                "type": "boolEnum",
+                "presence": "optional",
+                "sinceVersion": "6"
+              },
+              {
+                "kind": "field",
+                "id": "20",
+                "name": "marketQuoteNotionalLimitAllowed",
+                "type": "boolEnum",
+                "presence": "optional",
+                "sinceVersion": "6"
+              },
+              {
+                "kind": "field",
+                "id": "21",
+                "name": "limitQuoteNotionalLimitAllowed",
+                "type": "boolEnum",
+                "presence": "optional",
+                "sinceVersion": "6"
               },
               {
                 "kind": "group",
@@ -5020,6 +5064,15 @@
             "sinceVersion": "3"
           },
           {
+            "kind": "field",
+            "id": "33",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "exponent": "priceExponent"
+          },
+          {
             "kind": "data",
             "id": "200",
             "name": "symbol",
@@ -5262,6 +5315,15 @@
             "sinceVersion": "3"
           },
           {
+            "kind": "field",
+            "id": "33",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "exponent": "priceExponent"
+          },
+          {
             "kind": "group",
             "id": "100",
             "name": "fills",
@@ -5362,6 +5424,14 @@
                 "type": "mantissa64",
                 "exponent": "qtyExponent",
                 "presence": "optional"
+              },
+              {
+                "kind": "field",
+                "id": "6",
+                "name": "effectiveSelfTradePreventionMode",
+                "type": "selfTradePreventionMode",
+                "presence": "optional",
+                "sinceVersion": "6"
               },
               {
                 "kind": "data",
@@ -5631,6 +5701,15 @@
             "sinceVersion": "4"
           },
           {
+            "kind": "field",
+            "id": "35",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "exponent": "priceExponent"
+          },
+          {
             "kind": "data",
             "id": "200",
             "name": "symbol",
@@ -5847,6 +5926,15 @@
             "type": "mantissa64",
             "presence": "optional",
             "sinceVersion": "1",
+            "exponent": "priceExponent"
+          },
+          {
+            "kind": "field",
+            "id": "30",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
             "exponent": "priceExponent"
           },
           {
@@ -6166,6 +6254,15 @@
                 "type": "expiryReason",
                 "presence": "optional",
                 "sinceVersion": "4"
+              },
+              {
+                "kind": "field",
+                "id": "35",
+                "name": "quoteNotionalLimit",
+                "type": "mantissa64",
+                "presence": "optional",
+                "sinceVersion": "6",
+                "exponent": "priceExponent"
               },
               {
                 "kind": "data",
@@ -6589,6 +6686,15 @@
                 "sinceVersion": "3"
               },
               {
+                "kind": "field",
+                "id": "31",
+                "name": "quoteNotionalLimit",
+                "type": "mantissa64",
+                "presence": "optional",
+                "sinceVersion": "6",
+                "exponent": "priceExponent"
+              },
+              {
                 "kind": "data",
                 "id": "200",
                 "name": "symbol",
@@ -6907,6 +7013,15 @@
                 "sinceVersion": "3"
               },
               {
+                "kind": "field",
+                "id": "31",
+                "name": "quoteNotionalLimit",
+                "type": "mantissa64",
+                "presence": "optional",
+                "sinceVersion": "6",
+                "exponent": "priceExponent"
+              },
+              {
                 "kind": "group",
                 "id": "100",
                 "name": "fills",
@@ -7007,6 +7122,14 @@
                     "type": "mantissa64",
                     "exponent": "qtyExponent",
                     "presence": "optional"
+                  },
+                  {
+                    "kind": "field",
+                    "id": "6",
+                    "name": "effectiveSelfTradePreventionMode",
+                    "type": "selfTradePreventionMode",
+                    "presence": "optional",
+                    "sinceVersion": "6"
                   },
                   {
                     "kind": "data",
@@ -7309,6 +7432,15 @@
                 "type": "mantissa64",
                 "presence": "optional",
                 "sinceVersion": "1",
+                "exponent": "priceExponent"
+              },
+              {
+                "kind": "field",
+                "id": "28",
+                "name": "quoteNotionalLimit",
+                "type": "mantissa64",
+                "presence": "optional",
+                "sinceVersion": "6",
                 "exponent": "priceExponent"
               },
               {
@@ -7886,6 +8018,15 @@
             "exponent": "priceExponent"
           },
           {
+            "kind": "field",
+            "id": "31",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "exponent": "priceExponent"
+          },
+          {
             "kind": "group",
             "id": "101",
             "name": "listStatus",
@@ -8136,6 +8277,15 @@
                 "type": "mantissa64",
                 "presence": "optional",
                 "sinceVersion": "1",
+                "exponent": "priceExponent"
+              },
+              {
+                "kind": "field",
+                "id": "27",
+                "name": "quoteNotionalLimit",
+                "type": "mantissa64",
+                "presence": "optional",
+                "sinceVersion": "6",
                 "exponent": "priceExponent"
               },
               {
@@ -9664,6 +9814,25 @@
             "jsonPath": "eR"
           },
           {
+            "kind": "field",
+            "id": "55",
+            "name": "quoteNotionalLimit",
+            "type": "mantissa64",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "exponent": "priceExponent",
+            "jsonPath": "Qq"
+          },
+          {
+            "kind": "field",
+            "id": "56",
+            "name": "effectiveSelfTradePreventionMode",
+            "type": "selfTradePreventionMode",
+            "presence": "optional",
+            "sinceVersion": "6",
+            "jsonPath": "eV"
+          },
+          {
             "kind": "data",
             "id": "200",
             "name": "symbol",
@@ -9946,6 +10115,14 @@
             "name": "eventTime",
             "type": "utcTimestampUs",
             "jsonPath": "E"
+          },
+          {
+            "kind": "field",
+            "id": "2",
+            "name": "shutdownTime",
+            "type": "utcTimestampUs",
+            "jsonPath": "T",
+            "sinceVersion": "6"
           }
         ]
       },

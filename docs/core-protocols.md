@@ -5,8 +5,8 @@ SPDX-License-Identifier: MIT-0
 
 # Spot FIX and SBE protocols
 
-Checked **2026-09-27** against Binance's production schema pointers; the FIX
-dictionaries and schema lifecycle files were read again on **2026-11-20**. These are
+The FIX dictionaries were read on **2026-11-20**; the API and FIX SBE schemas and
+their production lifecycle files on **2026-12-24**. These are
 initial protocol implementations with deterministic synthetic fixtures. Pinned
 schema counts do not prove every template's conformance or live execution readiness.
 No live FIX connection, private read, or mutation probe was run.
@@ -15,9 +15,9 @@ No live FIX connection, private read, or mutation probe was run.
 
 | Protocol | Pinned schema | Official source |
 | --- | --- | --- |
-| REST and WebSocket API SBE | 3:4 | [Production API schemas](https://github.com/binance/binance-spot-api-docs/tree/master/sbe/schemas) |
+| REST and WebSocket API SBE | 3:6 | [API schema](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml) |
 | SBE market streams | 1:0 | [Market schema](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/stream_1_0.xml) |
-| FIX SBE | 1:1 | [FIX binary schema](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot-fixsbe-1_1.xml) |
+| FIX SBE | 1:2 | [FIX binary schema](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot-fixsbe-1_2.xml) |
 | FIX ASCII order entry/drop copy | FIX 4.4 | [Order-entry dictionary](https://github.com/binance/binance-spot-api-docs/blob/master/fix/schemas/spot-fix-oe.xml) |
 | FIX ASCII market data | FIX 4.4 | [Market dictionary](https://github.com/binance/binance-spot-api-docs/blob/master/fix/schemas/spot-fix-md.xml) |
 
@@ -26,16 +26,40 @@ Behavior comes from the [FIX API contract](https://developers.binance.com/en/doc
 and [SBE market-stream contract](https://developers.binance.com/en/docs/products/spot/sbe-market-data-streams).
 The existence of a newer schema file does not authorize silently negotiating it.
 
+Binance's production lifecycle files list both pins as the latest:
+[API 3:6](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) since 2026-11-12, with 3:5
+deprecated that day and 3:4 retired on 2027-01-07, and
+[FIX SBE 1:2](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_fix_schema_lifecycle_prod.json) since 2026-11-16, with
+1:1 deprecated that day. On 2026-12-24 the convenience pointer
+[`spot_prod_latest.xml`](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_prod_latest.xml) still named 3:5; the pin
+follows the lifecycle file and the
+[changelog](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-11-11).
+
 > [!IMPORTANT]
-> On 2026-11-20 the [production lifecycle file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json)
-> lists API schema 3:5 as latest and the pinned 3:4 as deprecated since 2026-07-07;
-> Binance retires a schema six months after deprecating it. The
-> [2026-11-11 changelog](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-11-11)
-> announces API schema 3:6 and FIX SBE schema 1:2 in a gradual rollout that neither
-> lifecycle file lists yet. Replies in the pinned schemas omit what the newer ones
-> add: `quoteNotionalLimit`, `effectiveSelfTradePreventionMode`, the two newest
-> expiry reasons and the shutdown time on `ServerShutdownEvent`. Moving both pins
-> is tracked in [#178](https://github.com/SharurTrading/binance-rs/issues/178).
+> A pin has to move when Binance releases the next schema, not when it retires the
+> pinned one. Once a schema is deprecated, Binance
+> [answers requests for it in the highest compatible schema](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support),
+> and this client refuses a reply whose version is not the pinned one. On 2026-12-24 an
+> unsigned `GET /api/v3/time` naming 3:4, 3:5 or 3:6 was answered in 3:6. The venue may
+> have acted on such a request: a mutation whose reply is refused has an uncertain
+> outcome, as after any unreadable reply.
+
+What the pinned schemas add to API 3:4 and FIX SBE 1:1, and where it goes:
+
+| Schema | Added | In this client |
+| --- | --- | --- |
+| API 3:5 | `symbolStatus` value `CANCEL_ONLY` | `SymbolStatus::CancelOnly` on exchange information |
+| API 3:6 | `quoteNotionalLimit` on order placement, status, open and all orders, cancel, order-list and amend replies, and `Qq` on `executionReport` | `quote_notional_limit` and `qq`, exact `Decimal`. An amend reply's `relatedOrders` stay untyped evidence, exact decimal text included |
+| API 3:6 | `effectiveSelfTradePreventionMode` on `preventedMatches[]`, and `eV` on `executionReport` | `effective_self_trade_prevention_mode` and `e_v` as `SelfTradePreventionMode` |
+| API 3:6 | `expiryReason` values `EXHAUSTED` and `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` | The exact text of `expiry_reason` and `e_r` |
+| API 3:6 | `opoAllowed`, `marketQuoteNotionalLimitAllowed`, `limitQuoteNotionalLimitAllowed` on each symbol | The three optional booleans of the exchange information symbol |
+| API 3:6 | `shutdownTime` on `ServerShutdownEvent` | `shutdown_time` of `ApiEvent::ServerShutdown`, in microseconds |
+| FIX 1:2 | `QuoteNotionalLimit (25057)` on `NewOrderSingle`, `NewOrderList` legs, `OrderCancelRequestAndNewOrderSingle` and `ExecutionReport` | `Value::Amount`, sent and received. The binary field shares the price exponent, so a limit finer than the instrument's price increment is refused, never rounded |
+| FIX 1:2 | `EffectiveSelfTradePreventionMode (25058)` and `ExpiryReason (25056)` values `9` and `10` on `ExecutionReport` | `Value::Code` with the venue's code, as in FIX ASCII |
+
+A field the venue does not state arrives as an SBE null and reads as `None`, as an
+omitted JSON member does. A binary request refuses a field its message has no place
+for instead of leaving it out.
 
 The ASCII dictionaries follow the 2026-11-11 files. Order entry carries
 `QuoteNotionalLimit (25057)` on new orders, list legs, cancel-replace and execution
@@ -49,14 +73,15 @@ documents. The market-data dictionary no longer defines the unused tag 25056.
 
 `schema/spot/*.json` retains normalized protocol facts, original XML SHA-256 and
 source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML
-and performs no network access. Examples, comments and descriptive provider prose
+and performs no network access; `scripts/codegen/synthesize_binary.py` then builds the
+binary corpus from the snapshots. Examples, comments and descriptive provider prose
 are excluded. The runtime uses these pinned facts offline. Unknown versions,
 non-representable responses, unknown binary enums and malformed fields are explicit
 errors; there is no guessed fallback schema.
 
 ## API SBE
 
-`spot::RestClient::new_sbe` selects `Accept: application/sbe` and `X-MBX-SBE: 3:4`.
+`spot::RestClient::new_sbe` selects `Accept: application/sbe` and `X-MBX-SBE: 3:6`.
 `spot::WsClient::connect_sbe` selects binary responses while sending normal JSON
 requests. Both use the existing native requests/models, signing, caller deadlines,
 shared budgets and safe outcome handling. Timestamp provenance is microseconds;
@@ -178,7 +203,10 @@ of queue depth or age.
 `tests/sbe_contract.rs` exercises independent wire fixtures, truncations, exact
 prices/quantities, schema rejection, event identity, nullable candle provenance,
 recursive envelopes, REST/WS negotiation, correlated replies, bans, binary ingress,
-ping servicing and ordered retirement. `tests/fix_contract.rs` exercises framing,
+ping servicing and ordered retirement. `tests/spot_sbe_json_parity_contract.rs` shows
+one message decoding to equal native values from JSON and from SBE, and the fields the
+pinned schema added on every order reply. No live SBE message has been decoded with the
+current pins. `tests/fix_contract.rs` exercises framing,
 required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_account_key_contract.rs` shows a keyed

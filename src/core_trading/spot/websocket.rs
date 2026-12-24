@@ -40,7 +40,7 @@ pub struct WsClient {
     pub(crate) budgets: crate::Budgets,
 }
 impl WsClient {
-    /// Connect with production SBE schema 3:4 responses and JSON requests.
+    /// Connect with production SBE schema 3:6 responses and JSON requests.
     /// Timestamps retain microseconds. Run and join the returned caller-owned driver.
     ///
     /// # Errors

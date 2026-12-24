@@ -13,11 +13,11 @@ use binance_client::{
 };
 use binance_client::{TransportFailure, WeightPools};
 
-// Official schema 3:4: MyFiltersResponse has no fixed entry fields; each
+// Official schema 3:6: MyFiltersResponse has no fixed entry fields; each
 // symbol filter is a length-prefixed nested message, not a zero-byte entry.
 #[test]
 fn api_filters_decode_zero_fixed_blocks_with_variable_entries() {
-    let mut b = [0_u16, 105, 3, 4]
+    let mut b = [0_u16, 105, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -26,7 +26,7 @@ fn api_filters_decode_zero_fixed_blocks_with_variable_entries() {
     b.extend_from_slice(&0_u16.to_le_bytes());
     b.extend_from_slice(&1_u32.to_le_bytes()); // symbol filters
     b.push(17); // MaxPositionFilter: header plus exponent and mantissa
-    for value in [9_u16, 12, 3, 4] {
+    for value in [9_u16, 12, 3, 6] {
         b.extend_from_slice(&value.to_le_bytes());
     }
     b.push((-3_i8).cast_unsigned());
@@ -51,7 +51,7 @@ fn api_filters_decode_zero_fixed_blocks_with_variable_entries() {
 fn api_list_status_preserves_the_documented_text_default() {
     // Official ListStatusEvent 606: three int64 fields, three enums,
     // optional subscription ID, and an empty orders group with fixed width 8.
-    let mut b = [29_u16, 606, 3, 4]
+    let mut b = [29_u16, 606, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -76,7 +76,7 @@ fn api_list_status_preserves_the_documented_text_default() {
 
 #[test]
 fn api_depth_uses_its_own_schema_and_exact_nested_price_levels() {
-    let mut b = [10_u16, 200, 3, 4]
+    let mut b = [10_u16, 200, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -326,7 +326,7 @@ async fn binary_ingress_drains_in_order_with_ping_and_explicit_retirement() {
 
 #[test]
 fn api_balance_event_retains_subscription_asset_and_partial_delta() {
-    let mut b = [27_u16, 601, 3, 4]
+    let mut b = [27_u16, 601, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -347,7 +347,7 @@ fn api_balance_event_retains_subscription_asset_and_partial_delta() {
 #[test]
 fn recursive_response_envelopes_are_explicitly_refused() {
     fn envelope(result: &[u8]) -> Vec<u8> {
-        let mut b = [3_u16, 50, 3, 4]
+        let mut b = [3_u16, 50, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
@@ -373,7 +373,7 @@ fn recursive_response_envelopes_are_explicitly_refused() {
 
 #[test]
 fn sbe_klines_have_explicitly_absent_reserved_json_column() {
-    let mut b = [2_u16, 203, 3, 4]
+    let mut b = [2_u16, 203, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -414,9 +414,9 @@ async fn rest_sbe_negotiation_preserves_units_and_refuses_successful_json_fallba
             }
             let request = String::from_utf8(request).unwrap().to_lowercase();
             assert!(request.contains("accept: application/sbe\r\n"));
-            assert!(request.contains("x-mbx-sbe: 3:4\r\n"));
+            assert!(request.contains("x-mbx-sbe: 3:6\r\n"));
             assert!(request.contains("x-mbx-time-unit: microsecond\r\n"));
-            let mut body = [8_u16, 102, 3, 4]
+            let mut body = [8_u16, 102, 3, 6]
                 .into_iter()
                 .flat_map(u16::to_le_bytes)
                 .collect::<Vec<_>>();
@@ -489,16 +489,21 @@ async fn websocket_sbe_uses_binary_correlated_replies_and_explicit_format_overri
                 .any(|(k, v)| k == "responseFormat" && v == "sbe")
         );
         assert!(pairs.iter().any(|(k, v)| k == "sbeSchemaId" && v == "3"));
+        assert!(
+            pairs
+                .iter()
+                .any(|(k, v)| k == "sbeSchemaVersion" && v == "6")
+        );
         let request: serde_json::Value =
             serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
         assert_eq!(request["method"], "time");
         let id = request["id"].as_str().unwrap();
-        let mut result = [8_u16, 102, 3, 4]
+        let mut result = [8_u16, 102, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
         result.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
-        let mut b = [3_u16, 50, 3, 4]
+        let mut b = [3_u16, 50, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
@@ -626,7 +631,7 @@ mod support;
 async fn malformed_binary_mutation_retains_ids_status_rates_and_never_retries() {
     use binance_client::{Credentials, Error, Outcome, Symbol, spot};
     let body = String::from_utf8(
-        [24_u16, 300, 3, 4]
+        [24_u16, 300, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect(),

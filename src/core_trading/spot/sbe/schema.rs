@@ -144,6 +144,12 @@ fn primitive_size(name: &str) -> Option<usize> {
         _ => None,
     }
 }
+/// The pinned API schema as `X-MBX-SBE` names it: `<ID>:<VERSION>`.
+pub(crate) const API_SCHEMA_PIN: &str = "3:6";
+/// The pinned API schema ID as the WebSocket API connection query names it.
+pub(crate) const API_SCHEMA_ID: &str = "3";
+/// The pinned API schema version as the WebSocket API connection query names it.
+pub(crate) const API_SCHEMA_VERSION: &str = "6";
 static API_SCHEMA: OnceLock<Result<Schema, Error>> = OnceLock::new();
 static FIX_SCHEMA: OnceLock<Result<Schema, Error>> = OnceLock::new();
 pub(super) fn api_schema() -> Result<&'static Schema, Error> {
@@ -761,7 +767,7 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
         .ok_or(Error::Configuration("FIX binary template"))
 }
 
-/// Decode production Spot API schema 3:4 into a native response model. All wire
+/// Decode production Spot API schema 3:6 into a native response model. All wire
 /// decimals are projected as exact decimal strings before model deserialization;
 /// timestamps retain the SBE schema's microseconds. No float is used.
 ///
@@ -779,9 +785,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn requests_ask_for_the_schema_the_decoder_reads() {
+        let schema = api_schema().unwrap();
+        assert_eq!(API_SCHEMA_ID, schema.id.to_string());
+        assert_eq!(API_SCHEMA_VERSION, schema.version.to_string());
+        assert_eq!(
+            API_SCHEMA_PIN,
+            format!("{API_SCHEMA_ID}:{API_SCHEMA_VERSION}")
+        );
+    }
+
+    #[test]
     fn nested_exponents_shadow_without_leaking_into_sibling_groups() {
         let schema = Schema::load(
-            r#"{"schema":{"kind":"schema","id":"3","version":"4","children":[
+            r#"{"schema":{"kind":"schema","id":"3","version":"6","children":[
             {"kind":"types","children":[
                 {"kind":"type","name":"exponent8","primitiveType":"int8"},
                 {"kind":"type","name":"mantissa64","primitiveType":"int64"},
@@ -803,7 +820,7 @@ mod tests {
         ]}}"#,
         )
         .unwrap();
-        let mut bytes = [1_u16, 1, 3, 4]
+        let mut bytes = [1_u16, 1, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
@@ -828,7 +845,7 @@ mod tests {
 
     #[test]
     fn absent_optional_exponents_remain_absent_when_the_mantissa_is_null() {
-        let schema = Schema::load(r#"{"schema":{"kind":"schema","id":"3","version":"4","children":[
+        let schema = Schema::load(r#"{"schema":{"kind":"schema","id":"3","version":"6","children":[
             {"kind":"types","children":[
                 {"kind":"type","name":"exponent8","primitiveType":"int8"},
                 {"kind":"type","name":"mantissa64","primitiveType":"int64"}
@@ -838,7 +855,7 @@ mod tests {
                 {"kind":"field","name":"price","type":"mantissa64","exponent":"exponent","presence":"optional"}
             ]}
         ]}}"#).unwrap();
-        let mut bytes = [9_u16, 1, 3, 4]
+        let mut bytes = [9_u16, 1, 3, 6]
             .into_iter()
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();

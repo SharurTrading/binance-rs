@@ -263,6 +263,7 @@ pub(super) fn apply_time_unit(url: &mut url::Url, unit: crate::TimeUnit) {
     }
 }
 pub(super) fn apply_response_format(url: &mut url::Url, sbe: bool) {
+    use super::sbe::schema::{API_SCHEMA_ID, API_SCHEMA_VERSION};
     let parameters: Vec<_> = url
         .query_pairs()
         .filter(|(key, _)| {
@@ -279,8 +280,8 @@ pub(super) fn apply_response_format(url: &mut url::Url, sbe: bool) {
         .append_pair("responseFormat", if sbe { "sbe" } else { "json" });
     if sbe {
         url.query_pairs_mut()
-            .append_pair("sbeSchemaId", "3")
-            .append_pair("sbeSchemaVersion", "4");
+            .append_pair("sbeSchemaId", API_SCHEMA_ID)
+            .append_pair("sbeSchemaVersion", API_SCHEMA_VERSION);
     }
 }
 #[cfg(test)]

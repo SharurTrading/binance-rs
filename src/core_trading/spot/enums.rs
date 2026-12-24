@@ -692,7 +692,7 @@ impl<'de> serde::Deserialize<'de> for Permission {
 /// One variant per value documented at:
 ///
 /// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/enums.md>
-/// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_4.xml>
+/// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -746,7 +746,7 @@ impl<'de> serde::Deserialize<'de> for RateLimitInterval {
 /// One variant per value documented at:
 ///
 /// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/enums.md>
-/// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_4.xml>
+/// - <https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.

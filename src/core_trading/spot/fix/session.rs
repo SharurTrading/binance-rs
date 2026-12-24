@@ -484,10 +484,6 @@ impl SessionDriver {
                 ),
             )?
             .with(
-                "RawDataLength",
-                Value::Unsigned(u64::try_from(signature.len()).map_err(|_| Error::Signing)?),
-            )?
-            .with(
                 "RawData",
                 Value::Text(SensitiveString::new(signature.as_str())),
             )?
@@ -497,13 +493,21 @@ impl SessionDriver {
                 Value::Text(SensitiveString::new(self.config.credentials.api_key())),
             )?
             .with("MessageHandling", Value::Code("2".into()))?;
+        // Binary data carries its own length prefix; only text states it as a field.
+        if self.config.encoding != Encoding::Sbe {
+            fields = fields.with(
+                "RawDataLength",
+                Value::Unsigned(u64::try_from(signature.len()).map_err(|_| Error::Signing)?),
+            )?;
+        }
         if self.config.role == Role::DropCopy {
             fields = fields.with("DropCopyFlag", Value::Boolean(true))?;
         }
         if self.config.encoding == Encoding::AsciiSbe {
+            let schema = crate::core_trading::spot::sbe::schema::fix_schema()?;
             fields = fields
-                .with("SBESchemaID", Value::Integer(1))?
-                .with("SBESchemaVersion", Value::Integer(1))?;
+                .with("SBESchemaID", Value::Integer(schema.id.into()))?
+                .with("SBESchemaVersion", Value::Integer(schema.version.into()))?;
         }
         let bytes = self.encode("A", &fields, &header)?;
         self.messages.admit()?;

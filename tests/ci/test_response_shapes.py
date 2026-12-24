@@ -4,10 +4,14 @@
 """Adding an exposed JSON method requires independent response evidence."""
 import json
 import hashlib
+import importlib.util
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location('synthesize_binary', ROOT / 'scripts/codegen/synthesize_binary.py')
+SYNTHESIZE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SYNTHESIZE)
 
 
 class ResponseShapes(unittest.TestCase):
@@ -78,6 +82,10 @@ class ResponseShapes(unittest.TestCase):
             wire = bytes.fromhex(case['hex'])
             self.assertEqual(len(wire), case['length'])
             self.assertEqual(hashlib.sha256(wire).hexdigest(), case['wire_sha256'])
+
+    def test_binary_corpus_is_what_the_pinned_schemas_synthesize(self):
+        current, wanted = SYNTHESIZE.render()
+        self.assertTrue(current == wanted, 'run scripts/codegen/synthesize_binary.py')
 
 
 if __name__ == '__main__':

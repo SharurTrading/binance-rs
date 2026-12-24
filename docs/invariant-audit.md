@@ -78,9 +78,9 @@ are corrected in this PR; the original audit authorship above is retained.
 | [MAJOR] BN-CI-01 | `Cargo.lock:1811` (`yoke-derive`) | Fresh advisory checks fail because locked `yoke-derive` 0.8.3 is now yanked. Fixed: refresh only this existing transitive dependency to the compatible non-yanked 0.8.4, without changing direct dependencies or weakening the gate. |
 
 Protocol evidence: Binance's official
-[Spot API schema 3:4](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_4.xml)
+[Spot API schema 3:6](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml)
 declares variable-only filter groups and text defaults; its
-[FIX schema 1:1](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot-fixsbe-1_1.xml)
+[FIX schema 1:2](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot-fixsbe-1_2.xml)
 declares the variable-only `RelatedSym` subscription group. The
 [SBE schema definition](https://github.com/real-logic/simple-binary-encoding/blob/master/sbe-tool/src/main/resources/fpl/sbe.xsd)
 sets the omitted `dimensionType` default to `groupSizeEncoding`. No live venue

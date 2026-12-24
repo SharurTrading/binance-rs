@@ -55,7 +55,7 @@ impl RestClient {
     pub fn pool_key(&self) -> Option<crate::PoolKey> {
         self.inner.pool_key()
     }
-    /// Receive production SBE schema 3:4 into the same native response models.
+    /// Receive production SBE schema 3:6 into the same native response models.
     /// SBE timestamps/signing use microseconds; receive windows remain milliseconds.
     /// JSON negotiation errors retain status/rates; successful JSON fallback is refused.
     ///
@@ -63,9 +63,10 @@ impl RestClient {
     /// Returns configuration errors without I/O. No retries or runtime are started.
     pub fn new_sbe(config: Config) -> Result<Self, crate::Error> {
         let mut client = Self::new(config.time_unit(crate::TimeUnit::Microseconds))?;
-        client.inner = client
-            .inner
-            .binary_responses("3:4", super::sbe::schema::decode_api_value);
+        client.inner = client.inner.binary_responses(
+            super::sbe::schema::API_SCHEMA_PIN,
+            super::sbe::schema::decode_api_value,
+        );
         Ok(client)
     }
     /// Create a transport without starting a runtime or performing network I/O.

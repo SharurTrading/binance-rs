@@ -70,7 +70,7 @@ impl Request {
     ///
     /// # Errors
     /// Refuses missing symbol precision, values requiring rounding, integer/length
-    /// overflow or fields not representable in the pinned FIX schema 1:1.
+    /// overflow or fields not representable in the pinned FIX schema 1:2.
     pub fn encode_sbe(
         &self,
         header: &Header,
@@ -145,7 +145,7 @@ struct Writer<'a> {
 }
 impl Writer<'_> {
     fn value<'a>(node: &Node, fields: &'a Fields) -> Option<&'a Value> {
-        let id = node.attr("id").and_then(|s| s.parse::<u32>().ok())?;
+        let id = node_tag(node)?;
         fields.values.iter().find(|v| v.tag == id).map(|v| &v.value)
     }
     fn exponent(&self, node: &Node, fields: &Fields) -> Result<i8, Error> {
@@ -169,6 +169,14 @@ impl Writer<'_> {
         fields: &Fields,
         out: &mut Zeroizing<Vec<u8>>,
     ) -> Result<(), Error> {
+        // Leaving a caller's field out would change the instruction it belongs to.
+        if fields
+            .values
+            .iter()
+            .any(|field| !nodes.iter().any(|node| node_tag(node) == Some(field.tag)))
+        {
+            return Err(Error::Validation("field is not in the FIX SBE message"));
+        }
         for node in nodes.iter().filter(|n| n.kind == "field") {
             self.fixed(node, nodes, fields, out)?;
         }
@@ -331,6 +339,9 @@ impl Writer<'_> {
         Ok(())
     }
 }
+fn node_tag(node: &Node) -> Option<u32> {
+    node.attr("id").and_then(|id| id.parse().ok())
+}
 fn null(node: &Node, primitive: &str, width: usize) -> Result<i128, Error> {
     if node.attr("presence") != Some("optional") {
         return Err(Error::Validation("required SBE field missing"));
@@ -412,6 +423,31 @@ fn mantissa(value: Decimal, exponent: i8) -> Result<i128, Error> {
 mod precision_boundary_tests {
     use super::*;
     use crate::core_trading::spot::fix::Role;
+
+    #[test]
+    fn a_field_without_a_binary_counterpart_is_refused_instead_of_left_out() {
+        use crate::core_trading::spot::fix::{CompId, Timestamp};
+        let header = Header::request(
+            CompId::new("CLIENT").unwrap(),
+            2,
+            Timestamp::from_micros(1_790_471_000_123_456).unwrap(),
+        )
+        .unwrap();
+        let probe = Fields::new(Role::OrderEntry)
+            .with(
+                "TestReqID",
+                Value::Id(crate::core_trading::spot::fix::WireId::new("probe").unwrap()),
+            )
+            .unwrap();
+        assert!(encode("1", &probe, &header, &[], None).is_ok());
+        let capped = probe
+            .with("QuoteNotionalLimit", Value::Amount(Decimal::TEN))
+            .unwrap();
+        assert!(matches!(
+            encode("1", &capped, &header, &[], None),
+            Err(Error::Validation("field is not in the FIX SBE message"))
+        ));
+    }
 
     #[test]
     fn extreme_signed_increments_retain_native_precision_and_metadata() {

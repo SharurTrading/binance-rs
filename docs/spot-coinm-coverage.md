@@ -203,7 +203,7 @@ is the only one after the previous review.
 
 | Entry | What the venue changed | In this client |
 | --- | --- | --- |
-| 2026-12-23 | Reminder that API SBE schema 3:4 retires on 2027-01-07. The [production lifecycle file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) already lists it as retired, 3:5 as deprecated and 3:6 as the latest since 2026-11-12 | JSON clients are unaffected. The SBE clients still pin 3:4 and stop working on that day unless [#178](https://github.com/SharurTrading/binance-rs/issues/178) moves them first |
+| 2026-12-23 | Reminder that API SBE schema 3:4 retires on 2027-01-07. The [production lifecycle file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) already lists it as retired, 3:5 as deprecated and 3:6 as the latest since 2026-11-12 | The SBE clients use API schema 3:6 and FIX SBE schema 1:2; JSON clients are unaffected. See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
 
 ## Spot changelog 2026-11-24
 
@@ -234,7 +234,7 @@ entries dated after the previous review, and what each changed here:
 | 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500 is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
 | 2026-11-11 | New `-1015` message text; BUY limit orders release surplus lock when they rest; SBE order-list cancel replies carry the original `listClientOrderId` | No wire change. Error text is never matched, balances arrive as the venue pushes them, and identities are decoded as sent |
 | 2026-11-11 | FIX order entry gains `QuoteNotionalLimit (25057)`, `EffectiveSelfTradePreventionMode (25058)` and two `ExpiryReason (25056)` values | See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
-| 2026-11-11 | API SBE schema 3:6 and FIX SBE schema 1:2 | Not adopted: the pinned 3:4 and 1:1 schemas stay until [#178](https://github.com/SharurTrading/binance-rs/issues/178) moves them; see [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
+| 2026-11-11 | API SBE schema 3:6 and FIX SBE schema 1:2 | Both pinned, with every added field and value in the native models; see [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
 | 2026-10-30 | SBE 3:3 retired on 2026-11-09 | None; 3:3 was never pinned |
 | 2026-10-27 | FIX `ExpiryReason (25056)` documented | Already in the pinned order-entry dictionary |
 

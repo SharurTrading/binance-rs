@@ -42,7 +42,9 @@ in ordinary tests. Describe validation and relevant protocol sources in every PR
 disclose AI authorship with the exact model name when applicable.
 
 Bindings derive from pinned protocol facts in `schema/`. The generator uses the
-Python standard library and the pinned rustfmt; it performs no downloads. Read
+Python standard library and the pinned rustfmt; it performs no downloads. After
+`normalize_binary.py` pins another SBE schema, `synthesize_binary.py` rebuilds the
+binary corpus from it; never edit the corpus bytes by hand. Read
 [coverage and provenance](docs/coverage.md) before updating facts, required event
 evidence, financial classification, or rate weights. Generated code remains under
 the same strict Rust gates as handwritten transport.

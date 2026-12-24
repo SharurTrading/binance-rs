@@ -226,6 +226,16 @@ async fn coinm_classification_follows_its_pinned_error_code_page() {
     assert_classification_follows(&page(COINM_PAGE), Product::Coinm).await;
 }
 
+/// The answer COIN-M Demo gave a post-only order on 2026-12-24. Its page leaves the code out.
+#[tokio::test]
+async fn a_post_only_order_that_would_take_is_refused_on_coinm() {
+    let answer = r#"{"code":-5022,"msg":"Due to the order could not be executed as maker, the Post Only order will be rejected. The order will not be recorded in the order history"}"#;
+    assert_eq!(
+        venue_failure(Product::Coinm, 400, answer).await,
+        (Some(-5022), Outcome::Rejected)
+    );
+}
+
 #[tokio::test]
 async fn spot_classification_follows_its_pinned_error_code_page() {
     assert_classification_follows(&page(SPOT_PAGE), Product::Spot).await;

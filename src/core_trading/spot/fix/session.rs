@@ -501,9 +501,10 @@ impl SessionDriver {
             fields = fields.with("DropCopyFlag", Value::Boolean(true))?;
         }
         if self.config.encoding == Encoding::AsciiSbe {
+            let schema = crate::core_trading::spot::sbe::schema::fix_schema()?;
             fields = fields
-                .with("SBESchemaID", Value::Integer(1))?
-                .with("SBESchemaVersion", Value::Integer(1))?;
+                .with("SBESchemaID", Value::Integer(schema.id.into()))?
+                .with("SBESchemaVersion", Value::Integer(schema.version.into()))?;
         }
         let bytes = self.encode("A", &fields, &header)?;
         self.messages.admit()?;

@@ -577,6 +577,165 @@ fn execution_report_keeps_the_notional_limit_and_the_applied_prevention_mode() {
     assert!(matches!(report.field("ExpiryReason"), Some(Value::Code(code)) if code == "10"));
 }
 
+/// The fields of one BUY limit order, with the quote amount it may spend when stated.
+fn buy_leg(id: &str, limit: Option<&str>) -> Vec<(&'static str, Value)> {
+    use binance_client::{Symbol, spot::fix::ClientId};
+    let mut fields = vec![
+        ("ClOrdID", Value::ClientId(ClientId::new(id).unwrap())),
+        ("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap())),
+        ("Side", Value::Code("1".into())),
+        ("OrdType", Value::Code("2".into())),
+        ("TimeInForce", Value::Code("1".into())),
+        ("OrderQty", Value::Quantity("0.125".parse().unwrap())),
+        ("Price", Value::Price("30".parse().unwrap())),
+    ];
+    if let Some(limit) = limit {
+        fields.push(("QuoteNotionalLimit", Value::Amount(limit.parse().unwrap())));
+    }
+    fields
+}
+
+/// The spending cap must reach the venue on every binary order that can carry it:
+/// an order whose cap were dropped would be accepted without one.
+#[test]
+fn binary_orders_carry_their_quote_notional_limit_exactly() {
+    use binance_client::{
+        Symbol,
+        spot::fix::{
+            ClientId, CompId, Fields, Header, Precision, Request, RequestKind, Timestamp,
+            decode_sbe,
+        },
+    };
+    let client_id = |id: &str| Value::ClientId(ClientId::new(id).unwrap());
+    let instrument = Fields::new(Role::MarketData)
+        .with("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap()))
+        .unwrap()
+        .with("MinPriceIncrement", Value::Price("0.01".parse().unwrap()))
+        .unwrap()
+        .with("MinQtyIncrement", Value::Quantity("0.001".parse().unwrap()))
+        .unwrap();
+    let precision = [Precision::from_instrument(&instrument).unwrap()];
+    let header = Header::request(
+        CompId::new("CLIENT").unwrap(),
+        2,
+        Timestamp::from_micros(1_790_471_000_123_456).unwrap(),
+    )
+    .unwrap();
+    let request = |kind, fields: Vec<(&'static str, Value)>| {
+        fields
+            .into_iter()
+            .fold(
+                Request::builder(Role::OrderEntry, kind),
+                |builder, (name, value)| builder.field(name, value).unwrap(),
+            )
+            .build()
+            .unwrap()
+    };
+    let group = |fields: Vec<(&'static str, Value)>| {
+        fields
+            .into_iter()
+            .fold(Fields::new(Role::OrderEntry), |entry, (name, value)| {
+                entry.with(name, value).unwrap()
+            })
+    };
+    let limit = Value::Amount("250.51".parse().unwrap());
+    let sent = |request: &Request| {
+        decode_sbe(
+            Role::OrderEntry,
+            &request.encode_sbe(&header, &precision).unwrap(),
+        )
+        .unwrap()
+    };
+
+    let single = request(RequestKind::NewOrderSingle, buy_leg("one", Some("250.51")));
+    assert_eq!(sent(&single).field("QuoteNotionalLimit"), Some(&limit));
+    let unlimited = request(RequestKind::NewOrderSingle, buy_leg("one", None));
+    assert_eq!(sent(&unlimited).field("QuoteNotionalLimit"), None);
+
+    let mut fields = buy_leg("two", Some("250.51"));
+    fields.extend([
+        ("CancelClOrdID", client_id("cancel")),
+        ("OrigClOrdID", client_id("one")),
+        (
+            "OrderCancelRequestAndNewOrderSingleMode",
+            Value::Code("1".into()),
+        ),
+    ]);
+    let replace = request(RequestKind::CancelReplace, fields);
+    assert_eq!(sent(&replace).field("QuoteNotionalLimit"), Some(&limit));
+
+    let list = request(
+        RequestKind::NewOrderList,
+        vec![
+            ("ClListID", client_id("list")),
+            ("ContingencyType", Value::Code("2".into())),
+            (
+                "NoOrders",
+                Value::Group(vec![
+                    group(buy_leg("working", Some("250.51"))),
+                    group(buy_leg("pending", None)),
+                ]),
+            ),
+        ],
+    );
+    let message = sent(&list);
+    let Some(Value::Group(legs)) = message.field("NoOrders") else {
+        panic!("order list legs")
+    };
+    assert_eq!(legs[0].get("QuoteNotionalLimit"), Some(&limit));
+    assert_eq!(legs[1].get("QuoteNotionalLimit"), None);
+
+    // One digit more than the instrument's price increment is refused, not rounded.
+    let finer = request(RequestKind::NewOrderSingle, buy_leg("one", Some("250.515")));
+    assert!(matches!(
+        finer.encode_sbe(&header, &precision),
+        Err(binance_client::Error::Validation(
+            "SBE precision would require rounding"
+        ))
+    ));
+}
+
+/// The same report in text and in binary states the same limit, applied prevention
+/// mode and expiry reason. The bytes come from the pinned schema, not from an encoder.
+#[test]
+fn a_binary_execution_report_states_what_the_text_one_does() {
+    use binance_client::spot::fix::decode_sbe;
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();
+    let hex = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "fix_98_quote_notional_limit_reached")
+        .unwrap()["hex"]
+        .as_str()
+        .unwrap();
+    let bytes = (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+        .collect::<Vec<_>>();
+    let binary = decode_sbe(Role::OrderEntry, &bytes).unwrap();
+    let text = decode(
+        Role::OrderEntry,
+        &frame(
+            "35=8|49=SPOT|56=CLIENT|34=2|52=20260927-01:02:03.123456|11=owned_1|37=123|38=0.125|40=2|54=1|44=123.00000001|55=BTCUSDT|150=C|14=0.125|32=0.125|39=C|25056=10|25057=90.00000001|25058=5|",
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        binary.field("QuoteNotionalLimit"),
+        Some(&Value::Amount("90.00000001".parse().unwrap()))
+    );
+    for name in [
+        "QuoteNotionalLimit",
+        "EffectiveSelfTradePreventionMode",
+        "ExpiryReason",
+    ] {
+        assert!(binary.field(name).is_some(), "{name}");
+        assert_eq!(binary.field(name), text.field(name), "{name}");
+    }
+}
+
 async fn read_fix(stream: &mut tokio::net::TcpStream) -> Vec<u8> {
     use tokio::io::AsyncReadExt;
     let mut bytes = vec![];
@@ -656,7 +815,7 @@ async fn read_sbe(stream: &mut tokio::net::TcpStream) -> Vec<u8> {
 }
 fn binary_logon_ack() -> Vec<u8> {
     let mut b = vec![0; 6];
-    for v in [6_u16, 20_009, 1, 1] {
+    for v in [6_u16, 20_009, 1, 2] {
         b.extend_from_slice(&v.to_le_bytes());
     }
     b.extend_from_slice(&1_u32.to_le_bytes());
@@ -675,10 +834,10 @@ fn binary_logon_ack() -> Vec<u8> {
 #[test]
 fn binary_market_subscription_preserves_symbols_in_zero_fixed_width_entries() {
     use binance_client::spot::fix::decode_sbe;
-    // Official FIX schema 1:1, template 202: RelatedSym contains variable
+    // Official FIX schema 1:2, template 202: RelatedSym contains variable
     // Symbol data only. MDEntryTypes has a one-byte fixed block.
     let mut b = vec![0; 6];
-    for value in [4_u16, 202, 1, 1] {
+    for value in [4_u16, 202, 1, 2] {
         b.extend_from_slice(&value.to_le_bytes());
     }
     b.extend_from_slice(&2_u32.to_le_bytes());
@@ -723,6 +882,7 @@ async fn both_binary_session_modes_authenticate_and_logout_without_invented_head
             assert_eq!(logon.kind.as_str(), "A");
             if mode == Encoding::AsciiSbe {
                 assert_eq!(logon.field("SBESchemaID"), Some(&Value::Integer(1)));
+                assert_eq!(logon.field("SBESchemaVersion"), Some(&Value::Integer(2)));
             }
             let ack = binary_logon_ack();
             stream.write_all(&ack[..7]).await.unwrap();

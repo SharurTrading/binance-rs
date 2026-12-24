@@ -1,11 +1,11 @@
 {
-  "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot-fixsbe-1_1.xml",
-  "sha256": "6b44afe558d439ddc94323fd6ff026a949184ddd79a2cf033f610194c2537e70",
+  "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot-fixsbe-1_2.xml",
+  "sha256": "f25f249ee699b481b952019e50c129f2c7913cdf6f2eb8f1010f277279e82c1f",
   "schema": {
     "kind": "messageSchema",
     "package": "fix_sbe",
     "id": "1",
-    "version": "1",
+    "version": "2",
     "semanticVersion": "5.2",
     "byteOrder": "littleEndian",
     "children": [
@@ -477,6 +477,18 @@
                 "kind": "validValue",
                 "name": "ExecutionRulePriceRangeExceeded",
                 "value": "8"
+              },
+              {
+                "kind": "validValue",
+                "name": "Exhausted",
+                "sinceVersion": "2",
+                "value": "9"
+              },
+              {
+                "kind": "validValue",
+                "name": "InsufficientQuoteNotionalLimit",
+                "sinceVersion": "2",
+                "value": "10"
               },
               {
                 "kind": "validValue",
@@ -1983,6 +1995,23 @@
             "sinceVersion": "1"
           },
           {
+            "kind": "field",
+            "id": "25057",
+            "name": "QuoteNotionalLimit",
+            "type": "mantissa64",
+            "exponent": "PriceExponent",
+            "presence": "optional",
+            "sinceVersion": "2"
+          },
+          {
+            "kind": "field",
+            "id": "25058",
+            "name": "EffectiveSelfTradePreventionMode",
+            "type": "selfTradePreventionMode",
+            "presence": "optional",
+            "sinceVersion": "2"
+          },
+          {
             "kind": "group",
             "id": "136",
             "name": "MiscFees",
@@ -2320,6 +2349,15 @@
             "presence": "optional"
           },
           {
+            "kind": "field",
+            "id": "25057",
+            "name": "QuoteNotionalLimit",
+            "type": "mantissa64",
+            "exponent": "PriceExponent",
+            "presence": "optional",
+            "sinceVersion": "2"
+          },
+          {
             "kind": "data",
             "id": "25034",
             "name": "CancelClOrdID",
@@ -2641,6 +2679,15 @@
             "presence": "optional"
           },
           {
+            "kind": "field",
+            "id": "25057",
+            "name": "QuoteNotionalLimit",
+            "type": "mantissa64",
+            "exponent": "PriceExponent",
+            "presence": "optional",
+            "sinceVersion": "2"
+          },
+          {
             "kind": "data",
             "id": "11",
             "name": "ClOrdID",
@@ -2840,6 +2887,15 @@
                 "name": "SelfTradePreventionMode",
                 "type": "selfTradePreventionMode",
                 "presence": "optional"
+              },
+              {
+                "kind": "field",
+                "id": "25057",
+                "name": "QuoteNotionalLimit",
+                "type": "mantissa64",
+                "exponent": "PriceExponent",
+                "presence": "optional",
+                "sinceVersion": "2"
               },
               {
                 "kind": "group",

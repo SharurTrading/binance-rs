@@ -157,6 +157,21 @@ def targeted(api, fix):
         'api_306_mixed_cancel_receipts':api.message(306, True, {
             'responses':[{'response':receipt}, {'response':api.message(312, True)}]}),
         'api_601_null_clear_time_valid_subscription':api.message(601, True, {'clearTime':None}),
+        # A BUY order that spent its quote notional limit, one prevented match on the way.
+        'api_302_quote_notional_limit_reached':api.message(302, True, {
+            'priceExponent':-8, 'quoteNotionalLimit':9_000_000_001, 'status':6, 'expiryReason':10,
+            'selfTradePreventionMode':6,
+            'preventedMatches':[{'price':250, 'effectiveSelfTradePreventionMode':5}]}),
+        'api_603_exhausted_with_applied_prevention_mode':api.message(603, True, {
+            'priceExponent':-8, 'quoteNotionalLimit':9_000_000_001, 'orderStatus':6, 'executionType':5,
+            'expiryReason':9, 'selfTradePreventionMode':6, 'effectiveSelfTradePreventionMode':5}),
+        'api_103_quote_notional_limit_flags':api.message(103, True, {
+            'symbols':[{'status':4, 'opoAllowed':1, 'marketQuoteNotionalLimitAllowed':1,
+                        'limitQuoteNotionalLimitAllowed':0}]}),
+        'api_610_stated_shutdown_time':api.message(610, True, {'shutdownTime':TIME+600_000_000}),
+        'fix_98_quote_notional_limit_reached':fix.message(98, True, {
+            'PriceExponent':-8, 'QuoteNotionalLimit':9_000_000_001, 'ExpiryReason':10,
+            'EffectiveSelfTradePreventionMode':ord('5')}),
     }
 
 

@@ -70,7 +70,7 @@ impl Request {
     ///
     /// # Errors
     /// Refuses missing symbol precision, values requiring rounding, integer/length
-    /// overflow or fields not representable in the pinned FIX schema 1:1.
+    /// overflow or fields not representable in the pinned FIX schema 1:2.
     pub fn encode_sbe(
         &self,
         header: &Header,

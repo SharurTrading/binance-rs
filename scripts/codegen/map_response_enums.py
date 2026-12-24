@@ -67,7 +67,7 @@ def facts(product):
             'AllocationType':['SOR'], 'WorkingFloor':['EXCHANGE','SOR'],
         }
         result = {name:fact(name,values,[SPOT]) for name,values in definitions.items()}
-        sbe='https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_4.xml'
+        sbe='https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml'
         result['RateLimitType']=fact('RateLimitType',['REQUEST_WEIGHT','ORDERS','RAW_REQUESTS','CONNECTIONS'],[SPOT,sbe])
         result['RateLimitInterval']=fact('RateLimitInterval',['SECOND','MINUTE','HOUR','DAY'],[SPOT,sbe])
         result['KlineInterval'] = fact('KlineInterval',['1s',*INTERVALS],['https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/web-socket-streams.md#klinecandlestick-streams'],INTERVAL_NAMES)

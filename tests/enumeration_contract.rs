@@ -521,8 +521,8 @@ fn wallet_status_codes_remain_integer_and_future_codes_are_preserved() {
 
 #[test]
 fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
-    // Official spot_3_4.xml, template 103: no fixed root fields; native groups.
-    let mut wire = [0_u16, 103, 3, 4]
+    // Official spot_3_6.xml, template 103: no fixed root fields; native groups.
+    let mut wire = [0_u16, 103, 3, 6]
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -530,7 +530,7 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
     wire.extend_from_slice(&1_u32.to_le_bytes());
     wire.extend_from_slice(&[2, 1, 1]); // REQUEST_WEIGHT, MINUTE, intervalNum
     wire.extend_from_slice(&6000_i64.to_le_bytes());
-    for (width, count) in [(0_u16, 0_u32), (19, 1)] {
+    for (width, count) in [(0_u16, 0_u32), (22, 1)] {
         wire.extend_from_slice(&width.to_le_bytes());
         wire.extend_from_slice(&count.to_le_bytes());
     }
@@ -538,6 +538,7 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
     wire.extend_from_slice(&3_u16.to_le_bytes()); // MARKET and LIMIT bits
     wire.extend_from_slice(&[1; 9]); // native boolEnum fields
     wire.extend_from_slice(&[1, 3, 1]); // NONE; allowed NONE + EXPIRE_TAKER; peg bool
+    wire.extend_from_slice(&[1, 0, 255]); // OPO, MARKET limit, unstated LIMIT limit
     for (width, count) in [(0_u16, 0_u32), (0, 1), (0, 2)] {
         wire.extend_from_slice(&width.to_le_bytes());
         wire.extend_from_slice(&count.to_le_bytes());
@@ -559,6 +560,9 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
     );
     let symbol = &result.symbols.as_ref().unwrap()[0];
     assert_eq!(symbol.status, Some(spot::enums::SymbolStatus::Trading));
+    assert_eq!(symbol.opo_allowed, Some(true));
+    assert_eq!(symbol.market_quote_notional_limit_allowed, Some(false));
+    assert_eq!(symbol.limit_quote_notional_limit_allowed, None);
     assert_eq!(
         symbol.order_types.as_ref().unwrap(),
         &[

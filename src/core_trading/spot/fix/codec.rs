@@ -660,7 +660,7 @@ pub(super) fn validate_required(rules: &Rules, fields: &Fields) -> Result<(), Er
     }
     Ok(())
 }
-/// Decode one little-endian SOFH-framed FIX SBE schema 1:1 response.
+/// Decode one little-endian SOFH-framed FIX SBE schema 1:2 response.
 ///
 /// # Errors
 /// Refuses wrong SOFH length/encoding, unknown schema/templates, truncation,

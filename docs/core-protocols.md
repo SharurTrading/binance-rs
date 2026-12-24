@@ -39,7 +39,8 @@ follows the lifecycle file and the
 > A pin has to move when Binance releases the next schema, not when it retires the
 > pinned one. Once a schema is deprecated, Binance
 > [answers requests for it in the highest compatible schema](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support),
-> and this client refuses a reply whose version is not the pinned one. The venue may
+> and this client refuses a reply whose version is not the pinned one. On 2026-12-24 an
+> unsigned `GET /api/v3/time` naming 3:4, 3:5 or 3:6 was answered in 3:6. The venue may
 > have acted on such a request: a mutation whose reply is refused has an uncertain
 > outcome, as after any unreadable reply.
 

@@ -196,6 +196,15 @@ or retry, and expired queued commands cannot send late. Both products report the
 pool through `pool_usage()` and each REST request's admission weight through
 `weight()`, as USDⓈ-M does; the report decides nothing.
 
+## Spot changelog 2026-12-23
+
+The [2026-12-23 entry](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-12-23)
+is the only one after the previous review.
+
+| Entry | What the venue changed | In this client |
+| --- | --- | --- |
+| 2026-12-23 | Reminder that API SBE schema 3:4 retires on 2027-01-07. The [production lifecycle file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) already lists it as retired, 3:5 as deprecated and 3:6 as the latest since 2026-11-12 | JSON clients are unaffected. The SBE clients still pin 3:4 and stop working on that day unless [#178](https://github.com/SharurTrading/binance-rs/issues/178) moves them first |
+
 ## Spot changelog 2026-11-24
 
 Binance expanded Spot order-book snapshots across the REST API, WebSocket API,

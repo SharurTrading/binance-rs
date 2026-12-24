@@ -15,326 +15,6 @@ pub(crate) struct SapiCost {
     pub requests_per_minute: Option<u64>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sapi_orders_require_authority_and_refuse_without_partial_weight_charge() {
-        let budgets = Budgets::sapi().unwrap();
-        let cost = SapiCost {
-            endpoint: "/sapi/v1/margin/order",
-            uid: true,
-            weight: 6,
-            requests_per_second: None,
-            requests_per_minute: None,
-        };
-        let order = Cost {
-            orders10: 1,
-            ..Cost::default()
-        };
-        assert!(matches!(
-            budgets.admit_sapi(cost, order, 120_000),
-            Err(Error::Configuration(_))
-        ));
-        assert!(budgets.account.lock().unwrap().endpoints.is_empty());
-        budgets
-            .observe_sapi_order_windows(&[(10_000, 0, 1)], 120_000)
-            .unwrap();
-        budgets.admit_sapi(cost, order, 120_001).unwrap();
-        let clone = budgets.clone();
-        assert!(matches!(
-            clone.admit_sapi(cost, order, 120_002),
-            Err(Error::Admission { .. })
-        ));
-        assert_eq!(
-            budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1,
-            6
-        );
-        let other = budgets.for_account();
-        assert!(matches!(
-            other.admit_sapi(cost, order, 120_002),
-            Err(Error::Configuration(_))
-        ));
-        // Invalid observations never replace valid evidence or partly install quotas.
-        assert!(
-            budgets
-                .observe_sapi_order_windows(&[(60_000, 0, 100), (0, 0, 1)], 120_003)
-                .is_err()
-        );
-        assert_eq!(budgets.account.lock().unwrap().sapi_order_windows.len(), 1);
-        let evidence = RateEvidence {
-            counters: [("x-mbx-order-count-10s".into(), 1)].into(),
-            ..RateEvidence::default()
-        };
-        budgets.admit_sapi(cost, order, 130_000).unwrap();
-        budgets
-            .observe_cost(
-                Cost {
-                    sapi: Some(cost),
-                    ..order
-                },
-                &evidence,
-                140_000,
-                200,
-            )
-            .unwrap();
-        assert!(matches!(
-            budgets.admit_sapi(cost, order, 140_001),
-            Err(Error::Admission { .. })
-        ));
-    }
-
-    #[test]
-    fn uid_weight_and_ip_request_cap_are_independent_and_atomic() {
-        let budgets = Budgets::sapi().unwrap();
-        let cost = SapiCost {
-            endpoint: "/sapi/v1/margin/max-leverage",
-            uid: true,
-            weight: 3000,
-            requests_per_second: None,
-            requests_per_minute: Some(1),
-        };
-        budgets.admit_sapi(cost, Cost::default(), 120_000).unwrap();
-        let other_account = budgets.for_account();
-        assert!(matches!(
-            other_account.admit_sapi(cost, Cost::default(), 120_001),
-            Err(Error::Admission { .. })
-        ));
-        assert!(other_account.account.lock().unwrap().endpoints.is_empty());
-        let account = budgets.account.lock().unwrap();
-        assert_eq!(account.endpoints[&(cost.endpoint, 60_000)].1, 3000);
-        drop(account);
-        budgets.admit_sapi(cost, Cost::default(), 180_000).unwrap();
-    }
-    #[test]
-    fn runtime_reserve_sapi_replacement_preserves_uid_weight_and_shared_request_usage() {
-        let budgets = Budgets::sapi().unwrap();
-        let sibling = budgets.clone();
-        let other = budgets.for_account();
-        let cost = SapiCost {
-            endpoint: "synthetic-runtime",
-            uid: true,
-            weight: 1,
-            requests_per_second: Some(4),
-            requests_per_minute: Some(4),
-        };
-        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
-        budgets
-            .set_exit_reserve(
-                crate::ExitReserve::default()
-                    .sapi_weight(179_999)
-                    .sapi_requests(3),
-            )
-            .unwrap();
-        assert!(matches!(
-            sibling.admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        assert!(matches!(
-            other.admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        other
-            .admit_sapi(
-                SapiCost {
-                    requests_per_minute: None,
-                    ..cost
-                },
-                Cost::default(),
-                0,
-            )
-            .unwrap();
-        sibling
-            .set_exit_reserve(
-                crate::ExitReserve::default()
-                    .sapi_weight(179_998)
-                    .sapi_requests(2),
-            )
-            .unwrap();
-        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
-        assert!(matches!(
-            sibling.admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        budgets
-            .set_exit_reserve(crate::ExitReserve::default())
-            .unwrap();
-        sibling.admit_sapi(cost, Cost::default(), 0).unwrap();
-        sibling.admit_sapi(cost, Cost::default(), 0).unwrap();
-        assert!(matches!(
-            budgets.admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        assert!(matches!(
-            other.admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        assert!(matches!(
-            budgets.admit_sapi(
-                SapiCost {
-                    requests_per_second: None,
-                    requests_per_minute: None,
-                    weight: 179_997,
-                    ..cost
-                },
-                Cost::default(),
-                0
-            ),
-            Err(Error::Admission { .. })
-        ));
-    }
-
-    #[test]
-    fn endpoint_reserve_uses_native_ip_uid_scopes_and_preserves_atomic_order_admission() {
-        let budgets = Budgets::sapi().unwrap();
-        budgets
-            .set_exit_reserve(crate::ExitReserve {
-                sapi_weight: 1,
-                orders: 1,
-                ..crate::ExitReserve::default()
-            })
-            .unwrap();
-        let cost = SapiCost {
-            endpoint: "/sapi/v1/margin/order",
-            uid: false,
-            weight: 11_999,
-            requests_per_second: None,
-            requests_per_minute: None,
-        };
-        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
-        let one = SapiCost { weight: 1, ..cost };
-        assert!(matches!(
-            budgets.for_account().admit_sapi(one, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        // Same endpoint text in the UID scope remains an independent counter.
-        budgets
-            .admit_sapi(SapiCost { uid: true, ..cost }, Cost::default(), 0)
-            .unwrap();
-        budgets
-            .admit_sapi(
-                one,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                0,
-            )
-            .unwrap();
-        assert!(matches!(
-            budgets.admit_sapi(
-                one,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                0
-            ),
-            Err(Error::Admission { .. })
-        ));
-        budgets
-            .observe_sapi_order_windows(&[(2000, 0, 2)], 0)
-            .unwrap();
-        let order = Cost {
-            orders10: 1,
-            ..Cost::default()
-        };
-        let uid = SapiCost { uid: true, ..one };
-        budgets.admit_sapi(uid, order, 0).unwrap();
-        let before = budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1;
-        assert!(matches!(
-            budgets.admit_sapi(uid, order, 0),
-            Err(Error::Admission { .. })
-        ));
-        assert_eq!(
-            budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1,
-            before
-        );
-        // Zero-order cancellation isn't blocked by the spent ordinary order quota.
-        budgets
-            .admit_sapi(
-                uid,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                0,
-            )
-            .unwrap();
-    }
-
-    #[test]
-    fn endpoint_request_reserve_and_cooldown_remain_shared_and_counted() {
-        let budgets = Budgets::sapi().unwrap();
-        budgets
-            .set_exit_reserve(crate::ExitReserve {
-                sapi_requests: 1,
-                ..crate::ExitReserve::default()
-            })
-            .unwrap();
-        let cost = SapiCost {
-            endpoint: "synthetic-shared",
-            uid: true,
-            weight: 1,
-            requests_per_second: Some(2),
-            requests_per_minute: Some(2),
-        };
-        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
-        assert!(matches!(
-            budgets.clone().admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        // IP minute request cap applies to a distinct UID owner too.
-        assert!(matches!(
-            budgets.for_account().admit_sapi(cost, Cost::default(), 0),
-            Err(Error::Admission { .. })
-        ));
-        budgets
-            .admit_sapi(
-                cost,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                0,
-            )
-            .unwrap();
-        assert!(matches!(
-            budgets.admit_sapi(
-                cost,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                0
-            ),
-            Err(Error::Admission { .. })
-        ));
-        budgets
-            .observe(
-                &RateEvidence {
-                    retry_after: Some(Duration::from_millis(1)),
-                    ..RateEvidence::default()
-                },
-                60_000,
-                false,
-            )
-            .unwrap();
-        assert!(matches!(
-            budgets.admit_sapi(
-                cost,
-                Cost {
-                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
-                    ..Cost::default()
-                },
-                60_000
-            ),
-            Err(Error::Admission { .. })
-        ));
-        budgets.admit_sapi(cost, Cost::default(), 60_001).unwrap();
-    }
-}
 fn check_order_admission(
     account: &super::rate::State,
     placements: u64,
@@ -765,5 +445,326 @@ impl Budgets {
             // to report; like Options, this owner has one request-weight window.
             shared_request_weight: true,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sapi_orders_require_authority_and_refuse_without_partial_weight_charge() {
+        let budgets = Budgets::sapi().unwrap();
+        let cost = SapiCost {
+            endpoint: "/sapi/v1/margin/order",
+            uid: true,
+            weight: 6,
+            requests_per_second: None,
+            requests_per_minute: None,
+        };
+        let order = Cost {
+            orders10: 1,
+            ..Cost::default()
+        };
+        assert!(matches!(
+            budgets.admit_sapi(cost, order, 120_000),
+            Err(Error::Configuration(_))
+        ));
+        assert!(budgets.account.lock().unwrap().endpoints.is_empty());
+        budgets
+            .observe_sapi_order_windows(&[(10_000, 0, 1)], 120_000)
+            .unwrap();
+        budgets.admit_sapi(cost, order, 120_001).unwrap();
+        let clone = budgets.clone();
+        assert!(matches!(
+            clone.admit_sapi(cost, order, 120_002),
+            Err(Error::Admission { .. })
+        ));
+        assert_eq!(
+            budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1,
+            6
+        );
+        let other = budgets.for_account();
+        assert!(matches!(
+            other.admit_sapi(cost, order, 120_002),
+            Err(Error::Configuration(_))
+        ));
+        // Invalid observations never replace valid evidence or partly install quotas.
+        assert!(
+            budgets
+                .observe_sapi_order_windows(&[(60_000, 0, 100), (0, 0, 1)], 120_003)
+                .is_err()
+        );
+        assert_eq!(budgets.account.lock().unwrap().sapi_order_windows.len(), 1);
+        let evidence = RateEvidence {
+            counters: [("x-mbx-order-count-10s".into(), 1)].into(),
+            ..RateEvidence::default()
+        };
+        budgets.admit_sapi(cost, order, 130_000).unwrap();
+        budgets
+            .observe_cost(
+                Cost {
+                    sapi: Some(cost),
+                    ..order
+                },
+                &evidence,
+                140_000,
+                200,
+            )
+            .unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(cost, order, 140_001),
+            Err(Error::Admission { .. })
+        ));
+    }
+
+    #[test]
+    fn uid_weight_and_ip_request_cap_are_independent_and_atomic() {
+        let budgets = Budgets::sapi().unwrap();
+        let cost = SapiCost {
+            endpoint: "/sapi/v1/margin/max-leverage",
+            uid: true,
+            weight: 3000,
+            requests_per_second: None,
+            requests_per_minute: Some(1),
+        };
+        budgets.admit_sapi(cost, Cost::default(), 120_000).unwrap();
+        let other_account = budgets.for_account();
+        assert!(matches!(
+            other_account.admit_sapi(cost, Cost::default(), 120_001),
+            Err(Error::Admission { .. })
+        ));
+        assert!(other_account.account.lock().unwrap().endpoints.is_empty());
+        let account = budgets.account.lock().unwrap();
+        assert_eq!(account.endpoints[&(cost.endpoint, 60_000)].1, 3000);
+        drop(account);
+        budgets.admit_sapi(cost, Cost::default(), 180_000).unwrap();
+    }
+    #[test]
+    fn runtime_reserve_sapi_replacement_preserves_uid_weight_and_shared_request_usage() {
+        let budgets = Budgets::sapi().unwrap();
+        let sibling = budgets.clone();
+        let other = budgets.for_account();
+        let cost = SapiCost {
+            endpoint: "synthetic-runtime",
+            uid: true,
+            weight: 1,
+            requests_per_second: Some(4),
+            requests_per_minute: Some(4),
+        };
+        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
+        budgets
+            .set_exit_reserve(
+                crate::ExitReserve::default()
+                    .sapi_weight(179_999)
+                    .sapi_requests(3),
+            )
+            .unwrap();
+        assert!(matches!(
+            sibling.admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        assert!(matches!(
+            other.admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        other
+            .admit_sapi(
+                SapiCost {
+                    requests_per_minute: None,
+                    ..cost
+                },
+                Cost::default(),
+                0,
+            )
+            .unwrap();
+        sibling
+            .set_exit_reserve(
+                crate::ExitReserve::default()
+                    .sapi_weight(179_998)
+                    .sapi_requests(2),
+            )
+            .unwrap();
+        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
+        assert!(matches!(
+            sibling.admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        budgets
+            .set_exit_reserve(crate::ExitReserve::default())
+            .unwrap();
+        sibling.admit_sapi(cost, Cost::default(), 0).unwrap();
+        sibling.admit_sapi(cost, Cost::default(), 0).unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        assert!(matches!(
+            other.admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        assert!(matches!(
+            budgets.admit_sapi(
+                SapiCost {
+                    requests_per_second: None,
+                    requests_per_minute: None,
+                    weight: 179_997,
+                    ..cost
+                },
+                Cost::default(),
+                0
+            ),
+            Err(Error::Admission { .. })
+        ));
+    }
+
+    #[test]
+    fn endpoint_reserve_uses_native_ip_uid_scopes_and_preserves_atomic_order_admission() {
+        let budgets = Budgets::sapi().unwrap();
+        budgets
+            .set_exit_reserve(crate::ExitReserve {
+                sapi_weight: 1,
+                orders: 1,
+                ..crate::ExitReserve::default()
+            })
+            .unwrap();
+        let cost = SapiCost {
+            endpoint: "/sapi/v1/margin/order",
+            uid: false,
+            weight: 11_999,
+            requests_per_second: None,
+            requests_per_minute: None,
+        };
+        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
+        let one = SapiCost { weight: 1, ..cost };
+        assert!(matches!(
+            budgets.for_account().admit_sapi(one, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        // Same endpoint text in the UID scope remains an independent counter.
+        budgets
+            .admit_sapi(SapiCost { uid: true, ..cost }, Cost::default(), 0)
+            .unwrap();
+        budgets
+            .admit_sapi(
+                one,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                0,
+            )
+            .unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(
+                one,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                0
+            ),
+            Err(Error::Admission { .. })
+        ));
+        budgets
+            .observe_sapi_order_windows(&[(2000, 0, 2)], 0)
+            .unwrap();
+        let order = Cost {
+            orders10: 1,
+            ..Cost::default()
+        };
+        let uid = SapiCost { uid: true, ..one };
+        budgets.admit_sapi(uid, order, 0).unwrap();
+        let before = budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1;
+        assert!(matches!(
+            budgets.admit_sapi(uid, order, 0),
+            Err(Error::Admission { .. })
+        ));
+        assert_eq!(
+            budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1,
+            before
+        );
+        // Zero-order cancellation isn't blocked by the spent ordinary order quota.
+        budgets
+            .admit_sapi(
+                uid,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                0,
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn endpoint_request_reserve_and_cooldown_remain_shared_and_counted() {
+        let budgets = Budgets::sapi().unwrap();
+        budgets
+            .set_exit_reserve(crate::ExitReserve {
+                sapi_requests: 1,
+                ..crate::ExitReserve::default()
+            })
+            .unwrap();
+        let cost = SapiCost {
+            endpoint: "synthetic-shared",
+            uid: true,
+            weight: 1,
+            requests_per_second: Some(2),
+            requests_per_minute: Some(2),
+        };
+        budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
+        assert!(matches!(
+            budgets.clone().admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        // IP minute request cap applies to a distinct UID owner too.
+        assert!(matches!(
+            budgets.for_account().admit_sapi(cost, Cost::default(), 0),
+            Err(Error::Admission { .. })
+        ));
+        budgets
+            .admit_sapi(
+                cost,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                0,
+            )
+            .unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(
+                cost,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                0
+            ),
+            Err(Error::Admission { .. })
+        ));
+        budgets
+            .observe(
+                &RateEvidence {
+                    retry_after: Some(Duration::from_millis(1)),
+                    ..RateEvidence::default()
+                },
+                60_000,
+                false,
+            )
+            .unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(
+                cost,
+                Cost {
+                    exit: crate::core::rate::reserve::ExitEligibility::Eligible,
+                    ..Cost::default()
+                },
+                60_000
+            ),
+            Err(Error::Admission { .. })
+        ));
+        budgets.admit_sapi(cost, Cost::default(), 60_001).unwrap();
     }
 }

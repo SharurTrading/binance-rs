@@ -22,6 +22,13 @@ pub(crate) const DEFINITIVE: [i64; 147] = [
     -4202, -4220, -4188, -4189,
 ];
 
+/// Refusals the error-code page leaves out, each stated in the venue's own words.
+///
+/// `-5022`: "Due to the order could not be executed as maker, the Post Only order will be
+/// rejected. The order will not be recorded in the order history", the answer COIN-M Demo
+/// gave a post-only order on 2026-12-24. The USDⓈ-M page documents the same code.
+pub(crate) const OBSERVED: [i64; 1] = [-5022];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +43,10 @@ mod tests {
         documented.sort_unstable();
         shipped.sort_unstable();
         assert_eq!(shipped, documented);
+    }
+
+    #[test]
+    fn an_observed_refusal_is_not_one_the_page_documents() {
+        assert!(OBSERVED.iter().all(|code| !DEFINITIVE.contains(code)));
     }
 }

@@ -211,12 +211,11 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, now: u64) -> Result<(),
     Ok(())
 }
 
-/// Whether a venue answer is a documented refusal of the request. The rule is the one
-/// both Futures products share, over the codes this product's error-code page documents.
+/// Whether a venue answer is a refusal of the request. The rule is the one both Futures
+/// products share, over the codes this product's error-code page documents and those the
+/// venue was observed to refuse with.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    crate::core_trading::futures::error_codes::definitive(
-        status,
-        value,
-        &super::error_codes::DEFINITIVE,
-    )
+    use super::error_codes::{DEFINITIVE, OBSERVED};
+    use crate::core_trading::futures::error_codes::definitive;
+    definitive(status, value, &DEFINITIVE) || definitive(status, value, &OBSERVED)
 }

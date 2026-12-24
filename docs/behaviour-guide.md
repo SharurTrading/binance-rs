@@ -552,7 +552,8 @@ account as well as by id.
   `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
   unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
   batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
-  cancel-replace `-2021`. A `408` is never a refusal, whatever code it carries. A Futures
+  cancel-replace `-2021`. COIN-M also refuses with `-5022`, a post-only order that would
+  take, which its page leaves out and its Demo venue states. A `408` is never a refusal, whatever code it carries. A Futures
   batch member is refused only on a code both Futures pages document.
 - On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
   your request. Please try again." or "Request throttled by system-level protection.

@@ -49,7 +49,7 @@ Spot SBE already exposes `decode_api<T: DeserializeOwned>`. Decoding exchange
 information as `spot::rest_models::ExchangeInfoResponse` now supplies the same
 typed statuses, order types, STP modes and permission sets as JSON. Callers can
 still explicitly request a dynamic JSON value. The pinned official
-[Spot SBE 3:4 schema](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_4.xml)
+[Spot SBE 3:6 schema](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml)
 controls binary enum codes. An unsupported binary code fails with typed binary
 decode evidence; the decoder does not invent a textual spelling for an unknown
 byte. A synthetic exchange-information binary contract test exercises the typed

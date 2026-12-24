@@ -22,7 +22,7 @@ to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **628 methods**: 538 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
 There are **986 JSON method cases**, **248 stream cases covering 138 routes/event
-kinds**, and **323 binary cases**. All fixtures are synthetic, derived from public
+kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys
 replaced; authentication samples and download URLs are replaced.
 
@@ -55,9 +55,11 @@ replaced; authentication samples and download URLs are replaced.
   in `product_websocket_contract`, `advanced_streams_contract` and `margin_contract`.
 - [Binary fixtures](../tests/fixtures/binary-shapes.json) cover all 92 API SBE,
   29 FIX SBE and four market SBE templates, plus all 19 order-entry and 14 market-data
-  ASCII FIX definitions, with absent/present optional forms. There are 393 native
-  decoding checks across 193 template/model associations and 32 explicit projection
-  assertions. Source hashes match the pinned official XML/dictionaries.
+  ASCII FIX definitions, with absent/present optional forms. There are 400 native
+  decoding checks across 193 template/model associations and 73 explicit projection
+  assertions. Source hashes match the pinned official XML/dictionaries. The SBE bytes are
+  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, and
+  CI fails when they differ.
 
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding

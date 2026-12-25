@@ -27,6 +27,12 @@ pub(crate) struct HttpClient {
     timeout: Duration,
     binary: Option<(&'static str, BinaryDecoder)>,
 }
+
+/// How long an unused connection is kept for the next request. Binance closes one after 60
+/// seconds (measured on `dapi`, `demo-dapi` and `demo-fapi` on 2026-12-26). A request sent as
+/// it does so never arrives and has an unknown outcome, so the client lets go well before.
+const IDLE_LIMIT: Duration = Duration::from_secs(45);
+
 impl HttpClient {
     pub fn new(
         base: url::Url,
@@ -54,12 +60,9 @@ impl HttpClient {
             // observe the first attempt. A request the venue received fails
             // visibly. http_contract pins both directions against drift.
             .http1_only()
-            // Restates reqwest's default retention window, kept explicit where
-            // the previous policy overrode its sibling; venue-side idle closes
-            // are governed by the semantics above, not by this timeout. The
-            // per-host idle ceiling is a resource bound for sequential
-            // reconcile reads, not a correctness limit.
-            .pool_idle_timeout(Duration::from_secs(90))
+            // The per-host idle ceiling is a resource bound for sequential reconcile
+            // reads, not a correctness limit.
+            .pool_idle_timeout(IDLE_LIMIT)
             .pool_max_idle_per_host(4)
             .connection_verbose(false);
         if let Some(proxy) = proxy {

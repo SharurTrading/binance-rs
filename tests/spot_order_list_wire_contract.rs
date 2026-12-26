@@ -211,3 +211,33 @@ fn a_waiting_exit_without_a_quantity_is_read_and_states_none() {
     let sized: ExecutionReportEvent = serde_json::from_value(row).unwrap();
     assert_eq!(sized.q, Some(decimal("0.00013000")));
 }
+
+/// The report of a pair's stop that the venue ended because the target had filled, as Spot
+/// Demo sent it on 2026-12-26. The ids are stand-ins.
+#[test]
+fn the_side_of_a_pair_the_venue_ends_names_no_client_id_of_its_own() {
+    use spot::stream_models::ExecutionReportEvent;
+    let mut row = json!({"e":"executionReport","E":1_798_276_993_013_i64,"s":"BTCUSDT",
+        "c":null,"S":"SELL","o":"STOP_LOSS","f":"GTC","q":"0.00014000","p":"0.00000000",
+        "P":"48152.20000000","F":"0.00000000","g":1019,
+        "C":"00000000-0000-7000-8000-000000000008","x":"EXPIRED","X":"EXPIRED","r":"NONE",
+        "i":1017,"l":"0.00000000","z":"0.00000000","L":"0.00000000","n":"0","N":null,
+        "T":1_798_276_993_012_i64,"t":-1,"I":1023,"w":false,"m":false,"M":false,
+        "O":1_798_276_796_479_i64,"Z":"0.00000000","Y":"0.00000000","Q":"0.00000000",
+        "V":"EXPIRE_MAKER","eR":"OCO_TRIGGER"});
+    let report: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
+    assert_eq!(report.c, None);
+    assert_eq!(
+        report.upper_c.as_deref(),
+        Some("00000000-0000-7000-8000-000000000008")
+    );
+    assert_eq!(report.i, 1017);
+    assert_eq!(report.e_r.as_deref(), Some("OCO_TRIGGER"));
+
+    row["c"] = json!("00000000-0000-7000-8000-000000000008");
+    let named: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
+    assert_eq!(named.c, Some(id("00000000-0000-7000-8000-000000000008")));
+
+    row["c"] = json!("");
+    assert!(serde_json::from_value::<ExecutionReportEvent>(row).is_err());
+}

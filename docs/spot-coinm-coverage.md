@@ -79,6 +79,14 @@ string stays an exact `Decimal`. Sources:
 [COIN-M contract info stream](https://developers.binance.info/docs/derivatives/coin-margined-futures/websocket-market-streams/Contract-Info-Stream)
 and [Spot reference price streams](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md#reference-price-streams).
 
+An `executionReport` may name no client order ID: `c` is JSON `null` when the venue
+itself ends one side of an OCO because the other side filled. The order's own ID is then
+in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; an empty string is still
+refused. The official pages do not document the `null`. It was recorded on Spot Demo on
+2026-12-26 for a filled stop and a filled target, and replays in
+`tests/spot_order_list_wire_contract.rs`. Margin documents the same report, so its model
+follows without a recording of its own.
+
 COIN-M single-symbol and pair mark-price streams retain required exact index
 prices (`i`). Their required funding-rate field (`r`) decodes the documented empty
 string for delivery contracts as `None`; a numeric zero remains `Some(0)`, and

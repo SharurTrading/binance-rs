@@ -579,6 +579,29 @@ mod stream {
         fixture.close().await;
     }
 
+    // Recorded on Spot Demo on 2026-12-26; Margin documents the same report.
+    #[tokio::test]
+    async fn an_execution_report_without_a_client_order_id_is_delivered() {
+        let mut fixture = connect().await;
+        let mut report = execution("BTCUSDT");
+        report["c"] = Value::Null;
+        report["C"] = json!("caller-1");
+        report["x"] = json!("EXPIRED");
+        report["X"] = json!("EXPIRED");
+        fixture.venue.send(&report);
+
+        let UserDataEvent::Data {
+            payload: UserPayload::ExecutionReport(report),
+            ..
+        } = fixture.next().await
+        else {
+            panic!("execution report")
+        };
+        assert_eq!(report.c, None);
+        assert_eq!(report.i, binance_client::margin::OrderId::new(4_293_153));
+        fixture.close().await;
+    }
+
     #[tokio::test]
     async fn events_keep_source_order_unknown_kinds_and_unknown_fields() {
         let mut fixture = connect().await;

@@ -15,8 +15,7 @@ pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, 
     Ok(Cost {
         sapi: Some(crate::core::sapi::SapiCost {
             endpoint: op.path,
-            uid: false,
-            weight,
+            weight: crate::core::sapi::SapiWeight::Ip(weight),
             requests_per_second: op.requests_per_second,
             requests_per_minute: op.requests_per_minute,
         }),

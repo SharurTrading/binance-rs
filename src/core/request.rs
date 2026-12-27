@@ -121,6 +121,7 @@ pub(crate) fn order_ids(p: &BTreeMap<String, Value>) -> BTreeMap<String, String>
                     || matches!(field, "algoId" | "strategyId" | "issuerRequestId")
                     || field == "withdrawOrderId"
                     || field == "clientId"
+                    || field == "clientTranId"
                     || field == "clientOrderId"
                     || field.starts_with("clientOrderIds[")
                     || field == "blockOrderMatchingKey"

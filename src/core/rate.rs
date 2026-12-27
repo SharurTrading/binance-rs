@@ -827,8 +827,8 @@ pub enum VenuePool {
     /// Spot's own IP limits, which Margin's WebSocket API also counts against
     /// (<https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#ip-limits>).
     Spot,
-    /// SAPI's independent endpoint IP scopes, shared by Wallet, Convert and Margin
-    /// REST (<https://developers.binance.com/en/docs/products/wallet/general-info>).
+    /// SAPI's independent endpoint IP scopes, shared by Wallet, Convert, Margin
+    /// and Sub Account REST (<https://developers.binance.com/en/docs/products/wallet/general-info>).
     Sapi,
     /// USDⓈ-M and COIN-M, which share one IP weight limit and one
     /// `X-MBX-USED-WEIGHT-1M` counter

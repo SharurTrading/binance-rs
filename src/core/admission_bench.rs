@@ -33,8 +33,7 @@ fn admission_throughput() -> Result<(), Error> {
         let budgets = Budgets::sapi()?;
         let cost = super::super::sapi::SapiCost {
             endpoint: "synthetic-admission-benchmark",
-            uid: true,
-            weight: 1,
+            weight: super::super::sapi::SapiWeight::Uid(1),
             requests_per_second: Some(100),
             requests_per_minute: None,
         };

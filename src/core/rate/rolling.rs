@@ -57,7 +57,10 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::{BudgetLimits, Budgets, Cost, sapi::SapiCost};
+    use crate::core::{
+        BudgetLimits, Budgets, Cost,
+        sapi::{SapiCost, SapiWeight},
+    };
     #[test]
     fn rolling_refusals_are_atomic_across_clients_and_boundary_is_exact() {
         for sapi in [false, true] {
@@ -75,8 +78,7 @@ mod tests {
                 }),
                 sapi: sapi.then_some(SapiCost {
                     endpoint: "/synthetic/transfer",
-                    uid: false,
-                    weight: 1500,
+                    weight: SapiWeight::Ip(1500),
                     requests_per_second: None,
                     requests_per_minute: None,
                 }),

@@ -13,7 +13,7 @@ LEAVES = {'String', 'bool', 'i64', 'u64', 'Value', 'Decimal', 'Symbol', 'Sensiti
           'UnknownMessage', 'PriceLevel', 'Kline', 'MarginAsset', 'AssetInventory', 'Subscription',
           'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId', 'RecordId',
           'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
-          'Network', 'BlockTradeSettlementKey'}
+          'Network', 'BlockTradeSettlementKey', 'AccountEmail'}
 
 
 class EvidenceChecks:
@@ -38,7 +38,7 @@ class EvidenceChecks:
     @staticmethod
     def absolute(typ, scope):
         typ = typ.replace('crate::', 'binance_client::')
-        for product in ['spot','usdm','coinm','options','margin','wallet','convert']:
+        for product in ['spot','usdm','coinm','options','margin','wallet','convert','sub_account']:
             typ = typ.replace('binance_client::'+product+'::', 'binance_client::core_trading::'+product+'::')
         while typ.startswith('super::'):
             scope = scope.rsplit('::', 1)[0]

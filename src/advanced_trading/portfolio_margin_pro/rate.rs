@@ -24,14 +24,16 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
     Ok(Cost {
         sapi: Some(crate::core::sapi::SapiCost {
             endpoint: op.path,
-            uid: matches!(
-                op.name,
-                "getPortfolioMarginProAccountInfo"
-                    | "portfolioMarginProBankruptcyLoanRepay"
-                    | "queryPortfolioMarginProBankruptcyLoanAmount"
-                    | "transferLdusdtRwusdForPortfolioMargin"
+            weight: crate::core::sapi::SapiWeight::single(
+                matches!(
+                    op.name,
+                    "getPortfolioMarginProAccountInfo"
+                        | "portfolioMarginProBankruptcyLoanRepay"
+                        | "queryPortfolioMarginProBankruptcyLoanAmount"
+                        | "transferLdusdtRwusdForPortfolioMargin"
+                ),
+                weight,
             ),
-            weight,
             requests_per_second: op.requests_per_second,
             requests_per_minute: op.requests_per_minute,
         }),

@@ -48,7 +48,7 @@ lack features that production has, and its replies can differ: the USDⓈ-M Demo
 Pick the hosts with each product's `Environment`; production uses `api`, `fapi` and
 `dapi.binance.com`.
 
-The SAPI clients (Wallet, Convert, Margin) have no `Environment`: their configuration
+The SAPI clients (Wallet, Convert, Margin, Sub Account) have no `Environment`: their configuration
 starts at production `api.binance.com`, so point one at Demo with `rest_url`. That
 changes only the host: a Demo-pointed SAPI client still shares the process's production
 SAPI IP and UID pools unless given its own `budgets`. Seen once on Demo (2026-10-17): `POST /sapi/v1/asset/transfer` (`UMFUTURE_MAIN`, 1 USDT) sent to

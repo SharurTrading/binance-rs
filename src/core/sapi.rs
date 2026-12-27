@@ -1,18 +1,124 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! SAPI endpoint budgets: Wallet/Convert/Margin general-info defines independent
+//! SAPI endpoint budgets: Wallet/Convert/Margin/Sub Account general-info defines independent
 //! endpoint counters, IP 12,000/minute or UID 180,000/minute.
 use super::{Budgets, Cost, Error, RateEvidence};
 use std::time::Duration;
 #[derive(Clone, Copy)]
 pub(crate) struct SapiCost {
     pub endpoint: &'static str,
-    pub uid: bool,
-    pub weight: u64,
+    pub weight: SapiWeight,
     pub requests_per_second: Option<u64>,
     /// Additional per-IP request cap, independent of the endpoint weight scope.
     pub requests_per_minute: Option<u64>,
+}
+
+/// The documented scopes one request is charged to. Binance documents some
+/// endpoints with an IP weight and a UID weight at once.
+#[derive(Clone, Copy)]
+pub(crate) enum SapiWeight {
+    /// Charged to the IP scope alone.
+    Ip(u64),
+    /// Charged to the account scope alone.
+    Uid(u64),
+    /// Charged to both scopes, or to neither when either refuses.
+    IpAndUid { ip: u64, uid: u64 },
+}
+
+impl SapiWeight {
+    pub(crate) fn single(uid: bool, weight: u64) -> Self {
+        if uid {
+            Self::Uid(weight)
+        } else {
+            Self::Ip(weight)
+        }
+    }
+
+    fn in_scope(self, uid: bool) -> Option<u64> {
+        match (self, uid) {
+            (Self::Ip(weight) | Self::IpAndUid { ip: weight, .. }, false)
+            | (Self::Uid(weight) | Self::IpAndUid { uid: weight, .. }, true) => Some(weight),
+            (Self::Ip(_), true) | (Self::Uid(_), false) => None,
+        }
+    }
+}
+
+impl SapiCost {
+    /// One scope's `(window, limit, amount)` charges; empty when the scope is not drawn on.
+    fn windows(self, uid: bool) -> impl Iterator<Item = (u64, u64, u64)> {
+        let weight = self
+            .weight
+            .in_scope(uid)
+            .map(|weight| (60_000, if uid { 180_000 } else { 12_000 }, weight));
+        // A per-second cap is counted once, by account wherever the request has a UID
+        // weight. Its window is one 1000 ms bucket, the pinned unit of the provider's
+        // `x-requests-per-second` annotation.
+        let capped = uid == self.weight.in_scope(true).is_some();
+        let requests = self
+            .requests_per_second
+            .filter(|_| capped)
+            .map(|limit| (1000, limit, 1));
+        weight.into_iter().chain(requests)
+    }
+}
+
+fn check_endpoint_scope(
+    state: &super::rate::State,
+    cost: SapiCost,
+    uid: bool,
+    exit: bool,
+    now: u64,
+) -> Result<(), Error> {
+    if cost.weight.in_scope(uid).is_none() {
+        return Ok(());
+    }
+    if let Some(&until) = state.endpoint_cooldown.get(cost.endpoint)
+        && now < until
+    {
+        return Err(Error::Admission {
+            retry_after: Duration::from_millis(until - now),
+        });
+    }
+    for (window, limit, amount) in cost.windows(uid) {
+        let (bucket, count) = state
+            .endpoints
+            .get(&(cost.endpoint, window))
+            .copied()
+            .unwrap_or_default();
+        let count = if bucket == now / window { count } else { 0 };
+        let reserve = if window == 60_000 {
+            state.exit_reserve.sapi_weight
+        } else {
+            state.exit_reserve.sapi_requests
+        };
+        let limit = super::rate::reserve::admission_limit(limit, reserve, exit);
+        if amount > 0 && count.checked_add(amount).is_none_or(|v| v > limit) {
+            return Err(Error::Admission {
+                retry_after: Duration::from_millis(window - now % window),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn charge_endpoint_scope(
+    state: &mut super::rate::State,
+    cost: SapiCost,
+    uid: bool,
+    now: u64,
+) -> Result<(), Error> {
+    for (window, _, amount) in cost.windows(uid) {
+        let current = state.endpoints.entry((cost.endpoint, window)).or_default();
+        if current.0 != now / window {
+            *current = (now / window, 0);
+        }
+        current.1 = current
+            .1
+            .checked_add(amount)
+            .ok_or(Error::Configuration("SAPI budget overflow"))?;
+    }
+    Ok(())
 }
 
 fn check_order_admission(
@@ -85,51 +191,11 @@ impl Budgets {
             .max(attempt.orders_day);
         check_order_admission(&account, placements, now, attempt.exit.is_eligible())?;
         check_endpoint_ip_requests(&ip, cost, attempt.exit.is_eligible(), now)?;
-        let state = if cost.uid { &mut account } else { &mut ip };
-        if let Some(&until) = state.endpoint_cooldown.get(cost.endpoint)
-            && now < until
-        {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(until - now),
-            });
-        }
-        // The bucket width is derived from the pinned unit of the provider's
-        // annotation: `x-requests-per-second` is documented per second, so the
-        // interval window is one 1000 ms bucket charging one request.
-        let windows = [
-            Some((60_000, if cost.uid { 180_000 } else { 12_000 }, cost.weight)),
-            cost.requests_per_second.map(|limit| (1000, limit, 1)),
-        ];
-        for &(window, limit, amount) in windows.iter().flatten() {
-            let (bucket, count) = state
-                .endpoints
-                .get(&(cost.endpoint, window))
-                .copied()
-                .unwrap_or_default();
-            let count = if bucket == now / window { count } else { 0 };
-            let reserve = if window == 60_000 {
-                state.exit_reserve.sapi_weight
-            } else {
-                state.exit_reserve.sapi_requests
-            };
-            let limit =
-                super::rate::reserve::admission_limit(limit, reserve, attempt.exit.is_eligible());
-            if amount > 0 && count.checked_add(amount).is_none_or(|v| v > limit) {
-                return Err(Error::Admission {
-                    retry_after: Duration::from_millis(window - now % window),
-                });
-            }
-        }
-        for (window, _, amount) in windows.into_iter().flatten() {
-            let current = state.endpoints.entry((cost.endpoint, window)).or_default();
-            if current.0 != now / window {
-                *current = (now / window, 0);
-            }
-            current.1 = current
-                .1
-                .checked_add(amount)
-                .ok_or(Error::Configuration("SAPI budget overflow"))?;
-        }
+        // Every scope is checked before any is charged.
+        check_endpoint_scope(&ip, cost, false, attempt.exit.is_eligible(), now)?;
+        check_endpoint_scope(&account, cost, true, attempt.exit.is_eligible(), now)?;
+        charge_endpoint_scope(&mut ip, cost, false, now)?;
+        charge_endpoint_scope(&mut account, cost, true, now)?;
         if cost.requests_per_minute.is_some() {
             let current = ip.endpoint_ip_requests.entry(cost.endpoint).or_default();
             if current.0 != now / 60_000 {
@@ -220,7 +286,8 @@ impl Budgets {
                 }
                 current.1 = current.1.max(count);
             }
-            if cost.uid == uid
+            // The reply does not say which scope of a two-scope request it ran out of.
+            if cost.weight.in_scope(uid).is_some()
                 && let Some(delay) = e.retry_after
             {
                 // Venue retry timing is never dropped and never narrowed. An
@@ -297,7 +364,7 @@ impl Config {
     }
     /// Configure the production SAPI host like [`Config::new`], with the account
     /// owner the process's registry keeps for `account` in the SAPI pool: every
-    /// Wallet, Convert and Margin configuration given an equal key shares its UID
+    /// Wallet, Convert, Margin and Sub Account configuration given an equal key shares its UID
     /// weight and Margin order windows, while the IP scopes stay the pool's.
     ///
     /// # Errors
@@ -356,7 +423,7 @@ impl Config {
         self.budgets.pool_key()
     }
     /// Clear an IP ban the venue gave no timing for, on the SAPI pool this
-    /// configuration's clients draw on. Every Wallet, Convert and Margin client of the
+    /// configuration's clients draw on. Every Wallet, Convert, Margin and Sub Account client of the
     /// pool is admitted again; a known `Retry-After` cooldown still holds. See
     /// [`Budgets::release_unknown_ban`].
     ///
@@ -393,7 +460,7 @@ impl Config {
         self.budgets.set_exit_reserve(reserve)
     }
 
-    /// Share IP/UID scopes across every Wallet/Convert/Margin client for this account.
+    /// Share IP/UID scopes across every Wallet/Convert/Margin/Sub Account client for this account.
     #[must_use]
     pub fn budgets(mut self, value: Budgets) -> Self {
         self.budgets = value;
@@ -457,8 +524,7 @@ mod tests {
         let budgets = Budgets::sapi().unwrap();
         let cost = SapiCost {
             endpoint: "/sapi/v1/margin/order",
-            uid: true,
-            weight: 6,
+            weight: SapiWeight::Uid(6),
             requests_per_second: None,
             requests_per_minute: None,
         };
@@ -523,8 +589,7 @@ mod tests {
         let budgets = Budgets::sapi().unwrap();
         let cost = SapiCost {
             endpoint: "/sapi/v1/margin/max-leverage",
-            uid: true,
-            weight: 3000,
+            weight: SapiWeight::Uid(3000),
             requests_per_second: None,
             requests_per_minute: Some(1),
         };
@@ -547,8 +612,7 @@ mod tests {
         let other = budgets.for_account();
         let cost = SapiCost {
             endpoint: "synthetic-runtime",
-            uid: true,
-            weight: 1,
+            weight: SapiWeight::Uid(1),
             requests_per_second: Some(4),
             requests_per_minute: Some(4),
         };
@@ -608,7 +672,7 @@ mod tests {
                 SapiCost {
                     requests_per_second: None,
                     requests_per_minute: None,
-                    weight: 179_997,
+                    weight: SapiWeight::Uid(179_997),
                     ..cost
                 },
                 Cost::default(),
@@ -630,20 +694,29 @@ mod tests {
             .unwrap();
         let cost = SapiCost {
             endpoint: "/sapi/v1/margin/order",
-            uid: false,
-            weight: 11_999,
+            weight: SapiWeight::Ip(11_999),
             requests_per_second: None,
             requests_per_minute: None,
         };
         budgets.admit_sapi(cost, Cost::default(), 0).unwrap();
-        let one = SapiCost { weight: 1, ..cost };
+        let one = SapiCost {
+            weight: SapiWeight::Ip(1),
+            ..cost
+        };
         assert!(matches!(
             budgets.for_account().admit_sapi(one, Cost::default(), 0),
             Err(Error::Admission { .. })
         ));
         // Same endpoint text in the UID scope remains an independent counter.
         budgets
-            .admit_sapi(SapiCost { uid: true, ..cost }, Cost::default(), 0)
+            .admit_sapi(
+                SapiCost {
+                    weight: SapiWeight::Uid(11_999),
+                    ..cost
+                },
+                Cost::default(),
+                0,
+            )
             .unwrap();
         budgets
             .admit_sapi(
@@ -673,7 +746,10 @@ mod tests {
             orders10: 1,
             ..Cost::default()
         };
-        let uid = SapiCost { uid: true, ..one };
+        let uid = SapiCost {
+            weight: SapiWeight::Uid(1),
+            ..one
+        };
         budgets.admit_sapi(uid, order, 0).unwrap();
         let before = budgets.account.lock().unwrap().endpoints[&(cost.endpoint, 60_000)].1;
         assert!(matches!(
@@ -708,8 +784,7 @@ mod tests {
             .unwrap();
         let cost = SapiCost {
             endpoint: "synthetic-shared",
-            uid: true,
-            weight: 1,
+            weight: SapiWeight::Uid(1),
             requests_per_second: Some(2),
             requests_per_minute: Some(2),
         };
@@ -766,5 +841,90 @@ mod tests {
             Err(Error::Admission { .. })
         ));
         budgets.admit_sapi(cost, Cost::default(), 60_001).unwrap();
+    }
+
+    const BOTH_SCOPES: SapiCost = SapiCost {
+        endpoint: "synthetic-both-scopes",
+        weight: SapiWeight::IpAndUid { ip: 1, uid: 360 },
+        requests_per_second: None,
+        requests_per_minute: None,
+    };
+
+    /// The weight spent in the current minute, as `(IP, account)`.
+    fn spent(budgets: &Budgets) -> (u64, u64) {
+        let key = (BOTH_SCOPES.endpoint, 60_000);
+        let count = |state: &std::sync::Mutex<crate::core::rate::State>| {
+            state
+                .lock()
+                .unwrap()
+                .endpoints
+                .get(&key)
+                .map_or(0, |(_, count)| *count)
+        };
+        (count(&budgets.ip), count(&budgets.account))
+    }
+
+    #[test]
+    fn a_two_scope_request_spends_neither_scope_when_the_account_is_exhausted() {
+        let budgets = Budgets::sapi().unwrap();
+        for _ in 0..500 {
+            budgets.admit_sapi(BOTH_SCOPES, Cost::default(), 0).unwrap();
+        }
+        assert_eq!(spent(&budgets), (500, 180_000));
+        assert!(matches!(
+            budgets.admit_sapi(BOTH_SCOPES, Cost::default(), 0),
+            Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(60)
+        ));
+        assert_eq!(spent(&budgets), (500, 180_000));
+        // Another account on the same address still has its own weight.
+        budgets
+            .for_account()
+            .admit_sapi(BOTH_SCOPES, Cost::default(), 0)
+            .unwrap();
+        assert_eq!(spent(&budgets), (501, 180_000));
+    }
+
+    #[test]
+    fn a_two_scope_request_spends_neither_scope_when_the_address_is_exhausted() {
+        let budgets = Budgets::sapi().unwrap();
+        let address = SapiCost {
+            weight: SapiWeight::Ip(12_000),
+            ..BOTH_SCOPES
+        };
+        budgets.admit_sapi(address, Cost::default(), 0).unwrap();
+        assert!(matches!(
+            budgets.admit_sapi(BOTH_SCOPES, Cost::default(), 0),
+            Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(60)
+        ));
+        assert_eq!(spent(&budgets), (12_000, 0));
+        budgets
+            .admit_sapi(BOTH_SCOPES, Cost::default(), 60_000)
+            .unwrap();
+        assert_eq!(spent(&budgets), (1, 360));
+    }
+
+    #[test]
+    fn a_two_scope_refusal_holds_both_scopes_until_the_stated_retry() {
+        let budgets = Budgets::sapi().unwrap();
+        let attempt = Cost {
+            sapi: Some(BOTH_SCOPES),
+            ..Cost::default()
+        };
+        let refusal = RateEvidence {
+            retry_after: Some(Duration::from_secs(5)),
+            ..RateEvidence::default()
+        };
+        budgets.observe_cost(attempt, &refusal, 0, 429).unwrap();
+        for weight in [SapiWeight::Ip(1), SapiWeight::Uid(1)] {
+            let single = SapiCost {
+                weight,
+                ..BOTH_SCOPES
+            };
+            assert!(matches!(
+                budgets.admit_sapi(single, Cost::default(), 4_999),
+                Err(Error::Admission { retry_after }) if retry_after == Duration::from_millis(1)
+            ));
+            budgets.admit_sapi(single, Cost::default(), 5_000).unwrap();
+        }
     }
 }

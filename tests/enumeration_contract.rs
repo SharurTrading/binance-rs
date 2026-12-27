@@ -4,7 +4,7 @@
 //! Documented response enumerations retain known variants and exact future spellings.
 #![allow(clippy::unwrap_used, reason = "synthetic protocol assertions")]
 
-use binance_client::{coinm, convert, spot, usdm, wallet};
+use binance_client::{coinm, convert, spot, sub_account, usdm, wallet};
 use serde_json::json;
 
 macro_rules! strings {
@@ -236,6 +236,21 @@ fn unknown_contract_spellings_without_evidence_stay_unknown() {
         assert!(matches!(&value, coinm::enums::ContractStatus::Unknown(v) if v == spelling));
         assert_eq!(serde_json::to_value(value).unwrap(), json!(spelling));
     }
+}
+
+#[test]
+fn sub_account_documented_account_types_round_trip() {
+    strings!(
+        sub_account::enums::AccountType,
+        [
+            "SPOT",
+            "USDT_FUTURE",
+            "COIN_FUTURE",
+            "MARGIN",
+            "ISOLATED_MARGIN",
+            "ALPHA"
+        ]
+    );
 }
 
 #[test]

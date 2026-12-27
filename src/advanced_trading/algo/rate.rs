@@ -15,14 +15,16 @@ pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, 
     Ok(Cost {
         sapi: Some(crate::core::sapi::SapiCost {
             endpoint: op.path,
-            uid: matches!(
-                op.name,
-                "timeWeightedAveragePriceFutureAlgo"
-                    | "volumeParticipationFutureAlgo"
-                    | "timeWeightedAveragePriceSpotAlgo"
-                    | "volumeParticipation"
+            weight: crate::core::sapi::SapiWeight::single(
+                matches!(
+                    op.name,
+                    "timeWeightedAveragePriceFutureAlgo"
+                        | "volumeParticipationFutureAlgo"
+                        | "timeWeightedAveragePriceSpotAlgo"
+                        | "volumeParticipation"
+                ),
+                weight,
             ),
-            weight,
             requests_per_second: op.requests_per_second,
             requests_per_minute: op.requests_per_minute,
         }),

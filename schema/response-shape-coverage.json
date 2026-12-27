@@ -7875,10 +7875,70 @@
       "cases": [
         "margin-token-subscription"
       ]
+    },
+    {
+      "product": "sub_account",
+      "transport": "rest",
+      "operation": "querySubAccountList",
+      "model": "binance_client::core_trading::sub_account::rest_models::QuerySubAccountListResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/account-management#query-sub-account-list",
+      "method": "GET",
+      "path": "/sapi/v1/sub-account/list",
+      "cases": [
+        "json-0987"
+      ]
+    },
+    {
+      "product": "sub_account",
+      "transport": "rest",
+      "operation": "universalTransfer",
+      "model": "binance_client::core_trading::sub_account::rest_models::UniversalTransferResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer",
+      "method": "POST",
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "cases": [
+        "json-0988"
+      ]
+    },
+    {
+      "product": "sub_account",
+      "transport": "rest",
+      "operation": "queryUniversalTransferHistory",
+      "model": "binance_client::core_trading::sub_account::rest_models::QueryUniversalTransferHistoryResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history",
+      "method": "GET",
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "cases": [
+        "json-0989"
+      ]
+    },
+    {
+      "product": "sub_account",
+      "transport": "rest",
+      "operation": "querySubAccountAssetsV4",
+      "model": "binance_client::core_trading::sub_account::rest_models::QuerySubAccountAssetsV4Response",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-sub-account-assets-asset-management",
+      "method": "GET",
+      "path": "/sapi/v4/sub-account/assets",
+      "cases": [
+        "json-0990"
+      ]
+    },
+    {
+      "product": "sub_account",
+      "transport": "rest",
+      "operation": "querySubAccountFuturesAccountV2",
+      "model": "binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#get-detail-on-sub-accounts-futures-account-v2",
+      "method": "GET",
+      "path": "/sapi/v2/sub-account/futures/account",
+      "cases": [
+        "json-0991"
+      ]
     }
   ],
-  "count": 628,
-  "cases": 986,
+  "count": 633,
+  "cases": 991,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

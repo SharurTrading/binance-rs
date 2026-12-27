@@ -3,7 +3,10 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation, sapi::SapiCost},
+    core::{
+        Cost, Operation,
+        sapi::{SapiCost, SapiWeight},
+    },
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -68,8 +71,7 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         )),
         sapi: Some(SapiCost {
             endpoint: op.path,
-            uid,
-            weight,
+            weight: SapiWeight::single(uid, weight),
             requests_per_second: None,
             requests_per_minute: op.requests_per_minute,
         }),
@@ -142,8 +144,7 @@ pub(crate) fn open_orders_cost(
         authority_expiry: Some(authority.expires_at_millis()),
         sapi: Some(SapiCost {
             endpoint: op.path,
-            uid: false,
-            weight: authority.weight(),
+            weight: SapiWeight::Ip(authority.weight()),
             requests_per_second: None,
             requests_per_minute: op.requests_per_minute,
         }),

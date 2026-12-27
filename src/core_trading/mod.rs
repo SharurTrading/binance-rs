@@ -3,8 +3,8 @@
 
 //! Binance Core Trading products, each with its own provider-native wire models.
 //!
-//! Spot, linear futures, inverse futures, Options, Margin, Wallet and Convert share transport and
-//! signing infrastructure without sharing product-specific account semantics.
+//! Spot, linear futures, inverse futures, Options, Margin, Wallet, Convert and Sub Account share
+//! transport and signing infrastructure without sharing product-specific account semantics.
 //! The caller owns credentials, runtime, trading policy and mutation recovery.
 //! Grouping these modules does not expand their documented endpoint coverage.
 
@@ -15,5 +15,6 @@ pub(crate) mod futures_wire;
 pub mod margin;
 pub mod options;
 pub mod spot;
+pub mod sub_account;
 pub mod usdm;
 pub mod wallet;

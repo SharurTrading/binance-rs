@@ -5,7 +5,7 @@
 
 pub mod advanced_trading;
 pub mod core_trading;
-pub use core_trading::{coinm, convert, margin, options, spot, usdm, wallet};
+pub use core_trading::{coinm, convert, margin, options, spot, sub_account, usdm, wallet};
 mod core;
 
 pub use core::{

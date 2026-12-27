@@ -1,0 +1,828 @@
+{
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7",
+  "checked": "2026-12-27",
+  "request_cost": {
+    "operation": "universalTransfer",
+    "ip_weight": 1,
+    "uid_weight": 360,
+    "sources": [
+      "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer",
+      "https://developers.binance.com/en/docs/products/sub-account/change-log"
+    ],
+    "checked": "2026-12-27",
+    "note": "The catalog annotates both x-ip-weight 1 and x-uid-weight 360; the change log dates the UID weight 2025-04-08. The general information gives each endpoint an independent IP limit of 12,000 and UID limit of 180,000 per minute."
+  },
+  "components": {
+    "schemas": {
+      "AccountType": {
+        "type": "string",
+        "enum": [
+          "SPOT",
+          "USDT_FUTURE",
+          "COIN_FUTURE",
+          "MARGIN",
+          "ISOLATED_MARGIN",
+          "ALPHA"
+        ],
+        "description": "Native `AccountType` values documented for this product.",
+        "x-sources": [
+          "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer",
+          "https://developers.binance.com/en/docs/products/sub-account/change-log"
+        ]
+      }
+    }
+  },
+  "operations": [
+    {
+      "tags": [
+        "account-management"
+      ],
+      "operationId": "querySubAccountList",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "email",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::AccountEmail"
+          }
+        },
+        {
+          "name": "isFreeze",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 200,
+            "format": "int64",
+            "minimum": 1,
+            "x-setter-doc": "Rows on one page, at most 200. Binance returns one row when this is omitted."
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subAccounts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "subUserId": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "email": {
+                          "type": "string",
+                          "x-rust-type": "super::AccountEmail"
+                        },
+                        "remark": {
+                          "type": "string"
+                        },
+                        "isFreeze": {
+                          "type": "boolean"
+                        },
+                        "createTime": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "isManagedSubAccount": {
+                          "type": "boolean"
+                        },
+                        "isAssetManagementSubAccount": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "isFreeze"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "subAccounts"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v1/sub-account/list",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/account-management#query-sub-account-list",
+      "x-mutation": false
+    },
+    {
+      "tags": [
+        "asset-management"
+      ],
+      "operationId": "universalTransfer",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-uid-weight": 360,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/x-www-form-urlencoded": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "fromAccountType",
+                "toAccountType",
+                "asset",
+                "amount",
+                "timestamp"
+              ],
+              "properties": {
+                "fromEmail": {
+                  "type": "string",
+                  "x-rust-type": "super::AccountEmail",
+                  "x-setter-doc": "The account the asset leaves. Omitted, it leaves the master account."
+                },
+                "toEmail": {
+                  "type": "string",
+                  "x-rust-type": "super::AccountEmail",
+                  "x-setter-doc": "The account the asset enters. Omitted, it enters the master account."
+                },
+                "fromAccountType": {
+                  "type": "string",
+                  "x-rust-type": "super::enums::AccountType"
+                },
+                "toAccountType": {
+                  "type": "string",
+                  "x-rust-type": "super::enums::AccountType"
+                },
+                "clientTranId": {
+                  "type": "string",
+                  "x-rust-type": "super::ClientTransferId",
+                  "x-setter-doc": "The caller's own unique ID, kept to find this transfer in the history after a lost answer."
+                },
+                "symbol": {
+                  "type": "string",
+                  "x-setter-doc": "The isolated Margin pair; only for an `ISOLATED_MARGIN` account."
+                },
+                "asset": {
+                  "type": "string",
+                  "x-rust-type": "crate::Asset"
+                },
+                "amount": {
+                  "type": "string",
+                  "x-decimal": true
+                },
+                "recvWindow": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 60000
+                },
+                "timestamp": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tranId": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "clientTranId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tranId"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer",
+      "x-mutation": true
+    },
+    {
+      "tags": [
+        "asset-management"
+      ],
+      "operationId": "queryUniversalTransferHistory",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "fromEmail",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::AccountEmail"
+          }
+        },
+        {
+          "name": "toEmail",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::AccountEmail"
+          }
+        },
+        {
+          "name": "clientTranId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::ClientTransferId",
+            "x-setter-doc": "Find one transfer by the ID it was sent with. Send the `fromEmail` of a transfer out of a sub-account as well: without either email Binance returns only transfers out of the master account."
+          }
+        },
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 500,
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tranId": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "fromEmail": {
+                          "type": "string",
+                          "x-rust-type": "super::AccountEmail"
+                        },
+                        "toEmail": {
+                          "type": "string",
+                          "x-rust-type": "super::AccountEmail"
+                        },
+                        "asset": {
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        "createTimeStamp": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "fromAccountType": {
+                          "$ref": "#/components/schemas/AccountType"
+                        },
+                        "toAccountType": {
+                          "$ref": "#/components/schemas/AccountType"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "clientTranId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "tranId",
+                        "asset",
+                        "amount",
+                        "status"
+                      ]
+                    }
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history",
+      "x-mutation": false
+    },
+    {
+      "tags": [
+        "asset-management"
+      ],
+      "operationId": "querySubAccountAssetsV4",
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-uid-weight": 60,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "email",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::AccountEmail"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "balances": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "freeze": {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        "withdrawing": {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        "asset": {
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
+                        },
+                        "free": {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        "locked": {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      },
+                      "required": [
+                        "asset",
+                        "free",
+                        "locked"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "balances"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v4/sub-account/assets",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-sub-account-assets-asset-management",
+      "x-mutation": false,
+      "x-catalog-operation-id": "querySubAccountAssetsAssetManagement"
+    },
+    {
+      "tags": [
+        "asset-management"
+      ],
+      "operationId": "querySubAccountFuturesAccountV2",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "email",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "super::AccountEmail"
+          }
+        },
+        {
+          "name": "futuresType",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 2,
+            "x-setter-doc": "`1` for USDⓈ-M Futures, `2` for COIN-M Futures."
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "futureAccountResp": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "x-rust-type": "super::AccountEmail"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "asset": {
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
+                            },
+                            "initialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "maintenanceMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "marginBalance": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "maxWithdrawAmount": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "openOrderInitialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "positionInitialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "unrealizedProfit": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "walletBalance": {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          },
+                          "required": [
+                            "asset",
+                            "maxWithdrawAmount",
+                            "walletBalance"
+                          ]
+                        }
+                      },
+                      "canDeposit": {
+                        "type": "boolean"
+                      },
+                      "canTrade": {
+                        "type": "boolean"
+                      },
+                      "canWithdraw": {
+                        "type": "boolean"
+                      },
+                      "feeTier": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "maxWithdrawAmount": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalInitialMargin": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalMaintenanceMargin": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalMarginBalance": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalOpenOrderInitialMargin": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalPositionInitialMargin": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalUnrealizedProfit": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "totalWalletBalance": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "updateTime": {
+                        "type": "integer",
+                        "format": "int64"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "assets"
+                    ]
+                  },
+                  "deliveryAccountResp": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "x-rust-type": "super::AccountEmail"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "asset": {
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
+                            },
+                            "initialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "maintenanceMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "marginBalance": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "maxWithdrawAmount": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "openOrderInitialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "positionInitialMargin": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "unrealizedProfit": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "walletBalance": {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          },
+                          "required": [
+                            "asset",
+                            "maxWithdrawAmount",
+                            "walletBalance"
+                          ]
+                        }
+                      },
+                      "canDeposit": {
+                        "type": "boolean"
+                      },
+                      "canTrade": {
+                        "type": "boolean"
+                      },
+                      "canWithdraw": {
+                        "type": "boolean"
+                      },
+                      "feeTier": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "updateTime": {
+                        "type": "integer",
+                        "format": "int64"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "assets"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v2/sub-account/futures/account",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#get-detail-on-sub-accounts-futures-account-v2",
+      "x-mutation": false,
+      "x-catalog-operation-id": "getDetailOnSubAccountsFuturesAccountV2"
+    }
+  ]
+}

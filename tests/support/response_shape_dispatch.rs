@@ -42,6 +42,7 @@ pub(super) fn check(
         ("usdm", "session") => usdm_session_0(operation, value),
         ("coinm", "session") => coinm_session_0(operation, value),
         ("margin", "ws") => margin_ws_0(operation, value),
+        ("sub_account", "rest") => sub_account_rest_0(operation, value),
         _ => Err("response fixture dispatch missing product/transport".into()),
     }
 }
@@ -1748,6 +1749,16 @@ fn margin_ws_0(operation: &str, value: Value) -> Result<(), String> {
             typed::<binance_client::margin::Subscription>(value, |_| false)
         }
         _ => Err("response fixture dispatch missing operation".into()),
+    }
+}
+fn sub_account_rest_0(operation: &str, value: Value) -> Result<(), String> {
+    match operation{
+        "querySubAccountList"=>typed::<binance_client::core_trading::sub_account::rest_models::QuerySubAccountListResponse>(value,|_|false),
+        "universalTransfer"=>typed::<binance_client::core_trading::sub_account::rest_models::UniversalTransferResponse>(value,|_|false),
+        "queryUniversalTransferHistory"=>typed::<binance_client::core_trading::sub_account::rest_models::QueryUniversalTransferHistoryResponse>(value,|_|false),
+        "querySubAccountAssetsV4"=>typed::<binance_client::core_trading::sub_account::rest_models::QuerySubAccountAssetsV4Response>(value,|_|false),
+        "querySubAccountFuturesAccountV2"=>typed::<binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2Response>(value,|_|false),
+        _=>Err("response fixture dispatch missing operation".into()),
     }
 }
 

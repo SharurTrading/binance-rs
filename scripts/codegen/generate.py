@@ -434,6 +434,9 @@ def request_fields(op, kind):
         required.add('clientOrderId' if PRODUCT == 'options' else 'newClientOrderId')
     if op['operationId'] == 'newAlgoOrder':
         required.add('clientAlgoId')
+    # The only identity a lost transfer answer can be settled with.
+    if (PRODUCT, op['operationId']) == ('sub_account', 'universalTransfer'):
+        required.add('clientTranId')
     return props, required
 
 
@@ -540,6 +543,9 @@ def generate(kind):
                 '    /// This local authority and its expiry are never sent to Binance.',
                 '    #[must_use]', '    pub fn trading_symbol_count(mut self, value: super::TradingSymbolCount) -> Self { self.trading_symbol_count = Some(value); self }']
         cost_fn = 'super::rate::open_orders_cost(Self::OP, p, self.trading_symbol_count)' if margin_open_orders else 'super::rate::cost(Self::OP, p)'
+        if 'x-ip-weight' in op and 'x-uid-weight' in op:
+            # `Operation::weight` carries the IP weight; the UID weight is charged beside it.
+            cost_fn = f'super::rate::cost_in_both_scopes(Self::OP, p, {op["x-uid-weight"]})'
         authority_fn = ['    fn validate_authority_with_parameters(&self, p: &std::collections::BTreeMap<String, serde_json::Value>, now: u64) -> Result<(), Error> { self.cost_with_parameters(p)?.validate_authority(Self::OP.name, now) }'] if margin_open_orders else []
         security = 'Signed' if op.get('x-signed') else 'Key' if op.get('x-security-type') in ['MARKET_DATA','USER_STREAM'] else 'Public'
         mutation = op['method']!='GET' if kind=='rest' else op['path'] in ['/order.place','/order.modify','/order.cancel','/algoOrder.place','/algoOrder.cancel','/userDataStream.start','/userDataStream.stop','/userDataStream.ping']
@@ -848,7 +854,7 @@ def main():
     paths=[*(product_root(p)/f for p in ['usdm','spot','coinm'] for f in files), ROOT/'schema/coverage.json', ROOT/'schema/spot-coverage.json', ROOT/'schema/coinm-coverage.json']
     paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'schema/response-shape-coverage.json']
     before={p:p.read_bytes() if p.exists() else None for p in paths}
-    rest_products = ['wallet','convert','margin','options',*ADVANCED_PRODUCTS]
+    rest_products = ['wallet','convert','margin','options','sub_account',*ADVANCED_PRODUCTS]
     paths += [*(product_root(p)/f for p in rest_products for f in ['rest_models.rs','rest_requests.rs']),*(product_root(p)/'enums.rs' for p in rest_products),*(ROOT/'schema'/f'{fact_name(p)}-coverage.json' for p in rest_products),*(CORE_TRADING/'options'/f for f in ['stream_models.rs','stream_names.rs']),CORE_TRADING/'margin/stream_models.rs']
     paths += [product_root(p)/f for p in advanced.STREAM_PRODUCTS for f in ['stream_models.rs','stream_names.rs','event_payloads.rs']]
     before.update({p:p.read_bytes() if p.exists() else None for p in paths if p not in before})

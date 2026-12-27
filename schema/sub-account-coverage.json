@@ -1,0 +1,34 @@
+{
+  "rest": [
+    {
+      "name": "querySubAccountList",
+      "method": "GET",
+      "path": "/sapi/v1/sub-account/list",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/account-management#query-sub-account-list"
+    },
+    {
+      "name": "universalTransfer",
+      "method": "POST",
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer"
+    },
+    {
+      "name": "queryUniversalTransferHistory",
+      "method": "GET",
+      "path": "/sapi/v1/sub-account/universalTransfer",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history"
+    },
+    {
+      "name": "querySubAccountAssetsV4",
+      "method": "GET",
+      "path": "/sapi/v4/sub-account/assets",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-sub-account-assets-asset-management"
+    },
+    {
+      "name": "querySubAccountFuturesAccountV2",
+      "method": "GET",
+      "path": "/sapi/v2/sub-account/futures/account",
+      "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#get-detail-on-sub-accounts-futures-account-v2"
+    }
+  ]
+}

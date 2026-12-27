@@ -133,16 +133,13 @@ mod tests {
 
     fn position_entries(frame: &CapturedFrame, symbol: &str) -> Vec<Value> {
         let value: Value = serde_json::from_str(&frame.raw).expect("captured frame is JSON");
-        value["a"]["P"]
-            .as_array()
-            .map(|items| {
-                items
-                    .iter()
-                    .filter(|item| item["s"].as_str() == Some(symbol))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default()
+        value["a"]["P"].as_array().map_or_default(|items| {
+            items
+                .iter()
+                .filter(|item| item["s"].as_str() == Some(symbol))
+                .cloned()
+                .collect()
+        })
     }
 
     fn write_fixture(market: &str, body: &Value) {

@@ -29,6 +29,7 @@ Outgoing constructors retain their native string/integer inputs and validation.
 | Wallet local entities | Local travel-rule integer status and overall verification string status | [Travel-rule catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) |
 | Wallet | System status, cloud-mining payment/refund type and status, universal-transfer type | [System status](https://developers.binance.com/legacy-docs/wallet/others/system-status), [asset catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset) |
 | Convert | Native `orderStatus` on quote acceptance, status reads and history/open-order rows | [Convert trade catalog](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#accept-quote) |
+| Sub Account | Account type on both sides of a universal transfer | [Universal transfer](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer), [change log](https://developers.binance.com/en/docs/products/sub-account/change-log) |
 
 REST, WebSocket API and stream fields use the same product enum where their native
 field has the same contract. Liquidation orders and continuous/index/mark-price

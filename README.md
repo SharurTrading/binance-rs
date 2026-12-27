@@ -28,7 +28,7 @@ The [response-shape audit](docs/response-shape-audit.md) records source-linked
 fixtures for every supported JSON method, market route and private event kind,
 plus the pinned SBE and FIX definitions.
 
-Seven separate JSON product clients are available under `binance_client::core_trading`:
+Eight separate JSON product clients are available under `binance_client::core_trading`:
 
 | Product | REST | WebSocket API | Market streams | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
@@ -36,6 +36,7 @@ Seven separate JSON product clients are available under `binance_client::core_tr
 | Spot (JSON catalog) | 48 | 52 + 3 session methods | 15 | 6 |
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
+| Sub Account | 5 | — | — | — |
 | COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 7 |
 | Margin | 69 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
@@ -59,6 +60,7 @@ Institutional Loan is outside the crate's retail trading scope.
 [Spot/COIN-M coverage](docs/spot-coinm-coverage.md), and
 [Wallet coverage](docs/wallet-coverage.md), and
 [Convert coverage](docs/convert-coverage.md),
+[Sub Account coverage](docs/sub-account-coverage.md),
 [Margin coverage](docs/margin-coverage.md), and
 [Options coverage](docs/options-coverage.md) record official sources and
 verification limits. Margin's open OTO/OTOCO query is gated to its 2026-10-14
@@ -97,6 +99,7 @@ src/
     ├── usdm/: linear Futures models, requests, streams
     ├── wallet/: native balances, networks, histories, internal transfers, SAPI scopes
     ├── convert/: native quote/limit amounts, expiry authority, SAPI endpoint scopes
+    ├── sub_account/: own sub-accounts, transfers between them, transfer history
     ├── margin/: cross/isolated balances, borrowing, orders, execution/risk events
     ├── options/: native option contracts, Greeks, orders, routed streams
     ├── spot/: balances, base quantity/quote spend, depth updates, FIX and SBE
@@ -362,8 +365,8 @@ changes; a missing, null, zero or negative counted limit returns `Error::Gap`,
 preserving the prior limits and every charged attempt. Other implemented
 WebSocket API catalogs offer no exchange-information method.
 
-Wallet, Convert and Margin REST draw from a separate process SAPI IP pool; their
-endpoint weight counters remain independent. Margin WebSocket API uses the Spot
+Wallet, Convert, Margin and Sub Account REST draw from a separate process SAPI IP pool;
+their endpoint weight counters remain independent. Margin WebSocket API uses the Spot
 pool. Margin's v2 user-data stream is served by the USDⓈ-M stream host, so
 [the Futures pool's holds](docs/margin-coverage.md#holds-and-the-connection-limit)
 govern it. Its risk stream has
@@ -451,7 +454,7 @@ each configuration gets an account owner of its own, so sharing stays explicit.
 | Configuration | Keyed constructors |
 | --- | --- |
 | `spot::Config`, `usdm::Config`, `coinm::Config`, `options::Config` | `new_for_account(environment, &key)`, `with_pools_for_account(environment, &pools, &key)` |
-| `wallet::Config`, `convert::Config`, `margin::Config` | `new_for_account(&key)`, `with_pools_for_account(&pools, &key)` |
+| `wallet::Config`, `convert::Config`, `margin::Config`, `sub_account::Config` | `new_for_account(&key)`, `with_pools_for_account(&pools, &key)` |
 | `margin::WsConfig` | `new_for_account(&key)`, `with_pools_for_account(&pools, &key)` |
 | `spot::fix::AccountBudgets` | `new_for_account(environment, &key)`, `with_pools_for_account(environment, &pools, &key)` |
 
@@ -521,7 +524,7 @@ orders, hashes and compares for use as a map key.
 | `spot::sbe::MarketConfig` | `Spot` | `Production` |
 | `usdm::Config`, `coinm::Config` | `Futures` | Its `Environment` |
 | `options::Config` | `Options` | Its `Environment` |
-| `wallet::Config`, `convert::Config`, `margin::Config` | `Sapi` | `Production` |
+| `wallet::Config`, `convert::Config`, `margin::Config`, `sub_account::Config` | `Sapi` | `Production` |
 | `margin::WsConfig` | `Spot` | `Production` |
 
 The Spot, USDⓈ-M, COIN-M and Options `RestClient` report the same key, and
@@ -660,7 +663,7 @@ the caller chooses:
 | Spot REST/WebSocket API | Pure single-order, order-list and all-open-order cancellations |
 | Margin SAPI REST | Pure single-order, OCO and all-open-order cancellations |
 | Convert SAPI REST | Pure `cancelLimitOrder` cancellation |
-| Wallet SAPI REST | No exit eligibility; ordinary attempts honor reserves on any scopes they share |
+| Wallet and Sub Account SAPI REST | No exit eligibility; ordinary attempts honor reserves on any scopes they share |
 | Spot FIX/FIX SBE | Pure `CancelOrder` and `CancelAll`, with a separately configured session message reserve |
 
 Futures batches use native `batchOrders`; Options batches use native `orders`. Boolean
@@ -821,7 +824,7 @@ expiry; the caller decides when to try again and says so:
 
 | Call | Reaches |
 | --- | --- |
-| `release_unknown_ban()` on a Spot, USDⓈ-M, COIN-M, Options, Wallet, Convert or Margin `Config` or `RestClient` | The pool that configuration or client draws on |
+| `release_unknown_ban()` on a Spot, USDⓈ-M, COIN-M, Options, Wallet, Convert, Margin or Sub Account `Config` or `RestClient` | The pool that configuration or client draws on |
 | `Budgets::release_unknown_ban()` | An explicit owner |
 
 It clears only the unknown-timing refusal, for every client of the pool at once. A

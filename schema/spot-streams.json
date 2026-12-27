@@ -3515,7 +3515,10 @@
           },
           "c": {
             "type": "string",
-            "x-rust-type": "ClientOrderId"
+            "description": "Client order ID. The venue states null when it ends one side of an OCO because the other side filled.",
+            "x-rust-type": "ClientOrderId",
+            "nullable": true,
+            "x-rust-optional": true
           },
           "S": {
             "$ref": "#/components/schemas/OrderSide"

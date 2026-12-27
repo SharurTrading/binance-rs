@@ -158,8 +158,10 @@
           },
           "c": {
             "type": "string",
-            "description": "Client order ID",
-            "x-rust-type": "crate::margin::ClientOrderId"
+            "description": "Client order ID. The venue states null when it ends one side of an OCO because the other side filled.",
+            "x-rust-type": "crate::margin::ClientOrderId",
+            "nullable": true,
+            "x-rust-optional": true
           },
           "S": {
             "type": "string",

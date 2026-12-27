@@ -1019,10 +1019,10 @@ pub struct ExecutionReportEvent {
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
     pub s: crate::Symbol,
-    /// Exact `c` wire field.
-    /// Wire key: `c`; required.
-    #[serde(rename = "c")]
-    pub c: ClientOrderId,
+    /// Client order ID. The venue states null when it ends one side of an OCO because the other side filled.
+    /// Wire key: `c`; optional.
+    #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
+    pub c: Option<ClientOrderId>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]

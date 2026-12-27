@@ -270,6 +270,8 @@ request is never resent, and a stale-idle redial delivers exactly once —
 against dependency drift. Reqwest owns its internal HTTP transport machinery on
 the caller's runtime; caller-owned, joinable drivers govern all client
 WebSocket lifecycles.
+An unused connection is dropped after 45 seconds, since Binance closes one after 60 and
+a request sent at that moment never arrives.
 
 ## Budgets
 

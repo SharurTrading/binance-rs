@@ -3032,7 +3032,7 @@ impl Request for RepayFuturesNegativeBalance {
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
-        definitive: super::validation::definitive,
+        definitive: super::validation::definitive_repayment,
         success_weight: None,
         partial: None,
     };
@@ -6074,7 +6074,7 @@ impl Request for MarginAccountRepay {
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
-        definitive: super::validation::definitive,
+        definitive: super::validation::definitive_repayment,
         success_weight: None,
         partial: None,
     };
@@ -6159,7 +6159,7 @@ impl Request for MarginAccountRepayDebt {
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
-        definitive: super::validation::definitive,
+        definitive: super::validation::definitive_repayment,
         success_weight: None,
         partial: None,
     };

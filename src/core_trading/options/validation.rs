@@ -77,72 +77,9 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-/// Only the explicitly documented Options invalid-input/access/rejection codes
-/// prove refusal. Internal, network, timeout and future codes remain ambiguous, and so
-/// does every code under a 408 or 5xx.
+/// Whether an answer carries a code the product's error-code page documents as a refusal.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::refusal_status(status)
-        && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
-            matches!(
-                c,
-                -1002
-                    | -1014
-                    | -1015
-                    | -1020
-                    | -1021
-                    | -1022
-                    | -1100
-                    | -1101
-                    | -1102
-                    | -1103
-                    | -1104
-                    | -1105
-                    | -1106
-                    | -1111
-                    | -1115
-                    | -1116
-                    | -1117
-                    | -1118
-                    | -1119
-                    | -1120
-                    | -1121
-                    | -1125
-                    | -1127
-                    | -1128
-                    | -1129
-                    | -1130
-                    | -1131
-                    | -2010
-                    | -2013
-                    | -2014
-                    | -2015
-                    | -2018
-                    | -2027
-                    | -4001
-                    | -4002
-                    | -4003
-                    | -4004
-                    | -4005
-                    | -4013
-                    | -4029
-                    | -4030
-                    | -4055
-                    | -4056
-                    | -5010
-                    | -6001
-                    | -6002
-                    | -6003
-                    | -6004
-                    | -6005
-                    | -6006
-                    | -6008
-                    | -6009
-                    | -6011
-                    | -6012
-                    | -6013
-                    | -6073
-            )
-        })
+    crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
 }
 
 pub(crate) fn validate_three_month_history(

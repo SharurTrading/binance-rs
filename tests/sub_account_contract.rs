@@ -330,30 +330,6 @@ async fn an_answer_without_a_transfer_id_does_not_confirm_the_transfer() {
 }
 
 #[tokio::test]
-async fn refusals_match_the_pinned_error_code_page() {
-    let page: serde_json::Value =
-        serde_json::from_str(include_str!("../schema/sub-account-error-codes.json")).unwrap();
-    for (field, status, expected) in [
-        ("definitive", 400, Outcome::Rejected),
-        ("definitive", 503, Outcome::Unknown),
-        ("never_definitive", 400, Outcome::Unknown),
-    ] {
-        for entry in page[field].as_array().unwrap() {
-            let code = entry["code"].as_i64().unwrap();
-            let body = format!("{{\"code\":{code}}}");
-            let fixture = HttpFixture::new(status, "", &body, None, false).await;
-            let error = client(&fixture)
-                .universal_transfer(&transfer(), deadline())
-                .await
-                .unwrap_err();
-            assert_eq!(error.outcome(), Some(expected), "HTTP {status} code {code}");
-            assert_eq!(fixture.connections_accepted(), 1);
-            fixture.finish().await;
-        }
-    }
-}
-
-#[tokio::test]
 async fn a_transfer_is_refused_unsent_when_either_reported_limit_is_used_up() {
     // One transfer costs 1 of the address limit and 360 of the account limit.
     for (header, sent) in [

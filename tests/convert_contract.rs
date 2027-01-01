@@ -252,52 +252,6 @@ async fn documented_rejection_unknown_codes_and_5xx_are_distinct() {
     }
 }
 #[tokio::test]
-async fn definitive_codes_match_the_pinned_error_code_snapshot() {
-    // Machine-checks schema/convert-error-codes.json, including Convert's only
-    // intentional divergence from Wallet: the matching-engine rejection codes
-    // -2010/-2011. Every never-definitive code (retryable, unknown-execution,
-    // rate, and future codes) stays ambiguous, and every 5xx too.
-    let snapshot = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/schema/convert-error-codes.json"
-    ))
-    .unwrap();
-    let snapshot: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
-    let divergence = snapshot["divergence_from_wallet"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|v| v.as_i64().unwrap())
-        .collect::<Vec<_>>();
-    assert_eq!(divergence, vec![-2010, -2011]);
-    let request = convert::AcceptQuote::new(&quote().await).unwrap();
-    for (field, expected) in [
-        ("definitive", Outcome::Rejected),
-        ("never_definitive", Outcome::Unknown),
-    ] {
-        for entry in snapshot[field].as_array().unwrap() {
-            let code = entry["code"].as_i64().unwrap();
-            let fixture =
-                HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
-            let client =
-                convert::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-            let error = client.accept_quote(&request, deadline()).await.unwrap_err();
-            assert_eq!(error.outcome(), Some(expected), "code {code}");
-            assert_eq!(fixture.connections_accepted(), 1);
-            fixture.finish().await;
-        }
-    }
-    for entry in snapshot["definitive"].as_array().unwrap() {
-        let code = entry["code"].as_i64().unwrap();
-        let fixture = HttpFixture::new(503, "", &format!("{{\"code\":{code}}}"), None, false).await;
-        let client = convert::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-        let error = client.accept_quote(&request, deadline()).await.unwrap_err();
-        assert_eq!(error.outcome(), Some(Outcome::Unknown), "5xx code {code}");
-        fixture.finish().await;
-    }
-}
-
-#[tokio::test]
 async fn sapi_ip_ban_blocks_other_endpoints_and_account_owners() {
     let budgets = binance_client::Budgets::sapi().unwrap();
     let fixture =

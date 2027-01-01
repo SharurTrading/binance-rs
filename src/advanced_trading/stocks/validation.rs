@@ -73,17 +73,12 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
 }
 pub(crate) use crate::advanced_trading::validation::validate_time;
 
-/// Native refusal codes pinned in `schema/stocks-error-codes.json`.
-pub(crate) const DEFINITIVE: [i64; 22] = [
-    -2015, -2014, -1131, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103, -1102,
-    -1101, -1100, -1022, -1021, -1020, -1002, -26004, 486_405, 486_410,
-];
-
-// Product-local validation/authentication refusals; unknown, 408 and 5xx remain ambiguous.
+/// Whether an answer carries a code the product's error-code page documents as a refusal,
+/// or the failed submission status an order placement documents.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
     (crate::core::error::refusal_status(status)
         && value.get("status").and_then(serde_json::Value::as_str) == Some("F"))
-        || crate::advanced_trading::validation::definitive(status, value, &DEFINITIVE)
+        || crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
 }
 
 pub(crate) fn response_failed(op: &str, value: &serde_json::Value) -> bool {

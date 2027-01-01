@@ -130,55 +130,6 @@ async fn endpoint_weight_headers_survive_truncated_transfer_without_retry() {
     fixture.finish().await;
 }
 #[tokio::test]
-async fn definitive_codes_match_the_pinned_error_code_snapshot() {
-    // Machine-checks schema/wallet-error-codes.json: every pinned definitive
-    // code must classify as a definitive refusal at 400, every pinned
-    // never-definitive code (retryable, unknown-execution, rate, and future
-    // codes) must stay ambiguous, and every 5xx stays ambiguous. A 408 is
-    // covered for every product in tests/backend_timeout_contract.rs.
-    let snapshot = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/schema/wallet-error-codes.json"
-    ))
-    .unwrap();
-    let snapshot: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
-    let request = wallet::rest_requests::UserUniversalTransfer::new()
-        .type_value("MAIN_UMFUTURE")
-        .asset(Asset::new("BTC").unwrap())
-        .amount(Decimal::ONE)
-        .build()
-        .unwrap();
-    for (field, expected) in [
-        ("definitive", Outcome::Rejected),
-        ("never_definitive", Outcome::Unknown),
-    ] {
-        for entry in snapshot[field].as_array().unwrap() {
-            let code = entry["code"].as_i64().unwrap();
-            let fixture =
-                HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
-            let client = wallet::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-            let error = client
-                .user_universal_transfer(&request, deadline())
-                .await
-                .unwrap_err();
-            assert_eq!(error.outcome(), Some(expected), "code {code}");
-            assert_eq!(fixture.connections_accepted(), 1);
-            fixture.finish().await;
-        }
-    }
-    for entry in snapshot["definitive"].as_array().unwrap() {
-        let code = entry["code"].as_i64().unwrap();
-        let fixture = HttpFixture::new(503, "", &format!("{{\"code\":{code}}}"), None, false).await;
-        let client = wallet::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-        let error = client
-            .user_universal_transfer(&request, deadline())
-            .await
-            .unwrap_err();
-        assert_eq!(error.outcome(), Some(Outcome::Unknown), "5xx code {code}");
-        fixture.finish().await;
-    }
-}
-#[tokio::test]
 async fn withdraw_history_per_second_cap_is_derived_from_the_pinned_interval() {
     // Pinned evidence (schema x-requests-per-second, snapshot-checked): the
     // endpoint page annotates its UID weight 18000 as "(10 requests per

@@ -941,51 +941,35 @@ async fn upcoming_open_order_list_endpoint_refuses_before_effective_utc_date() {
     assert_eq!(fixture.connections_accepted(), 1);
     fixture.finish().await;
 }
+/// Every code is classified in `tests/error_codes_contract.rs`; these are the ones whose
+/// reading is argued in `schema/margin-error-codes.json`, as an order receives them.
 #[tokio::test]
-async fn definitive_margin_codes_match_independent_product_snapshot() {
-    let snapshot: serde_json::Value =
-        serde_json::from_str(include_str!("../schema/margin-error-codes.json")).unwrap();
-    for (field, outcome) in [
-        ("definitive", Outcome::Rejected),
-        ("never_definitive", Outcome::Unknown),
+async fn an_order_is_refused_only_by_a_code_that_says_it_was_not_placed() {
+    for (code, outcome) in [
+        (-1015, Outcome::Rejected),
+        (-1112, Outcome::Rejected),
+        (-3045, Outcome::Rejected),
+        (-3116, Outcome::Rejected),
+        (-1010, Outcome::Unknown),
+        (-1099, Outcome::Unknown),
+        (-2026, Outcome::Unknown),
+        (-3007, Outcome::Unknown),
+        (-3041, Outcome::Unknown),
+        (-3044, Outcome::Unknown),
     ] {
-        for code in snapshot[field].as_array().unwrap() {
-            let fixture =
-                HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
-            let client = margin::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-            assert_eq!(
-                client
-                    .margin_account_new_order(&order().build().unwrap(), deadline())
-                    .await
-                    .unwrap_err()
-                    .outcome(),
-                Some(outcome),
-                "code {code}"
-            );
-            assert_eq!(fixture.connections_accepted(), 1);
-            fixture.finish().await;
-        }
-    }
-    // Every code read from the current pages carries its wording and sits in the matching set.
-    for (field, evidence) in [
-        ("definitive", "documented_refusals"),
-        ("never_definitive", "documented_unknown"),
-    ] {
-        let codes = snapshot[field].as_array().unwrap();
-        for entry in snapshot["evidence"][evidence].as_array().unwrap() {
-            assert!(codes.contains(&entry["code"]), "{field} omits {entry}");
-            assert!(!entry["message"].as_str().unwrap().is_empty(), "{entry}");
-        }
-    }
-    let codes =
-        |field: &str| -> Vec<i64> { serde_json::from_value(snapshot[field].clone()).unwrap() };
-    for refusal in [
-        -3036, -3038, -3041, -3043, -3045, -3064, -3086, -3111, -3113, -3114, -3116, -3118, -3999,
-    ] {
-        assert!(codes("definitive").contains(&refusal), "{refusal}");
-    }
-    for open in [-3007, -3029, -3037, -3042, -3044] {
-        assert!(codes("never_definitive").contains(&open), "{open}");
+        let fixture = HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
+        let client = margin::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        assert_eq!(
+            client
+                .margin_account_new_order(&order().build().unwrap(), deadline())
+                .await
+                .unwrap_err()
+                .outcome(),
+            Some(outcome),
+            "code {code}"
+        );
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
     }
 }
 

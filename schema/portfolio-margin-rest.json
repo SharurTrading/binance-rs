@@ -3396,6 +3396,7 @@
     },
     {
       "operationId": "repayFuturesNegativeBalance",
+      "x-repayment": true,
       "x-ip-weight": 750,
       "x-security-type": "USER_DATA",
       "x-signed": true,
@@ -7120,6 +7121,7 @@
     },
     {
       "operationId": "marginAccountRepay",
+      "x-repayment": true,
       "x-ip-weight": 100,
       "x-security-type": "MARGIN",
       "x-signed": true,
@@ -7183,6 +7185,7 @@
     },
     {
       "operationId": "marginAccountRepayDebt",
+      "x-repayment": true,
       "x-ip-weight": 3000,
       "x-security-type": "TRADE",
       "x-signed": true,

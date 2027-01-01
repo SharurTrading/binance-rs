@@ -67,9 +67,9 @@ A transfer is charged to both: IP weight 1 and UID weight 360. Both are admitted
 or neither is spent. A `Retry-After` on a transfer holds both, because the reply does not
 say which limit ran out. The transfer and its history share one path and so one IP counter.
 
-Definitive refusals are pinned in `schema/sub-account-error-codes.json` and
-machine-checked. Failed or pending transfers, unknown codes, HTTP 408 and every 5xx stay
-`Unknown`.
+`schema/sub-account-error-codes.json` sorts every code of the product's error-code page
+into refusals and codes that leave the outcome open, and is machine-checked. Failed or
+pending transfers, unknown codes, HTTP 408 and every 5xx stay `Unknown`.
 
 ## Sources and verification
 

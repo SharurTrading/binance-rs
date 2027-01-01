@@ -24,7 +24,8 @@ Protocol facts were checked on 2026-10-10 against the official
 Pinned source digests and normalized wire facts live in `schema/options-rest.json`,
 `schema/options-streams.json`, `schema/options-error-codes.json`, and
 `schema/options-environments.json`; the latter pins current Options endpoint hosts
-and baseline limits against official HTML, checked 2026-10-11. Generated
+and baseline limits against official HTML, checked 2026-10-11. The error
+codes were checked on 2027-01-01. Generated
 coverage records each operation and route in `schema/options-coverage.json`.
 Generated bindings are reproducible with `python3 scripts/codegen/generate.py`.
 Financial strings and numbers deserialize directly to exact `Decimal`, including
@@ -56,8 +57,9 @@ Batch cancellation accepts exactly one nonempty identity list. The official
 explicitly forbids sending both lists in its Chinese parameter note; its English
 note only states that at least one is required. Both notes remain in the snapshot.
 
-Every mutation is attempted once. Timeouts, HTTP 408, truncated responses, internal
-errors and undocumented error codes remain uncertain. A caller resolves uncertainty with
+Every mutation is attempted once. Timeouts, HTTP 408, truncated responses, undocumented
+error codes, and the codes `schema/options-error-codes.json` lists as `never_definitive`
+remain uncertain. A caller resolves uncertainty with
 venue reads. Block-trade creation has no documented client-order-ID input; its
 returned matching and settlement keys remain native evidence, without inventing
 an unsupported idempotency parameter.

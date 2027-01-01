@@ -106,10 +106,14 @@ are provided. HTTP/WS deadlines and token authority are rechecked before send.
 
 Mutations preserve client IDs and typed uncertain outcomes after a truncated
 body, timeout, transport loss, malformed response, 408 or 5xx. Only refusal codes
-pinned in `schema/margin-error-codes.json` are definitive, each code from `-3029`
-on with the venue's wording. A code whose wording leaves the outcome open, such as
-`-3007` or `-3044`, and any undocumented code stay unknown. Borrow/repay APIs
-without client IDs retain venue transaction IDs for history reconciliation.
+pinned in `schema/margin-error-codes.json` are definitive. That file sorts every code
+of the Margin error-code page, and adds four refusals only other Margin pages document.
+A code whose wording leaves the outcome open, such as `-3007` or `-3044`, and any
+undocumented code stay unknown. A code that refuses a repayment, such as `-3041`, is
+definitive for the borrow-repay and liquidation-loan repayment operations only: an
+order can repay after it is cancelled or executes, so on a cancel or an order the code
+can describe that repayment alone. Borrow/repay APIs without client IDs retain venue
+transaction IDs for history reconciliation.
 Catalog order response supersets preserve ACK/RESULT/FULL optionality without
 fabricating absent financial values. Cancel-all retains individual and order-list
 receipt alternatives. Nullable pending OTO order IDs stay optional, as documented.

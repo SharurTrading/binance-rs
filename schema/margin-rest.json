@@ -1649,6 +1649,7 @@
         "borrow-repay"
       ],
       "operationId": "marginAccountBorrowRepay",
+      "x-repayment": true,
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#margin-account-borrow-repay"
       },
@@ -8610,6 +8611,7 @@
         "trade"
       ],
       "operationId": "liquidationLoanRepay",
+      "x-repayment": true,
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay"
       },

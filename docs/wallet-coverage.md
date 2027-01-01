@@ -39,10 +39,10 @@ Transfer endpoints without a caller ID retain their native venue transaction
 identity; uncertain results require venue history reads. Errors retain HTTP status,
 venue code and quota evidence. Every mutation is attempted once, including after truncated
 bodies, timeout, 5xx, and decode failure. Read-only POST queries report `ReadFailed`.
-Definitive request refusals are pinned in `schema/wallet-error-codes.json`
-against the product's documented error-code page and machine-checked in CI;
-the documented `-1002 UNAUTHORIZED` is a definitive refusal below 500, except at 408;
-unknown codes, HTTP 408 and every 5xx remain ambiguous for mutations. Sensitive addresses,
+`schema/wallet-error-codes.json` sorts every code of the product's error-code page
+into refusals and codes that leave the outcome open, and CI checks the client against it.
+A refusal is definitive below 500, except at 408. Open codes, unknown codes, HTTP 408
+and every 5xx remain ambiguous for mutations. Sensitive addresses,
 tags, questionnaires, personal data, and unknown fields have redacted Debug.
 Callers explicitly access provider data; the client never logs raw bodies.
 

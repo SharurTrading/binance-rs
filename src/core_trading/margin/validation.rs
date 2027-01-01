@@ -275,97 +275,19 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-// Product-specific pinned refusal codes; never classify a 408, 5xx or future code as refusal.
+/// Whether an answer refuses an operation that is itself a repayment.
+pub(crate) fn definitive_repayment(status: u16, value: &Value) -> bool {
+    use super::error_codes::{DEFINITIVE, DOCUMENTED_ELSEWHERE};
+    use crate::core::error::documented_refusal;
+    documented_refusal(status, value, &DEFINITIVE)
+        || documented_refusal(status, value, &DOCUMENTED_ELSEWHERE)
+}
+
+/// Whether an answer refuses any other operation. A repayment code does not: the operation
+/// can be done already, with only the repayment that follows it refused.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::refusal_status(status)
-        && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
-            matches!(
-                c,
-                -1002
-                    | -1014
-                    | -1020
-                    | -1021
-                    | -1022
-                    | -1100
-                    | -1101
-                    | -1102
-                    | -1103
-                    | -1104
-                    | -1105
-                    | -1106
-                    | -1109
-                    | -1110
-                    | -1111
-                    | -1114
-                    | -1115
-                    | -1116
-                    | -1117
-                    | -1118
-                    | -1119
-                    | -1120
-                    | -1121
-                    | -1122
-                    | -1123
-                    | -1124
-                    | -1125
-                    | -1127
-                    | -1128
-                    | -1130
-                    | -1131
-                    | -1134
-                    | -1145
-                    | -1151
-                    | -1209
-                    | -2010
-                    | -2011
-                    | -2013
-                    | -2014
-                    | -2015
-                    | -2016
-                    | -2017
-                    | -2018
-                    | -3001
-                    | -3002
-                    | -3003
-                    | -3004
-                    | -3005
-                    | -3006
-                    | -3008
-                    | -3009
-                    | -3010
-                    | -3011
-                    | -3012
-                    | -3013
-                    | -3014
-                    | -3015
-                    | -3016
-                    | -3017
-                    | -3018
-                    | -3019
-                    | -3020
-                    | -3021
-                    | -3022
-                    | -3023
-                    | -3024
-                    | -3025
-                    | -3026
-                    | -3027
-                    | -3028
-                    | -3036
-                    | -3038
-                    | -3041
-                    | -3043
-                    | -3045
-                    | -3064
-                    | -3086
-                    | -3111
-                    | -3113
-                    | -3114
-                    | -3116
-                    | -3118
-                    | -3999
-            )
-        })
+    definitive_repayment(status, value)
+        && !crate::core::error::documented_refusal(status, value, &super::error_codes::REPAYMENT)
 }
 
 pub(crate) fn future_open_order_lists(p: &BTreeMap<String, Value>, now: u64) -> Result<(), Error> {
@@ -379,21 +301,7 @@ pub(crate) fn future_open_order_lists(p: &BTreeMap<String, Value>, now: u64) -> 
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn refusal_codes_equal_the_pinned_definitive_set_in_both_directions()
-    -> Result<(), serde_json::Error> {
-        let evidence: Value =
-            serde_json::from_str(include_str!("../../../schema/margin-error-codes.json"))?;
-        let pinned: BTreeSet<i64> = serde_json::from_value(evidence["definitive"].clone())?;
-        let classified: BTreeSet<i64> = (-30_000..=0)
-            .filter(|code| super::definitive(400, &json!({"code": code})))
-            .collect();
-        assert_eq!(classified, pinned);
-        Ok(())
-    }
+    use serde_json::json;
 
     #[test]
     fn a_backend_timeout_or_venue_failure_is_never_a_refusal() {

@@ -547,14 +547,21 @@ account as well as by id.
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
   an order. Resolve `Unknown` by querying with your client order id.
-- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500, except `408`, from the
-  codes their own error-code page documents as refusals, pinned in
-  `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
-  unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
-  batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
-  cancel-replace `-2021`. COIN-M also refuses with `-5022`, a post-only order that would
-  take, which its page leaves out and its Demo venue states. A Futures batch member is
-  refused only on a code both Futures pages document.
+- Every product has an official error-code page and classifies a reply below HTTP 500,
+  except `408`, from the codes that page documents as refusals. They are pinned in
+  `schema/*-error-codes.json` beside the codes that stay unknown, each with the reason:
+  an unknown execution, an internal error or a timeout, a request rate limit or a ban, a
+  busy or unavailable system, a failure with no stated cause, a partial, pending or
+  aggregate batch result, and on Spot also the FIX session and SBE encoding layer.
+  COIN-M also refuses with `-5022`, a post-only order that would take, which its page
+  leaves out and its Demo venue states. A Futures batch member is refused only on a code
+  both Futures pages document.
+- On Margin and Portfolio Margin a code that refuses a repayment, such as `-3041` or
+  `51017`, is a rejection only for an operation that is itself a repayment. An order can
+  repay after it is cancelled or executes, so on a cancel or an order the code leaves the
+  outcome `Unknown`.
+- A rejection is about the request it answers. One for a duplicate client id says this
+  request placed nothing; an earlier order with that id can exist.
 - In every product an HTTP `408` leaves a mutation `Unknown`, whatever code the body
   carries, and a read `ReadFailed`. The [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
   and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)

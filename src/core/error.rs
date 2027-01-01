@@ -376,6 +376,16 @@ pub(crate) fn refusal_status(status: u16) -> bool {
     status < 500 && status != 408
 }
 
+/// Whether a venue answer carries one of `codes`, the refusals a product's own pages
+/// document, under a status that can carry a verdict on the request.
+pub(crate) fn documented_refusal(status: u16, value: &serde_json::Value, codes: &[i64]) -> bool {
+    refusal_status(status)
+        && value
+            .get("code")
+            .and_then(serde_json::Value::as_i64)
+            .is_some_and(|code| codes.contains(&code))
+}
+
 pub(crate) fn failure_for(
     op: super::Operation,
     status: u16,

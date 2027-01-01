@@ -660,7 +660,7 @@
     },
     {
       "summary": "Query Cross Isolated Margin Capital Flow (USER_DATA)",
-      "description": "Query Cross Isolated Margin Capital Flow",
+      "description": "Query Cross Isolated Margin Capital Flow. This endpoint will be deprecated at a later date (date TBD). Please migrate to `GET /sapi/v2/margin/capital-flow`.",
       "tags": [
         "account"
       ],
@@ -744,7 +744,8 @@
             "type": "integer",
             "format": "int64",
             "description": "If `fromId` is set, data with `id` greater than `fromId` within the queried time range will be returned. Otherwise, the latest data within that range will be returned. `fromId` does not extend the time range.",
-            "x-rust-type": "crate::margin::RecordId"
+            "x-rust-type": "crate::margin::RecordId",
+            "x-setter-doc": "Read records with an `id` above this one. This is the opposite of the v2 read, which returns records below `fromId`. The cursor does not extend the queried time range."
           }
         },
         {
@@ -816,7 +817,17 @@
                     },
                     "symbol": {
                       "type": "string",
-                      "description": "symbol."
+                      "description": "Trading pair. The v1 page does not say when it is absent; the v2 page returns it only for isolated margin.",
+                      "x-evidence": [
+                        {
+                          "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+                          "checked": "2027-01-01"
+                        },
+                        {
+                          "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-12-03",
+                          "checked": "2027-01-01"
+                        }
+                      ]
                     },
                     "type": {
                       "type": "string",
@@ -834,7 +845,7 @@
                         "INSTITUTIONAL_LOAN_BORROW",
                         "INSTITUTIONAL_LOAN_REPAY"
                       ],
-                      "description": "note."
+                      "description": "Note. Only returned when applicable; absent otherwise."
                     }
                   },
                   "required": [
@@ -842,10 +853,8 @@
                     "tranId",
                     "timestamp",
                     "asset",
-                    "symbol",
                     "type",
-                    "amount",
-                    "note"
+                    "amount"
                   ]
                 }
               }
@@ -858,6 +867,235 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow",
       "x-quota-evidence": {
         "x-ip-weight": 100
+      },
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+        "checked": "2027-01-01"
+      }
+    },
+    {
+      "summary": "Query Cross Isolated Margin Capital Flow V2 (USER_DATA)",
+      "description": "Query Cross Isolated Margin Capital Flow. The response is sorted by `id` in descending order. `v1` will be deprecated at a later date (date TBD); please migrate to `v2`.",
+      "tags": [
+        "account"
+      ],
+      "operationId": "queryCrossIsolatedMarginCapitalFlowV2",
+      "externalDocs": {
+        "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2"
+      },
+      "x-ip-weight": 100,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "parameters": [
+        {
+          "name": "asset",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "crate::Asset"
+          }
+        },
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "Mandatory for Isolated data",
+            "x-setter-doc": "The isolated margin pair. Binance requires it to read isolated records."
+          },
+          "description": "Mandatory for Isolated data"
+        },
+        {
+          "name": "type",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "TRANSFER",
+              "BORROW",
+              "REPAY",
+              "BUY_INCOME",
+              "BUY_EXPENSE",
+              "SELL_INCOME",
+              "SELL_EXPENSE",
+              "TRADING_COMMISSION",
+              "BUY_LIQUIDATION",
+              "SELL_LIQUIDATION",
+              "REPAY_LIQUIDATION",
+              "OTHER_LIQUIDATION",
+              "LIQUIDATION_FEE",
+              "SMALL_BALANCE_CONVERT",
+              "COMMISSION_RETURN",
+              "SMALL_CONVERT"
+            ]
+          }
+        },
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Only supports querying data from the past 90 days.",
+            "x-setter-doc": "Start of the queried range in milliseconds: within the last 90 days, and at most seven days before `endTime`. When omitted, Binance uses seven days before `endTime`."
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "x-setter-doc": "End of the queried range in milliseconds. When omitted, Binance uses seven days after `startTime`, or the current time if neither is set."
+          }
+        },
+        {
+          "name": "fromId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "description": "If `fromId` is set, data with `id` less than `fromId` within the queried time range will be returned, sorted by `id` in descending order. Otherwise, the latest data within that range will be returned. `fromId` does not extend the time range.",
+            "x-rust-type": "crate::margin::RecordId",
+            "x-setter-doc": "Read records with an `id` below this one, newest first: pass the `nextFromId` of the page before. This is the opposite of the v1 read, which returns records above `fromId`. The cursor does not extend the queried time range."
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "default": 500,
+            "maximum": 1000,
+            "format": "int64",
+            "description": "Limit on the number of data records returned per request. ;"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000,
+            "format": "int64",
+            "description": "The value cannot be greater than 60000"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "Unix timestamp in milliseconds used to sign the request. The value must reflect the current client time and is validated by the server for signed endpoints."
+        }
+      ],
+      "x-parameters-notes": "- Only supports querying the data of the last 90 days\n\n- The time between startTime and endTime cannot be longer than 7 days.\n\n- If both startTime and endTime are omitted, the most recent 7 days are\nqueried (endTime defaults to the current time, and startTime to the\ncurrent time minus 7 days).\n\n- If startTime is provided without endTime, endTime defaults to\nstartTime plus 7 days.\n\n- If endTime is provided without startTime, startTime defaults to\nendTime minus 7 days.\n\n- If fromId is set, the data with id < fromId within the queried time\nrange will be returned, sorted by id in descending order. Otherwise the\nlatest data within that range will be returned. fromId does not extend\nthe time range; to retrieve older records, move startTime and endTime\nbackwards in windows of up to 7 days.\n\n- To query isolated data, Symbol needs to be entered.\n\n- The response is sorted by `id` in descending order.",
+      "responses": {
+        "200": {
+          "description": "Cross Isolated Margin Capital Flow",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rows": {
+                    "type": "array",
+                    "description": "Records sorted by `id` in descending order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "id.",
+                          "x-rust-type": "crate::margin::RecordId"
+                        },
+                        "tranId": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "tran Id.",
+                          "x-rust-type": "crate::margin::TransactionId"
+                        },
+                        "timestamp": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "timestamp."
+                        },
+                        "asset": {
+                          "type": "string",
+                          "description": "asset.",
+                          "x-rust-type": "crate::Asset"
+                        },
+                        "symbol": {
+                          "type": "string",
+                          "description": "Trading pair. Only returned for isolated margin."
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "type."
+                        },
+                        "amount": {
+                          "type": "string",
+                          "description": "amount.",
+                          "x-decimal": true
+                        },
+                        "note": {
+                          "type": "string",
+                          "enum": [
+                            "INSTITUTIONAL_LOAN_TRANSFER",
+                            "INSTITUTIONAL_LOAN_BORROW",
+                            "INSTITUTIONAL_LOAN_REPAY"
+                          ],
+                          "description": "Note. Only returned when applicable; absent otherwise."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tranId",
+                        "timestamp",
+                        "asset",
+                        "type",
+                        "amount"
+                      ]
+                    }
+                  },
+                  "nextFromId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "The `id` to pass as `fromId` for the next page. Returned when this page is full, which means it has `limit` rows; the next page may still be empty. Not returned when the queried time range holds no more data.",
+                    "x-rust-type": "crate::margin::RecordId"
+                  }
+                },
+                "required": [
+                  "rows"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v2/margin/capital-flow",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "x-quota-evidence": {
+        "x-ip-weight": 100
+      },
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+        "checked": "2027-01-01"
       }
     },
     {

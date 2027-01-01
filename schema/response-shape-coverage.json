@@ -1413,7 +1413,22 @@
       "path": "/sapi/v1/margin/capital-flow",
       "cases": [
         "json-0453",
-        "json-0727"
+        "json-0727",
+        "json-1011"
+      ]
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlowV2",
+      "model": "binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "method": "GET",
+      "path": "/sapi/v2/margin/capital-flow",
+      "cases": [
+        "json-1008",
+        "json-1009",
+        "json-1010"
       ]
     },
     {
@@ -8096,8 +8111,8 @@
       ]
     }
   ],
-  "count": 646,
-  "cases": 1007,
+  "count": 647,
+  "cases": 1011,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

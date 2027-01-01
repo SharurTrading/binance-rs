@@ -312,10 +312,10 @@ pub struct QueryCrossIsolatedMarginCapitalFlowResponseItem {
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
     pub asset: crate::Asset,
-    /// symbol.
-    /// Wire key: `symbol`; required.
-    #[serde(rename = "symbol")]
-    pub symbol: Symbol,
+    /// Trading pair. The v1 page does not say when it is absent; the v2 page returns it only for isolated margin.
+    /// Wire key: `symbol`; optional.
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<Symbol>,
     /// type.
     /// Wire key: `type`; required.
     #[serde(rename = "type")]
@@ -324,10 +324,10 @@ pub struct QueryCrossIsolatedMarginCapitalFlowResponseItem {
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
     pub amount: Decimal,
-    /// note.
-    /// Wire key: `note`; required.
-    #[serde(rename = "note")]
-    pub note: String,
+    /// Note. Only returned when applicable; absent otherwise.
+    /// Wire key: `note`; optional.
+    #[serde(rename = "note", skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -336,6 +336,64 @@ pub struct QueryCrossIsolatedMarginCapitalFlowResponseItem {
 /// Exact response for `queryCrossIsolatedMarginCapitalFlow`.
 pub type QueryCrossIsolatedMarginCapitalFlowResponse =
     Vec<QueryCrossIsolatedMarginCapitalFlowResponseItem>;
+
+/// Provider-native `QueryCrossIsolatedMarginCapitalFlowV2Response` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct QueryCrossIsolatedMarginCapitalFlowV2Response {
+    /// Records sorted by `id` in descending order.
+    /// Wire key: `rows`; required.
+    #[serde(rename = "rows")]
+    pub rows: Vec<QueryCrossIsolatedMarginCapitalFlowV2ResponseRowsItem>,
+    /// The `id` to pass as `fromId` for the next page. Returned when this page is full, which means it has `limit` rows; the next page may still be empty. Not returned when the queried time range holds no more data.
+    /// Wire key: `nextFromId`; optional.
+    #[serde(rename = "nextFromId", skip_serializing_if = "Option::is_none")]
+    pub next_from_id: Option<crate::margin::RecordId>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `QueryCrossIsolatedMarginCapitalFlowV2ResponseRowsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct QueryCrossIsolatedMarginCapitalFlowV2ResponseRowsItem {
+    /// id.
+    /// Wire key: `id`; required.
+    #[serde(rename = "id")]
+    pub id: crate::margin::RecordId,
+    /// tran Id.
+    /// Wire key: `tranId`; required.
+    #[serde(rename = "tranId")]
+    pub tran_id: crate::margin::TransactionId,
+    /// timestamp.
+    /// Wire key: `timestamp`; required.
+    #[serde(rename = "timestamp")]
+    pub timestamp: i64,
+    /// asset.
+    /// Wire key: `asset`; required.
+    #[serde(rename = "asset")]
+    pub asset: crate::Asset,
+    /// Trading pair. Only returned for isolated margin.
+    /// Wire key: `symbol`; optional.
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<Symbol>,
+    /// type.
+    /// Wire key: `type`; required.
+    #[serde(rename = "type")]
+    pub type_value: String,
+    /// amount.
+    /// Wire key: `amount`; required.
+    #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
+    pub amount: Decimal,
+    /// Note. Only returned when applicable; absent otherwise.
+    /// Wire key: `note`; optional.
+    #[serde(rename = "note", skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `QueryCrossMarginAccountDetailsResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

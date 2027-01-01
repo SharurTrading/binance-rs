@@ -1105,6 +1105,15 @@
     {
       "product": "margin",
       "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlowV2",
+      "model": "binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "method": "GET",
+      "path": "/sapi/v2/margin/capital-flow"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
       "operation": "queryCrossMarginAccountDetails",
       "model": "binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-margin-account-details",
@@ -35567,6 +35576,88 @@
         }
       ],
       "id": "json-1007"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlowV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "variant": "official-schema.example",
+      "response": {
+        "rows": [
+          {
+            "id": 198349527892,
+            "tranId": 436853160728,
+            "timestamp": 1796043146000,
+            "asset": "USDT",
+            "type": "SELL_INCOME",
+            "amount": "9.568"
+          },
+          {
+            "id": 198349527891,
+            "tranId": 436853160728,
+            "timestamp": 1796043146000,
+            "asset": "BTC",
+            "type": "SELL_EXPENSE",
+            "amount": "-0.00016"
+          }
+        ],
+        "nextFromId": 198349527891
+      },
+      "id": "json-1008"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlowV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "rows": [
+          {
+            "id": 123456,
+            "tranId": 123123,
+            "timestamp": 1691116657000,
+            "asset": "USDT",
+            "symbol": "BTCUSDT",
+            "type": "BORROW",
+            "amount": "101",
+            "note": "INSTITUTIONAL_LOAN_TRANSFER"
+          }
+        ],
+        "nextFromId": 123456
+      },
+      "id": "json-1009"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlowV2",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+      "variant": "documented-conditional-absence.queryCrossIsolatedMarginCapitalFlowV2-without-nextFromId.json",
+      "response": {
+        "rows": []
+      },
+      "id": "json-1010"
+    },
+    {
+      "product": "margin",
+      "transport": "rest",
+      "operation": "queryCrossIsolatedMarginCapitalFlow",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow",
+      "variant": "documented-conditional-absence.queryCrossIsolatedMarginCapitalFlow-without-note.json",
+      "response": [
+        {
+          "id": 123456,
+          "tranId": 123123,
+          "timestamp": 1691116657000,
+          "asset": "USDT",
+          "symbol": "BTCUSDT",
+          "type": "BORROW",
+          "amount": "101"
+        }
+      ],
+      "id": "json-1011"
     }
   ]
 }

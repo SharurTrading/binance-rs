@@ -44,8 +44,9 @@ fn recorded_usdm_close_position_echo_decodes_as_gte_gtc() {
         queried.time_in_force,
         Some(usdm::enums::TimeInForce::GteGtc)
     );
-    // No page documents this field, so it is kept as sent rather than typed.
-    assert_eq!(json!(queried.extra), json!({"isActivated": false}));
+    // No page documents this field; it is typed from this recording, as on COIN-M.
+    assert_eq!(queried.is_activated, Some(false));
+    assert!(queried.extra.is_empty(), "{:?}", queried.extra);
     let update: usdm::stream_models::AlgoUpdateEvent =
         serde_json::from_value(usdm_fixture["algoUpdate"].clone()).unwrap();
     assert_eq!(update.o.f, Some(usdm::enums::TimeInForce::GteGtc));

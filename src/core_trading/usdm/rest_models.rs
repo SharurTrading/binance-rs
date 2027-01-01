@@ -4767,6 +4767,10 @@ pub struct QueryAlgoOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
+    /// Exact `isActivated` wire field.
+    /// Wire key: `isActivated`; optional.
+    #[serde(rename = "isActivated", skip_serializing_if = "Option::is_none")]
+    pub is_activated: Option<bool>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

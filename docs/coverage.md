@@ -198,7 +198,9 @@ says such orders depend on positions only. The authorized Demo recording of
 close-position order in the placement reply, the query reply and the
 `ALGO_UPDATE` event of both futures markets. It decodes as `TimeInForce::GteGtc`;
 no builder accepts it, since no request page lists it
-([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The query reply of that
+recording also carries `isActivated`, which no page lists. `QueryAlgoOrderResponse` types it
+as an optional boolean, as on COIN-M.
 
 Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
 and returns the last seven days when no time is given; older rows come from a

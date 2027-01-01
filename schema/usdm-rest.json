@@ -7289,6 +7289,15 @@
                   "goodTillDate": {
                     "type": "integer",
                     "format": "int64"
+                  },
+                  "isActivated": {
+                    "type": "boolean",
+                    "x-evidence": {
+                      "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                      "checked": "2027-01-01",
+                      "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                      "reason": "The query-algo-order page does not list isActivated. The authorized Demo recording of 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) carries it on the USDⓈ-M query reply."
+                    }
                   }
                 },
                 "type": "object"

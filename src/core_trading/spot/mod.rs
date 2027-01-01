@@ -6,7 +6,9 @@
 //! JSON catalog coverage includes advanced order lists and partial cancel/replace.
 //! Native FIX/SBE protocols have separate modules. The repository's `docs/core-protocols.md`
 //! says what verifies them and what does not: no live SBE message has been decoded with the
-//! current pins. Live evidence is tracked in
+//! current pins. The live checks of the order book weight above 5,000 levels, of a
+//! `LIMIT_MAKER` iceberg that names no time in force and of `ListTriggerAction` on FIX
+//! order lists are tracked in
 //! [issue #263](https://github.com/SharurTrading/binance-rs/issues/263).
 //!
 //! All operations use caller deadlines. The library never retries a mutation.

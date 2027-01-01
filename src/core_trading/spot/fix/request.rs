@@ -262,6 +262,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             return Err(Error::Validation("FIX quote notional limit combination"));
         }
     }
+    peg(fields)?;
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
@@ -314,6 +315,42 @@ fn order(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
+    }
+    Ok(())
+}
+// The pegged orders page rules these out for every API. A `LIMIT_MAKER` is the order with
+// `ExecInst (18)` `6`, and a pegged order with a trigger is a stop-limit order, which takes
+// any time in force:
+// https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+fn peg(fields: &Fields) -> Result<(), Error> {
+    let Some(peg) = code(fields, "PegPriceType") else {
+        return Ok(());
+    };
+    if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
+        return Err(Error::Validation("FIX SOR does not support pegged orders"));
+    }
+    if matches!(code(fields, "OrdType"), Some("1" | "3")) {
+        return Err(Error::Validation(
+            "FIX market and stop orders cannot be pegged",
+        ));
+    }
+    let primary = peg == "5";
+    if code(fields, "ExecInst") == Some("6") {
+        return if primary {
+            Ok(())
+        } else {
+            Err(Error::Validation(
+                "FIX post-only order allows only PRIMARY_PEG",
+            ))
+        };
+    }
+    let triggered = ["TriggerPrice", "TriggerTrailingDeltaBips"]
+        .iter()
+        .any(|name| fields.get(name).is_some());
+    if primary && !triggered && code(fields, "TimeInForce").is_some_and(|v| v != "1") {
+        return Err(Error::Validation(
+            "FIX PRIMARY_PEG on a limit order requires GTC",
+        ));
     }
     Ok(())
 }

@@ -216,7 +216,7 @@ pub enum Error {
         version: Option<u16>,
         /// Native template ID if its header could be read.
         template_id: Option<u16>,
-        /// Byte offset of the refused field.
+        /// Byte offset reached in the refused message, which a reply can embed.
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,

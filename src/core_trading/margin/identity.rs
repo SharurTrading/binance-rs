@@ -3,7 +3,7 @@
 
 //! Native Margin identities preserve exact wire representation and caller spelling.
 use crate::Error;
-use crate::core::wire::refused;
+use crate::core::wire::{INTEGER_IDENTITY, IntegerIdentity, refused};
 use serde::{Deserialize, Serialize};
 /// Caller-selected Margin identity. The Margin catalog does not define Futures grammar.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -33,15 +33,6 @@ impl<'de> Deserialize<'de> for ClientOrderId {
             .map_err(|_| refused("a nonempty client order ID without control characters"))
     }
 }
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    untagged,
-    expecting = "invalid identity, expected an integer or decimal text identity"
-)]
-enum WireInteger {
-    Number(i64),
-    Text(String),
-}
 fn integer_text(value: &str) -> Result<i64, Error> {
     let digits = match value.strip_prefix('-') {
         Some(digits) => digits,
@@ -62,7 +53,7 @@ macro_rules! integer_identity {
         pub struct $name {
             #[serde(skip)]
             value: i64,
-            wire: WireInteger,
+            wire: IntegerIdentity,
         }
         impl $name {
             /// Preserve a representable native integer; no undocumented positive bound is imposed.
@@ -70,7 +61,7 @@ macro_rules! integer_identity {
             pub fn new(value: i64) -> Self {
                 Self {
                     value,
-                    wire: WireInteger::Number(value),
+                    wire: IntegerIdentity::Number(value),
                 }
             }
             /// Preserve a decimal-text native identity, including its exact spelling.
@@ -82,7 +73,7 @@ macro_rules! integer_identity {
                 let value = integer_text(&text)?;
                 Ok(Self {
                     value,
-                    wire: WireInteger::Text(text),
+                    wire: IntegerIdentity::Text(text),
                 })
             }
             /// Exact numerical identity; serialization retains the original wire representation.
@@ -93,10 +84,11 @@ macro_rules! integer_identity {
         }
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                match WireInteger::deserialize(d)? {
-                    WireInteger::Number(value) => Ok(Self::new(value)),
-                    WireInteger::Text(value) => Self::from_text(value)
-                        .map_err(|_| refused("an integer or decimal text identity")),
+                match IntegerIdentity::deserialize(d)? {
+                    IntegerIdentity::Number(value) => Ok(Self::new(value)),
+                    IntegerIdentity::Text(value) => {
+                        Self::from_text(value).map_err(|_| refused(INTEGER_IDENTITY))
+                    }
                 }
             }
         }

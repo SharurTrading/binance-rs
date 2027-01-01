@@ -11,6 +11,17 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 const SECRET: &str = "SECRETWIREVALUE";
+/// Integers beyond 64 bits. Those that still fit 128 bits are the ones serde cannot buffer.
+const WIDE: [&str; 4] = [
+    "18446744073709551616",
+    "-9223372036854775809",
+    "99999999999999999999999999999999",
+    "9999999999999999999999999999999999999999",
+];
+
+fn wide(digits: &str) -> Value {
+    serde_json::from_str(digits).unwrap()
+}
 
 /// Decode an event as its product's stream does. `true` is an unknown kind, kept as sent.
 fn decode(product: &str, operation: &str, event: Value) -> Result<bool, Error> {
@@ -124,13 +135,17 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                 json!(format!("x`, expected {SECRET}")),
                 json!("invalid or unrepresentable decimal"),
                 json!("missing field `x`"),
+                json!("\u{1}"),
                 json!({SECRET: SECRET}),
                 json!([SECRET]),
                 json!(true),
                 json!(-7),
                 json!(""),
                 Value::Null,
-            ] {
+            ]
+            .into_iter()
+            .chain(WIDE.map(wide))
+            {
                 let mut changed = event.clone();
                 *changed.pointer_mut(pointer).unwrap() = value.clone();
                 let Err(error) = decode(&product, &operation, changed) else {
@@ -155,13 +170,21 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                         || expected == "the asset of a nonzero commission",
                     "{shown}"
                 );
-                assert!(!expected.contains("documented type"), "{shown}");
+                // What a refusal is called when its own sentence names no type.
+                let vague = [
+                    "the documented type for this field",
+                    "a documented value",
+                    "an optional value",
+                    "any value",
+                ];
+                assert!(!vague.contains(&expected.as_str()), "{shown}");
                 if value.as_str().is_some_and(|text| !text.is_empty()) {
                     let first = expected_for_text.get_or_insert_with(|| expected.clone());
                     assert_eq!(first, expected, "{shown}");
                 }
+                let text = format!("{error} {error:?}");
                 assert!(
-                    !format!("{error} {error:?}").contains(SECRET),
+                    !text.contains(SECRET) && !WIDE.iter().any(|digits| text.contains(digits)),
                     "{product}/{operation} {path} shows a wire value"
                 );
                 refused += 1;
@@ -259,79 +282,11 @@ fn an_unknown_kind_is_kept_whatever_it_carries() {
     }
 }
 
-#[test]
-fn the_expected_type_is_the_one_the_field_documents() {
-    let level = |column: usize, value: &str| {
-        let mut row = json!(["1", "2"]);
-        row[column] = json!(value);
-        json!({"e":"depthUpdate","E":1,"T":1,"s":"BTCUSDT","ps":"BTCUSD","U":1,"u":2,"pu":0,"b":[row],"a":[]})
-    };
-    let quantity = "an exact decimal of zero or more";
-    for (product, operation, event, field, expected) in [
-        (
-            "usdm",
-            "diffBookDepthStreams",
-            level(0, SECRET),
-            "b[0][0]",
-            "an exact decimal",
-        ),
-        (
-            "usdm",
-            "diffBookDepthStreams",
-            level(1, "-1"),
-            "b[0][1]",
-            quantity,
-        ),
-        (
-            "coinm",
-            "diffBookDepthStreams",
-            level(1, "-1"),
-            "b[0][1]",
-            quantity,
-        ),
-        (
-            "spot",
-            "diffBookDepth",
-            level(1, SECRET),
-            "b[0][1]",
-            "an exact decimal",
-        ),
-        (
-            "coinm",
-            "indexPriceStream",
-            json!({"e":"indexPriceUpdate","E":1,"i":"BTCUSD","p":SECRET}),
-            "p",
-            "an exact decimal",
-        ),
-        (
-            "coinm",
-            "indexPriceStream",
-            json!({"e":"indexPriceUpdate","E":SECRET,"s":"BTCUSD","p":"1"}),
-            "E",
-            "i64",
-        ),
-        (
-            "usdm",
-            "",
-            json!({"e":"ACCOUNT_UPDATE","E":1,"T":1,"a":{"m":SECRET}}),
-            "a",
-            "an object stating balances (B) or positions (P)",
-        ),
-        (
-            "coinm",
-            "",
-            json!({"e":"ACCOUNT_CONFIG_UPDATE","E":1,"T":1,"x":SECRET}),
-            "(event)",
-            "an object stating a symbol (ac) or account (ai) configuration",
-        ),
-        (
-            "margin",
-            "",
-            json!({"e":"balanceUpdate","E":1,"a":"","d":"1","T":1}),
-            "a",
-            "a nonempty asset without control characters",
-        ),
-    ] {
+/// Product, operation, event, then the field refused and the type expected there.
+type Refusal<'a> = (&'a str, &'a str, Value, &'a str, &'a str);
+
+fn assert_refusals<const N: usize>(refusals: [Refusal<'_>; N]) {
+    for (product, operation, event, field, expected) in refusals {
         let error = decode(product, operation, event).unwrap_err();
         let Error::MalformedEvent {
             field: at,
@@ -347,4 +302,94 @@ fn the_expected_type_is_the_one_the_field_documents() {
             "{product}/{operation}"
         );
     }
+}
+
+#[test]
+fn a_refused_price_or_time_states_the_type_its_field_documents() {
+    let level = |column: usize, value: &str| {
+        let mut row = json!(["1", "2"]);
+        row[column] = json!(value);
+        json!({"e":"depthUpdate","E":1,"T":1,"s":"BTCUSDT","ps":"BTCUSD","U":1,"u":2,"pu":0,"b":[row],"a":[]})
+    };
+    let depth = "diffBookDepthStreams";
+    let exact = "an exact decimal";
+    let quantity = "an exact decimal of zero or more";
+    assert_refusals([
+        ("usdm", depth, level(0, SECRET), "b[0][0]", exact),
+        ("usdm", depth, level(1, "-1"), "b[0][1]", quantity),
+        ("coinm", depth, level(1, "-1"), "b[0][1]", quantity),
+        ("spot", "diffBookDepth", level(1, SECRET), "b[0][1]", exact),
+        (
+            "coinm",
+            "indexPriceStream",
+            json!({"e":"indexPriceUpdate","E":1,"i":"BTCUSD","p":SECRET}),
+            "p",
+            exact,
+        ),
+        (
+            "coinm",
+            "indexPriceStream",
+            json!({"e":"indexPriceUpdate","E":SECRET,"s":"BTCUSD","p":"1"}),
+            "E",
+            "i64",
+        ),
+    ]);
+}
+
+#[test]
+fn an_account_event_that_states_no_evidence_is_refused_in_every_futures_product() {
+    let update = json!({"e":"ACCOUNT_UPDATE","E":1,"T":1,"a":{"m":SECRET}});
+    let evidence = "an object stating balances (B) or positions (P)";
+    let config = json!({"e":"ACCOUNT_CONFIG_UPDATE","E":1,"T":1,"x":SECRET});
+    let configured = "an object stating a symbol (ac) or account (ai) configuration";
+    assert_refusals([
+        ("usdm", "", update.clone(), "a", evidence),
+        ("coinm", "", update.clone(), "a", evidence),
+        ("portfolio_margin", "", update, "a", evidence),
+        ("usdm", "", config.clone(), "(event)", configured),
+        ("coinm", "", config, "(event)", configured),
+    ]);
+}
+
+#[test]
+fn a_refused_identity_states_what_an_identity_is() {
+    let integer = "an integer or decimal text identity";
+    assert_refusals([
+        (
+            "margin",
+            "",
+            json!({"e":"balanceUpdate","E":1,"a":"","d":"1","T":1}),
+            "a",
+            "a nonempty asset without control characters",
+        ),
+        (
+            "spot",
+            "",
+            json!({"e":"executionReport","c":"\u{1}"}),
+            "c",
+            "a nonempty client order ID without control characters",
+        ),
+        (
+            "margin",
+            "",
+            json!({"e":"executionReport","i":wide(WIDE[0])}),
+            "i",
+            integer,
+        ),
+        (
+            "options",
+            "",
+            json!({"e":"ORDER_TRADE_UPDATE","o":{"i":wide(WIDE[1])}}),
+            "o.i",
+            integer,
+        ),
+        // No model names this field, so nothing but its width can be refused.
+        (
+            "spot",
+            "",
+            json!({"e":"executionReport","futureField":wide(WIDE[2])}),
+            "futureField",
+            "an integer within 64 bits",
+        ),
+    ]);
 }

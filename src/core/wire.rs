@@ -32,6 +32,29 @@ pub(crate) fn refused<E: serde::de::Error>(expected: &'static str) -> E {
     E::invalid_value(serde::de::Unexpected::Other("wire value"), &expected)
 }
 
+/// What [`IntegerIdentity`] expects, for refusals.
+pub(crate) const INTEGER_IDENTITY: &str = "an integer or decimal text identity";
+
+/// An integer identity as the venue sent it: a JSON integer, or text with its spelling.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum IntegerIdentity {
+    Number(i64),
+    Text(String),
+}
+// Not derived: the buffer serde reads untagged data into refuses an integer beyond 64
+// bits as "any value", which is not the type expected here.
+impl<'de> Deserialize<'de> for IntegerIdentity {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match Value::deserialize(d)? {
+            Value::Number(value) => value.as_i64().map(Self::Number),
+            Value::String(value) => Some(Self::Text(value)),
+            _ => None,
+        }
+        .ok_or_else(|| refused(INTEGER_IDENTITY))
+    }
+}
+
 /// One column of a row, decoded in place so that a refusal names the column.
 #[derive(Deserialize)]
 struct Column(#[serde(deserialize_with = "decimal")] Decimal);

@@ -104,6 +104,11 @@ fn expected_type(message: &str) -> Option<String> {
     }
     let (_, tail) = message.rsplit_once(", expected ")?;
     let tail = tail.trim().trim_end_matches('.');
+    // serde reads a field that no model names into a buffer that takes "any value". The one
+    // thing it refuses is an integer beyond 64 bits.
+    if tail == "any value" {
+        return Some("an integer within 64 bits".to_owned());
+    }
     if tail.is_empty()
         || tail.len() > 120
         || tail.contains('"')

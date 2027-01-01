@@ -3,7 +3,7 @@
 
 //! Options identities retain native spelling; no asset or expiry inference.
 use crate::Error;
-use crate::core::wire::refused;
+use crate::core::wire::{INTEGER_IDENTITY, IntegerIdentity, refused};
 use serde::{Deserialize, Serialize};
 macro_rules! text_id {
     ($name:ident, $doc:literal) => {
@@ -47,16 +47,6 @@ text_id!(
     "Caller order identity, required for every Options order submission."
 );
 
-/// Native integer identity representation; string-valued venue IDs retain spelling.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    untagged,
-    expecting = "invalid identity, expected an integer or decimal text identity"
-)]
-enum IntegerIdentity {
-    Number(i64),
-    Text(String),
-}
 fn integer_text(value: &str) -> Result<i64, Error> {
     let digits = value.strip_prefix('-').unwrap_or(value);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -107,8 +97,9 @@ macro_rules! integer_id {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 match IntegerIdentity::deserialize(d)? {
                     IntegerIdentity::Number(value) => Ok(Self::new(value)),
-                    IntegerIdentity::Text(value) => Self::from_text(value)
-                        .map_err(|_| refused("an integer or decimal text identity")),
+                    IntegerIdentity::Text(value) => {
+                        Self::from_text(value).map_err(|_| refused(INTEGER_IDENTITY))
+                    }
                 }
             }
         }

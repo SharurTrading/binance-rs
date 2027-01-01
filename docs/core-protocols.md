@@ -59,11 +59,31 @@ In a newer version:
 | A filter or execution rule of a new kind | Keeps the rest of the list. The filter is `Unknown`, with `NON_REPRESENTABLE` as its type and the `templateId` |
 | Any other message that the pinned schema does not list, such as a new user event | Refuses it, with the template |
 
+What a refusal ends depends on the connection. On REST it is the error of that call. On the
+WebSocket API and the market streams it is one `RecordLoss`, and the socket stays open. On
+FIX it ends the session, with `Event::Gap` and then `Event::Retired`.
+
 Refusing an empty first element has a cost. A message whose first variable data is really
-empty looks the same, so it is refused if the newer version also appended data to it. Examples are the
-session status of a connection without a logon, an order test without a discount asset, and
-a FIX `Heartbeat` without `TestReqID`. An empty element after the first one, such as a
-client order ID after the symbol, costs nothing.
+empty looks the same, so it is refused if the newer version also appended data to it. The
+messages from Binance whose first variable data may be empty are:
+
+| Protocol | Message, and the first variable data that it may lack |
+| --- | --- |
+| FIX | `ExecutionReport` and `ExecutionReportAck` without `ClOrdID` |
+| FIX | `ListStatus` without `ClListID` |
+| FIX | `Heartbeat` without `TestReqID`, `Reject` without `RefMsgType`, `Logout` without `Text` |
+| API | Session status or logout of a connection without an API key, and an order test without a discount asset |
+| API | Cancel-replace without `cancelResponse`. The schema allows it; every documented reply has one |
+
+So if Binance appends variable data to the FIX `ExecutionReport`, one report without a
+`ClOrdID` ends the order session. The `Gap` lists the requests that this session sent. Read
+the state of those orders, and of any other order whose reports the session delivered, from
+the venue. No API version from 3:0 to 3:6, and no FIX version from 1:0 to 1:2, appended
+variable data to an existing message.
+
+An empty element after the first one costs nothing. In the API order replies and events the
+client order ID comes after the symbol. In FIX `ExecutionReport` and `ExecutionReportAck` it
+comes first.
 
 Nothing in a message tells the client of these changes, and it can then return wrong or
 missing values without an error:
@@ -91,6 +111,12 @@ number or character, in any version: `OrderStatus::Unknown("12")`, `"11"` in
 `expiry_reason`, or `Value::Code` in a FIX SBE message. An unlisted bit of a set, such as a
 symbol's order types, is reported as its bit number. It is never mapped to a known value.
 A boolean other than 0 or 1 is refused.
+
+Binance sends
+[`NonRepresentableMessage`](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support)
+(template 999) in place of a message that only a later schema has. In a list of filters or
+execution rules it is one unknown item, as in the table above with `templateId` 999, in any
+version. Anywhere else, such as in place of an order reply, it is refused.
 
 A pin still has to move before Binance retires its version, at least six months after the
 next one, because requests for a retired version fail. Until it moves, callers do not see
@@ -173,8 +199,8 @@ source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML
 and performs no network access; `scripts/codegen/synthesize_binary.py` then builds the
 binary corpus from the snapshots. Examples, comments and descriptive provider prose
 are excluded. The runtime uses these pinned facts offline. Other schema IDs, older
-versions, non-representable responses and malformed fields are explicit errors; there is
-no guessed fallback schema.
+versions, non-representable messages other than a filter or execution rule, and malformed
+fields are explicit errors; there is no guessed fallback schema.
 
 ## API SBE
 

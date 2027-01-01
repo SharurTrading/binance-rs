@@ -529,10 +529,16 @@ fn unlisted_value(name: &str, primitive: &str, value: i128) -> Option<Value> {
     }
     Some(Value::String(value.to_string()))
 }
-/// A filter or execution rule of a kind that a newer schema version added. It is one of a
-/// list of independent facts, so it is reported under the name the schemas give a value
-/// they cannot represent, with its template, and the rest of the list stays readable.
-/// An unknown message anywhere else, such as an order reply, is refused.
+/// The message a schema version sends in place of one that only a later schema has.
+const NON_REPRESENTABLE: &str = "NonRepresentableMessage";
+
+/// A filter or execution rule of a kind this schema does not have: a template that a newer
+/// version added, or, in any version, the message that
+/// [stands in for it](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support)
+/// when only a later schema ID has it. It is one of a list of independent facts, so it is
+/// reported under the name the schemas give a value they cannot represent, with its
+/// template, and the rest of the list stays readable. Either one anywhere else, such as in
+/// place of an order reply, is refused.
 fn unlisted_filter(field: &Node, bytes: &[u8], schema: &Schema) -> Option<Value> {
     let kind = match field.name.as_str() {
         "filter" => "filterType",
@@ -543,10 +549,17 @@ fn unlisted_filter(field: &Node, bytes: &[u8], schema: &Schema) -> Option<Value>
     let [block, template, id, version] =
         [0, 2, 4, 6].map(|at| u16::from_le_bytes([header[at], header[at + 1]]));
     let compatible = Version::compatible((schema.id, schema.version), (id, version))?;
-    (compatible == Version::Newer
-        && body.len() >= usize::from(block)
-        && !schema.messages.contains_key(&template))
-    .then(|| serde_json::json!({kind: "NON_REPRESENTABLE", "templateId": template}))
+    let unlisted = match schema.messages.get(&template) {
+        None => compatible == Version::Newer,
+        Some(node) => node.name == NON_REPRESENTABLE,
+    };
+    let whole = match compatible {
+        Version::Newer => body.len() >= usize::from(block),
+        // Only the stand-in gets here, and the pinned schema gives it no content.
+        Version::Pinned => block == 0 && body.is_empty(),
+    };
+    (unlisted && whole)
+        .then(|| serde_json::json!({kind: "NON_REPRESENTABLE", "templateId": template}))
 }
 fn enum_value(name: &str, value: &Node) -> Option<Value> {
     if name == "boolEnum" {
@@ -688,7 +701,7 @@ fn decode_nested(
         .messages
         .get(&template)
         .ok_or_else(|| r.error("unknown binary template"))?;
-    if node.name == "NonRepresentableMessage" {
+    if node.name == NON_REPRESENTABLE {
         return Err(r.error("venue non-representable response"));
     }
     let (seq, time) = if fix {
@@ -860,13 +873,13 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
 /// What a newer version appends to a block or a message is skipped; `docs/core-protocols.md`
 /// lists the changes that cannot be detected. An enumerated value or set bit that 3:6 does
 /// not list arrives as its number in decimal text, such as `OrderStatus::Unknown("12")`, and
-/// a filter of a new kind as the filter's `Unknown`.
+/// a filter of a kind that 3:6 does not have as the filter's `Unknown`.
 ///
 /// # Errors
 /// Refuses malformed/truncated records, another schema, an older version, unknown
 /// templates, a newer message whose first variable data is empty while unread bytes remain,
-/// because an unknown group may have been read as that data, non-representable responses,
-/// numeric overflow, and native model mismatch.
+/// because an unknown group may have been read as that data, a non-representable message
+/// other than a filter or execution rule, numeric overflow, and native model mismatch.
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
     serde_json::from_value(decode_api_value(bytes)?)
         .map_err(|_| Error::Gap("SBE native API model mismatch"))

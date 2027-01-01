@@ -141,7 +141,8 @@ payload; an undocumented object form is not inferred. Documentation of a blank
 response is represented by the existing transport-normalized empty receipt, not
 a claim about whether the venue emits zero bytes or `{}`.
 
-Binary template 999 deliberately refuses. Structurally nullable subscription IDs
+Binary template 999 deliberately refuses, except as an item of a filter or execution
+rule list, where it is one `NON_REPRESENTABLE` item. Structurally nullable subscription IDs
 do not establish a valid current subscription: those native checks still refuse.
 Structural cancel/replace smoke cases with null legs retain explicit unknown
 evidence. Legacy listen-key binary templates are structural coverage, not restored

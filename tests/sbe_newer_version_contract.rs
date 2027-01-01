@@ -265,7 +265,9 @@ fn with_group(case: &Case, tail: &[u8], header: &[u8], entries: usize) -> Vec<u8
 }
 
 /// Binance's header does not count groups, so one added before the known variable data is
-/// read as that data. It is never delivered as a symbol, an order ID or an API key.
+/// read as that data. In these messages and group sizes that puts a zero byte in a symbol, or
+/// makes it empty, and the message is refused. It is not always so: `docs/core-protocols.md`
+/// lists the groups that go undetected, such as one-byte entries before an API key.
 #[test]
 fn a_group_added_before_known_data_is_refused() {
     for (id, tail, reason) in [
@@ -407,4 +409,71 @@ fn an_unknown_filter_or_rule_is_kept_as_unknown_and_an_unknown_reply_is_refused(
     let order = case("api_300_populated");
     let wire = order.with(&order.newer, |wire| wire[2..4].copy_from_slice(&[0x3e, 1]));
     assert_eq!(refusal(order.decode(&wire)), "unknown binary template");
+}
+
+/// A filter that only a later schema ID can represent is sent as `NonRepresentableMessage`,
+/// in the pinned version too. It is one unknown filter, and the known one beside it is kept.
+#[test]
+fn a_filter_or_rule_sent_as_non_representable_is_kept_as_unknown() {
+    let header = |parts: [u16; 4]| parts.map(u16::to_le_bytes).concat();
+    for version in [6, 7] {
+        let mut placeholder = header([0, 999, 3, version]);
+        // `MaxNumOrdersFilter`, as the corpus writes it.
+        let known = case("api_9_populated");
+        let known = if version == 6 {
+            known.pinned
+        } else {
+            known.newer
+        };
+        let message = |placeholder: &[u8]| {
+            let mut wire = header([0, 105, 3, version]);
+            wire.extend([0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]);
+            for filter in [placeholder, &known] {
+                wire.push(u8::try_from(filter.len()).unwrap());
+                wire.extend(filter);
+            }
+            wire.extend([0; 6]);
+            wire
+        };
+        let reply: rest::MyFiltersResponse = sbe::decode_api(&message(&placeholder)).unwrap();
+        let filters = reply.symbol_filters.unwrap();
+        let [
+            rest::MyFiltersResponseSymbolFiltersItem::Unknown(unknown),
+            known,
+        ] = &filters[..]
+        else {
+            panic!("one unknown and one known filter required in 3:{version}")
+        };
+        assert_eq!(
+            unknown.as_value(),
+            &json!({"filterType": "NON_REPRESENTABLE", "templateId": 999})
+        );
+        assert!(!matches!(
+            known,
+            rest::MyFiltersResponseSymbolFiltersItem::Unknown(_)
+        ));
+
+        let one = [0, 0, 1, 0, 0, 0];
+        let length = [u8::try_from(placeholder.len()).unwrap()];
+        let rule = [&length[..], &placeholder, b"\x07BTCUSDT"].concat();
+        let wire = [&header([0, 104, 3, version])[..], &one, &one, &rule].concat();
+        let rules: rest::ExecutionRulesResponse = sbe::decode_api(&wire).unwrap();
+        let rules = rules.symbol_rules.unwrap();
+        let rule = &rules[0].rules.as_ref().unwrap()[0];
+        assert_eq!(rule.rule_type.as_deref(), Some("NON_REPRESENTABLE"));
+
+        // The pinned version has no bytes after the header; a newer one may have added some.
+        placeholder.push(0);
+        let longer = sbe::decode_api::<Value>(&message(&placeholder));
+        assert_eq!(longer.is_ok(), version == 7);
+        placeholder[0] = 2;
+        assert!(sbe::decode_api::<Value>(&message(&placeholder)).is_err());
+        placeholder[4] = 4;
+        assert!(sbe::decode_api::<Value>(&message(&placeholder)).is_err());
+
+        // In place of an order reply it says nothing about the order.
+        let wire = header([0, 999, 3, version]);
+        let refused = sbe::decode_api::<Value>(&wire).map(Native::Api);
+        assert_eq!(refusal(refused), "venue non-representable response");
+    }
 }

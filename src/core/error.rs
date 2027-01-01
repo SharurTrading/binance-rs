@@ -25,8 +25,9 @@ pub enum Outcome {
 /// Safe classification of a transport or response failure.
 ///
 /// The category does not reveal a raw dependency error, response body, or URL.
-/// Header and body categories describe HTTP attempts. Response model decoding is
-/// shared with WebSocket replies. A mutation timeout still has an unknown outcome.
+/// Header categories describe HTTP attempts, WebSocket upgrades included; body
+/// categories describe HTTP attempts alone. Response model decoding and rate evidence
+/// are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportFailure {
@@ -53,6 +54,7 @@ pub enum TransportFailure {
     /// A decoded response could not be converted to its operation's response type.
     ResponseDecodeFailed,
     /// The reply was read in full, and its listing has no row for the requested symbol.
+    /// This is what the venue answered, not a fault in reading it.
     SymbolNotListed,
 }
 
@@ -265,7 +267,11 @@ pub enum Error {
     /// Venue response, including ambiguous mutations.
     #[error("venue response: {0:?}")]
     Venue(Box<VenueFailure>),
-    /// Transport, response-body, or payload decoding failed.
+    /// Transport, response-body, or payload decoding failed, or a reply read in full
+    /// does not hold the item the caller asked for.
+    ///
+    /// The message names only the operation and outcome. Check `failure` before
+    /// repeating a read: [`TransportFailure::SymbolNotListed`] is the venue's answer.
     #[error("{operation} failed with {outcome:?}")]
     Transport {
         /// Caller-supplied order identities retained after uncertain sends.
@@ -274,9 +280,10 @@ pub enum Error {
         operation: &'static str,
         /// The strongest outcome supported by the evidence.
         outcome: Outcome,
-        /// Safe HTTP, upgrade or decoding failure category, when known.
-        /// WebSocket frame transport failures carry `None`; upgrade failures
-        /// retain their HTTP evidence and a typed handshake category.
+        /// Safe category, when known: an HTTP, upgrade, rate evidence or decoding
+        /// failure, or a complete reply without the requested item.
+        /// WebSocket frame transport failures carry `None`; upgrade failures always
+        /// carry a category and retain any HTTP evidence received.
         failure: Option<TransportFailure>,
         /// Metadata received before failure, including header counters.
         meta: Option<Box<ResponseMeta>>,

@@ -138,6 +138,18 @@ macro_rules! single_symbol_read {
             }
 
             #[tokio::test]
+            async fn a_row_without_its_symbol_does_not_hide_the_listed_row() {
+                let expected = read(&listing(&json!([$row])), $listed).await.0.unwrap();
+                let mut unnamed = $row;
+                unnamed.as_object_mut().unwrap().remove("symbol");
+                unnamed["marginAsset"] = json!("OTHER");
+                for symbols in [json!([unnamed, $row]), json!([$row, unnamed])] {
+                    let (result, _, _) = read(&listing(&symbols), $listed).await;
+                    assert_eq!(result.unwrap().data, expected.data, "{symbols}");
+                }
+            }
+
+            #[tokio::test]
             async fn a_reply_that_cannot_settle_the_question_is_not_read_as_unlisted() {
                 let mut unnamed = $row;
                 unnamed.as_object_mut().unwrap().remove("symbol");

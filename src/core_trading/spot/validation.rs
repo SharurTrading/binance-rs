@@ -257,6 +257,17 @@ fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
     {
         return Err(Error::Validation("positive trailing delta"));
     }
+    validate_strategy_type(p, "strategyType")
+}
+// The order pages reserve every strategy type below 1,000,000, for each order and list leg:
+// https://developers.binance.com/en/docs/products/spot/rest-api
+// https://developers.binance.com/en/docs/products/spot/web-socket-api
+fn validate_strategy_type(p: &impl ParameterView, name: &str) -> Result<(), Error> {
+    if p.get(name)
+        .is_some_and(|v| v.as_i64().is_none_or(|v| v < 1_000_000))
+    {
+        return Err(Error::Validation("strategy type minimum"));
+    }
     Ok(())
 }
 // What the venue documents about pegged orders. A `LIMIT` order pegged to its own side has
@@ -447,6 +458,8 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
                     "stopClientOrderId",
                 ],
             )?;
+            validate_strategy_type(p, "limitStrategyType")?;
+            validate_strategy_type(p, "stopStrategyType")?;
             if p.contains_key("stopLimitPrice") {
                 required(p, &["stopLimitTimeInForce"])?;
             }

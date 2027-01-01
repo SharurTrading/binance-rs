@@ -36,6 +36,16 @@ impl Pegged {
     fn has_trigger(self) -> bool {
         !self.is_limit() && self.kind != "MARKET"
     }
+    fn is_stop_loss(self) -> bool {
+        matches!(self.kind, "STOP_LOSS" | "STOP_LOSS_LIMIT")
+    }
+    /// The side of a pair that takes this order above, and the side that takes it below.
+    fn side_above(self) -> &'static str {
+        if self.is_stop_loss() { "BUY" } else { "SELL" }
+    }
+    fn side_below(self) -> &'static str {
+        if self.is_stop_loss() { "SELL" } else { "BUY" }
+    }
 }
 
 fn pegged(kind: &'static str, peg: &'static str, time_in_force: Option<&'static str>) -> Pegged {
@@ -132,8 +142,16 @@ macro_rules! replacement {
     };
 }
 
-/// An OCO of two unpegged stops. A `LIMIT_MAKER` may replace the one above when the pair
-/// sells and the one below when it buys.
+/// The unpegged types above and below in a pair on this side.
+fn pair(side: &str) -> (&'static str, &'static str) {
+    if side == "BUY" {
+        ("STOP_LOSS", "TAKE_PROFIT")
+    } else {
+        ("TAKE_PROFIT", "STOP_LOSS")
+    }
+}
+
+/// An OCO of two unpegged orders.
 macro_rules! oco {
     ($list:ident, $side:expr) => {
         $list::new()
@@ -141,10 +159,10 @@ macro_rules! oco {
             .list_client_order_id(id("list"))
             .side($side)
             .quantity(Decimal::ONE)
-            .above_type("STOP_LOSS")
+            .above_type(pair($side).0)
             .above_stop_price(Decimal::from(60))
             .above_client_order_id(id("above"))
-            .below_type("STOP_LOSS")
+            .below_type(pair($side).1)
             .below_stop_price(Decimal::from(20))
             .below_client_order_id(id("below"))
     };
@@ -167,7 +185,7 @@ macro_rules! one_pending {
     };
 }
 
-/// An unpegged working order that, once filled, places two unpegged stops on `$side`.
+/// An unpegged working order that, once filled, places an unpegged pair on `$side`.
 macro_rules! two_pending {
     ($list:ident, $side:expr) => {
         $list::new()
@@ -179,10 +197,10 @@ macro_rules! two_pending {
             .working_price(Decimal::from(30))
             .working_quantity(Decimal::ONE)
             .pending_side($side)
-            .pending_above_type("STOP_LOSS")
+            .pending_above_type(pair($side).0)
             .pending_above_stop_price(Decimal::from(60))
             .pending_above_client_order_id(id("above"))
-            .pending_below_type("STOP_LOSS")
+            .pending_below_type(pair($side).1)
             .pending_below_stop_price(Decimal::from(20))
             .pending_below_client_order_id(id("below"))
     };
@@ -219,16 +237,18 @@ macro_rules! placements {
                 ]);
             }
             if terms.has_trigger() || terms.kind == "LIMIT_MAKER" {
+                let (above, below) = (terms.side_above(), terms.side_below());
                 results.extend([
-                    ("OCO above", refusal!(oco!($oco, "SELL"), terms, above)),
-                    ("OCO below", refusal!(oco!($oco, "BUY"), terms, below)),
-                    ("OTOCO above", refusal!(otoco("SELL"), terms, pending_above)),
-                    ("OTOCO below", refusal!(otoco("BUY"), terms, pending_below)),
-                    ("OPOCO above", refusal!(opoco.clone(), terms, pending_above)),
+                    ("OCO above", refusal!(oco!($oco, above), terms, above)),
+                    ("OCO below", refusal!(oco!($oco, below), terms, below)),
+                    ("OTOCO above", refusal!(otoco(above), terms, pending_above)),
+                    ("OTOCO below", refusal!(otoco(below), terms, pending_below)),
+                    if terms.is_stop_loss() {
+                        ("OPOCO below", refusal!(opoco, terms, pending_below))
+                    } else {
+                        ("OPOCO above", refusal!(opoco, terms, pending_above))
+                    },
                 ]);
-            }
-            if terms.has_trigger() {
-                results.push(("OPOCO below", refusal!(opoco, terms, pending_below)));
             }
             results
         }

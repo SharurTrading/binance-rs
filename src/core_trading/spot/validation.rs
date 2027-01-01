@@ -6,13 +6,13 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-fn required(p: &impl ParameterView, fields: &[&str]) -> Result<(), Error> {
+pub(super) fn required(p: &impl ParameterView, fields: &[&str]) -> Result<(), Error> {
     if fields.iter().any(|f| !p.contains_key(f)) {
         return Err(Error::Validation("required Spot parameter"));
     }
     Ok(())
 }
-fn text<'a>(p: &'a impl ParameterView, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(p: &'a impl ParameterView, key: &str) -> Option<&'a str> {
     p.get(key).and_then(Value::as_str)
 }
 pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
@@ -159,14 +159,14 @@ fn validate_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     validate_iceberg(p)
 }
 
-fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
+pub(super) fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
     if p.contains_key("icebergQty") && text(p, "timeInForce") != Some("GTC") {
         return Err(Error::Validation("iceberg requires GTC"));
     }
     Ok(())
 }
 
-fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
+pub(super) fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     let quantity = p.contains_key("quantity");
     let quote = p.contains_key("quoteOrderQty");
@@ -437,7 +437,7 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
             }
         }
         name if name.starts_with("orderListO") || name.starts_with("orderListPlaceO") => {
-            validate_list(p)?;
+            super::order_lists::validate(op, p)?;
         }
         "myPreventedMatches"
             if !p.contains_key("orderId") && !p.contains_key("preventedMatchId") =>
@@ -453,127 +453,4 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
         _ => (),
     }
     Ok(())
-}
-
-fn validate_list(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    required(p, &["listClientOrderId"])?;
-    validate_limit_maker_side(p)?;
-    if p.contains_key("workingType") {
-        required(p, &["workingClientOrderId"])?;
-        validate_leg(p, "working", "workingSide", "workingQuantity")?;
-        if p.contains_key("pendingAboveType") {
-            required(
-                p,
-                &[
-                    "pendingAboveClientOrderId",
-                    "pendingBelowClientOrderId",
-                    "pendingBelowType",
-                ],
-            )?;
-            validate_leg(
-                p,
-                "pendingAbove",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-            validate_leg(
-                p,
-                "pendingBelow",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-        } else {
-            required(p, &["pendingClientOrderId"])?;
-            validate_leg(
-                p,
-                "pending",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-        }
-    } else {
-        required(p, &["aboveClientOrderId", "belowClientOrderId"])?;
-        validate_leg(p, "above", "side", "quantity")?;
-        validate_leg(p, "below", "side", "quantity")?;
-    }
-    Ok(())
-}
-// A pair's LIMIT_MAKER rests on the far side of the market from its stop. The venue
-// refuses the other arrangements with -1165, -1166 and -1168:
-// https://github.com/binance/binance-spot-api-docs/blob/master/errors.md
-fn validate_limit_maker_side(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    let (side, above, below) = if p.contains_key("workingType") {
-        ("pendingSide", "pendingAboveType", "pendingBelowType")
-    } else {
-        ("side", "aboveType", "belowType")
-    };
-    let limit_maker = |leg| text(p, leg) == Some("LIMIT_MAKER");
-    match (text(p, side), limit_maker(above), limit_maker(below)) {
-        (_, true, true) => Err(Error::Validation("pair legs cannot both be LIMIT_MAKER")),
-        (Some("BUY"), true, false) => {
-            Err(Error::Validation("LIMIT_MAKER in a buy pair must be below"))
-        }
-        (Some("SELL"), false, true) => Err(Error::Validation(
-            "LIMIT_MAKER in a sell pair must be above",
-        )),
-        _ => Ok(()),
-    }
-}
-fn validate_leg(
-    p: &BTreeMap<String, Value>,
-    prefix: &str,
-    side: &str,
-    quantity: &str,
-) -> Result<(), Error> {
-    let mut leg = BTreeMap::new();
-    for key in ["symbol", "quantity", "side"] {
-        let source = match key {
-            "quantity" => quantity,
-            "side" => side,
-            _ => key,
-        };
-        if let Some(v) = p.get(source) {
-            leg.insert(key.to_owned(), v);
-        }
-    }
-    for (key, value) in p {
-        if let Some(suffix) = key.strip_prefix(prefix)
-            && !suffix.is_empty()
-        {
-            let mut chars = suffix.chars();
-            if let Some(first) = chars.next() {
-                let name = format!("{}{}", first.to_ascii_lowercase(), chars.as_str());
-                let name = if name == "clientOrderId" {
-                    "newClientOrderId".into()
-                } else {
-                    name
-                };
-                leg.insert(name, value);
-            }
-        }
-    }
-    validate_order_terms(&leg)?;
-    // Working and pending LIMIT_MAKER legs may leave out the time in force beside a display
-    // quantity; one they state has to be GTC. The legs of a plain OCO always need GTC:
-    // https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade
-    let triggered_list = !matches!(prefix, "above" | "below");
-    if triggered_list
-        && text(&leg, "type") == Some("LIMIT_MAKER")
-        && !leg.contains_key("timeInForce")
-    {
-        return Ok(());
-    }
-    validate_iceberg(&leg)
 }

@@ -409,7 +409,8 @@ says how long an ended order stays readable, and does not list `isActivated`; th
 recorded reply carries that field, so it is typed. The same change log entry lists
 three conditional-order calls that this client does not bind yet:
 `DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
-methods `algoOrder.place` and `algoOrder.cancel`.
+methods `algoOrder.place` and `algoOrder.cancel`
+([#250](https://github.com/SharurTrading/binance-rs/issues/250)).
 
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,

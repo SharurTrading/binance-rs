@@ -77,9 +77,10 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<()
     crate::core::validate_parameters(p, &[], &[], &[])
 }
 /// Only the explicitly documented Options invalid-input/access/rejection codes
-/// prove refusal. Internal, network, timeout and future codes remain ambiguous.
+/// prove refusal. Internal, network, timeout and future codes remain ambiguous, and so
+/// does every code under a 408 or 5xx.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    status < 500
+    crate::core::error::refusal_status(status)
         && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
             matches!(
                 c,

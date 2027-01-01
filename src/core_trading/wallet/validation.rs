@@ -59,12 +59,12 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-// Wallet error-code documentation is independent evidence; unknown/5xx remain
+// Wallet error-code documentation is independent evidence; unknown/408/5xx remain
 // ambiguous. Pinned in schema/wallet-error-codes.json against the product's
 // documented error-code page (verified 2026-10-10). Explicit unauthorized
 // refusals (-1002) remain distinct from unknown-execution/disconnect evidence.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    status < 500
+    crate::core::error::refusal_status(status)
         && value
             .get("code")
             .and_then(Value::as_i64)

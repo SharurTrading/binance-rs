@@ -553,8 +553,28 @@ account as well as by id.
   unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
   batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
   cancel-replace `-2021`. COIN-M also refuses with `-5022`, a post-only order that would
-  take, which its page leaves out and its Demo venue states. A `408` is never a refusal, whatever code it carries. A Futures
-  batch member is refused only on a code both Futures pages document.
+  take, which its page leaves out and its Demo venue states. A Futures batch member is
+  refused only on a code both Futures pages document.
+- In every product an HTTP `408` leaves a mutation `Unknown`, whatever code the body
+  carries, and a read `ReadFailed`. The [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
+  and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)
+  pages document it as a timeout while waiting for the venue's backend server. No other
+  product's page mentions it:
+  [Spot](https://developers.binance.com/en/docs/products/spot/rest-api),
+  [Margin](https://developers.binance.com/en/docs/products/margin-trading/general-info),
+  [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info),
+  [Wallet](https://developers.binance.com/en/docs/products/wallet/general-info),
+  [Convert](https://developers.binance.com/en/docs/products/convert/general-info),
+  [Sub Account](https://developers.binance.com/en/docs/products/sub-account/general-info),
+  [Algo](https://developers.binance.com/en/docs/products/algo/general-info),
+  [Copy Trading](https://developers.binance.com/en/docs/products/copy-trading/general-info),
+  [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info),
+  [Portfolio Margin Pro](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin-pro/general-info),
+  [Alpha](https://developers.binance.com/en/docs/products/alpha/general-info), and
+  [Stocks](https://developers.binance.com/en/docs/products/stocks/general-info) with the
+  [SAPI page](https://developers.binance.com/en/docs/products/common/sapi/general-info) it refers to.
+  Most of them call `4XX` a malformed request, but so do the two Futures pages, so that
+  sentence does not make a `408` a refusal.
 - On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not

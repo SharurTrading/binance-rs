@@ -1,7 +1,12 @@
 {
   "source": "https://developers.binance.com/en/docs/products/convert/error-code",
   "verified": "2026-10-10",
-  "scope": "Convert (SAPI) definitive request refusals for money-moving mutations. Codes are universal; the page documents names and messages only, with no code-to-HTTP-status mapping, so definitive classification applies below 500 only. Identical to the Wallet page except the intentional divergence below: the page's 'Order Rejection Issues' section states that -1010 ERROR_MSG_RECEIVED, -2010 NEW_ORDER_REJECTED and -2011 CANCEL_REJECTED 'are indicated when the error is coming specifically from the matching engine', which is definitive execution evidence for Convert order placement and cancellation.",
+  "scope": "Convert (SAPI) definitive request refusals for money-moving mutations. Codes are universal; the page documents names and messages only, with no code-to-HTTP-status mapping, so definitive classification applies below 500 only, and never at 408. Identical to the Wallet page except the intentional divergence below: the page's 'Order Rejection Issues' section states that -1010 ERROR_MSG_RECEIVED, -2010 NEW_ORDER_REJECTED and -2011 CANCEL_REJECTED 'are indicated when the error is coming specifically from the matching engine', which is definitive execution evidence for Convert order placement and cancellation.",
+  "never_refusal_status": {
+    "408": "Not documented on the Convert general-info page, so nothing proves the request was refused."
+  },
+  "general_info_source": "https://developers.binance.com/en/docs/products/convert/general-info",
+  "general_info_checked": "2027-01-01",
   "divergence_from_wallet": [-2010, -2011],
   "definitive": [
     { "code": -1002, "name": "UNAUTHORIZED" },

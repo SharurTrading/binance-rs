@@ -42,7 +42,7 @@ bodies, timeout, 5xx, and decode failure. Read-only POST queries report `ReadFai
 Definitive request refusals are pinned in `schema/wallet-error-codes.json`
 against the product's documented error-code page and machine-checked in CI;
 the documented `-1002 UNAUTHORIZED` is a definitive refusal below 500;
-unknown codes and every 5xx remain ambiguous for mutations. Sensitive addresses,
+unknown codes, HTTP 408 and every 5xx remain ambiguous for mutations. Sensitive addresses,
 tags, questionnaires, personal data, and unknown fields have redacted Debug.
 Callers explicitly access provider data; the client never logs raw bodies.
 

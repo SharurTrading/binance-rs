@@ -157,7 +157,7 @@ The dedicated key-creation/renewal operation is explicit and caller-owned.
 
 Every REST call uses a caller deadline. Mutations are attempted once, with safe
 rate/status and caller identity evidence retained after failure. Unknown errors,
-ambiguous 5xx, truncated replies and undecodable receipts remain uncertain.
+HTTP 408, ambiguous 5xx, truncated replies and undecodable receipts remain uncertain.
 Portfolio Margin's exact documented HTTP 503 refusal messages and code -1008
 remain definitive rejections, without automatic replay. Each product's
 error-code snapshot independently sources its validation/authentication refusal
@@ -189,7 +189,8 @@ underscore and hyphen grammar. The legacy formatted `totalAvailableBalance` fiel
 in the Pro REST account response stays in `extra`; documented replacement fields
 remain exact decimals. HTTP 200 business failures become typed venue errors;
 unknown execution statuses remain uncertain. Aggregate Stocks cancellation code
-486447 preserves partial outcome without inventing per-order results.
+486447 preserves partial outcome without inventing per-order results. Under HTTP 408
+or 5xx that code, like a submission status `F`, leaves the outcome uncertain.
 
 Read-only probes on 2026-10-16 did not establish authenticated live coverage.
 The crate's configured-proxy probes failed before response headers. Independent

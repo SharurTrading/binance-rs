@@ -7,6 +7,9 @@ SPDX-License-Identifier: MIT-0
 
 Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01** and the other
 products on **2026-10-17** against the [official catalog](https://developers.binance.com/en/docs/catalog).
+Binance has since added two Stocks reads, a settlement-wallet parameter and two
+price-stream fields, in the [change log](https://developers.binance.com/en/docs/products/stocks/change-log)
+entries of November 2026. They are not bound or typed yet; [#252](https://github.com/SharurTrading/binance-rs/issues/252) tracks them.
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
@@ -153,7 +156,13 @@ it automatically. Trading and tokenization submissions require caller IDs.
 Mint/redeem are internal venue conversions and expose no withdrawal destination.
 
 SAPI endpoint weight and additional UID request caps both bind: 200 orders/minute
-and 50 mint/redeem requests/minute, conservatively enforced as rolling windows.
+and 50 mint and 50 redeem requests/minute, conservatively enforced as rolling windows.
+Binance's pages disagree on the redeem limit, checked 2027-01-01. The
+[general info](https://developers.binance.com/en/docs/products/stocks/general-info) says 50.
+The [change log](https://developers.binance.com/en/docs/products/stocks/change-log) of
+2026-07-30 and the [endpoint's catalog page](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api)
+say 200. The client holds the lower figure, which is safe under either, until
+[#252](https://github.com/SharurTrading/binance-rs/issues/252) settles it.
 Latest quote's documented empty HTTP body returns `None`; a malformed nonempty
 quote fails explicitly. Native failed submission statuses become typed venue
 errors. Accepted `S` receipts and in-flight `P` conversions remain native evidence

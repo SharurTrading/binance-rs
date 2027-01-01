@@ -16,7 +16,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 /// JSON whose strings are zeroized on drop, wherever that happens: in a queue nobody read,
 /// in an answer its caller stopped waiting for, or after an error.
 ///
-/// Decoding takes the JSON out, which moves each string into the model without a copy.
+/// Decoding borrows it, so a string that no model took is cleared with the rest.
 pub(crate) type Zeroized<T> = Zeroizing<Json<T>>;
 
 /// JSON whose strings can be zeroized. Object names and numbers are left as they are.

@@ -61,9 +61,17 @@ def generate(g):
     for typ in ['PriceLevel','Kline']:
         if re.search(r'\b'+typ+r'\b',model_text):imports.append(f'use super::wire::{typ};')
     g.write(g.product_root(product)/'stream_models.rs',g.HEADER+'//! Generated native stream DTOs.\n\n'+'\n'.join(imports)+'\n\n'+model_text+'\n')
+    # An account's event can name its listen key. Market data names none, so it is not cleared.
+    account=bool(user) or any(stream['private'] for stream in coverage)
+    json_type='Zeroized<serde_json::Value>' if account else 'serde_json::Value'
+    unknown='UnknownMessage::kept(value)' if account else 'value.into()'
+    lend='&' if account else ''
     event_text='''//! Native stream dispatch with retained future-event evidence.
 pub use crate::core::wire::UnknownMessage;
-/// A native event, without cross-product account or instrument normalization.
+'''
+    if account:
+        event_text+='use crate::core::zeroized::{Zeroized,zeroized};\n'
+    event_text+='''/// A native event, without cross-product account or instrument normalization.
 #[derive(Clone,Debug,PartialEq)]
 #[non_exhaustive]
 pub enum Payload {
@@ -79,6 +87,10 @@ pub enum Payload {
 /// Returns a gap for malformed known evidence, including financial parse failures.
 pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::Error>{
 '''
+    if account:
+        event_text+='''    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value=zeroized(value);
+'''
     if user:
         event_text+='''    if kind.is_none(){
         let event=value.get("e").and_then(serde_json::Value::as_str).ok_or(crate::Error::Gap("native user event type required"))?;
@@ -91,8 +103,8 @@ pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::
         return match event{
 '''
         for event,name in user:
-            event_text+=f'            {g.lit(event)}=>decode_value({g.lit(event)},value,Payload::{name}),\n'
-        event_text+='            _=>Ok(Payload::Unknown(value.into())),\n        };\n    }\n'
+            event_text+=f'            {g.lit(event)}=>decode_value({g.lit(event)},&value,Payload::{name}),\n'
+        event_text+=f'            _=>Ok(Payload::Unknown({unknown})),\n        }};\n    }}\n'
     if product=='stocks':
         event_text+='''    let kind=kind.or_else(||match value.get("e").and_then(serde_json::Value::as_str){
 '''
@@ -107,15 +119,15 @@ pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::
         if operation and operation.get('x-event-type'):
             guard = g.lit(operation['x-event-type'])
         event_text+=f'        Some({g.lit(key)})=>decode_market({g.lit(key)},value,{guard or "None" if not guard else "Some("+guard+")"},Payload::{name}),\n'
-    event_text+='        _=>Ok(Payload::Unknown(value.into())),\n    }\n}\n'
-    event_text+='''
-fn decode_value<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
-    crate::core::decode::decode_event(kind,value).map(|value|wrap(Box::new(value)))
-}
-fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
-    if event.is_some_and(|expected|value.get("e").and_then(serde_json::Value::as_str).is_some_and(|actual|actual!=expected)){return Ok(Payload::Unknown(value.into()));}
-    decode_value(kind,value,wrap)
-}
+    event_text+=f'        _=>Ok(Payload::Unknown({unknown})),\n    }}\n}}\n'
+    event_text+=f'''
+fn decode_value<T:serde::de::DeserializeOwned>(kind:&str,value:{lend}{json_type},wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{{
+    crate::core::decode::{'decode_account_event' if account else 'decode_event'}(kind,value).map(|value|wrap(Box::new(value)))
+}}
+fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:{json_type},event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{{
+    if event.is_some_and(|expected|value.get("e").and_then(serde_json::Value::as_str).is_some_and(|actual|actual!=expected)){{return Ok(Payload::Unknown({unknown}));}}
+    decode_value(kind,{lend}value,wrap)
+}}
 '''
     if product=='portfolio_margin':
         event_text+='''

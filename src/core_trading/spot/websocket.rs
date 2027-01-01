@@ -176,7 +176,7 @@ impl WsClient {
         };
         let (value, meta) = self.socket.call(R::OP, params, cost, id, deadline).await?;
         let response: Response<R::Response> =
-            crate::core::http::decode(R::OP, meta.status, value, meta)?;
+            crate::core::http::decode(R::OP, meta.status, &value, meta)?;
         if R::OP.path == "/account.rateLimits.orders" && response.meta.rates.stated_limits_unusable
         {
             return Err(Error::Transport {
@@ -301,7 +301,7 @@ impl WsClient {
                 deadline,
             )
             .await?;
-        crate::core::http::decode(op, meta.status, value, meta)
+        crate::core::http::decode(op, meta.status, &value, meta)
     }
 }
 

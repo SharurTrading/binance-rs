@@ -68,7 +68,7 @@ identity!(
 /// zeroized when its last clone drops.
 ///
 /// Sending or receiving one also leaves copies that are not cleared, most of them inside the
-/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of a listen key.
+/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of a listen key or token.
 #[derive(Clone)]
 pub struct SensitiveString(std::sync::Arc<zeroize::Zeroizing<String>>);
 impl SensitiveString {

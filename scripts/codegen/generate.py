@@ -734,7 +734,7 @@ def generate_events(coverage):
     ws=coverage['ws']
     text='''//! Typed payload dispatch for API and market/user-data events.
     
-    use crate::{Error,SensitiveString};
+    use crate::{Error,SensitiveString,core::zeroized::{Zeroized,zeroized}};
     use serde_json::Value;
     
     pub use crate::core::wire::UnknownMessage;
@@ -772,21 +772,22 @@ def generate_events(coverage):
     }
     
     pub(crate) fn api_payload(operation:&str,value:Value)->Result<ApiPayload,Error> {
+        let value=zeroized(value);
         match operation {
     '''
     chunks=[ws[i:i+20] for i in range(0,len(ws),20)]
     for i,chunk in enumerate(chunks):
-        text+='        '+'|'.join(lit(o['name']) for o in chunk)+f'=>api_payload_{i}(operation,value),\n'
-    text+='''        "sessionLogon"|"sessionStatus"|"sessionLogout"=>crate::core::decode::decode_event(operation,value).map(ApiPayload::Session),
+        text+='        '+'|'.join(lit(o['name']) for o in chunk)+f'=>api_payload_{i}(operation,&value),\n'
+    text+='''        "sessionLogon"|"sessionStatus"|"sessionLogout"=>crate::core::decode::decode_account_event(operation,&value).map(ApiPayload::Session),
             _=>Err(Error::Gap("unrecognized correlated API operation")),
         }
     }
     
     '''
     for i,chunk in enumerate(chunks):
-        text+=f'fn api_payload_{i}(operation:&str,value:Value)->Result<ApiPayload,Error> {{\n    match operation {{\n'
+        text+=f'fn api_payload_{i}(operation:&str,value:&Zeroized<Value>)->Result<ApiPayload,Error> {{\n    match operation {{\n'
         for o in chunk:
-            n=pascal(o['name']);text+=f'        "{o["name"]}"=>crate::core::decode::decode_event(operation,value).map(|v|ApiPayload::{n}(Box::new(v))),\n'
+            n=pascal(o['name']);text+=f'        "{o["name"]}"=>crate::core::decode::decode_account_event(operation,value).map(|v|ApiPayload::{n}(Box::new(v))),\n'
         text+='''        _=>Err(Error::Gap("unrecognized correlated API operation")),
         }
     }
@@ -841,14 +842,16 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     }
     
     pub(crate) fn user_payload(value:Value)->Result<UserPayload,Error> {
+        // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+        let value=zeroized(value);
         let event=value.get("e").and_then(Value::as_str).ok_or(Error::Gap("user event type"))?;
 '''+guards+'''        match event {
     '''
     for n,s in ss.items():
      if n=='User Data Stream Events' or 'e' not in s.get('properties',{}):continue
      name=pascal(n);event=s['properties']['e']['enum'][0]
-     text+=f'        "{event}"=>crate::core::decode::decode_event("{event}",value).map(|v|UserPayload::{name}(Box::new(v))),\n'
-    text+='''        _=>Ok(UserPayload::Unknown(value.into())),
+     text+=f'        "{event}"=>crate::core::decode::decode_account_event("{event}",&value).map(|v|UserPayload::{name}(Box::new(v))),\n'
+    text+='''        _=>Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
         }
     }
     '''

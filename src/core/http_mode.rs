@@ -361,13 +361,13 @@ impl HttpClient {
             let body = super::super::time::timeout_at(
                 self.clock.as_ref(),
                 deadline,
-                super::super::reply_body::read(response.into_body(), status, op.security),
+                super::super::reply_body::read(response.into_body(), status),
             )
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
             .map_err(|failure| transport_after_response(&meta, Outcome::Unknown, failure))?;
             let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
-            self.decode_response(op, status, value, meta, observed_at)
+            self.decode_response(op, status, &value, meta, observed_at)
         };
         tokio::pin!(exchange, connection);
         tokio::select! {

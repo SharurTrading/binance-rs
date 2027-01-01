@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Reads one HTTP reply body, bounding what an unsuccessful reply can make the client keep
-//! and clearing what an account's reply leaves in memory.
+//! and clearing what the reply leaves in memory.
 
-use super::{Security, TransportFailure};
+use super::TransportFailure;
 use http_body_util::BodyExt as _;
 use hyper::body::{Body, Bytes};
 use std::ops::Deref;
@@ -25,28 +25,23 @@ pub(super) type ReplyBody = Zeroizing<Received>;
 
 /// Reply bytes as they arrived.
 ///
-/// Unless the operation is public, its reply can issue a listen key or token. Each part of it
-/// is a slice of hyper's read buffer. The connection shares that buffer until a later read of
-/// its own asks for a new one (hyper 1.13.1, `src/proto/h1/io.rs`, `read_mem` and
-/// `poll_read_from_io`), and nothing tells this client when that has happened. Clearing the
-/// last part clears the whole buffer, unless the connection still holds it.
-pub(super) struct Received {
-    bytes: Bytes,
-    security: Security,
-}
+/// A reply can issue a listen key or token, and no caller has to say so: they are all cleared.
+/// Each part of one is a slice of hyper's read buffer. The connection shares that buffer until
+/// a later read of its own asks for a new one (hyper 1.13.1, `src/proto/h1/io.rs`, `read_mem`
+/// and `poll_read_from_io`), and nothing tells this client when that has happened. Clearing
+/// the last part clears the whole buffer, unless the connection still holds it.
+pub(super) struct Received(Bytes);
 
 impl Deref for Received {
     type Target = [u8];
     fn deref(&self) -> &[u8] {
-        &self.bytes
+        &self.0
     }
 }
 
 impl Zeroize for Received {
     fn zeroize(&mut self) {
-        if self.security != Security::Public {
-            self.bytes = cleared(std::mem::take(&mut self.bytes)).unwrap_or_default();
-        }
+        self.0 = cleared(std::mem::take(&mut self.0)).unwrap_or_default();
     }
 }
 
@@ -69,17 +64,13 @@ fn cleared(bytes: Bytes) -> Option<Bytes> {
 /// A refused body is dropped whole: no prefix of it is decoded, so it can never be read as
 /// a documented refusal. Hyper then closes the connection unless one further read finishes
 /// the body, so unread bytes never answer a later request.
-pub(super) async fn read<B>(
-    body: B,
-    status: u16,
-    security: Security,
-) -> Result<ReplyBody, TransportFailure>
+pub(super) async fn read<B>(body: B, status: u16) -> Result<ReplyBody, TransportFailure>
 where
     B: Body<Data = Bytes>,
     B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
 {
     if (200..300).contains(&status) {
-        return read_whole(body, security).await;
+        return read_whole(body).await;
     }
     // A declared length settles it before any of the body is read.
     if usize::try_from(body.size_hint().lower()).map_or(true, |size| size > UNSUCCESSFUL_LIMIT) {
@@ -87,8 +78,8 @@ where
     }
     let mut body = std::pin::pin!(body);
     // Copied rather than kept as frames: a sender choosing tiny chunks would otherwise make
-    // each byte cost a whole frame. An unsuccessful reply issues no key, so what this buffer
-    // outgrows is not cleared.
+    // each byte cost a whole frame. An unsuccessful reply issues no key, so neither the frames
+    // nor what this buffer outgrows is cleared.
     let mut kept = Vec::new();
     while let Some(frame) = body.frame().await {
         let Ok(data) = frame.map_err(read_failure)?.into_data() else {
@@ -99,14 +90,11 @@ where
         }
         kept.extend_from_slice(&data);
     }
-    Ok(Zeroizing::new(Received {
-        bytes: kept.into(),
-        security,
-    }))
+    Ok(Zeroizing::new(Received(kept.into())))
 }
 
 /// Read `body` to its end, joining its parts in one buffer when there are several.
-async fn read_whole<B>(body: B, security: Security) -> Result<ReplyBody, TransportFailure>
+async fn read_whole<B>(body: B) -> Result<ReplyBody, TransportFailure>
 where
     B: Body<Data = Bytes>,
     B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
@@ -115,7 +103,7 @@ where
     let mut parts = Vec::new();
     while let Some(frame) = body.frame().await {
         if let Ok(bytes) = frame.map_err(read_failure)?.into_data() {
-            parts.push(Zeroizing::new(Received { bytes, security }));
+            parts.push(Zeroizing::new(Received(bytes)));
         }
     }
     if parts.len() == 1
@@ -123,10 +111,7 @@ where
     {
         return Ok(whole);
     }
-    Ok(Zeroizing::new(Received {
-        bytes: join(parts).into(),
-        security,
-    }))
+    Ok(Zeroizing::new(Received(join(parts).into())))
 }
 
 /// Copy `parts` into one buffer, clearing each once it is copied.
@@ -183,7 +168,7 @@ mod tests {
             .into_iter()
             .map(|part| Ok::<_, std::io::Error>(hyper::body::Frame::data(part)));
         let body = http_body_util::StreamBody::new(futures_util::stream::iter(frames));
-        let body = read(body, 200, Security::Key).await.unwrap();
+        let body = read(body, 200).await.unwrap();
         assert_eq!(&**body, REPLY.as_bytes());
         body
     }
@@ -210,10 +195,7 @@ mod tests {
             drop(connection);
             let bytes = parts.remove(last);
             drop(parts);
-            let mut part = Received {
-                bytes,
-                security: Security::Key,
-            };
+            let mut part = Received(bytes);
             part.zeroize();
             assert_eq!(&*part, [0; HEAD.len() + REPLY.len()], "{last}");
         }
@@ -233,31 +215,16 @@ mod tests {
     #[test]
     fn parts_are_joined_without_moving() {
         let (_connection, parts) = slices(3);
-        let parts = parts.into_iter().map(|bytes| {
-            Zeroizing::new(Received {
-                bytes,
-                security: Security::Key,
-            })
-        });
+        let parts = parts.into_iter().map(Received).map(Zeroizing::new);
         let joined = join(parts.collect());
         assert_eq!(joined, REPLY.as_bytes());
         assert_eq!(joined.capacity(), joined.len());
     }
 
-    #[test]
-    fn a_public_reply_is_not_cleared() {
-        let mut part = Received {
-            bytes: Bytes::from(REPLY),
-            security: Security::Public,
-        };
-        part.zeroize();
-        assert_eq!(&*part, REPLY.as_bytes());
-    }
-
     #[tokio::test]
     async fn a_reply_without_a_body_reads_as_empty() {
         let body = http_body_util::Empty::<Bytes>::new();
-        let body = read(body, 200, Security::Key).await.unwrap();
+        let body = read(body, 200).await.unwrap();
         assert!(body.is_empty());
     }
 }

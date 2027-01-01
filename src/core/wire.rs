@@ -97,6 +97,10 @@ impl UnknownMessage {
     pub fn as_value(&self) -> &Value {
         &self.0
     }
+    /// Keep `value` in the zeroizing storage it already has.
+    pub(crate) fn kept(value: Zeroized<Value>) -> Self {
+        Self(value)
+    }
 }
 impl std::fmt::Debug for UnknownMessage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

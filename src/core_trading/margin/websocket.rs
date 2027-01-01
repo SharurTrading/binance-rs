@@ -9,7 +9,6 @@ use super::{
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
 use crate::core::{
     Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, SocketUri, VenuePool,
-    zeroized::Zeroized,
 };
 use crate::{
     AccountKey, Budgets, Clock, Error, RequestId, Response, SensitiveString, StreamControl,
@@ -297,7 +296,7 @@ const SUBSCRIBE: Operation = Operation {
     validate_time: super::validation::validate_time,
 };
 fn decode_subscription(
-    value: Zeroized<serde_json::Value>,
+    value: &serde_json::Value,
     meta: crate::ResponseMeta,
 ) -> Result<Response<Subscription>, Error> {
     let result: Response<Subscription> =
@@ -366,7 +365,7 @@ impl WsClient {
                 deadline,
             )
             .await?;
-        decode_subscription(value, meta)
+        decode_subscription(&value, meta)
     }
 
     /// Request shutdown promptly; drain events through retirement, then join the driver.
@@ -526,7 +525,7 @@ impl ApiEvents {
                     ApiEvent::Late {
                         generation,
                         id,
-                        result: decode_subscription(value, meta),
+                        result: decode_subscription(&value, meta),
                     }
                 } else {
                     self.inner.stop();

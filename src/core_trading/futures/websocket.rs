@@ -88,7 +88,7 @@ impl<P: ApiProduct> WsClient<P> {
         request.validate_with_parameters(&params)?;
         let cost = request.cost_with_parameters(&params)?;
         let (value, meta) = self.socket.call(R::OP, params, cost, id, deadline).await?;
-        crate::core::http::decode(R::OP, meta.status, value, meta)
+        crate::core::http::decode(R::OP, meta.status, &value, meta)
     }
     /// Close promptly, settle unsent work and uncertain sent work, and retire the socket.
     /// Continue draining events, then join the caller-owned driver task.
@@ -202,7 +202,7 @@ impl<P: ApiProduct> WsClient<P> {
                 deadline,
             )
             .await?;
-        crate::core::http::decode(op, meta.status, value, meta)
+        crate::core::http::decode(op, meta.status, &value, meta)
     }
 }
 

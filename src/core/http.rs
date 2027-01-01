@@ -344,7 +344,7 @@ impl HttpClient {
             outcome,
             crate::core::response_rates::Transport::Http(cost),
         )?;
-        let body = super::reply_body::read(reqwest::Body::from(response), status, op.security);
+        let body = super::reply_body::read(reqwest::Body::from(response), status);
         let body = super::time::timeout_at(clock, attempt_deadline, body)
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
@@ -363,7 +363,7 @@ impl HttpClient {
                     transport_after_response(&meta, outcome, TransportFailure::RateEvidenceFailed)
                 })?;
         }
-        self.decode_response(op, status, value, meta, observed_at)
+        self.decode_response(op, status, &value, meta, observed_at)
     }
 
     /// Enforce the unsent bound on the first poll while preserving completed response evidence.
@@ -442,13 +442,13 @@ impl HttpClient {
         &self,
         op: Operation,
         status: u16,
-        value: Zeroized<serde_json::Value>,
+        value: &serde_json::Value,
         meta: ResponseMeta,
         observed_at: u64,
     ) -> Result<Response<T>, Error> {
         if op.path == "/papi/v1/rateLimit/order" && (200..300).contains(&status) {
-            let mut response: Response<T> = decode_kept(op, status, &value, meta)?;
-            if self.budgets.adopt_portfolio_order_limits(&value).is_err() {
+            let mut response: Response<T> = decode(op, status, value, meta)?;
+            if self.budgets.adopt_portfolio_order_limits(value).is_err() {
                 response.meta.rates.stated_limits_unusable = true;
                 return Err(transport_after_response(
                     &response.meta,
@@ -459,13 +459,10 @@ impl HttpClient {
             return Ok(response);
         }
         if op.path == "/api/v3/rateLimit/order" && (200..300).contains(&status) {
-            let mut response: Response<T> = decode_kept(op, status, &value, meta)?;
+            let mut response: Response<T> = decode(op, status, value, meta)?;
             let mut query_rates = RateEvidence::default();
-            let adoption =
-                super::socket::order_query_rates(&value, &mut query_rates).and_then(|()| {
-                    self.budgets
-                        .adopt_response_limits(None, Some(&value), false)
-                });
+            let adoption = super::socket::order_query_rates(value, &mut query_rates)
+                .and_then(|()| self.budgets.adopt_response_limits(None, Some(value), false));
             if adoption.is_err() {
                 response.meta.rates.stated_limits_unusable = true;
                 return Err(transport_after_response(
@@ -556,35 +553,16 @@ pub(crate) fn transport_after_response(
     }
 }
 
-/// Decode one reply. The model takes its text without a copy and the rest is zeroized.
+/// Decode one reply, or refuse it when its status or venue code reports a failure.
+///
+/// The reply stays whole, so that its zeroizing owner clears every string in it even when the
+/// model refuses one.
 pub(crate) fn decode<T: DeserializeOwned>(
     op: Operation,
     status: u16,
-    mut value: Zeroized<serde_json::Value>,
-    meta: ResponseMeta,
-) -> Result<Response<T>, Error> {
-    let meta = accepted(op, status, &value, meta)?;
-    typed(op, value.take(), meta)
-}
-
-/// Decode one reply that is read again afterwards.
-fn decode_kept<T: DeserializeOwned>(
-    op: Operation,
-    status: u16,
     value: &serde_json::Value,
     meta: ResponseMeta,
 ) -> Result<Response<T>, Error> {
-    let meta = accepted(op, status, value, meta)?;
-    typed(op, value, meta)
-}
-
-/// Refuse a reply whose status or venue code reports a failure.
-fn accepted(
-    op: Operation,
-    status: u16,
-    value: &serde_json::Value,
-    meta: ResponseMeta,
-) -> Result<ResponseMeta, Error> {
     if !(200..300).contains(&status)
         || value
             .get("code")
@@ -594,14 +572,6 @@ fn accepted(
         return Err(super::error::failure_for(op, status, value, meta.rates)
             .with_order_ids(meta.client_order_ids));
     }
-    Ok(meta)
-}
-
-fn typed<'de, T: DeserializeOwned>(
-    op: Operation,
-    value: impl serde::Deserializer<'de, Error = serde_json::Error>,
-    meta: ResponseMeta,
-) -> Result<Response<T>, Error> {
     let data = T::deserialize(value).map_err(|_| {
         let outcome = if op.mutation {
             Outcome::Unknown

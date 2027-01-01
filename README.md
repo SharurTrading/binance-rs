@@ -37,7 +37,7 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 7 |
+| COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 9 |
 | Margin | 69 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
@@ -78,9 +78,8 @@ and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web
 A `LIMIT_MAKER` leg goes below in a buy pair and above in a sell pair, and only one leg
 may be one. An OTOCO's pending side decides; an OPOCO pair only sells, so its
 `LIMIT_MAKER` is always above.
-COIN-M migrated
-algo evidence remains tracked in
-[issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
+The evidence for COIN-M conditional orders and their user events is in
+[Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,
 SBE API responses and four binary market streams, with explicit fixture limits.
 

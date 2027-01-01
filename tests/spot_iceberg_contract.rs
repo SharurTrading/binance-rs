@@ -252,6 +252,106 @@ fn an_iceberg_that_names_a_time_in_force_names_gtc() {
     }
 }
 
+/// The place of an order that names no time in force, what building it refuses, and what that
+/// refuses once the named setter makes the order an iceberg.
+macro_rules! untimed {
+    ($place:literal, $visible:ident, $request:expr) => {
+        (
+            $place,
+            $request.build().err(),
+            $request.$visible(Decimal::new(1, 1)).build().err(),
+        )
+    };
+}
+
+/// Orders of one transport that execute at market, each sent by itself.
+macro_rules! untimed_orders {
+    ($requests:ident, $new:ident, $sor:ident) => {{
+        use spot::$requests::{OrderCancelReplace, OrderTest, SorOrderTest, $new, $sor};
+        let market = || single!($new).type_value("MARKET");
+        let stop = |kind| single!($new).type_value(kind).stop_price(Decimal::from(40));
+        let test = || single!(OrderTest).type_value("MARKET");
+        let routed = || single!($sor).type_value("MARKET");
+        let routed_test = || single!(SorOrderTest).type_value("MARKET");
+        let replacement = || {
+            single!(OrderCancelReplace)
+                .type_value("MARKET")
+                .cancel_replace_mode("STOP_ON_FAILURE")
+                .cancel_order_id(7)
+                .cancel_new_client_order_id(id("cancel"))
+        };
+        [
+            untimed!("MARKET", iceberg_qty, market()),
+            untimed!("STOP_LOSS", iceberg_qty, stop("STOP_LOSS")),
+            untimed!("TAKE_PROFIT", iceberg_qty, stop("TAKE_PROFIT")),
+            untimed!("order test", iceberg_qty, test()),
+            untimed!("SOR", iceberg_qty, routed()),
+            untimed!("SOR test", iceberg_qty, routed_test()),
+            untimed!("cancel-replace", iceberg_qty, replacement()),
+        ]
+    }};
+}
+
+/// List legs of one transport that execute at market. `pair` names their types.
+macro_rules! untimed_legs {
+    ($requests:ident, $oco:ident, $oto:ident, $otoco:ident, $opo:ident, $opoco:ident) => {{
+        use spot::$requests::{$oco, $opo, $opoco, $oto, $otoco};
+        let sells = || oco!($oco, "SELL");
+        let buys = || oco!($oco, "BUY");
+        let oto = || then_one!($oto).pending_quantity(Decimal::ONE);
+        let otoco = || then_pair!($otoco, "BUY", "SELL").pending_quantity(Decimal::ONE);
+        let opo = || then_one!($opo);
+        let opoco = || then_pair!($opoco, "BUY", "SELL");
+        [
+            untimed!("OCO sell above", above_iceberg_qty, sells()),
+            untimed!("OCO sell below", below_iceberg_qty, sells()),
+            untimed!("OCO buy above", above_iceberg_qty, buys()),
+            untimed!("OCO buy below", below_iceberg_qty, buys()),
+            untimed!("OTO pending", pending_iceberg_qty, oto()),
+            untimed!("OTOCO above", pending_above_iceberg_qty, otoco()),
+            untimed!("OTOCO below", pending_below_iceberg_qty, otoco()),
+            untimed!("OPO pending", pending_iceberg_qty, opo()),
+            untimed!("OPOCO above", pending_above_iceberg_qty, opoco()),
+            untimed!("OPOCO below", pending_below_iceberg_qty, opoco()),
+        ]
+    }};
+}
+
+/// A market order, and a stop order that becomes one, needs no time in force until it is an
+/// iceberg. Only a `LIMIT_MAKER` is `GTC` without saying so.
+#[test]
+fn an_iceberg_that_executes_at_market_cannot_leave_its_time_in_force_out() {
+    let rest = untimed_orders!(rest_requests, NewOrder, SorOrder)
+        .into_iter()
+        .chain(untimed_legs!(
+            rest_requests,
+            OrderListOco,
+            OrderListOto,
+            OrderListOtoco,
+            OrderListOpo,
+            OrderListOpoco
+        ));
+    let socket = untimed_orders!(ws_requests, OrderPlace, SorOrderPlace)
+        .into_iter()
+        .chain(untimed_legs!(
+            ws_requests,
+            OrderListPlaceOco,
+            OrderListPlaceOto,
+            OrderListPlaceOtoco,
+            OrderListPlaceOpo,
+            OrderListPlaceOpoco
+        ));
+    let rest = rest.map(|answer| ("REST", answer));
+    let socket = socket.map(|answer| ("WebSocket", answer));
+    for (transport, (place, whole, iceberg)) in rest.chain(socket) {
+        assert!(whole.is_none(), "{transport} {place}: {whole:?}");
+        assert!(
+            matches!(iceberg, Some(Error::Validation("iceberg requires GTC"))),
+            "{transport} {place}: {iceberg:?}"
+        );
+    }
+}
+
 /// The time in force of a `LIMIT_MAKER` leg says nothing of the stop-loss beside it. That is
 /// the leg error -1160 explains: <https://developers.binance.com/en/docs/products/spot/errors>.
 #[test]

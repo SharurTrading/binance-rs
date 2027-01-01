@@ -289,10 +289,10 @@ applies the same table, see [FIX and SBE](core-protocols.md#sources-and-pinned-f
 
 ## Spot iceberg orders
 
-An order with `icebergQty` has to be `GTC`. With any other time in force it is refused
-before sending, over REST and the WebSocket API: alone, as a test, in a cancel-replace, with
-SOR, and as a leg of an OCO, OTO, OTOCO, OPO or OPOCO. A `LIMIT_MAKER` order or leg may
-leave its time in force out.
+An order with `icebergQty` has to be `GTC`. With any other time in force, or none, it is
+refused before sending, over REST and the WebSocket API: alone, as a test, in a
+cancel-replace, with SOR, and as a leg of an OCO, OTO, OTOCO, OPO or OPOCO. Only a
+`LIMIT_MAKER` order or leg may leave its time in force out.
 
 The documentation contradicts itself on that exception:
 

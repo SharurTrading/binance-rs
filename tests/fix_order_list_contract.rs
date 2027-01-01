@@ -423,60 +423,106 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
     }
 }
 
+/// The order alone, as a replacement, as the pending order of an OTO and of an OPO, and as
+/// the working order of an OTO.
+fn placed_outside_a_pair(order: &Fields) -> [Result<Request, Error>; 5] {
+    let request = |kind, ids: &[(&str, &str)]| {
+        let fields = order.fields().iter().fold(
+            Request::builder(Role::OrderEntry, kind),
+            |request, field| {
+                let name = field.name.as_deref().unwrap();
+                request.field(name, field.value.clone()).unwrap()
+            },
+        );
+        ids.iter().fold(fields, |request, (name, id)| {
+            request
+                .field(name, Value::ClientId(ClientId::new(*id).unwrap()))
+                .unwrap()
+        })
+    };
+    [
+        request(RequestKind::NewOrderSingle, &[("ClOrdID", "new")]).build(),
+        request(
+            RequestKind::CancelReplace,
+            &[
+                ("ClOrdID", "new"),
+                ("CancelClOrdID", "cancel"),
+                ("OrigClOrdID", "old"),
+            ],
+        )
+        .field("OrderCancelRequestAndNewOrderSingleMode", code("1"))
+        .unwrap()
+        .build(),
+        list(TRIGGERS, false, &[plain(BUY, LIMIT), order.clone()]),
+        list(
+            TRIGGERS,
+            true,
+            &[plain(BUY, LIMIT), without(order, "OrderQty")],
+        ),
+        list(TRIGGERS, false, &[order.clone(), plain(BUY, MARKET)]),
+    ]
+}
+
+/// The same order with a tenth of its quantity on show.
+fn iceberg(order: &Fields) -> Fields {
+    order
+        .clone()
+        .with("MaxFloor", Value::Quantity("0.0125".parse().unwrap()))
+        .unwrap()
+}
+
 /// An order with `MaxFloor (111)` is an iceberg, and error -1160 asks GTC of it:
-/// <https://developers.binance.com/en/docs/products/spot/errors>. With `ExecInst (18)` `6` it
-/// is a `LIMIT_MAKER`, which needs no `TimeInForce (59)` on the FIX page, in a pair too.
+/// <https://developers.binance.com/en/docs/products/spot/errors>.
 #[test]
 fn an_iceberg_that_names_a_time_in_force_names_gtc_alone_and_in_a_list() {
-    const NOT_GTC: Option<&str> = Some("FIX iceberg requires GTC");
-    let single = |order: &Fields| {
-        order
-            .fields()
-            .iter()
-            .fold(
-                Request::builder(Role::OrderEntry, RequestKind::NewOrderSingle),
-                |request, field| {
-                    let name = field.name.as_deref().unwrap();
-                    request.field(name, field.value.clone()).unwrap()
-                },
-            )
-            .field("ClOrdID", Value::ClientId(ClientId::new("new").unwrap()))
-            .unwrap()
-            .build()
-    };
-    for maker in [true, false] {
-        for (time_in_force, refusal) in [
-            (None, None),
-            (Some("1"), None),
-            (Some("3"), NOT_GTC),
-            (Some("4"), NOT_GTC),
-        ] {
-            let refusal = match time_in_force {
-                None if !maker => Some("missing conditional FIX field"),
-                _ => refusal,
-            };
-            let mut order = without(
-                &plain(SELL, if maker { LIMIT_MAKER } else { LIMIT }),
-                "TimeInForce",
-            )
-            .with("MaxFloor", Value::Quantity("0.0125".parse().unwrap()))
-            .unwrap();
-            if let Some(value) = time_in_force {
-                order = order.with("TimeInForce", code(value)).unwrap();
-            }
-            let mut answers = vec![
-                single(&order),
-                list(TRIGGERS, false, &[order.clone(), plain(BUY, MARKET)]),
-                list(TRIGGERS, false, &[plain(BUY, LIMIT), order.clone()]),
-            ];
-            if maker {
-                answers.push(list(OCO, false, &[triggered(SELL, STOP, "D"), order]));
+    let stop_loss = triggered(SELL, STOP, "D");
+    for (terms, in_a_pair) in [(LIMIT_MAKER, true), (LIMIT, false)] {
+        for (time_in_force, accepted) in [("1", true), ("3", false), ("4", false)] {
+            let order = iceberg(&without(&plain(SELL, terms), "TimeInForce"))
+                .with("TimeInForce", code(time_in_force))
+                .unwrap();
+            let mut answers = Vec::from(placed_outside_a_pair(&order));
+            if in_a_pair {
+                answers.extend(lists_of_pair(SELL, &stop_loss, &order));
             }
             for answer in answers {
-                match refusal {
-                    None => assert!(answer.is_ok(), "{time_in_force:?}: {answer:?}"),
-                    Some(reason) => assert_refused(&answer, reason),
+                if accepted {
+                    assert!(answer.is_ok(), "{order:?}: {answer:?}");
+                } else {
+                    assert_refused(&answer, "FIX iceberg requires GTC");
                 }
+            }
+        }
+    }
+}
+
+/// With `ExecInst (18)` `6` a limit order is a `LIMIT_MAKER`, which is GTC without
+/// `TimeInForce (59)`. The FIX page asks the field of no market or stop order either, but
+/// none of those is GTC by itself, so as an iceberg it has to say so.
+#[test]
+fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
+    const MISSING: Option<&str> = Some("missing conditional FIX field");
+    const NOT_GTC: Option<&str> = Some("FIX iceberg requires GTC");
+    let stop_loss = triggered(SELL, STOP, "D");
+    for (order, refusal) in [
+        (plain(SELL, LIMIT_MAKER), None),
+        (plain(SELL, PEGGED_LIMIT_MAKER), None),
+        (plain(SELL, LIMIT), MISSING),
+        (triggered(SELL, STOP_LIMIT, "U"), MISSING),
+        (plain(SELL, MARKET), NOT_GTC),
+        (triggered(SELL, STOP, "U"), NOT_GTC),
+        (trailing(SELL, STOP, None), NOT_GTC),
+        // Its trigger makes a pegged order a stop-limit order, whatever else it says.
+        (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), NOT_GTC),
+    ] {
+        let order = iceberg(&without(&order, "TimeInForce"));
+        let answers = placed_outside_a_pair(&order)
+            .into_iter()
+            .chain(lists_of_pair(SELL, &stop_loss, &order));
+        for answer in answers {
+            match refusal {
+                None => assert!(answer.is_ok(), "{order:?}: {answer:?}"),
+                Some(reason) => assert_refused(&answer, reason),
             }
         }
     }

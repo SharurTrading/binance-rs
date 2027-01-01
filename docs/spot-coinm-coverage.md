@@ -436,8 +436,8 @@ fractional windows, truncated mutations without retry, shared Futures limits,
 Spot success/failure weights, subscriptions, shutdown, late attribution, and joined
 retirement. Private tests exercise full interval allowances, daily counter evidence,
 and refunds across interval boundaries. Existing shared transport tests also cover
-cancellation, ping/pong, unbounded backlog, and reconnect overlap. Fixtures are
-synthetic, local, and credential-free; this change adds no dependency.
+cancellation, ping/pong, unbounded backlog, and reconnect overlap. The fixtures of
+these suites are synthetic, local, and credential-free.
 
 Advanced Spot lists, SOR, amend/keep-priority, cancel/replace, and ancillary
 queries now have catalog bindings. List and leg IDs are caller-owned; list

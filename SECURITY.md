@@ -26,5 +26,7 @@ URLs or raw bodies. Re-audit transport dependencies when changing versions.
 Consumers own socket driver tasks and must close/drain/join them. Dropping or
 aborting a driver is not orderly retirement. Actual transport loss is explicit;
 unresolved mutation outcomes require venue reads before further action.
-Only synthetic fixtures belong in this public repository. Credentialed tests and
-trading operations require explicit operator authorization; ordinary CI has neither.
+Fixtures in this public repository are synthetic or come from public sources. The only
+account recordings are from operator-authorized Demo sessions and hold no credentials,
+real listen keys or account alias. Credentialed tests and trading operations require
+explicit operator authorization; ordinary CI has neither.

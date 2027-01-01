@@ -69,6 +69,26 @@ class CodegenEvidence(unittest.TestCase):
             self.assertIn('GTE_GTC', fact['enum'])
             self.assertIn(fact['x-evidence']['source'], fact['x-sources'], product)
 
+    def open_enum_docs(self, evidence):
+        generate = load_generate()
+        generate.OPEN_ENUMS.clear()
+        self.addCleanup(generate.OPEN_ENUMS.clear)
+        fact = {'type': 'string', 'enum': ['LISTED', 'SEEN'], 'description': 'Summary.',
+                'x-sources': ['https://example.test/listed'], 'x-evidence': evidence}
+        generate.Models({'Kind': fact}).open_enum({'$ref': '#/components/schemas/Kind'})
+        return generate.render_open_enum('Kind', *generate.OPEN_ENUMS['Kind'])
+
+    def test_generated_enum_docs_separate_values_their_sources_do_not_list(self):
+        rendered = self.open_enum_docs([{'values': ['SEEN'], 'reason': 'on no page; recorded once.'}])
+        self.assertIn('/// - <https://example.test/listed>\n///\n/// Also named, though not listed there:\n///\n'
+                      '/// - `SEEN`: on no page; recorded once.\n///\n', rendered)
+        self.assertNotIn('not documented there', rendered)
+        self.assertNotIn('not listed there', self.open_enum_docs([]))
+
+    def test_enum_evidence_for_a_value_the_enum_does_not_name_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'evidence for a value the enum does not name'):
+            self.open_enum_docs([{'values': ['ABSENT'], 'reason': 'recorded once.'}])
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'

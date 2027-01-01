@@ -8595,10 +8595,26 @@
           "DELIVERING",
           "DELIVERED",
           "TRADING_HALT",
-          "TRADING_CANCEL_ONLY"
+          "TRADING_CANCEL_ONLY",
+          "PRE_SETTLE",
+          "SETTLING",
+          "CLOSE"
         ],
         "x-sources": [
-          "https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition"
+        ],
+        "x-evidence": [
+          {
+            "values": [
+              "PRE_SETTLE",
+              "SETTLING",
+              "CLOSE"
+            ],
+            "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream",
+            "checked": "2027-01-01",
+            "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "reason": "[USDⓈ-M statuses](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition), for the USDⓈ-M rows (`st` 1) that the [COIN-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream) also sends."
+          }
         ]
       },
       "ContractType": {
@@ -8611,20 +8627,39 @@
           "CURRENT_QUARTER_DELIVERING",
           "NEXT_QUARTER_DELIVERING",
           "PERPETUAL_DELIVERING",
+          "CURRENT_MONTH",
+          "NEXT_MONTH",
+          "TRADIFI_PERPETUAL",
           "CURRENT_QUARTER DELIVERING"
         ],
         "x-sources": [
-          "https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition"
         ],
         "x-rust-variants": {
           "CURRENT_QUARTER DELIVERING": "CurrentQuarterDeliveringSpaced"
         },
-        "x-evidence": {
-          "source": "https://github.com/SharurTrading/binance-rs/issues/80",
-          "checked": "2026-12-12",
-          "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
-          "reason": "No official page lists CURRENT_QUARTER DELIVERING for this market. The dated read-only Demo exchange-information capture in tests/fixtures/demo-exchange-info-2026-12-12.json (run futures-followups-exchange-info-2026-12-12) carries that spelling on COIN-M symbols; production listings of the same date do not. COIN-M TRADIFI_PERPETUAL and the SETTLING/PRE_SETTLE/CLOSE statuses remain unobserved in this market and stay Unknown."
-        }
+        "x-evidence": [
+          {
+            "values": [
+              "CURRENT_MONTH",
+              "NEXT_MONTH",
+              "TRADIFI_PERPETUAL"
+            ],
+            "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream",
+            "checked": "2027-01-01",
+            "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "reason": "USDⓈ-M types ([definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition), [continuous klines](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data)), for the USDⓈ-M rows (`st` 1) that the [COIN-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream) also sends."
+          },
+          {
+            "values": [
+              "CURRENT_QUARTER DELIVERING"
+            ],
+            "source": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "checked": "2027-01-01",
+            "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "reason": "on no page; recorded in COIN-M Demo exchange information (`tests/fixtures/demo-exchange-info-2026-12-12.json` and `tests/fixtures/exchange-info-2027-01-01.json`)."
+          }
+        ]
       },
       "PriceMatch": {
         "type": "string",

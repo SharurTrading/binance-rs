@@ -9,7 +9,7 @@
 use binance_client::{Decimal, coinm, spot, usdm};
 use serde_json::json;
 
-/// A COIN-M settlement push: the venue sends `bks` only on a bracket update.
+/// A settlement push on the COIN-M stream: the venue sends `bks` only on a bracket update.
 const SETTLEMENT_WITHOUT_BRACKETS: &str = r#"{"e":"contractInfo","E":1,"s":"BTCUSD_261225","ps":"BTCUSD","ct":"CURRENT_QUARTER","dt":1798185600000,"ot":1782979200000,"cs":"SETTLING","st":2}"#;
 
 #[test]
@@ -24,10 +24,7 @@ fn coinm_contract_info_settlement_without_brackets_decodes() {
     assert_eq!(event.ct, coinm::enums::ContractType::CurrentQuarter);
     assert_eq!(event.dt, 1_798_185_600_000);
     assert_eq!(event.ot, 1_782_979_200_000);
-    assert_eq!(
-        event.cs,
-        coinm::enums::ContractStatus::Unknown("SETTLING".to_owned())
-    );
+    assert_eq!(event.cs, coinm::enums::ContractStatus::Settling);
     assert_eq!(event.st, Some(2));
     assert_eq!(event.bks, None);
 }

@@ -6,7 +6,8 @@ SPDX-License-Identifier: MIT-0
 # Native response enumerations
 
 Response enums are generated from cited schema components. Documented string
-values have named variants; `Unknown(String)` retains any other spelling exactly,
+values, and values [recorded from the venue](#futures-contract-types-and-statuses),
+have named variants; `Unknown(String)` retains any other spelling exactly,
 including case, whitespace, and empty strings. Wallet integer enums retain the
 native JSON integer through named variants and `Unknown(i64)`. Neither decoder
 assigns a trading policy to an unknown value. Wrong JSON types fail decoding.
@@ -87,57 +88,50 @@ admission policy. Separate rate issues [#64](https://github.com/SharurTrading/bi
 [#65](https://github.com/SharurTrading/binance-rs/issues/65), and
 [#66](https://github.com/SharurTrading/binance-rs/issues/66) remain outside this change.
 
-## Disputed contract spellings
-
-[#80](https://github.com/SharurTrading/binance-rs/issues/80) names USD-M
-`CURRENT_WEEK`, `NEXT_WEEK`, both markets' `CURRENT_QUARTER DELIVERING` with a
-space, and COIN-M `TRADIFI_PERPETUAL`, `SETTLING`, `PRE_SETTLE`, and `CLOSE`.
-Current product definitions do not list those spellings for those markets.
-Contract tests assert exact `Unknown` retention. A missing spelling in one
-exchange-information observation does not establish that the venue can never
-send it.
-
-The ignored `record_public_exchange_information_enum_evidence` test makes two
-bounded public production GETs only when explicitly invoked. It writes a dated
-run containing endpoint identity, public symbol/contract/status fields and safe
-failure evidence to `tests/fixtures/public-exchange-info-2026-10-11.json`.
-Credentialed/account bodies are never requested. Probe success or failure is
-recorded as observation; a failed fetch is not evidence for a new enum variant.
-
-The explicitly invoked October 11 run returned HTTP 200 for both markets and
-recorded 924 USD-M symbols and 30 COIN-M symbols in the
-[dated public facts](../tests/fixtures/public-exchange-info-2026-10-11.json).
-None carried the disputed spellings. A deterministic test decodes and round-trips
-every captured contract/status through its own market's enum. The absence of a
-candidate in this bounded observation leaves #80 open for qualifying evidence;
-it does not justify adding a variant or refusing an unknown reply.
-
 `map_response_enums.py` applies the response annotations reproducibly;
 `generate.py` emits the types and checks their freshness. The public enumeration
 contracts exercise each documented value, exact unknown round trips, refusal of
 wrong wire types, representative native payloads and the Spot SBE projection.
 
-The October 11 follow-up review for #80 checked the own-market defining pages
-again. The evidence disposition for every candidate remains:
+## Futures contract types and statuses
 
-| Market | Enum | Candidate | Qualifying evidence | Decode |
+Checked on 2027-01-01 for [#80](https://github.com/SharurTrading/binance-rs/issues/80). `ContractType` and `ContractStatus` name
+every value that the market's own pages list
+([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition) and its [continuous klines](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data),
+[COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition)), and the values named in the table below. Any other value stays
+exact `Unknown`.
+
+Both markets' `!contractInfo` streams send the rows of both markets since the CM
+migration, and mark each row with `st`: 1 is USDⓈ-M, 2 is COIN-M. The
+[COIN-M stream page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream), the [USDⓈ-M stream page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream) and the
+[integration notice](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) say so. Each market's types therefore also name the
+values that the other market's pages list.
+
+| Market | Enum | Value | Evidence | Decodes to |
 | --- | --- | --- | --- | --- |
-| USD-M | ContractType | `CURRENT_WEEK`, `NEXT_WEEK` | Absent from own-market definition and dated observation | Exact `Unknown` |
-| USD-M, COIN-M | ContractType | `CURRENT_QUARTER DELIVERING` | Absent; the COIN-M documented spelling has an underscore | Exact `Unknown` |
-| COIN-M | ContractType | `TRADIFI_PERPETUAL` | USD-M documentation does not establish COIN-M semantics; absent from observation | Exact `Unknown` |
-| COIN-M | ContractStatus | `SETTLING`, `PRE_SETTLE`, `CLOSE` | USD-M documentation does not establish COIN-M semantics; absent from observation | Exact `Unknown` |
+| USDⓈ-M | `ContractType` | `CURRENT_WEEK`, `NEXT_WEEK` | On no page; recorded in USDⓈ-M Demo listings | `CurrentWeek`, `NextWeek` |
+| USDⓈ-M, COIN-M | `ContractType` | `CURRENT_QUARTER DELIVERING` (with a space) | On no page; recorded in both markets' Demo listings | `CurrentQuarterDeliveringSpaced` |
+| USDⓈ-M | `ContractType` | `CURRENT_QUARTER_DELIVERING`, `NEXT_QUARTER_DELIVERING` | Listed for COIN-M, whose rows the USDⓈ-M stream sends | `CurrentQuarterDelivering`, `NextQuarterDelivering` |
+| COIN-M | `ContractType` | `TRADIFI_PERPETUAL`, `CURRENT_MONTH`, `NEXT_MONTH` | Listed for USDⓈ-M, whose rows the COIN-M stream sends | `TradifiPerpetual`, `CurrentMonth`, `NextMonth` |
+| COIN-M | `ContractStatus` | `PRE_SETTLE`, `SETTLING`, `CLOSE` | Listed for USDⓈ-M, whose rows the COIN-M stream sends | `PreSettle`, `Settling`, `Close` |
+| COIN-M | `ContractType` | `CURRENT_WEEK`, `NEXT_WEEK` | On no page; recorded in USDⓈ-M Demo listings only, and no page says the Demo streams are merged | `Unknown` |
+| COIN-M | `ContractType` | `PERPETUAL DELIVERING` (with a space) | The sources conflict: the [Chinese COIN-M page](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-coin-futures/common-definition) has a space, the English page an underscore; no recording has either | `Unknown` |
 
-Sources: [USD-M common definitions](https://developers.binance.info/en/docs/products/derivatives-trading-usds-futures/common-definition),
-[COIN-M common definitions](https://developers.binance.info/en/docs/products/derivatives-trading-coin-futures/common-definition),
-and [USD-M continuous contract klines](https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data).
-The existing named run and dated minimal fixture remain the public observation
-record. No unsupported schema variant is added; #80 remains open until an official
-own-market citation or a dated public exchange-information/contract-info capture
-carries each candidate. A schema addition then requires its own decode test.
+A named value is not proof that a COIN-M contract can have it. No COIN-M page lists
+`TRADIFI_PERPETUAL`, `PRE_SETTLE`, `SETTLING` or `CLOSE` for a COIN-M contract, and no
+recorded COIN-M listing carries one. The
+[Portfolio Margin definitions](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition) list the three statuses without naming a market.
+No `!contractInfo` frame is recorded here; the merged rows rest on the pages above.
 
-A second explicitly invoked read-only run,
-`account-order-evidence-issue-80-followup-2026-10-11`, is preserved separately in
-[the follow-up fixture](../tests/fixtures/public-exchange-info-followup-2026-10-11.json).
-Both public endpoints returned HTTP 200, again with 924 USD-M and 30 COIN-M
-symbols. No disputed own-market candidate was present. The deterministic enum
-contract validates both dated captures; neither bounded absence closes #80.
+The recorded exchange information, all unsigned and all answered with HTTP 200:
+
+| Date | USDⓈ-M symbols | COIN-M symbols | Facts |
+| --- | --- | --- | --- |
+| 2026-10-11, two runs | 924 production | 30 production | [first](../tests/fixtures/public-exchange-info-2026-10-11.json), [second](../tests/fixtures/public-exchange-info-followup-2026-10-11.json) |
+| 2026-12-12 | 965 production, 744 Demo | 30 production, 51 Demo | [run](../tests/fixtures/demo-exchange-info-2026-12-12.json) |
+| 2027-01-01 | 983 production, 746 Demo | 30 production, 56 Demo | [run](../tests/fixtures/exchange-info-2027-01-01.json) |
+
+The values on no page appear in both Demo runs and in no production listing. Tests
+decode every recorded row through its own market's enums. A value missing from a run is
+not proven impossible. The ignored `record_exchange_information_enum_evidence` test makes
+the four public GETs again when it is explicitly invoked, and writes a new dated file.

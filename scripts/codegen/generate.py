@@ -104,7 +104,7 @@ def lit(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-# Venue enumerations named in a product's schemas: name -> (values, sources, summary).
+# Venue enumerations named in a product's schemas: name -> render_open_enum arguments.
 OPEN_ENUMS = {}
 
 
@@ -115,7 +115,7 @@ def open_enum_variant(value):
     return variant
 
 
-def render_open_enum(name, values, sources, summary, wire_type='string', names=()):
+def render_open_enum(name, values, sources, summary, wire_type='string', names=(), unlisted=()):
     variants = list(names) if names else [open_enum_variant(v) for v in values]
     if wire_type == 'integer':
         return render_integer_enum(name, values, sources, summary, variants)
@@ -123,7 +123,10 @@ def render_open_enum(name, values, sources, summary, wire_type='string', names=(
         raise ValueError(('enum values share an invalid variant spelling', PRODUCT, name))
     return '\n'.join([f'/// {summary}', '///', '/// One variant per value documented at:', '///',
         *[f'/// - <{url}>' for url in sources], '///',
-        '/// A value the venue sends that is not documented there decodes to `Unknown`',
+        *(['/// Also named, though not listed there:', '///',
+            *[f'/// - {", ".join(f"`{v}`" for v in group)}: {reason}' for group, reason in unlisted], '///',
+            '/// Any other value the venue sends decodes to `Unknown`'] if unlisted else
+            ['/// A value the venue sends that is not documented there decodes to `Unknown`']),
         '/// exactly as sent, and encodes back unchanged.',
         '#[derive(Clone, Debug, PartialEq, Eq, Hash)]', '#[non_exhaustive]', f'pub enum {name} {{',
         *[f'    /// Venue `{v}`.\n    {variants[i]},' for i, v in enumerate(values)],
@@ -200,7 +203,13 @@ class Models:
         if wire_type == 'integer' and not names:
             raise ValueError(('integer enum needs native variant names', PRODUCT, name))
         variants = tuple(names[str(v)] if str(v) in names else open_enum_variant(v) for v in target['enum'])
-        facts = (tuple(target['enum']), tuple(target['x-sources']), target['description'], wire_type, variants)
+        # Evidence that names `values` is for values the `x-sources` pages do not list.
+        evidence = target.get('x-evidence', [])
+        evidence = evidence if isinstance(evidence, list) else [evidence]
+        unlisted = tuple((tuple(e['values']), e['reason']) for e in evidence if 'values' in e)
+        if any(v not in target['enum'] for group, _ in unlisted for v in group):
+            raise ValueError(('enum evidence for a value the enum does not name', PRODUCT, name))
+        facts = (tuple(target['enum']), tuple(target['x-sources']), target['description'], wire_type, variants, unlisted)
         if OPEN_ENUMS.setdefault(name, facts) != facts:
             raise ValueError(('venue enum defined differently within one product', PRODUCT, name))
         return 'super::enums::'+name

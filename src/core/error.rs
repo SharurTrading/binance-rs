@@ -407,6 +407,23 @@ pub(crate) fn documented_refusal(status: u16, value: &serde_json::Value, codes: 
             .is_some_and(|code| codes.contains(&code))
 }
 
+/// Whether a `503` carries one of the two messages that the Options and Portfolio Margin
+/// general-info pages document as a failed operation. Those pages document the sibling
+/// "Unknown error, please check your request or try again later." as execution unknown.
+///
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info>
+pub(crate) fn documented_503_failure(status: u16, value: &serde_json::Value) -> bool {
+    status == 503
+        && matches!(
+            value.get("msg").and_then(serde_json::Value::as_str),
+            Some(
+                "Service Unavailable."
+                    | "Internal error; unable to process your request. Please try again."
+            )
+        )
+}
+
 pub(crate) fn failure_for(
     op: super::Operation,
     status: u16,

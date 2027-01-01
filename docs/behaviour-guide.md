@@ -652,8 +652,10 @@ account as well as by id.
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not
   accepted. [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info#http-503-status-message-variants--handling)
-  documents the same, and there any `503` with code `-1008` is a rejection. Every other
-  `503` and `5xx` reply, and every `5xx` reply of another product, is unknown.
+  and [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+  document the first two the same way. On Portfolio Margin any `503` with code `-1008`
+  is a rejection too. Every other `503` and `5xx` reply, and every `5xx` reply of another
+  product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and

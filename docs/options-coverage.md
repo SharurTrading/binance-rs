@@ -58,7 +58,11 @@ note only states that at least one is required. Both notes remain in the snapsho
 
 Every mutation is attempted once. Timeouts, HTTP 408, truncated responses, undocumented
 error codes, and the codes `schema/options-error-codes.json` lists as `never_definitive`
-remain uncertain. A caller resolves uncertainty with
+remain uncertain. So does every reply of HTTP 500 or above, except a `503` saying
+"Service Unavailable." or "Internal error; unable to process your request. Please try
+again.", which [general information](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+documents as a failed operation: it is a definitive rejection, pinned under
+`definitive_http_503` in the same file. A caller resolves uncertainty with
 venue reads. Block-trade creation has no documented client-order-ID input; its
 returned matching and settlement keys remain native evidence, without inventing
 an unsupported idempotency parameter.

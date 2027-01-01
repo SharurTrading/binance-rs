@@ -10,7 +10,13 @@
   },
   "general_info_source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info",
   "general_info_checked": "2027-01-01",
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "definitive_http_503": {
+    "messages": [
+      "Service Unavailable.",
+      "Internal error; unable to process your request. Please try again."
+    ]
+  },
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. Exception: an answer of HTTP 503 with a message under definitive_http_503 is definitive, whatever its code.",
   "definitive": [
     -1002, -1014, -1015, -1016, -1020, -1021, -1022, -1100, -1101, -1102, -1103, -1104,
     -1105, -1106, -1111, -1115, -1116, -1117, -1118, -1119, -1120, -1121, -1125, -1127,
@@ -25,7 +31,7 @@
   ],
   "never_definitive": [
     {"code": -1000, "name": "UNKNOWN", "message": ["An unknown error occurred while processing the request."], "reason": "An unknown error while processing the request states no disposition."},
-    {"code": -1001, "name": "DISCONNECTED", "message": ["Internal error; unable to process your request. Please try again."], "reason": "An internal error or disconnect states no disposition of the request."},
+    {"code": -1001, "name": "DISCONNECTED", "message": ["Internal error; unable to process your request. Please try again."], "reason": "An internal error or disconnect states no disposition of the request. Under HTTP 503 the general-info page marks this message a failure, pinned in definitive_http_503; the message decides there, not the code."},
     {"code": -1008, "name": "TOO_MANY_REQUESTS", "message": ["Too many requests queued.", "Too much request weight used; please use the websocket for live updates to avoid polling the API.", "Too much request weight used; current limit is %s request weight per %s %s. Please use the websocket for live updates to avoid polling the API.", "Way too much request weight used; IP banned until %s. Please use the websocket for live updates to avoid bans."], "reason": "A request rate limit or an IP ban states no disposition of the request; the reply's own retry timing governs."},
     {"code": -3029, "name": "TRANSFER_FAILED", "message": ["Asset transfer fail."], "reason": "A failure during execution, with no cause and no statement that nothing moved."},
     {"code": -4078, "name": "OPTIONS_COMMON_ERROR", "message": ["options internal error"], "reason": "Documented as an internal error."},

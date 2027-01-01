@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Cost, Error,
+    Cost, Error, Outcome,
     zeroized::{Zeroized, zeroized},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -38,6 +38,17 @@ pub(crate) struct Operation {
     pub partial: Option<fn(u16, &Value) -> Option<super::error::PartialOperation>>,
     pub definitive: fn(u16, &Value) -> bool,
     pub validate_time: fn(&BTreeMap<String, Value>, u64) -> Result<(), Error>,
+}
+
+impl Operation {
+    /// What is known of an attempt that was sent and not answered readably.
+    pub(crate) const fn unconfirmed(&self) -> Outcome {
+        if self.mutation {
+            Outcome::Unknown
+        } else {
+            Outcome::ReadFailed
+        }
+    }
 }
 
 pub(crate) trait Request: Serialize + Send + Sync {

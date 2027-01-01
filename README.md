@@ -192,11 +192,15 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   single-symbol exchange information read got a complete listing without its symbol.
   The category holds no raw dependency error, response body, or URL. An
   `Error::Transport` from a WebSocket upgrade always names a category. After the
-  upgrade, WebSocket transport errors use `None`, with three exceptions:
+  upgrade, WebSocket transport errors use `None`, with four exceptions:
   `ResponseDecodeFailed` for a reply matched to its API request, on time or late, whose
-  result does not fit the operation's response type, and `RateEvidenceFailed` when a Spot
+  result does not fit the operation's response type, `BinaryDecodeFailed` for such a reply
+  whose SBE result does not decode, and `RateEvidenceFailed` when a Spot
   `exchange_info` result states an unusable limit or a Spot `account_rate_limits_orders`
-  result states an unusable limit or count. Adding this public field changes
+  result states an unusable limit or count. For the three decode failures,
+  `Error::Transport.malformed` names the field at fault and the type expected there, such as
+  `fills[1].price` and `an exact decimal`, and never the value received.
+  Adding these public fields changes
   exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
   reconciliation. A failure applying

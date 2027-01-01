@@ -291,35 +291,11 @@ impl<P: ApiProduct> ApiEvents<P> {
                 generation,
                 id,
                 op,
-                mut value,
-                meta,
+                answer,
             } => {
-                let result = if !(200..300).contains(&meta.status)
-                    || value
-                        .get("code")
-                        .and_then(serde_json::Value::as_i64)
-                        .is_some_and(|c| c < 0)
-                {
-                    Err(
-                        crate::core::error::failure_for(*op, meta.status, &value, meta.rates)
-                            .with_order_ids(meta.client_order_ids),
-                    )
-                } else {
-                    match P::api_payload(op.name, value.take()) {
-                        Ok(data) => Ok(Response { data, meta }),
-                        Err(_) => Err(Error::Transport {
-                            client_order_ids: meta.client_order_ids.clone(),
-                            operation: op.name,
-                            outcome: if op.mutation {
-                                crate::Outcome::Unknown
-                            } else {
-                                crate::Outcome::ReadFailed
-                            },
-                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
-                            meta: Some(Box::new(meta)),
-                        }),
-                    }
-                };
+                let result = answer.and_then(|(value, meta)| {
+                    crate::core::http::late(*op, value, meta, P::api_payload)
+                });
                 ApiEvent::LateResponse {
                     generation,
                     id,

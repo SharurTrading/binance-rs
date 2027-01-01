@@ -25,8 +25,8 @@ pub(crate) mod zeroized;
 pub use control::StreamControl;
 pub use credentials::{Credentials, Signer};
 pub use error::{
-    Error, OperationLeg, Outcome, PartialOperation, RateEvidence, RequestAdmission, RequestReceipt,
-    Response, ResponseMeta, TransportFailure, VenueFailure,
+    Error, MalformedField, OperationLeg, Outcome, PartialOperation, RateEvidence, RequestAdmission,
+    RequestReceipt, Response, ResponseMeta, TransportFailure, VenueFailure,
 };
 pub(crate) use http::HttpClient;
 pub use identity::{Asset, ClientOrderId, RequestId, SensitiveString, Symbol};

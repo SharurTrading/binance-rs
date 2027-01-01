@@ -1,24 +1,78 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Field-level decode diagnostics for known stream events.
+//! Field-level decode diagnostics for known stream events and API replies.
 //!
-//! A known event that fails to decode reports the event kind, the path of
-//! the field that failed, and the type the model expected there. The wire
-//! value never appears: serde's own messages quote it, so only the expected
-//! type is extracted from them (BN-ERROR-01, BN-SECRET-01, issue #209).
+//! An event or reply that fails to decode reports the path of the field that
+//! failed and the type the model expected there. The wire value never appears:
+//! serde's own messages quote it, so only the expected type is extracted from
+//! them (BN-ERROR-01, BN-SECRET-01). A key that no model names, such
+//! as an asset that keys a map, is a wire value too, and the path shows it as `*`.
 
-use crate::{Error, core::zeroized::Zeroized};
+use crate::{Error, MalformedField, core::zeroized::Zeroized};
 use serde::de::{DeserializeOwned, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
+/// The path of a reply that is refused as a whole.
+pub(crate) const REPLY: &str = "(reply)";
+/// The path of an event that is refused as a whole.
+const EVENT: &str = "(event)";
+/// What a path shows for a key that no model names.
+const UNNAMED: &str = "*";
+/// What serde expects where it buffers a value that it has no model for.
+const BUFFERED: &str = "any value";
+
+/// Extend a path by one member of an object.
+pub(crate) fn push_key(path: &mut String, key: &str) {
+    if !path.is_empty() {
+        path.push('.');
+    }
+    path.push_str(key);
+}
+
+/// Extend a path by one entry of an array.
+pub(crate) fn push_index(path: &mut String, index: usize) {
+    path.push('[');
+    path.push_str(&index.to_string());
+    path.push(']');
+}
+
 #[derive(Clone, Debug)]
 enum Segment {
-    Key(String),
+    /// A name that the model lists.
+    Field(&'static str),
+    /// A key read as a field name by a model that keeps unknown fields, and so lists none.
+    /// It is unknown to the model if its value is buffered.
+    Claimed(String),
+    /// A key that is data.
+    Unnamed,
     Index(usize),
+}
+
+/// How a key was read: its text, and whether it was read as a field name.
+#[derive(Clone)]
+struct Key {
+    text: String,
+    identifier: bool,
+}
+
+/// The names a model lists for its fields or variants; `None` when it lists none.
+type Names = Option<&'static [&'static str]>;
+
+impl Segment {
+    fn key(key: Option<Key>, names: Names) -> Self {
+        match (key, names) {
+            (Some(key), Some(names)) => names
+                .iter()
+                .find(|name| **name == key.text)
+                .map_or(Self::Unnamed, |name| Self::Field(name)),
+            (Some(key), None) if key.identifier => Self::Claimed(key.text),
+            (_, None) | (None, Some(_)) => Self::Unnamed,
+        }
+    }
 }
 
 struct Track {
@@ -33,23 +87,26 @@ impl Track {
         let mut out = String::new();
         for segment in self.segments.borrow().iter() {
             match segment {
-                Segment::Key(key) => {
-                    if !out.is_empty() {
-                        out.push('.');
-                    }
-                    out.push_str(key);
-                }
-                Segment::Index(index) => {
-                    out.push('[');
-                    out.push_str(&index.to_string());
-                    out.push(']');
-                }
+                Segment::Field(key) => push_key(&mut out, key),
+                Segment::Claimed(key) => push_key(&mut out, key),
+                Segment::Unnamed => push_key(&mut out, UNNAMED),
+                Segment::Index(index) => push_index(&mut out, *index),
             }
         }
         if out.is_empty() {
             out.push_str(self.root);
         }
         out
+    }
+    /// A buffered value was refused, so the last key claimed as a field is no field.
+    fn disown(&self) {
+        let mut segments = self.segments.borrow_mut();
+        if let Some(segment) = segments
+            .iter_mut()
+            .rfind(|segment| matches!(segment, Segment::Claimed(_)))
+        {
+            *segment = Segment::Unnamed;
+        }
     }
     fn record(&self, expected: Option<&str>, message: &str) {
         let mut failure = self.failure.borrow_mut();
@@ -66,6 +123,9 @@ impl Track {
             *failure = Some((path, "a required field".to_owned()));
             return;
         }
+        if expected_tail(message) == Some(BUFFERED) {
+            self.disown();
+        }
         let expected = expected_type(message)
             .or_else(|| expected.map(ToOwned::to_owned))
             .unwrap_or_else(|| "the documented type for this field".to_owned());
@@ -78,6 +138,12 @@ impl Track {
 fn missing_field(message: &str) -> Option<String> {
     let (field, _) = message.strip_prefix("missing field `")?.split_once('`')?;
     Some(field.to_owned())
+}
+
+/// What a serde message says it expected, which it states last.
+fn expected_tail(message: &str) -> Option<&str> {
+    let (_, tail) = message.rsplit_once(", expected ")?;
+    Some(tail.trim().trim_end_matches('.'))
 }
 
 /// The expected type from a serde message, with the offending value removed.
@@ -102,11 +168,10 @@ fn expected_type(message: &str) -> Option<String> {
             return Some(expected.to_owned());
         }
     }
-    let (_, tail) = message.rsplit_once(", expected ")?;
-    let tail = tail.trim().trim_end_matches('.');
+    let tail = expected_tail(message)?;
     // serde reads a field that no model names into a buffer that takes "any value". The one
     // thing it refuses is an integer beyond 64 bits.
-    if tail == "any value" {
+    if tail == BUFFERED {
         return Some("an integer within 64 bits".to_owned());
     }
     if tail.is_empty()
@@ -163,12 +228,45 @@ pub(crate) fn decode_named<'de, T: DeserializeOwned>(
     })
 }
 
+/// Name what a model refused in a reply. The refusal is found by decoding once more, so
+/// that a reply the model takes costs no tracking.
+pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedField {
+    match decode_named::<T>(REPLY, reply) {
+        Err(Refused { field, expected }) => MalformedField { field, expected },
+        // The same value and model were refused before, and decoding has no other input.
+        Ok(_) => malformed_field(REPLY, "the documented reply"),
+    }
+}
+
+/// Name what an operation's late reply was refused for. It is decoded as an event of that
+/// operation, and a path names a reply instead.
+pub(crate) fn refused_late_reply(error: Error) -> MalformedField {
+    match error {
+        Error::MalformedEvent {
+            field, expected, ..
+        } if field != EVENT => MalformedField { field, expected },
+        Error::MalformedEvent { expected, .. } => MalformedField {
+            field: REPLY.to_owned(),
+            expected,
+        },
+        _ => malformed_field(REPLY, "the documented reply"),
+    }
+}
+
+/// Name a field of a reply, and the type expected there, without a typed model.
+pub(crate) fn malformed_field(field: impl Into<String>, expected: &'static str) -> MalformedField {
+    MalformedField {
+        field: field.into(),
+        expected: expected.to_owned(),
+    }
+}
+
 /// Decode one known event, naming its kind, failing field and expected type.
 ///
 /// # Errors
 /// Returns [`Error::MalformedEvent`] when the typed model refuses the value.
 pub(crate) fn decode_event<T: DeserializeOwned>(kind: &str, value: Value) -> Result<T, Error> {
-    decode_named("(event)", value).map_err(|refused| refused.event(kind))
+    decode_named(EVENT, value).map_err(|refused| refused.event(kind))
 }
 
 /// Decode one event or answer of an account's connection, as [`decode_event`] does.
@@ -184,7 +282,7 @@ pub(crate) fn decode_account_event<T: DeserializeOwned>(
     value: &Zeroized<Value>,
 ) -> Result<T, Error> {
     let value: &Value = value;
-    decode_named("(event)", value).map_err(|refused| refused.event(kind))
+    decode_named(EVENT, value).map_err(|refused| refused.event(kind))
 }
 
 /// Report a known event whose fields each decode but together lack required evidence, or
@@ -207,6 +305,7 @@ macro_rules! forward_deserialize {
         fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
             match self.inner.$method(TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             }) {
                 Ok(value) => Ok(value),
@@ -249,6 +348,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
         match self.inner.deserialize_option(TrackedVisitor {
             visitor,
+            names: None,
             track: Rc::clone(&self.track),
         }) {
             Ok(value) => Ok(value),
@@ -269,6 +369,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             name,
             TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -289,6 +390,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             name,
             TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -309,6 +411,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             len,
             TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -331,6 +434,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             len,
             TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -353,6 +457,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             fields,
             TrackedVisitor {
                 visitor,
+                names: Some(fields),
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -375,6 +480,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
             variants,
             TrackedEnumVisitor {
                 visitor,
+                variants,
                 track: Rc::clone(&self.track),
             },
         ) {
@@ -394,6 +500,7 @@ impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for Tracked<D> {
 
 struct TrackedVisitor<V> {
     visitor: V,
+    names: Names,
     track: Rc<Track>,
 }
 
@@ -484,6 +591,7 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for TrackedVisitor<V> {
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<V::Value, A::Error> {
         self.visitor.visit_map(TrackedMapAccess {
             inner: map,
+            names: self.names,
             track: self.track,
         })
     }
@@ -491,6 +599,7 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for TrackedVisitor<V> {
 
 struct TrackedEnumVisitor<V> {
     visitor: V,
+    variants: &'static [&'static str],
     track: Rc<Track>,
 }
 
@@ -504,6 +613,7 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for TrackedEnumVisitor<V> {
     fn visit_enum<A: EnumAccess<'de>>(self, data: A) -> Result<V::Value, A::Error> {
         self.visitor.visit_enum(TrackedEnumAccess {
             inner: data,
+            variants: self.variants,
             track: self.track,
         })
     }
@@ -511,6 +621,7 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for TrackedEnumVisitor<V> {
 
 struct TrackedEnumAccess<A> {
     inner: A,
+    variants: &'static [&'static str],
     track: Rc<Track>,
 }
 
@@ -522,14 +633,13 @@ impl<'de, A: EnumAccess<'de>> EnumAccess<'de> for TrackedEnumAccess<A> {
         self,
         seed: Vs,
     ) -> Result<(Vs::Value, Self::Variant), Self::Error> {
-        let captured = Rc::new(RefCell::new(None::<String>));
+        let captured = Rc::new(RefCell::new(None::<Key>));
         let (value, variant) = self.inner.variant_seed(CaptureSeed {
             seed,
             captured: Rc::clone(&captured),
         })?;
-        if let Some(key) = captured.borrow().clone() {
-            self.track.segments.borrow_mut().push(Segment::Key(key));
-        }
+        let variant_name = Segment::key(captured.take(), Some(self.variants));
+        self.track.segments.borrow_mut().push(variant_name);
         Ok((
             value,
             TrackedVariantAccess {
@@ -575,6 +685,7 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for TrackedVariantAccess<A> 
             len,
             TrackedVisitor {
                 visitor,
+                names: None,
                 track: Rc::clone(&self.track),
             },
         );
@@ -591,6 +702,7 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for TrackedVariantAccess<A> 
             fields,
             TrackedVisitor {
                 visitor,
+                names: Some(fields),
                 track: Rc::clone(&self.track),
             },
         );
@@ -601,6 +713,7 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for TrackedVariantAccess<A> 
 
 struct TrackedMapAccess<A> {
     inner: A,
+    names: Names,
     track: Rc<Track>,
 }
 
@@ -611,13 +724,15 @@ impl<'de, A: MapAccess<'de>> MapAccess<'de> for TrackedMapAccess<A> {
         &mut self,
         seed: K,
     ) -> Result<Option<K::Value>, Self::Error> {
-        let captured = Rc::new(RefCell::new(None::<String>));
+        let captured = Rc::new(RefCell::new(None::<Key>));
         let key = self.inner.next_key_seed(CaptureSeed {
             seed,
             captured: Rc::clone(&captured),
         })?;
-        if let Some(name) = captured.borrow().clone() {
-            self.track.segments.borrow_mut().push(Segment::Key(name));
+        // Every key gets a segment, because reading its value takes one away.
+        if key.is_some() {
+            let segment = Segment::key(captured.take(), self.names);
+            self.track.segments.borrow_mut().push(segment);
         }
         Ok(key)
     }
@@ -693,7 +808,7 @@ impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for TrackedSeqAccess<A> {
 
 struct CaptureSeed<S> {
     seed: S,
-    captured: Rc<RefCell<Option<String>>>,
+    captured: Rc<RefCell<Option<Key>>>,
 }
 
 impl<'de, S: serde::de::DeserializeSeed<'de>> serde::de::DeserializeSeed<'de> for CaptureSeed<S> {
@@ -712,49 +827,83 @@ impl<'de, S: serde::de::DeserializeSeed<'de>> serde::de::DeserializeSeed<'de> fo
 
 struct CaptureDeserializer<D> {
     inner: D,
-    captured: Rc<RefCell<Option<String>>>,
+    captured: Rc<RefCell<Option<Key>>>,
+}
+
+macro_rules! capture_key {
+    ($($method:ident: $identifier:literal),+ $(,)?) => {$(
+        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+            self.inner.$method(CaptureVisitor {
+                visitor,
+                captured: self.captured,
+                identifier: $identifier,
+            })
+        }
+    )+};
+}
+
+/// Read a key that is no text as its model asks for it, such as an integer, without noting it.
+macro_rules! forward_key {
+    ($($method:ident($($arg:ident: $ty:ty),*)),+ $(,)?) => {$(
+        fn $method<V: Visitor<'de>>(self, $($arg: $ty,)* visitor: V) -> Result<V::Value, Self::Error> {
+            self.inner.$method($($arg,)* visitor)
+        }
+    )+};
 }
 
 impl<'de, D: serde::Deserializer<'de>> serde::Deserializer<'de> for CaptureDeserializer<D> {
     type Error = D::Error;
 
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        self.inner.deserialize_any(CaptureVisitor {
-            visitor,
-            captured: self.captured,
-        })
-    }
-
-    fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        self.inner.deserialize_identifier(CaptureVisitor {
-            visitor,
-            captured: self.captured,
-        })
-    }
-
-    fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        self.inner.deserialize_str(CaptureVisitor {
-            visitor,
-            captured: self.captured,
-        })
-    }
-
-    fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        self.inner.deserialize_string(CaptureVisitor {
-            visitor,
-            captured: self.captured,
-        })
-    }
-
-    serde::forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char bytes byte_buf option
-        unit unit_struct newtype_struct seq tuple tuple_struct map struct enum ignored_any
-    }
+    capture_key!(
+        deserialize_any: false,
+        deserialize_identifier: true,
+        deserialize_str: false,
+        deserialize_string: false,
+    );
+    forward_key!(
+        deserialize_bool(),
+        deserialize_i8(),
+        deserialize_i16(),
+        deserialize_i32(),
+        deserialize_i64(),
+        deserialize_i128(),
+        deserialize_u8(),
+        deserialize_u16(),
+        deserialize_u32(),
+        deserialize_u64(),
+        deserialize_u128(),
+        deserialize_f32(),
+        deserialize_f64(),
+        deserialize_char(),
+        deserialize_bytes(),
+        deserialize_byte_buf(),
+        deserialize_option(),
+        deserialize_unit(),
+        deserialize_unit_struct(name: &'static str),
+        deserialize_newtype_struct(name: &'static str),
+        deserialize_seq(),
+        deserialize_tuple(len: usize),
+        deserialize_tuple_struct(name: &'static str, len: usize),
+        deserialize_map(),
+        deserialize_struct(name: &'static str, fields: &'static [&'static str]),
+        deserialize_enum(name: &'static str, variants: &'static [&'static str]),
+        deserialize_ignored_any(),
+    );
 }
 
 struct CaptureVisitor<V> {
     visitor: V,
-    captured: Rc<RefCell<Option<String>>>,
+    captured: Rc<RefCell<Option<Key>>>,
+    identifier: bool,
+}
+
+impl<V> CaptureVisitor<V> {
+    fn capture(&self, text: &str) {
+        *self.captured.borrow_mut() = Some(Key {
+            text: text.to_owned(),
+            identifier: self.identifier,
+        });
+    }
 }
 
 impl<'de, V: Visitor<'de>> Visitor<'de> for CaptureVisitor<V> {
@@ -765,17 +914,17 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for CaptureVisitor<V> {
     }
 
     fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<V::Value, E> {
-        *self.captured.borrow_mut() = Some(value.to_owned());
+        self.capture(value);
         self.visitor.visit_str(value)
     }
 
     fn visit_borrowed_str<E: serde::de::Error>(self, value: &'de str) -> Result<V::Value, E> {
-        *self.captured.borrow_mut() = Some(value.to_owned());
+        self.capture(value);
         self.visitor.visit_str(value)
     }
 
     fn visit_string<E: serde::de::Error>(self, value: String) -> Result<V::Value, E> {
-        *self.captured.borrow_mut() = Some(value.clone());
+        self.capture(&value);
         self.visitor.visit_string(value)
     }
 
@@ -881,6 +1030,75 @@ mod tests {
         assert_eq!(**value, event);
         value.zeroize();
         assert_eq!(**value, serde_json::json!({"E": "", "listenKey": ""}));
+    }
+
+    fn refusal<T: DeserializeOwned>(reply: &Value) -> (String, String) {
+        assert!(T::deserialize(reply).is_err(), "{reply}");
+        let MalformedField { field, expected } = refused_reply::<T>(reply);
+        (field, expected)
+    }
+
+    #[test]
+    fn a_key_that_is_data_is_never_part_of_the_path() {
+        use std::collections::BTreeMap;
+        #[derive(Debug, Deserialize)]
+        struct Listed {
+            #[serde(rename = "byAsset")]
+            by_asset: BTreeMap<String, Inner>,
+        }
+        #[derive(Debug, Deserialize)]
+        struct Open {
+            #[serde(rename = "byAsset")]
+            by_asset: BTreeMap<String, Inner>,
+            #[serde(flatten)]
+            rest: BTreeMap<String, Value>,
+        }
+        #[derive(Debug, Deserialize)]
+        struct Levels {
+            outer: BTreeMap<String, BTreeMap<u64, Inner>>,
+        }
+        let secret = "SECRET-KEY";
+        let reply = serde_json::json!({"byAsset": {secret: {"E": "late"}}});
+        let expected = ("byAsset.*.E".to_owned(), "i64".to_owned());
+        assert_eq!(refusal::<Listed>(&reply), expected);
+        assert_eq!(refusal::<Open>(&reply), expected);
+        // An integer key is read as one, and takes its own place in the path.
+        let reply = serde_json::json!({"outer": {secret: {"7": {"E": "late"}}}});
+        assert_eq!(refusal::<Levels>(&reply).0, "outer.*.*.E");
+        // A field that the model keeps without naming it.
+        let wide: Value = serde_json::from_str("18446744073709551616").unwrap();
+        for unnamed in [wide.clone(), serde_json::json!({secret: [wide]})] {
+            let reply = serde_json::json!({"byAsset": {}, secret: unnamed});
+            let (field, expected) = refusal::<Open>(&reply);
+            assert!(field.starts_with('*') && !field.contains(secret), "{field}");
+            assert_eq!(expected, "an integer within 64 bits");
+        }
+    }
+
+    #[test]
+    fn a_variant_is_named_only_when_the_model_lists_it() {
+        #[derive(Debug, Deserialize)]
+        enum Kind {
+            Known(Inner),
+            #[serde(other)]
+            Other,
+        }
+        let reply = serde_json::json!({"Known": {"E": "late"}});
+        assert_eq!(refusal::<Kind>(&reply).0, "Known.E");
+        let reply = serde_json::json!({"SECRET-KEY": {"E": 1}});
+        assert!(!refusal::<Kind>(&reply).0.contains("SECRET"));
+    }
+
+    #[test]
+    fn a_reply_refused_as_a_whole_is_called_the_reply() {
+        let whole = |expected: &str| ("(reply)".to_owned(), expected.to_owned());
+        let reply = serde_json::json!("SECRET");
+        assert_eq!(refusal::<Inner>(&reply), whole("struct Inner"));
+        let reply = serde_json::json!({});
+        assert_eq!(
+            refusal::<Inner>(&reply),
+            ("E".to_owned(), "a required field".to_owned())
+        );
     }
 
     #[test]

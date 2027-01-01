@@ -4,7 +4,8 @@
 //! Offline schema interpreter. It reads the pinned version of a schema, and the part of a
 //! newer version that the pinned one describes.
 use super::extension::Version;
-use crate::{Decimal, Error};
+use crate::core::decode::{REPLY, malformed_field, push_index, push_key, refused_reply};
+use crate::{Decimal, Error, MalformedField};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -167,9 +168,60 @@ pub(crate) fn fix_schema() -> Result<&'static Schema, Error> {
         .map_err(|_| Error::Configuration("FIX binary schema"))
 }
 
-struct Reader<'a> {
+/// One step from a message to a part of it.
+#[derive(Clone, Copy)]
+enum Step<'a> {
+    Member(&'a str),
+    Entry(usize),
+}
+
+/// What the reader needs next, put into words only if it is not there.
+#[derive(Clone, Copy)]
+enum Expecting<'a> {
+    Part(&'static str),
+    Scalar { field: &'a Node, ty: &'a Node },
+}
+impl Expecting<'_> {
+    fn words(self) -> &'static str {
+        let (field, ty) = match self {
+            Self::Part(words) => return words,
+            Self::Scalar { field, ty } => (field, ty),
+        };
+        if ty.name == "boolEnum" {
+            return "a boolean";
+        }
+        if field.attr("exponent").is_some() {
+            return "an exact decimal";
+        }
+        match (ty.kind.as_str(), ty.attr("primitiveType")) {
+            ("enum", _) => "a documented value",
+            ("set", _) => "a set of documented flags",
+            (_, Some("float")) => "an exact decimal",
+            (_, Some("char")) => "a character",
+            (_, Some("int8")) => "an 8-bit integer",
+            (_, Some("int16")) => "a 16-bit integer",
+            (_, Some("int32")) => "a 32-bit integer",
+            (_, Some("int64")) => "a 64-bit integer",
+            (_, Some("uint8")) => "an 8-bit unsigned integer",
+            (_, Some("uint16")) => "a 16-bit unsigned integer",
+            (_, Some("uint32")) => "a 32-bit unsigned integer",
+            (_, Some("uint64")) => "a 64-bit unsigned integer",
+            _ => "the type its schema states",
+        }
+    }
+}
+
+/// The member of a [`RESPONSE`] that holds the operation's own response.
+const RESULT: &str = "result";
+/// The message that answers one WebSocket API request.
+pub(super) const RESPONSE: &str = "WebSocketResponse";
+
+pub(super) struct Reader<'a> {
     bytes: &'a [u8],
     offset: usize,
+    /// Where in the message the reader is.
+    path: Vec<Step<'a>>,
+    expecting: Expecting<'a>,
     schema: &'a Schema,
     /// The schema version the message states, once its header is read.
     stated: u16,
@@ -179,8 +231,57 @@ struct Reader<'a> {
     displaced: bool,
     template: Option<u16>,
     ancestors: Vec<u16>,
+    /// The message is a [`RESPONSE`].
+    responds: bool,
 }
 impl<'a> Reader<'a> {
+    /// Step into a field. One that the JSON form merges into its parent has no name there,
+    /// and an operation's response is named from its own top.
+    fn enter(&mut self, field: &'a Node) {
+        let name = match field.attr("jsonPath") {
+            Some("..") => return,
+            Some("[]") | None => &field.name,
+            Some(path) => path,
+        };
+        if !(self.responds && name == RESULT) {
+            self.path.push(Step::Member(name));
+        }
+    }
+    fn malformed(&self) -> MalformedField {
+        let mut path = String::new();
+        for step in &self.path {
+            match step {
+                Step::Member(name) => push_key(&mut path, name),
+                Step::Entry(index) => push_index(&mut path, *index),
+            }
+        }
+        if path.is_empty() {
+            path.push_str(REPLY);
+        }
+        malformed_field(path, self.expecting.words())
+    }
+    /// Place the failure of an embedded message in this one.
+    fn within(&self, mut error: Error) -> Error {
+        if let Error::BinaryDecode {
+            malformed: Some(inner),
+            ..
+        } = &mut error
+            && !self.path.is_empty()
+        {
+            let mut field = self.malformed().field;
+            if inner.field.starts_with('[') {
+                field.push_str(&inner.field);
+            } else if inner.field != REPLY {
+                push_key(&mut field, &inner.field);
+            }
+            inner.field = field;
+        }
+        error
+    }
+    /// The bytes after the part read so far.
+    pub(super) fn rest(&self) -> &'a [u8] {
+        self.bytes.get(self.offset..).unwrap_or_default()
+    }
     fn error(&self, reason: &'static str) -> Error {
         Error::BinaryDecode {
             schema_id: Some(self.schema.id),
@@ -188,6 +289,7 @@ impl<'a> Reader<'a> {
             template_id: self.template,
             offset: self.offset,
             reason,
+            malformed: Some(Box::new(self.malformed())),
         }
     }
     fn take(&mut self, n: usize) -> Result<&'a [u8], Error> {
@@ -215,11 +317,13 @@ impl<'a> Reader<'a> {
             .copy_from_slice(input);
         Ok(i128::from_le_bytes(bytes))
     }
-    fn value(&mut self, node: &Node, scope: &[(&str, Option<i8>)]) -> Result<Value, Error> {
+    fn value(&mut self, node: &'a Node, scope: &[(&str, Option<i8>)]) -> Result<Value, Error> {
         let name = node
             .attr("type")
             .ok_or(Error::Configuration("field type"))?;
-        let ty = self.schema.type_node(name)?;
+        let schema = self.schema;
+        let ty = schema.type_node(name)?;
+        self.expecting = Expecting::Scalar { field: node, ty };
         if node.attr("presence") == Some("constant") {
             let reference = node
                 .attr("valueRef")
@@ -356,7 +460,7 @@ impl<'a> Reader<'a> {
         );
         Ok(Value::Array(names))
     }
-    fn body(
+    pub(super) fn body(
         &mut self,
         nodes: &'a [Node],
         block: usize,
@@ -365,8 +469,10 @@ impl<'a> Reader<'a> {
     ) -> Result<Value, Error> {
         let start = self.offset;
         let inherited = scope.len();
+        let depth = self.path.len();
         let mut output = Value::Object(Map::new());
         for field in nodes.iter().filter(|n| n.kind == "field") {
+            self.enter(field);
             let value = self.value(field, scope)?;
             if field.attr("type") == Some("exponent8") {
                 let exponent = if value.is_null() {
@@ -383,7 +489,9 @@ impl<'a> Reader<'a> {
             } else {
                 insert(self.schema, &mut output, field, value)?;
             }
+            self.path.truncate(depth);
         }
+        self.expecting = Expecting::Part("the block length of this schema version");
         let surplus = self
             .version
             .surplus(self.offset - start, block)
@@ -394,6 +502,7 @@ impl<'a> Reader<'a> {
         // group entry is common, and does not count as a sign of it.
         let mut first = true;
         for field in nodes.iter().filter(|n| n.kind != "field") {
+            self.enter(field);
             let value = match field.kind.as_str() {
                 "group" => self.group(field, scope)?,
                 "data" => {
@@ -405,6 +514,7 @@ impl<'a> Reader<'a> {
                 _ => return Err(self.error("unknown schema field kind")),
             };
             insert(self.schema, &mut output, field, value)?;
+            self.path.truncate(depth);
         }
         scope.truncate(inherited);
         Ok(output)
@@ -419,6 +529,7 @@ impl<'a> Reader<'a> {
             // SBE's XSD declares groupSizeEncoding as the default dimensionType.
             // See docs/invariant-audit.md for the protocol and venue schema citations.
             .type_node(field.attr("dimensionType").unwrap_or("groupSizeEncoding"))?;
+        self.expecting = Expecting::Part("the length and count of its entries");
         let mut values = BTreeMap::new();
         for d in &dimensions.children {
             let primitive = d
@@ -474,11 +585,17 @@ impl<'a> Reader<'a> {
         if minimum_entry == 0 {
             return Err(Error::Configuration("group entry has no encoded evidence"));
         }
+        self.expecting = Expecting::Part("every entry that its count states");
         if count > (self.bytes.len() - self.offset) / minimum_entry {
             return Err(self.error("truncated group entries"));
         }
         (0..count)
-            .map(|_| self.body(&field.children, block, scope, true))
+            .map(|index| {
+                self.path.push(Step::Entry(index));
+                let entry = self.body(&field.children, block, scope, true)?;
+                self.path.pop();
+                Ok(entry)
+            })
             .collect::<Result<Vec<_>, _>>()
             .map(Value::Array)
     }
@@ -486,6 +603,12 @@ impl<'a> Reader<'a> {
         let name = field
             .attr("type")
             .ok_or(Error::Configuration("data type"))?;
+        let embedded = name.to_ascii_lowercase().contains("messagedata");
+        self.expecting = Expecting::Part(if embedded {
+            "a complete message"
+        } else {
+            "complete UTF-8 text"
+        });
         let ty = self.schema.type_node(name)?;
         let primitive = ty
             .children
@@ -499,10 +622,11 @@ impl<'a> Reader<'a> {
             return Ok(Value::Null);
         }
         let bytes = self.take(length)?;
-        if name.to_ascii_lowercase().contains("messagedata") {
+        if embedded {
             return match unlisted_filter(field, bytes, self.schema) {
                 Some(value) => Ok(value),
-                None => decode_nested(bytes, self.schema, false, self.ancestors.clone()),
+                None => decode_nested(bytes, self.schema, false, self.ancestors.clone())
+                    .map_err(|error| self.within(error)),
             };
         }
         let text = std::str::from_utf8(bytes).map_err(|_| self.error("data UTF-8"))?;
@@ -652,21 +776,25 @@ fn insert(schema: &Schema, output: &mut Value, node: &Node, mut value: Value) ->
 pub(super) fn decode_value(bytes: &[u8], schema: &Schema, fix: bool) -> Result<Value, Error> {
     decode_nested(bytes, schema, fix, vec![])
 }
-fn decode_nested(
-    bytes: &[u8],
-    schema: &Schema,
-    fix: bool,
+/// Read a message's header: the reader behind it, the stated block length and the message's
+/// description.
+pub(super) fn open<'a>(
+    bytes: &'a [u8],
+    schema: &'a Schema,
     ancestors: Vec<u16>,
-) -> Result<Value, Error> {
+) -> Result<(Reader<'a>, usize, &'a Node), Error> {
     let mut r = Reader {
         bytes,
         offset: 0,
+        path: Vec::new(),
+        expecting: Expecting::Part("a message header"),
         schema,
         stated: schema.version,
         version: Version::Pinned,
         displaced: false,
         template: None,
         ancestors,
+        responds: false,
     };
     let block = usize::try_from(r.integer("uint16", 2)?).map_err(|_| r.error("root width"))?;
     let template = u16::try_from(r.integer("uint16", 2)?).map_err(|_| r.error("template range"))?;
@@ -682,6 +810,7 @@ fn decode_nested(
         && r.ancestors.last() == Some(&307)
         && r.ancestors.iter().filter(|id| **id == 100).count() == 1;
     if r.ancestors.contains(&template) && !partial_error_leg {
+        r.expecting = Expecting::Part("a message that does not contain itself");
         return Err(r.error("recursive binary envelope"));
     }
     r.ancestors.push(template);
@@ -693,10 +822,15 @@ fn decode_nested(
             template_id: Some(template),
             offset: 0,
             reason: "unsupported binary schema",
+            malformed: Some(Box::new(malformed_field(
+                REPLY,
+                "the pinned schema, in its pinned version or a newer one",
+            ))),
         });
     };
     r.version = compatible;
     r.stated = version;
+    r.expecting = Expecting::Part("a message that the pinned schema describes");
     let node = schema
         .messages
         .get(&template)
@@ -704,12 +838,24 @@ fn decode_nested(
     if node.name == NON_REPRESENTABLE {
         return Err(r.error("venue non-representable response"));
     }
+    r.responds = node.name == RESPONSE;
+    Ok((r, block, node))
+}
+fn decode_nested(
+    bytes: &[u8],
+    schema: &Schema,
+    fix: bool,
+    ancestors: Vec<u16>,
+) -> Result<Value, Error> {
+    let (mut r, block, node) = open(bytes, schema, ancestors)?;
     let (seq, time) = if fix {
+        r.expecting = Expecting::Part("a message header");
         (Some(r.integer("uint32", 4)?), Some(r.integer("int64", 8)?))
     } else {
         (None, None)
     };
     let mut value = r.body(&node.children, block, &mut Vec::new(), false)?;
+    r.expecting = Expecting::Part("the end of the message");
     // What a newer version appends after the known elements stays unread.
     if r.offset != bytes.len() {
         if r.version == Version::Pinned {
@@ -745,7 +891,7 @@ fn decode_nested(
                     .into(),
             ),
         );
-    } else if node.name == "WebSocketResponse"
+    } else if node.name == RESPONSE
         && value
             .get("status")
             .and_then(Value::as_u64)
@@ -754,38 +900,45 @@ fn decode_nested(
         let map = value
             .as_object_mut()
             .ok_or_else(|| r.error("WebSocket response shape"))?;
-        if let Some(error) = map.remove("result") {
+        if let Some(error) = map.remove(RESULT) {
             map.insert("error".into(), error);
         }
     }
     if !fix {
-        api_projection(&node.name, &mut value, |reason| r.error(reason))?;
+        api_projection(&node.name, &mut value, |reason, field, expected| {
+            let mut error = r.error(reason);
+            if let Error::BinaryDecode { malformed, .. } = &mut error {
+                *malformed = Some(Box::new(malformed_field(field, expected)));
+            }
+            error
+        })?;
     }
     Ok(value)
 }
 /// Give a decoded message the shape its documented JSON has. `refuse` builds the error for
-/// a message that does not fit that shape: the record is lost, and its socket is not.
+/// a message that does not fit that shape, from a reason, the field at fault and what it had
+/// to be: the message is lost, and its socket is not.
 fn api_projection(
     name: &str,
     value: &mut Value,
-    refuse: impl Fn(&'static str) -> Error,
+    refuse: impl Fn(&'static str, &'static str, &'static str) -> Error,
 ) -> Result<(), Error> {
     match name {
         "WebSocketSessionSubscriptionsResponse" => {
             *value = value
                 .get_mut("subscriptions")
                 .filter(|v| v.is_array())
-                .ok_or_else(|| refuse("subscription list shape"))?
+                .ok_or_else(|| refuse("subscription list shape", "subscriptions", "an array"))?
                 .take();
         }
         "CancelOpenOrdersResponse" => {
             for row in value
                 .as_array_mut()
-                .ok_or_else(|| refuse("cancel-all array"))?
+                .ok_or_else(|| refuse("cancel-all array", REPLY, "an array"))?
             {
                 *row = row
                     .get_mut("response")
-                    .ok_or_else(|| refuse("cancel-all member"))?
+                    .ok_or_else(|| refuse("cancel-all member", "response", "a required field"))?
                     .take();
             }
         }
@@ -793,10 +946,12 @@ fn api_projection(
         _ => {}
     }
     if name == "KlinesResponse" {
-        let rows = value.as_array_mut().ok_or_else(|| refuse("kline shape"))?;
+        let rows = value
+            .as_array_mut()
+            .ok_or_else(|| refuse("kline shape", REPLY, "an array"))?;
         for row in rows {
             row.as_array_mut()
-                .ok_or_else(|| refuse("kline row"))?
+                .ok_or_else(|| refuse("kline row", REPLY, "an array of arrays"))?
                 .push(Value::Null);
         }
     }
@@ -811,7 +966,9 @@ fn api_projection(
         "ServerShutdownEvent" => "serverShutdown",
         _ => return Ok(()),
     };
-    let map = value.as_object_mut().ok_or_else(|| refuse("event shape"))?;
+    let map = value
+        .as_object_mut()
+        .ok_or_else(|| refuse("event shape", REPLY, "an object"))?;
     map.insert("e".into(), Value::String(event.into()));
     if let Some(subscription) = map.remove("subscriptionId") {
         *value = serde_json::json!({"subscriptionId":subscription,"event":value.take()});
@@ -820,18 +977,25 @@ fn api_projection(
 }
 // Template317 encodes order fields flat and an optional list-status group,
 // while both documented JSON APIs use amendedOrder and one listStatus object.
-fn project_amend(value: &mut Value, refuse: impl Fn(&'static str) -> Error) -> Result<(), Error> {
+fn project_amend(
+    value: &mut Value,
+    refuse: impl Fn(&'static str, &'static str, &'static str) -> Error,
+) -> Result<(), Error> {
     let Value::Object(mut fields) = value.take() else {
-        return Err(refuse("amend shape"));
+        return Err(refuse("amend shape", REPLY, "an object"));
     };
     let statuses = fields
         .remove("listStatus")
-        .ok_or_else(|| refuse("amend list-status group"))?;
+        .ok_or_else(|| refuse("amend list-status group", "listStatus", "a required field"))?;
     let Value::Array(mut statuses) = statuses else {
-        return Err(refuse("amend list-status array"));
+        return Err(refuse("amend list-status array", "listStatus", "an array"));
     };
     if statuses.len() > 1 {
-        return Err(refuse("amend list-status cardinality"));
+        return Err(refuse(
+            "amend list-status cardinality",
+            "listStatus",
+            "at most one entry",
+        ));
     }
     let mut result = Map::new();
     for key in ["transactTime", "executionId"] {
@@ -839,7 +1003,7 @@ fn project_amend(value: &mut Value, refuse: impl Fn(&'static str) -> Error) -> R
             key.into(),
             fields
                 .remove(key)
-                .ok_or_else(|| refuse("amend root identity"))?,
+                .ok_or_else(|| refuse("amend root identity", key, "a required field"))?,
         );
     }
     // relatedOrders is a separate schema group; retain its native evidence.
@@ -876,13 +1040,23 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
 /// a filter of a kind that 3:6 does not have as the filter's `Unknown`.
 ///
 /// # Errors
-/// Refuses malformed/truncated records, another schema, an older version, unknown
+/// Returns [`Error::BinaryDecode`], which names the field at fault and the type expected
+/// there. Refuses malformed/truncated records, another schema, an older version, unknown
 /// templates, a newer message whose first variable data is empty while unread bytes remain,
 /// because an unknown group may have been read as that data, a non-representable message
 /// other than a filter or execution rule, numeric overflow, and native model mismatch.
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
-    serde_json::from_value(decode_api_value(bytes)?)
-        .map_err(|_| Error::Gap("SBE native API model mismatch"))
+    let schema = api_schema()?;
+    let value = decode_value(bytes, schema, false)?;
+    T::deserialize(&value).or_else(|_| {
+        let (mut reader, ..) = open(bytes, schema, Vec::new())?;
+        reader.offset = bytes.len();
+        let mut error = reader.error("native API model mismatch");
+        if let Error::BinaryDecode { malformed, .. } = &mut error {
+            *malformed = Some(Box::new(refused_reply::<T>(&value)));
+        }
+        Err(error)
+    })
 }
 
 #[cfg(test)]
@@ -1049,12 +1223,13 @@ mod tests {
             .as_str()
             .unwrap()
             .as_ptr();
-        let refuse = |reason| Error::BinaryDecode {
+        let refuse = |reason, _: &'static str, _: &'static str| Error::BinaryDecode {
             schema_id: None,
             version: None,
             template_id: None,
             offset: 0,
             reason,
+            malformed: None,
         };
         project_amend(&mut value, refuse).unwrap();
         assert_eq!(

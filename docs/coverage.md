@@ -67,7 +67,7 @@ need several symbols.
 | --- | --- |
 | One row names the symbol | That row, with the reply's metadata |
 | Every row names some other symbol, or there are no rows | `Error::Transport` with `TransportFailure::SymbolNotListed` |
-| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed` |
+| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, and the row or member at fault in `malformed` |
 
 Both errors keep the reply's status, operation and rate counters.
 

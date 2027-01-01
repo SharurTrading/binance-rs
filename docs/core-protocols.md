@@ -225,9 +225,14 @@ REST/WebSocket receive-window inputs remain decimal milliseconds.
 Successful JSON fallback is refused. JSON negotiation errors retain status, venue
 code and rate evidence. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
-the same generation owner as JSON replies. A WebSocket frame that does not decode is not
-matched to its request, even when only its result is damaged: it is a `RecordLoss`, and
-[the request stays pending until its own deadline](behaviour-guide.md#socket-lifecycle-and-failure-causes).
+the same generation owner as JSON replies. A WebSocket reply states its status, rate limits
+and request ID ahead of its result. When these decode and the result does not, the request
+settles with them and `TransportFailure::BinaryDecodeFailed`, and the socket stays usable.
+A mutation's outcome is then `Unknown` whatever the status, because the refusal, if there was
+one, was not read. A status 418 or 429 still holds the pool: by the `retryAfter` of the
+error, if that part of it decodes, and until the caller releases the hold if it does not.
+Any other frame that does not decode is a `RecordLoss`, as
+[the socket lifecycle](behaviour-guide.md#socket-lifecycle-and-failure-causes) describes.
 A ban without retry timing refuses further outbound attempts rather than fabricating a
 cooldown.
 

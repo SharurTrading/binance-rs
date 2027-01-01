@@ -26,8 +26,8 @@ pub enum Outcome {
 ///
 /// The category does not reveal a raw dependency error, response body, or URL.
 /// Header categories describe HTTP attempts, WebSocket upgrades included; body
-/// categories describe HTTP attempts alone. Response model decoding and rate evidence
-/// are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
+/// categories describe HTTP attempts alone. Binary decoding, response model decoding and
+/// rate evidence are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportFailure {
@@ -55,11 +55,13 @@ pub enum TransportFailure {
     WebSocketHandshakeTooLarge,
     /// The response body was not valid JSON.
     JsonDecodeFailed,
-    /// The response body could not be decoded as the negotiated binary format.
+    /// The response body, or the result inside a WebSocket reply, could not be decoded as the
+    /// negotiated binary format. What it said is unknown, a refusal included.
     BinaryDecodeFailed,
     /// The response used an unexpected content type for negotiated binary data.
     UnexpectedContentType,
-    /// A decoded response could not be converted to its operation's response type.
+    /// A decoded response could not be converted to its operation's response type, or a
+    /// WebSocket reply stated no usable status, or neither a result nor an error.
     ResponseDecodeFailed,
     /// The reply was read in full, and its listing has no row for the requested symbol.
     /// This is what the venue answered, not a fault in reading it.
@@ -212,6 +214,20 @@ pub struct OperationLeg {
     pub client_order_id_omitted: bool,
 }
 
+/// Where a reply stopped decoding: the field at fault and the type expected there.
+///
+/// Neither holds a wire value, so both are safe to log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct MalformedField {
+    /// Path of the field by wire names, such as `fills[0].price`, from the top of the
+    /// operation's response. `(reply)` is the reply as a whole, and `*` a key that the
+    /// response type does not name.
+    pub field: String,
+    /// What the field had to be, such as `an exact decimal`.
+    pub expected: String,
+}
+
 /// Client errors never retain the transport request URL or raw response body.
 /// Venue explanation fields may echo sensitive URLs and are redacted when formatted.
 #[derive(Debug, thiserror::Error)]
@@ -240,6 +256,9 @@ pub enum Error {
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,
+        /// The field at fault and the type expected there, by the schema's JSON names;
+        /// `None` for a market stream frame.
+        malformed: Option<Box<MalformedField>>,
     },
     /// Invalid input, rejected before network admission.
     #[error("invalid input: {0}")]
@@ -305,6 +324,10 @@ pub enum Error {
         /// WebSocket frame transport failures carry `None`; upgrade failures always
         /// carry a category and retain any HTTP evidence received.
         failure: Option<TransportFailure>,
+        /// The field at fault and the type expected there, when `failure` is
+        /// [`TransportFailure::JsonDecodeFailed`], [`TransportFailure::BinaryDecodeFailed`]
+        /// or [`TransportFailure::ResponseDecodeFailed`]; otherwise `None`.
+        malformed: Option<Box<MalformedField>>,
         /// Metadata received before failure, including header counters.
         meta: Option<Box<ResponseMeta>>,
     },
@@ -334,7 +357,8 @@ pub enum Error {
         /// Venue event kind, or the stream kind of a market payload.
         kind: String,
         /// Path of the field that failed to decode, by wire field names, such as
-        /// `a.P[0].iw`; `(event)` when no single field is at fault.
+        /// `a.P[0].iw`; `(event)` when no single field is at fault, and `*` for a key
+        /// that no model names.
         field: String,
         /// Type the model expected at that path; never a wire value.
         expected: String,

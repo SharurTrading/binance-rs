@@ -112,6 +112,16 @@ fn corpus() -> Vec<(String, String, Value)> {
         .collect()
 }
 
+/// Whether `field` is `path` with at least one key that no model names shown as `*`.
+fn unnamed(path: &str, field: &str) -> bool {
+    let (path, field) = (path.split('.'), field.split('.'));
+    field.clone().count() == path.clone().count()
+        && field.clone().any(|key| key == "*")
+        && path
+            .zip(field)
+            .all(|(key, shown)| shown == "*" || shown == key)
+}
+
 /// The field a refusal names when `path` is absent. Where either of two members would do,
 /// it is the object that states neither.
 fn absent_field<'a>(product: &str, event: &Value, path: &'a str) -> &'a str {
@@ -177,7 +187,8 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                 // states neither of two members.
                 let inside = field.strip_prefix(path.as_str()).unwrap_or("outside");
                 assert!(
-                    inside.is_empty()
+                    expected == "an integer within 64 bits" && unnamed(path, field)
+                        || inside.is_empty()
                         || inside.starts_with(['.', '['])
                         || expected == "the asset of a nonzero commission"
                         || value.is_null() && field == absent_field(&product, &event, path),
@@ -421,12 +432,13 @@ fn a_refused_identity_states_what_an_identity_is() {
             "o.i",
             integer,
         ),
-        // No model names this field, so nothing but its width can be refused.
+        // No model names this field, so nothing but its width can be refused, and its name
+        // is as much the venue's as its value.
         (
             "spot",
             "",
             json!({"e":"executionReport","futureField":wide(WIDE[2])}),
-            "futureField",
+            "*",
             "an integer within 64 bits",
         ),
     ]);

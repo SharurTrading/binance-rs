@@ -1694,7 +1694,8 @@
       "id": "stream-0027",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams"
+        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -1727,7 +1728,10 @@
           "tt": 0,
           "gtd": 0,
           "rm": "Reduce Only reject",
-          "ia": false
+          "ia": false,
+          "spt": "ChaseRatio",
+          "spv": "0.01",
+          "splv": "0.01"
         }
       }
     },

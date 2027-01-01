@@ -645,6 +645,7 @@ What this client deliberately leaves to you:
 | Undefined statuses and contract types | Tracked in [#80](https://github.com/SharurTrading/binance-rs/issues/80) |
 | Old Trades Lookup reach | "One month" has no stated length; the edge has not been measured |
 | COIN-M WebSocket API weight | The pages do not say whether it counts against the USDⓈ-M WebSocket limit; the client charges both |
+| Travel Rule V2 withdrawal history weight | The change log once called it a UID weight; the client follows the endpoint page, IP weight 1. The [evidence](wallet-coverage.md#travel-rule-v2-withdrawal-history-weight) includes how a signed reply would settle it |
 | Production rate headers | Demo header accounting may differ from production |
 | Margin v2 connection limit | The pages do not say which counter it charges; the client counts it with Spot's connections and applies the host's holds to the Futures pool |
 | Margin v2 user-data stream | No recorded evidence; the [published gaps](margin-coverage.md#what-binance-does-not-publish) include the account of an order or balance event |

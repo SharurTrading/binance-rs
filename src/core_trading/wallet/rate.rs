@@ -11,6 +11,9 @@ use crate::{
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
+    // withdrawHistoryV2 is absent although a 2025-01-15 change-log entry calls its weight UID:
+    // the endpoint's page says IP, and its weight text was updated after that entry.
+    // docs/wallet-coverage.md records the sources and what stays unconfirmed.
     let uid = matches!(
         op.name,
         "dustConvert"

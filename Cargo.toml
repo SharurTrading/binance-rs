@@ -8,7 +8,6 @@ edition = "2024"
 rust-version = "1.99"
 description = "An unofficial async, provider-native Rust client for Binance APIs"
 repository = "https://github.com/SharurTrading/binance-rs"
-homepage = "https://github.com/SharurTrading/binance-rs"
 readme = "README.md"
 license = "MIT-0"
 keywords = ["binance", "trading", "futures", "api-client"]

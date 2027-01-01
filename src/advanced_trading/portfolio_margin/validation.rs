@@ -259,15 +259,9 @@ pub(crate) fn validate_time(p: &Parameters, now: u64) -> Result<(), Error> {
 
 /// Whether an answer refuses an operation that is itself a repayment.
 pub(crate) fn definitive_repayment(status: u16, value: &serde_json::Value) -> bool {
-    // General Info explicitly identifies these 503 variants as failures.
-    (status == 503
-        && (matches!(
-            value.get("msg").and_then(Value::as_str),
-            Some(
-                "Service Unavailable."
-                    | "Internal error; unable to process your request. Please try again."
-            )
-        ) || value.get("code").and_then(Value::as_i64) == Some(-1008)))
+    // General Info marks these 503 replies as failures.
+    crate::core::error::documented_503_failure(status, value)
+        || (status == 503 && value.get("code").and_then(Value::as_i64) == Some(-1008))
         || crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
 }
 

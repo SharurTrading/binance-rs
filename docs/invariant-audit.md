@@ -46,19 +46,21 @@ Each entry records the owner, the call-path invariant, and the required outcome.
 - Documented sentinels (empty algo fields, `"null"` iceberg, empty delivery funding/interest) map to absence, not zero; orders, balances, commissions, and position fields retain exact `Decimal` or exact text with no defaults; request builders omit unset parameters rather than defaulting them.
 - Order-book bootstrap (`usdm/coinm/spot book.rs`): gaps force a blocking `Gap` state, no mirror claims completeness, and no gap becomes invented depth. Deferred observability: [issue #36](https://github.com/SharurTrading/binance-rs/issues/36). The mirror has since been removed; depth synchronisation is the consumer's under BN-BOOK-01.
 - `Decimal`/quantity parsing refuses malformed strings everywhere; no `Option<Decimal>` collapses to zero anywhere in the response surface.
-- Rate admission's fixed-window counters are a documented model layered with a venue-observed floor; the outstanding framing ambiguities and evidence gaps are the issues below.
+- Rate admission's fixed-window counters are a documented model layered with a venue-observed floor; the framing ambiguities and evidence gaps outstanding at the audit are the issues below.
 
 ## Deferred findings
 
-| Issue | Scope |
-| --- | --- |
-| [#30](https://github.com/SharurTrading/binance-rs/issues/30) | Futures 503 message clause claims definitive rejection without pinned evidence |
-| [#31](https://github.com/SharurTrading/binance-rs/issues/31) | Wallet/Convert definitive code lists and Convert status literals lack pinned evidence |
-| [#32](https://github.com/SharurTrading/binance-rs/issues/32) | Wallet `withdrawHistory` request-rate evidence is unpinned |
-| [#34](https://github.com/SharurTrading/binance-rs/issues/34) | Unknown market stream names retire the generation instead of being retained |
-| [#35](https://github.com/SharurTrading/binance-rs/issues/35) | Unused non-API socket ping limit carries no citation |
-| [#36](https://github.com/SharurTrading/binance-rs/issues/36) | Book updates discarded at a bootstrap gap are not countable |
-| [#37](https://github.com/SharurTrading/binance-rs/issues/37) | Live USDⓈ-M order placement cannot express `workingType` |
+All are closed. The scope is as the audit recorded it.
+
+| Issue | Scope | Outcome |
+| --- | --- | --- |
+| [#30](https://github.com/SharurTrading/binance-rs/issues/30) | Futures 503 message clause claims definitive rejection without pinned evidence | Pinned in `schema/futures-general-info.json` by [#42](https://github.com/SharurTrading/binance-rs/pull/42) |
+| [#31](https://github.com/SharurTrading/binance-rs/issues/31) | Wallet/Convert definitive code lists and Convert status literals lack pinned evidence | Pinned in machine-checked snapshots by [#44](https://github.com/SharurTrading/binance-rs/pull/44) |
+| [#32](https://github.com/SharurTrading/binance-rs/issues/32) | Wallet `withdrawHistory` request-rate evidence is unpinned | Pinned in `schema/wallet-rest.json`, and the cap derived from it, by [#45](https://github.com/SharurTrading/binance-rs/pull/45) |
+| [#34](https://github.com/SharurTrading/binance-rs/issues/34) | Unknown market stream names retire the generation instead of being retained | Retained as unknown events by [#41](https://github.com/SharurTrading/binance-rs/pull/41) |
+| [#35](https://github.com/SharurTrading/binance-rs/issues/35) | Unused non-API socket ping limit carries no citation | Each product now supplies its own limit with a citation, by [#40](https://github.com/SharurTrading/binance-rs/pull/40) |
+| [#36](https://github.com/SharurTrading/binance-rs/issues/36) | Book updates discarded at a bootstrap gap are not countable | Counted by [#39](https://github.com/SharurTrading/binance-rs/pull/39); the order-book mirror has since been removed |
+| [#37](https://github.com/SharurTrading/binance-rs/issues/37) | Live USDⓈ-M order placement cannot express `workingType` | No change. Binance documents no `workingType` on live `newOrder`, which refuses conditional orders; `NewAlgoOrder` has the setter |
 
 Audit authored by `nvidia/z-ai/glm-5.3` (opencode agent) on the operator's account.
 

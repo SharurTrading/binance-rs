@@ -84,9 +84,7 @@ pinned SBE enum schema supplies `CONNECTIONS` and `HOUR` in addition to its comm
 JSON inventory. Exact `Unknown` values remain available to the existing budget
 readers through `as_str()`. This completes the response fields of
 [#77](https://github.com/SharurTrading/binance-rs/issues/77) without changing
-admission policy. Separate rate issues [#64](https://github.com/SharurTrading/binance-rs/issues/64),
-[#65](https://github.com/SharurTrading/binance-rs/issues/65), and
-[#66](https://github.com/SharurTrading/binance-rs/issues/66) remain outside this change.
+admission policy.
 
 `map_response_enums.py` applies the response annotations reproducibly;
 `generate.py` emits the types and checks their freshness. The public enumeration

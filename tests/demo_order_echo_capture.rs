@@ -11,7 +11,7 @@
 //! That cleanup rule is tested here without credentials, in normal CI.
 //!
 //! Credentials are read from the environment (`TEST_KEY`, `TEST_SECRET`) and
-//! never logged. The 2026-12-12 recordings live in
+//! never logged. A probe refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`. The 2026-12-12 recordings live in
 //! `tests/fixtures/demo-gte-gtc-2026-12-12.json` and
 //! `tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`; the
 //! deterministic replay lives in `tests/demo_order_echo_contract.rs`.
@@ -24,7 +24,12 @@
 mod support;
 
 #[cfg(test)]
+#[path = "support/order_probe.rs"]
+mod order_probe;
+
+#[cfg(test)]
 mod tests {
+    use super::order_probe::credentials;
     use super::support::{FixedClock, HttpFixture};
     use binance_client::coinm::rest_requests::{
         CancelAlgoOrder as CoinmCancelAlgoOrder, CancelOrder as CoinmCancelOrder,
@@ -48,12 +53,6 @@ mod tests {
 
     fn deadline() -> tokio::time::Instant {
         tokio::time::Instant::now() + Duration::from_secs(20)
-    }
-
-    fn credentials() -> Credentials {
-        let key = std::env::var("TEST_KEY").expect("TEST_KEY set for the authorized probe");
-        let secret = std::env::var("TEST_SECRET").expect("TEST_SECRET set");
-        Credentials::hmac(&key, &secret).expect("valid demo credentials")
     }
 
     /// The three probes share one operator account; the venue assertions
@@ -241,7 +240,7 @@ mod tests {
     /// close-position `STOP_MARKET` algo order, read it back, cancel it,
     /// flatten, verify the venue holds nothing, then check both echoes.
     #[tokio::test]
-    #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
+    #[ignore = "authorized credentialed probe that opens and closes a Demo BTCUSDT position and places one algo order; never runs in normal CI"]
     async fn usdm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
         let _venue = VENUE.lock().await;
         let client = usdm::RestClient::new(
@@ -341,7 +340,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
+    #[ignore = "authorized credentialed probe that opens and closes a Demo BTCUSD_PERP position and places one algo order; never runs in normal CI"]
     async fn coinm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
         let _venue = VENUE.lock().await;
         let client = coinm::RestClient::new(
@@ -420,7 +419,7 @@ mod tests {
     /// the 2026-12-12 run), so every request is signed individually by the
     /// client, exactly as a caller would send it.
     #[tokio::test]
-    #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
+    #[ignore = "authorized credentialed probe that places, modifies and cancels a Demo BTCUSD_PERP order; never runs in normal CI"]
     async fn coinm_websocket_order_echoes_carry_typed_fields_and_clean_up() {
         let _venue = VENUE.lock().await;
         let config = coinm::Config::new(coinm::Environment::Demo)

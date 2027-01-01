@@ -931,8 +931,17 @@
           "e": {
             "type": "string",
             "enum": [
-              "riskLevelChange"
-            ]
+              "riskLevelChange",
+              "RISK_LEVEL_CHANGE"
+            ],
+            "x-evidence": {
+              "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams",
+              "checked": "2027-01-01",
+              "values": [
+                "RISK_LEVEL_CHANGE"
+              ],
+              "reason": "This page names the event RISK_LEVEL_CHANGE. The catalog names it riskLevelChange. No frame has been recorded, so both decode."
+            }
           },
           "E": {
             "type": "integer"

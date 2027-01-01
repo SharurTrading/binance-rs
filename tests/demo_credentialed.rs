@@ -31,7 +31,7 @@ mod tests {
     /// delta between surrounding public reads. Issue #4 evidence; the
     /// validation-only order never reaches the matching engine.
     #[tokio::test]
-    #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
+    #[ignore = "authorized credentialed Demo probe that sends one validation-only test order; never runs in normal CI"]
     async fn demo_test_order_reports_actual_quota_counters() {
         let client = RestClient::new(
             Config::new(Environment::Demo)

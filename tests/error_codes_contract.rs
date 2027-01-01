@@ -566,28 +566,57 @@ fn a_refusal_taken_from_another_page_pins_that_page() {
     }
 }
 
-#[tokio::test]
-async fn portfolio_margin_refuses_at_503_on_the_variants_its_evidence_pins() {
-    let page = page(PORTFOLIO_MARGIN_PAGE);
+/// A `503` message its evidence pins is a refusal at that status alone, whatever its code.
+async fn assert_503_refusals_follow(page: &Value, product: Product) {
     let variants = &page["definitive_http_503"];
     let messages: Vec<String> = serde_json::from_value(variants["messages"].clone()).unwrap();
-    let codes: Vec<i64> = serde_json::from_value(variants["codes"].clone()).unwrap();
-    assert!(!messages.is_empty() && !codes.is_empty());
+    let codes: Vec<i64> = serde_json::from_value(variants["codes"].clone()).unwrap_or_default();
+    assert_eq!(messages.len(), 2);
     let bodies = messages
         .iter()
-        .map(|message| json!({"code": UNLISTED, "msg": message}).to_string())
+        .flat_map(|message| {
+            [UNLISTED, -1001].map(|code| json!({"code": code, "msg": message}).to_string())
+        })
         .chain(codes.iter().map(|code| refusal(*code)));
     for body in bodies {
-        for (status, outcome) in [(503, Outcome::Rejected), (400, Outcome::Unknown)] {
+        for (status, outcome) in [
+            (503, Outcome::Rejected),
+            (400, Outcome::Unknown),
+            (500, Outcome::Unknown),
+            (502, Outcome::Unknown),
+        ] {
             assert_eq!(
-                venue_failure(Product::PortfolioMargin, status, &body)
-                    .await
-                    .1,
+                venue_failure(product, status, &body).await.1,
                 outcome,
-                "{body} at {status}"
+                "{product:?} {body} at {status}"
             );
         }
     }
+    // The pages document the first as execution unknown. The others are not their wording.
+    for message in [
+        "Unknown error, please check your request or try again later.",
+        "Service Unavailable",
+        "Internal error; unable to process your request.",
+    ] {
+        let body = json!({"code": -1001, "msg": message}).to_string();
+        assert_eq!(
+            venue_failure(product, 503, &body).await.1,
+            Outcome::Unknown,
+            "{product:?} {body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn portfolio_margin_refuses_at_503_on_the_variants_its_evidence_pins() {
+    let page = page(PORTFOLIO_MARGIN_PAGE);
+    assert_eq!(page["definitive_http_503"]["codes"], json!([-1008]));
+    assert_503_refusals_follow(&page, Product::PortfolioMargin).await;
+}
+
+#[tokio::test]
+async fn options_refuses_at_503_on_the_messages_its_evidence_pins() {
+    assert_503_refusals_follow(&page(OPTIONS_PAGE), Product::Options).await;
 }
 
 /// The outcome `call` reports when its only answer is `code` at `400`.

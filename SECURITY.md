@@ -28,7 +28,8 @@ listen token and the message that subscribes with it.
 There are two exceptions, and Binance documents no message that leads to either:
 
 - A USDⓈ-M model's `extra` holds the fields this library does not know in a plain map, which
-  is neither redacted nor zeroized.
+  is neither redacted nor zeroized. The reply that closes a stream is not such a model: its
+  fields are redacted and zeroized. [#255](https://github.com/SharurTrading/binance-rs/issues/255) tracks the rest.
 - A key in a field documented to hold something else, such as a symbol or a time, is read as
   that field's type, and quoted in the text of a decode error, which this library reads and
   never returns. Neither copy is zeroized.
@@ -41,14 +42,14 @@ this library's reach. Checked against the versions in `Cargo.lock`:
 | The upgrade request, whose path ends in the key, and the smaller buffers it outgrew | tokio-websockets 0.13.4, `src/client.rs`: `build_request` fills a growing `Vec` that `connect_on` drops |
 | The message that subscribes with a Margin listen token, masked with four bytes that are sent beside it | tokio-websockets 0.13.4, `src/proto/stream.rs`: `queue_frame` copies the payload to mask it, and the copy is dropped once it is sent |
 | A WebSocket message naming a key: a Futures WebSocket API start or keepalive reply, or a `listenKeyExpired` event | tokio-websockets 0.13.4, `src/proto/codec.rs`: a payload is a slice of the connection's read buffer. `src/proto/stream.rs` joins a fragmented message in a buffer that grows |
-| An HTTP reply that issues or renews a key or token, if hyper still holds its read buffer once the reply is decoded. Otherwise this library clears the whole buffer, even if the reply came in several parts | hyper 1.13.1, `src/proto/h1/io.rs`: `read_mem` returns a slice of the buffer, and `poll_read_from_io` moves to a new one on a later read |
+| An HTTP reply that names a key or token, whatever its status, if hyper still holds its read buffer when this library is done with the reply, or if the reply was not read to its end, as one refused for its size. Otherwise this library clears the whole buffer, even if the reply came in several parts | hyper 1.13.1, `src/proto/h1/io.rs`: `read_mem` returns a slice of the buffer, and `poll_read_from_io` moves to a new one on a later read |
 | The text of any of these replies and events after TLS decryption | rustls 0.23.49: records are decrypted in place in `src/msgs/deframer/buffers.rs`, then copied by `take_received_plaintext` in `src/common_state.rs` |
 | The strings of a message whose JSON is malformed or cut short, or that writes the key with JSON escapes | serde_json 1.0.157: the strings read before the error are dropped (`src/value/de.rs`), and escapes are resolved in a scratch buffer (`src/de.rs`) |
 
 The operating system's socket buffers, swap and crash dumps are outside this too, as is
 any copy the caller makes. This list does not cover API keys. They pass through the same
 libraries, and this library also leaves copies of its own uncleared, for example in request
-headers and in the text it signs for the WebSocket API.
+headers and in the text it signs for the WebSocket API. [#255](https://github.com/SharurTrading/binance-rs/issues/255) tracks those.
 
 ## Transport and operation
 

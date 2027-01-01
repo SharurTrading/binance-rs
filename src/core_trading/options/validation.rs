@@ -77,9 +77,11 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-/// Whether an answer carries a code the product's error-code page documents as a refusal.
+/// Whether an answer carries a code the product's error-code page documents as a refusal, or
+/// is a `503` with a message its general-info page documents as a failed operation.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
     crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
+        || crate::core::error::documented_503_failure(status, value)
 }
 
 pub(crate) fn validate_three_month_history(

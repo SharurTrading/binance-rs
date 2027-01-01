@@ -197,7 +197,7 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   payload.
 - A field that no model names is kept with its event. The exception is a JSON integer
   that needs more than 64 and at most 128 bits: the event is lost, `field` names that
-  field, and `expected` is `an integer within 64 bits`.
+  field, and `expected` is `an integer within 64 bits`. [#256](https://github.com/SharurTrading/binance-rs/issues/256) tracks this.
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -205,7 +205,7 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   If its result does not fit the operation's response type, the error is
   `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, on time or late. It
   keeps the operation, outcome, caller order IDs and rate evidence, and does not name
-  the field. A reply with no usable status, or with neither a result nor an error, ends
+  the field, which [#257](https://github.com/SharurTrading/binance-rs/issues/257) tracks. A reply with no usable status, or with neither a result nor an error, ends
   the generation with a `Gap`. So does a malformed answer to a stream subscribe,
   unsubscribe or list message, and a successful JSON reply on an SBE connection.
 - A reply that the client cannot read is a `RecordLoss`, because it cannot be matched to
@@ -652,8 +652,10 @@ account as well as by id.
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not
   accepted. [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info#http-503-status-message-variants--handling)
-  documents the same, and there any `503` with code `-1008` is a rejection. Every other
-  `503` and `5xx` reply, and every `5xx` reply of another product, is unknown.
+  and [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+  document the first two the same way. On Portfolio Margin any `503` with code `-1008`
+  is a rejection too. Every other `503` and `5xx` reply, and every `5xx` reply of another
+  product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and

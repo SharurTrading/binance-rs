@@ -197,7 +197,7 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   payload.
 - A field that no model names is kept with its event. The exception is a JSON integer
   that needs more than 64 and at most 128 bits: the event is lost, `field` names that
-  field, and `expected` is `an integer within 64 bits`.
+  field, and `expected` is `an integer within 64 bits`. [#256](https://github.com/SharurTrading/binance-rs/issues/256) tracks this.
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -205,7 +205,7 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   If its result does not fit the operation's response type, the error is
   `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, on time or late. It
   keeps the operation, outcome, caller order IDs and rate evidence, and does not name
-  the field. A reply with no usable status, or with neither a result nor an error, ends
+  the field, which [#257](https://github.com/SharurTrading/binance-rs/issues/257) tracks. A reply with no usable status, or with neither a result nor an error, ends
   the generation with a `Gap`. So does a malformed answer to a stream subscribe,
   unsubscribe or list message, and a successful JSON reply on an SBE connection.
 - A reply that the client cannot read is a `RecordLoss`, because it cannot be matched to

@@ -186,7 +186,7 @@ impl WsClient {
                 client_order_ids: response.meta.client_order_ids.clone(),
                 operation: R::OP.name,
                 outcome: crate::Outcome::ReadFailed,
-                failure: None,
+                failure: Some(crate::TransportFailure::RateEvidenceFailed),
                 meta: Some(Box::new(response.meta)),
             });
         }

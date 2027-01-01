@@ -649,7 +649,8 @@ def generate(kind):
         if PRODUCT == 'spot' and (kind, op['operationId']) in [('rest', 'rateLimitOrder'), ('ws', 'accountRateLimitsOrders')]:
             limit_docs = ['    /// Adopts validated limits and counts for this account owner only.',
                 '    /// The stricter account or exchange-information statement binds.']
-            limit_errors = ['    /// Unusable limit/count evidence fails with `Outcome::ReadFailed` and retained',
+            limit_errors = ['    /// Unusable limit/count evidence fails with [`Error::Transport`],',
+                '    /// `Outcome::ReadFailed`, `TransportFailure::RateEvidenceFailed` and retained',
                 '    /// metadata; no limit is changed. WebSocket drivers also emit a gap.']
         deprecated = op.get('x-deprecated')
         deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}) from {deprecated["from"]}.'] if deprecated else []

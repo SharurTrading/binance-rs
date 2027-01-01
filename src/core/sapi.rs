@@ -232,7 +232,7 @@ impl Budgets {
                 .iter()
                 .any(|(window, _, limit)| *window == 0 || *limit == 0)
         {
-            return Err(Error::Gap("missing Margin order quota evidence"));
+            return Err(Error::Validation("missing Margin order quota evidence"));
         }
         let mut account = self
             .account
@@ -556,11 +556,12 @@ mod tests {
             Err(Error::Configuration(_))
         ));
         // Invalid observations never replace valid evidence or partly install quotas.
-        assert!(
-            budgets
-                .observe_sapi_order_windows(&[(60_000, 0, 100), (0, 0, 1)], 120_003)
-                .is_err()
-        );
+        for unusable in [&[][..], &[(60_000, 0, 100), (0, 0, 1)], &[(60_000, 0, 0)]] {
+            assert!(matches!(
+                budgets.observe_sapi_order_windows(unusable, 120_003),
+                Err(Error::Validation(_))
+            ));
+        }
         assert_eq!(budgets.account.lock().unwrap().sapi_order_windows.len(), 1);
         let evidence = RateEvidence {
             counters: [("x-mbx-order-count-10s".into(), 1)].into(),

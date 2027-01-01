@@ -50,15 +50,26 @@ are listed under [venue enumerations](spot-coinm-coverage.md#provenance).
 
 ## Single-symbol exchange information
 
-Neither futures market's exchange-information endpoint takes a symbol
-parameter: the catalogues list none, and a live check on 2026-12-12 confirmed
-a `symbol` query returns the full listing unchanged. `exchange_information_for_symbol`
-on each market's REST client therefore performs the documented whole-market
-read (IP weight 1, stated limits adopted as usual) and returns only the
-requested symbol's row; a listing without that row is `Error::Gap`, never an
-invented definition. The consumer avoids decoding and searching the whole
-listing, while the wire payload stays exactly what the venue documents
+Neither futures market can be asked for one symbol: the
+[USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information)
+and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information)
+exchange information pages document no parameters, and a live check on 2026-12-12 saw
+a `symbol` query return the full listing unchanged
 ([#203](https://github.com/SharurTrading/binance-rs/issues/203)).
+
+`exchange_information_for_symbol`, on each market's REST client, therefore sends the
+whole-market request (IP weight 1), adopts the limits the reply states, and returns
+the requested symbol's row. The caller is spared the search; the client still
+downloads and decodes the whole listing. Read `exchange_information` once when you
+need several symbols.
+
+| Reply | Result |
+| --- | --- |
+| One row names the symbol | That row, with the reply's metadata |
+| Every row names some other symbol, or there are no rows | `Error::Transport` with `TransportFailure::SymbolNotListed` |
+| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed` |
+
+Both errors keep the reply's status, operation and rate counters.
 
 ## Verification boundary
 

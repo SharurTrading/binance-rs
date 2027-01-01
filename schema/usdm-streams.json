@@ -3997,20 +3997,70 @@
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "a": {
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "ps": {
@@ -4090,9 +4140,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },
@@ -4100,9 +4170,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },

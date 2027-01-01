@@ -1698,12 +1698,12 @@ pub struct PartialBookDepthStreamsEvent {
     pub previous_final_update_id: i64,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
-    #[serde(rename = "b", deserialize_with = "super::wire::decimal_rows")]
-    pub b: Vec<Vec<Decimal>>,
+    #[serde(rename = "b")]
+    pub b: Vec<PriceLevel>,
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
-    #[serde(rename = "a", deserialize_with = "super::wire::decimal_rows")]
-    pub a: Vec<Vec<Decimal>>,
+    #[serde(rename = "a")]
+    pub a: Vec<PriceLevel>,
     /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]

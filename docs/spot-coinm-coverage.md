@@ -187,8 +187,9 @@ socket bound connect and subscribe together. A lost answer is `Outcome::Unknown`
 and its late arrival is a `StreamEvent::LateControl`. User-data sockets refuse
 membership changes. Nothing is resubscribed after a reconnect.
 
-Spot diff-depth events keep `U` and `u`; COIN-M events also keep `pu`. Depth replies
-keep `lastUpdateId`. Bridging a snapshot to the update stream is the consumer's;
+Spot diff-depth events keep `U` and `u`; COIN-M diff and partial depth events also keep
+`pu`. Spot partial depth events and the depth replies of both keep `lastUpdateId`. Every
+level is an exact `PriceLevel`. Bridging a snapshot to the update stream is the consumer's;
 neither product builds a local book, and every finite snapshot remains partial.
 Price-only COIN-M candles retain ignored columns without inventing contract volume.
 Neither computes portfolio equity or normalizes unlike settlement assets.

@@ -336,6 +336,8 @@ you send. A minimum we derived one day was too small the next.
 ### Prices and quantities
 
 - Prices are signed. A level, settlement or strike can be zero or negative; keep it.
+- A depth level is one price and one quantity. An event with any other level is a
+  `RecordLoss` that names the level, and none of that event's levels are delivered.
 - Futures depth quantities are absolute, so the client refuses a negative one. Spot
   states no such rule, so the client keeps the sign and leaves the decision to you.
 - The Spot reference price `r` need not sit on the tick, and `null` means there is no

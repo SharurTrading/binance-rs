@@ -658,11 +658,11 @@ pub struct PartialBookDepthEvent {
     /// Exact `bids` wire field.
     /// Wire key: `bids`; required.
     #[serde(rename = "bids")]
-    pub bids: Vec<Vec<serde_json::Value>>,
+    pub bids: Vec<PriceLevel>,
     /// Exact `asks` wire field.
     /// Wire key: `asks`; required.
     #[serde(rename = "asks")]
-    pub asks: Vec<Vec<serde_json::Value>>,
+    pub asks: Vec<PriceLevel>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

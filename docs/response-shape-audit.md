@@ -99,6 +99,9 @@ Additional corrections from the all-product audit:
   rejecting fractional or overflowing values. Futures and Portfolio Margin income
   allow an empty symbol for non-trade records. PM UM transaction identity accepts
   documented integer and string forms without a float conversion.
+- Spot, USDⓈ-M and COIN-M partial depth events carry the same exact typed levels as the
+  diff depth events and order books. A level that is not one price and one quantity
+  fails the event.
 - COIN-M income transaction identity accepts the documented string and, as tolerance,
   the integer USDⓈ-M sends. Both decode to the same exact text. No COIN-M row has been
   observed: Demo served the USDⓈ-M rows on the COIN-M route on 2026-12-23.

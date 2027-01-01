@@ -511,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn any_cut_text_marks_the_failure_whatever_the_transport_that_carried_it() {
+    fn any_cut_text_marks_the_failure() {
         let long = "s".repeat(5000);
         for (value, lengths) in [
             (json!({"code":long,"status":"F","msg":"m"}), (4096, 1, 1)),

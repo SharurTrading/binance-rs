@@ -205,13 +205,16 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   mutation stays `Outcome::Unknown` even if the part received looked like a refusal.
   `2xx` bodies and WebSocket messages have no such bound.
   Venue failures and market-stream control refusals also retain an optional
-  venue explanation as `VenueMessage`, on every transport. It keeps the exact text up to
+  venue explanation as `VenueMessage`. This covers REST, the WebSocket API and
+  market-stream controls. It keeps the exact text up to
   4 KiB; a longer one is cut there and `is_truncated()` says so. `VenueFailure` cuts its
   string code and service status the same way and sets `text_truncated` when any of the
   three was cut. Codes and outcomes are read before the cut. The explanation is redacted
   in error formatting and debugging; it may echo a URL, IP address, or token. Access through
   `expose_sensitive_text()` is explicit and caller-owned: do not automatically log
-  or persist the returned text.
+  or persist the returned text. A Spot FIX refusal is a `fix::Message`, not a
+  `VenueFailure`: its `Text (58)` field arrives whole as a redacted `SensitiveString`,
+  with no size bound or truncation marker.
   Batch results preserve input order and each member's success/refusal/uncertainty.
   Malformed members retain redacted `BatchResult::Unknown` evidence without hiding
   successful receipts. Resolve uncertain members with venue reads; never replay

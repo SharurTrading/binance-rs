@@ -10,16 +10,18 @@ use hyper::body::{Body, Bytes};
 /// The most body bytes read into memory from a reply whose status is outside `2xx`.
 ///
 /// Binance publishes no maximum. Its error envelopes are a few hundred bytes, but a partly
-/// successful Spot cancel/replace answers `409` with the whole new order, one row per fill
-/// (<https://developers.binance.com/en/docs/products/spot/rest-api>). A fill row is about
-/// 120 bytes, so this leaves room for more than eight thousand of them.
+/// successful Spot cancel/replace answers `409` with the new order's own response. In the
+/// `FULL` format, the default for `MARKET` and `LIMIT`, an order response has one row per
+/// fill (<https://developers.binance.com/en/docs/products/spot/rest-api>). The page's `409`
+/// example shows no fills, so this allows for them without claiming they were observed: a
+/// row is about 120 bytes, which leaves room for more than eight thousand.
 const UNSUCCESSFUL_LIMIT: usize = 1024 * 1024;
 
 /// Read `body` to its end, or refuse it once an unsuccessful reply passes the bound.
 ///
 /// A refused body is dropped whole: no prefix of it is decoded, so it can never be read as
-/// a documented refusal. Dropping it unread also stops hyper returning the connection to
-/// the pool.
+/// a documented refusal. Hyper then closes the connection unless one further read finishes
+/// the body, so unread bytes never answer a later request.
 pub(super) async fn read<B>(body: B, status: u16) -> Result<Bytes, TransportFailure>
 where
     B: Body<Data = Bytes>,

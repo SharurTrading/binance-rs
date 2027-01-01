@@ -115,7 +115,7 @@ impl Kept {
     /// buffer, which is then cleared, or `part` is a slice of that buffer and clears it later.
     fn push(&mut self, part: ReplyBody) {
         if let Some(earlier) = self.last.replace(part) {
-            append(&mut self.earlier, &earlier);
+            drop(append(&mut self.earlier, &earlier));
         }
     }
 
@@ -125,23 +125,31 @@ impl Kept {
             if self.earlier.is_empty() {
                 return last;
             }
-            append(&mut self.earlier, &last);
+            drop(append(&mut self.earlier, &last));
         }
         Zeroizing::new(Received(std::mem::take(&mut *self.earlier).into()))
     }
 }
 
-/// Append `part` to `text`, clearing the buffer `text` outgrows. A plain `Vec` would free it
-/// with a copy of the reply in it.
-fn append(text: &mut Zeroizing<Vec<u8>>, part: &[u8]) {
-    let size = text.len().saturating_add(part.len());
-    if size > text.capacity() {
-        let capacity = size.max(text.capacity().saturating_mul(2));
-        let mut larger = Zeroizing::new(Vec::with_capacity(capacity));
-        larger.extend_from_slice(text);
-        *text = larger;
-    }
+/// Append `part` to `text`, and return the buffer `text` outgrew for the caller to drop.
+///
+/// A `Vec` that grows by itself frees its old buffer with a copy of the reply in it.
+fn append(text: &mut Zeroizing<Vec<u8>>, part: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
+    let outgrown = make_room(text, part.len());
     text.extend_from_slice(part);
+    outgrown
+}
+
+/// Move `text` to a larger buffer if `more` bytes do not fit, and return the one it left.
+fn make_room(text: &mut Zeroizing<Vec<u8>>, more: usize) -> Option<Zeroizing<Vec<u8>>> {
+    let size = text.len().saturating_add(more);
+    if size <= text.capacity() {
+        return None;
+    }
+    let capacity = size.max(text.capacity().saturating_mul(2));
+    let mut larger = Zeroizing::new(Vec::with_capacity(capacity));
+    larger.extend_from_slice(text);
+    Some(std::mem::replace(text, larger))
 }
 
 /// Read `body` to its end, joining its parts in one buffer when there are several.
@@ -293,6 +301,38 @@ mod tests {
         assert_eq!(kept.len(), sent.len());
         assert_zeroized_on_drop(&kept.earlier);
         assert_eq!(&**kept.finish(), sent);
+    }
+
+    /// A buffer that grew in place would be freed with the reply still in it, which no test can
+    /// read. Here each buffer either stays or comes back, whole, to be cleared as it drops.
+    #[test]
+    fn a_kept_reply_hands_over_every_buffer_it_outgrows() {
+        let mut text = Zeroizing::new(Vec::new());
+        let mut moves = 0;
+        for part in REPLY.as_bytes().chunks(3).cycle().take(200) {
+            let before = text.clone();
+            let (address, capacity) = (text.as_ptr(), text.capacity());
+            if let Some(outgrown) = append(&mut text, part) {
+                assert_zeroized_on_drop(&outgrown);
+                assert_eq!((outgrown.as_ptr(), &outgrown), (address, &before));
+                moves += 1;
+            } else {
+                assert_eq!((text.as_ptr(), text.capacity()), (address, capacity));
+            }
+            assert_eq!(*text, [&before, part].concat());
+        }
+        assert!(moves > 1);
+    }
+
+    /// Otherwise appending would move the text once more, without handing that buffer over.
+    #[test]
+    fn a_larger_buffer_has_room_for_the_whole_part() {
+        for more in [1, 9, 4_000] {
+            let mut text = Zeroizing::new(REPLY.as_bytes().to_vec());
+            assert!(make_room(&mut text, more).is_some(), "{more}");
+            assert_eq!(*text, REPLY.as_bytes());
+            assert!(text.capacity() - text.len() >= more, "{more}");
+        }
     }
 
     #[test]

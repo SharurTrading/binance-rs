@@ -30,12 +30,14 @@ def facts(product):
         common = f'https://developers.binance.com/en/docs/products/derivatives-trading-{family}-futures/common-definition'
         events = f'https://developers.binance.com/en/docs/products/derivatives-trading-{family}-futures/user-data-streams'
         trade = f'https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-{"usd-s-m" if product == "usdm" else "coin-m"}-futures/api/rest-api/trade#new-order'
+        # No COIN-M request page or definition lists GTD; the `allOrders` reply shows it with its `goodTillDate`.
+        ended_orders = [trade.replace('#new-order','#all-orders')] if product=='coinm' else []
         definitions = {
             'OrderSide':(['BUY','SELL'],[common]),
             'OrderStatus':(['NEW','PARTIALLY_FILLED','FILLED','CANCELED',*(['REJECTED'] if product=='usdm' else []),'EXPIRED','EXPIRED_IN_MATCH'],[common,events]),
             'OrderType':([*ORDER_TYPES,'LIQUIDATION'],[common,events]),
             'PositionSide':(['BOTH','LONG','SHORT'],[common]),
-            'TimeInForce':(['GTC','IOC','FOK','GTX',*(['GTD','RPI','OTC'] if product=='usdm' else []),'GTE_GTC'],[common,events]),
+            'TimeInForce':(['GTC','IOC','FOK','GTX','GTD',*(['RPI','OTC'] if product=='usdm' else []),'GTE_GTC'],[common,events,*ended_orders]),
             'WorkingType':(['MARK_PRICE','CONTRACT_PRICE'],[common]),
             'SelfTradePreventionMode':(['NONE','EXPIRE_TAKER','EXPIRE_BOTH','EXPIRE_MAKER'],[common,trade]),
             'PriceMatch':(PRICE_MATCH,[common]),

@@ -4637,7 +4637,7 @@ impl Request for ModifyOrder {
         method: "PUT",
         security: Security::Signed,
         mutation: true,
-        weight: 1,
+        weight: 0,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5785,7 +5785,7 @@ impl Request for PositionInformation {
         method: "GET",
         security: Security::Signed,
         mutation: false,
-        weight: 1,
+        weight: 5,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6240,13 +6240,13 @@ pub struct NewAlgoOrder {
     callback_rate: Option<Decimal>,
     #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
     client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "newOrderRespType", skip_serializing_if = "Option::is_none")]
+    response_type: Option<String>,
     #[serde(
         rename = "selfTradePreventionMode",
         skip_serializing_if = "Option::is_none"
     )]
     self_trade_prevention_mode: Option<String>,
-    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
-    good_till_date: Option<i64>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -6358,16 +6358,16 @@ impl NewAlgoOrder {
         self.client_algo_id = Some(value);
         self
     }
+    /// Set the provider `newOrderRespType` parameter (optional).
+    #[must_use]
+    pub fn response_type(mut self, value: impl Into<String>) -> Self {
+        self.response_type = Some(value.into());
+        self
+    }
     /// Set the provider `selfTradePreventionMode` parameter (optional).
     #[must_use]
     pub fn self_trade_prevention_mode(mut self, value: impl Into<String>) -> Self {
         self.self_trade_prevention_mode = Some(value.into());
-        self
-    }
-    /// Set the provider `goodTillDate` parameter (optional).
-    #[must_use]
-    pub fn good_till_date(mut self, value: i64) -> Self {
-        self.good_till_date = Some(value);
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -6431,7 +6431,7 @@ impl Request for NewAlgoOrder {
                         "TRAILING_STOP_MARKET",
                     ],
                 ),
-                ("timeInForce", &["GTC", "IOC", "FOK", "GTX", "GTD"]),
+                ("timeInForce", &["GTC", "IOC", "FOK", "GTX"]),
                 ("workingType", &["MARK_PRICE", "CONTRACT_PRICE"]),
                 (
                     "priceMatch",
@@ -6449,12 +6449,13 @@ impl Request for NewAlgoOrder {
                 ("closePosition", &["true", "false"]),
                 ("priceProtect", &["true", "false"]),
                 ("reduceOnly", &["true", "false"]),
+                ("newOrderRespType", &["ACK", "RESULT"]),
                 (
                     "selfTradePreventionMode",
                     &["EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH", "NONE"],
                 ),
             ],
-            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+            &[],
         )?;
         super::validation::validate("newAlgoOrder", p)
     }
@@ -6630,6 +6631,87 @@ impl Request for QueryAlgoOrder {
     ) -> Result<(), Error> {
         validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("queryAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`cancelAllAlgoOpenOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CancelAllAlgoOpenOrders {
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl CancelAllAlgoOpenOrders {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+    /// The weight admission charges this request against its pool's minute weight
+    /// window, as the venue documents it for these parameters; read before sending.
+    ///
+    /// # Errors
+    /// Refuses a request dispatch would refuse before admission.
+    pub fn weight(&self) -> Result<u64, Error> {
+        let p = parameters(self)?;
+        self.validate_with_parameters(&p)?;
+        Ok(self.cost_with_parameters(&p)?.request_weight())
+    }
+}
+impl Request for CancelAllAlgoOpenOrders {
+    type Response = super::rest_models::CancelAllAlgoOpenOrdersResponse;
+    const OP: Operation = Operation {
+        name: "cancelAllAlgoOpenOrders",
+        path: "/dapi/v1/algoOpenOrders",
+        method: "DELETE",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["symbol"],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("cancelAllAlgoOpenOrders", p)
     }
     fn cost_with_parameters(
         &self,
@@ -7583,6 +7665,34 @@ impl super::RestClient {
         request: &QueryAlgoOrder,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::QueryAlgoOrderResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [cancelAllAlgoOpenOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders).
+    ///
+    /// Asks the venue to cancel every open conditional order of one symbol. Regular orders
+    /// and other symbols are outside the request.
+    ///
+    /// The documented reply is `code` 200 and a message that the operation is done. It names
+    /// no order and gives no count, so it does not show which orders were cancelled, whether
+    /// any was open, or that no conditional order is open now. An order that had already
+    /// triggered is a regular order in the matching engine, and this reply says nothing about
+    /// it. `Ok` means an HTTP 2xx reply whose `code` is not negative; read `code` for 200.
+    ///
+    /// To learn the result, take the `CANCELED` status of each order from `ALGO_UPDATE`, then
+    /// read [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`].
+    ///
+    /// It is admitted from the exit reserve, sent at most once and never retried. After
+    /// [`crate::Outcome::Unknown`] the orders may or may not be cancelled: read both lists
+    /// before you send it again.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn cancel_all_algo_open_orders(
+        &self,
+        request: &CancelAllAlgoOpenOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CancelAllAlgoOpenOrdersResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 

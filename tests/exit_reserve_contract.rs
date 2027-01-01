@@ -425,9 +425,9 @@ async fn usdm_exit_reads_draw_on_the_reserve_that_refuses_the_same_ordinary_read
 #[tokio::test]
 async fn coinm_exit_reads_draw_on_the_reserve_that_refuses_the_same_ordinary_reads() {
     let mut fixture = HttpFixture::new(200, "", "[]", None, false).await;
-    let budgets = Budgets::new(BudgetLimits::coinm().weight_per_minute(4)).unwrap();
+    let budgets = Budgets::new(BudgetLimits::coinm().weight_per_minute(8)).unwrap();
     budgets
-        .set_exit_reserve(ExitReserve::default().request_weight(3))
+        .set_exit_reserve(ExitReserve::default().request_weight(7))
         .unwrap();
     let client = coinm::RestClient::new(
         coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
@@ -479,7 +479,7 @@ async fn coinm_exit_reads_draw_on_the_reserve_that_refuses_the_same_ordinary_rea
         .position_information_for_exit(&positions, deadline())
         .await
         .unwrap();
-    // Weights 1 + 1 + 1 + 1 spent the venue's whole 4.
+    // Weights 1 + 1 + 1 + 5 spent the venue's whole 8.
     refused(
         &client
             .open_algo_orders_for_exit(&algo, deadline())

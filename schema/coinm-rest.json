@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "49445622f37444477d481ab221bde7df32210a9a5789407ca3de398c808667b9",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809",
   "operations": [
     {
       "tags": [
@@ -5810,7 +5810,7 @@
         "trade"
       ],
       "operationId": "modifyOrder",
-      "x-ip-weight": 1,
+      "x-ip-weight": 0,
       "x-security-type": "TRADE",
       "x-signed": true,
       "parameters": [
@@ -7248,7 +7248,7 @@
         "trade"
       ],
       "operationId": "positionInformation",
-      "x-ip-weight": 1,
+      "x-ip-weight": 5,
       "x-security-type": "USER_DATA",
       "x-signed": true,
       "parameters": [
@@ -7836,7 +7836,7 @@
       "operationId": "newAlgoOrder",
       "x-security-type": "TRADE",
       "x-signed": true,
-      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it states every reply field, one slot on each order limit, no IP weight and a callbackRate of 0.1 to 20. It does not list GTD or goodTillDate for the request (issue #250). Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): STOP_MARKET SELL accepted (HTTP 200, full acknowledgment observed); headers report one slot on X-MBX-ORDER-COUNT-10S/-1M and no IP weight (sentinel -1).",
+      "x-evidence": "The catalog's type enum also lists LIMIT and MARKET, but its description supports only the five conditional types under CONDITIONAL and the WebSocket API page lists only those five, so the two are left out here. Authorized Demo probe of 2026-10-03: a STOP_MARKET SELL was accepted with the full acknowledgment, and its headers report one slot on X-MBX-ORDER-COUNT-10S and -1M and no IP weight (sentinel -1), as the catalog states.",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -7889,8 +7889,7 @@
                     "GTC",
                     "IOC",
                     "FOK",
-                    "GTX",
-                    "GTD"
+                    "GTX"
                   ]
                 },
                 "quantity": {
@@ -7968,6 +7967,14 @@
                   "type": "string",
                   "x-rust-type": "crate::ClientOrderId"
                 },
+                "newOrderRespType": {
+                  "type": "string",
+                  "default": "ACK",
+                  "enum": [
+                    "ACK",
+                    "RESULT"
+                  ]
+                },
                 "selfTradePreventionMode": {
                   "type": "string",
                   "enum": [
@@ -7977,14 +7984,9 @@
                     "NONE"
                   ]
                 },
-                "goodTillDate": {
-                  "type": "integer",
-                  "format": "int64"
-                },
                 "recvWindow": {
                   "type": "integer",
-                  "format": "int64",
-                  "maximum": 60000
+                  "format": "int64"
                 },
                 "timestamp": {
                   "type": "integer",
@@ -8118,7 +8120,7 @@
       "x-ip-weight": 1,
       "x-security-type": "TRADE",
       "x-signed": true,
-      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it states every parameter and reply field and weight 1. Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): DELETE by clientAlgoId without symbol accepted (HTTP 200, {algoId, clientAlgoId, code, msg} observed); X-MBX-USED-WEIGHT-1M increased by exactly 1.",
+      "x-evidence": "Authorized Demo probe of 2026-10-03: a DELETE by clientAlgoId without a symbol answered HTTP 200 with algoId, clientAlgoId, code and msg, and X-MBX-USED-WEIGHT-1M rose by exactly 1, as the catalog states.",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -8205,7 +8207,6 @@
       "x-ip-weight": 1,
       "x-security-type": "USER_DATA",
       "x-signed": true,
-      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. Parameters, weight and reply fields were read on 2027-01-01 from the catalog page (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809).",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -8380,11 +8381,82 @@
       "tags": [
         "trade"
       ],
+      "operationId": "cancelAllAlgoOpenOrders",
+      "x-ip-weight": 1,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "crate::Symbol"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "msg": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/dapi/v1/algoOpenOrders",
+      "method": "DELETE",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "x-method-doc": "Asks the venue to cancel every open conditional order of one symbol. Regular orders\nand other symbols are outside the request.\n\nThe documented reply is `code` 200 and a message that the operation is done. It names\nno order and gives no count, so it does not show which orders were cancelled, whether\nany was open, or that no conditional order is open now. An order that had already\ntriggered is a regular order in the matching engine, and this reply says nothing about\nit. `Ok` means an HTTP 2xx reply whose `code` is not negative; read `code` for 200.\n\nTo learn the result, take the `CANCELED` status of each order from `ALGO_UPDATE`, then\nread [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`].\n\nIt is admitted from the exit reserve, sent at most once and never retried. After\n[`crate::Outcome::Unknown`] the orders may or may not be cancelled: read both lists\nbefore you send it again."
+    },
+    {
+      "tags": [
+        "trade"
+      ],
       "operationId": "openAlgoOrders",
       "x-security-type": "USER_DATA",
       "x-signed": true,
       "x-weight": "1 with a symbol; 40 without",
-      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it names the operation currentAllAlgoOpenOrders and states every parameter, weight 1 with a symbol and 40 without, and every reply field except activatePrice, callbackRate, actualQty and isActivated, which it does not list. Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): HTTP 200 with and without symbol; X-MBX-USED-WEIGHT-1M increased by 1 per symbol-scoped call and 40 per unscoped call; item shape observed live, with actualQty and isActivated.",
+      "x-evidence": "The catalog names the operation currentAllAlgoOpenOrders and does not list the reply fields activatePrice, callbackRate, actualQty and isActivated. Authorized Demo probe of 2026-10-03: HTTP 200 with and without a symbol, X-MBX-USED-WEIGHT-1M rose by 1 with a symbol and 40 without, and the items carried actualQty and isActivated.",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -8784,12 +8856,14 @@
           "IOC",
           "FOK",
           "GTX",
+          "GTD",
           "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition",
-          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders"
         ],
         "x-evidence": {
           "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",

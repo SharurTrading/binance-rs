@@ -5057,6 +5057,23 @@ pub struct QueryAlgoOrderResponse {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
+/// Provider-native `CancelAllAlgoOpenOrdersResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CancelAllAlgoOpenOrdersResponse {
+    /// Exact `code` wire field.
+    /// Wire key: `code`; required.
+    #[serde(rename = "code")]
+    pub code: i64,
+    /// Exact `msg` wire field.
+    /// Wire key: `msg`; optional.
+    #[serde(rename = "msg", skip_serializing_if = "Option::is_none")]
+    pub msg: Option<SensitiveString>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
 /// Provider-native `OpenAlgoOrdersResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

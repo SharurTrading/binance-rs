@@ -15,8 +15,16 @@
       "sha256": "184d11f7a9d36267930861783cd72770e519465f844ce14f4e5b70f2ed40eae2"
     },
     {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809"
+    },
+    {
       "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
       "sha256": "e0f3dd8fea8008bb9a2d11f4c023baced0157177b24c177e35e9fc60027de61b"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "57615ba88bf3507e1ff35c49b100ee04237278a1cf3f76a95c6a7168a9dd7f09"
     },
     {
       "url": "https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
@@ -835,6 +843,15 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::CancelAllAlgoOpenOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "method": "DELETE",
+      "path": "/dapi/v1/algoOpenOrders"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "queryAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
@@ -889,6 +906,15 @@
     {
       "product": "coinm",
       "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.cancel"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
       "operation": "modifyOrder",
       "model": "binance_client::core_trading::coinm::ws_models::ModifyOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order",
@@ -903,6 +929,15 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-order",
       "method": "POST",
       "path": "/order.place"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.place"
     },
     {
       "product": "coinm",
@@ -35796,6 +35831,65 @@
         }
       ],
       "id": "json-1015"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "code": 200,
+        "msg": "The operation of cancel all open order is done."
+      },
+      "id": "json-1016"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "variant": "official-schema.result.synthetic.0",
+      "response": {
+        "algoId": 2000000002162519,
+        "clientAlgoId": "rDMG8WSde6LkyMNtk6s825",
+        "code": "200",
+        "msg": "success"
+      },
+      "id": "json-1017"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "variant": "official-schema.result.synthetic.0",
+      "response": {
+        "algoId": 3000000000003505,
+        "clientAlgoId": "0Xkl1p621E4EryvufmYre1",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "SHORT",
+        "timeInForce": "GTC",
+        "quantity": "1.000",
+        "algoStatus": "NEW",
+        "triggerPrice": "120000.00",
+        "price": "160000.00",
+        "icebergQuantity": "null",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1762507264142,
+        "updateTime": 1762507264143,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1018"
     }
   ]
 }

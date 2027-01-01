@@ -100,42 +100,67 @@ mod tests {
     use crate::advanced_trading::{
         algo, alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks,
     };
+    use std::collections::BTreeSet;
 
     #[test]
     fn classification_uses_each_pinned_native_catalog() -> Result<(), serde_json::Error> {
         type Classifier = fn(u16, &Value) -> bool;
-        let products: &[(&str, Classifier)] = &[
+        let products: &[(&str, &str, &[i64], Classifier)] = &[
             (
+                "algo",
                 include_str!("../../schema/algo-error-codes.json"),
+                &algo::validation::DEFINITIVE,
                 algo::validation::definitive,
             ),
             (
+                "alpha",
                 include_str!("../../schema/alpha-error-codes.json"),
+                &alpha::validation::DEFINITIVE,
                 alpha::validation::definitive,
             ),
             (
+                "copy_trading",
                 include_str!("../../schema/copy-trading-error-codes.json"),
+                &copy_trading::validation::DEFINITIVE,
                 copy_trading::validation::definitive,
             ),
             (
+                "portfolio_margin",
                 include_str!("../../schema/portfolio-margin-error-codes.json"),
+                &portfolio_margin::validation::DEFINITIVE,
                 portfolio_margin::validation::definitive,
             ),
             (
+                "portfolio_margin_pro",
                 include_str!("../../schema/portfolio-margin-pro-error-codes.json"),
+                &portfolio_margin_pro::validation::DEFINITIVE,
                 portfolio_margin_pro::validation::definitive,
             ),
             (
+                "stocks",
                 include_str!("../../schema/stocks-error-codes.json"),
+                &stocks::validation::DEFINITIVE,
                 stocks::validation::definitive,
             ),
         ];
-        for (catalog, classify) in products {
+        for (product, catalog, shipped, classify) in products {
             let catalog: Value = serde_json::from_str(catalog)?;
-            let codes: Vec<i64> = serde_json::from_value(catalog["definitive"].clone())?;
+            let codes: BTreeSet<i64> = serde_json::from_value(catalog["definitive"].clone())?;
+            let shipped: BTreeSet<i64> = shipped.iter().copied().collect();
+            let unpinned: Vec<_> = shipped.difference(&codes).collect();
+            assert!(
+                unpinned.is_empty(),
+                "{product} refuses on {unpinned:?}, which its file does not list"
+            );
+            let omitted: Vec<_> = codes.difference(&shipped).collect();
+            assert!(
+                omitted.is_empty(),
+                "{product} omits {omitted:?}, which its file lists"
+            );
             for code in &codes {
-                assert!(classify(400, &serde_json::json!({"code": code})));
-                assert!(!classify(500, &serde_json::json!({"code": code})));
+                let reply = serde_json::json!({"code": code});
+                assert!(classify(400, &reply), "{product} {code}");
+                assert!(!classify(500, &reply), "{product} {code}");
             }
             assert_eq!(
                 classify(400, &serde_json::json!({"code": -1131})),

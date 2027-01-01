@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Decimal, Error};
+use crate::{Decimal, Error, core::ParameterView};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-fn required(p: &BTreeMap<String, Value>, fields: &[&str]) -> Result<(), Error> {
-    if fields.iter().any(|f| !p.contains_key(*f)) {
+fn required(p: &impl ParameterView, fields: &[&str]) -> Result<(), Error> {
+    if fields.iter().any(|f| !p.contains_key(f)) {
         return Err(Error::Validation("required Spot parameter"));
     }
     Ok(())
 }
-fn text<'a>(p: &'a BTreeMap<String, Value>, key: &str) -> Option<&'a str> {
+fn text<'a>(p: &'a impl ParameterView, key: &str) -> Option<&'a str> {
     p.get(key).and_then(Value::as_str)
 }
 pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
@@ -109,7 +110,8 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 }
 // A subscription filter names events by their own short fields. The venue's
 // validation table refuses an empty filter, an empty or repeated value list, an
-// unknown key and an unrecognized event type; execution types are the venue's to judge:
+// unknown key and an unrecognized event type. Assets and symbols arrive as typed
+// identities; whether one is listed, and every execution type, is the venue's to judge:
 // https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters
 fn validate_filter<'a>(
     filter: impl IntoIterator<Item = (&'a String, &'a Value)>,
@@ -140,15 +142,12 @@ fn validate_filter<'a>(
             if !seen.insert(value) {
                 return Err(Error::Validation("duplicate user data filter value"));
             }
-            let accepted = match key.as_str() {
-                "a" => crate::Asset::new(value).is_ok(),
-                "e" => EVENT_TYPES.contains(&value),
-                "s" => crate::Symbol::new(value).is_ok(),
-                "x" => true,
+            match key.as_str() {
+                "e" if !EVENT_TYPES.contains(&value) => {
+                    return Err(Error::Validation("user data filter value"));
+                }
+                "a" | "e" | "s" | "x" => (),
                 _ => return Err(Error::Validation("user data filter key")),
-            };
-            if !accepted {
-                return Err(Error::Validation("user data filter value"));
             }
         }
     }
@@ -160,14 +159,14 @@ fn validate_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     validate_iceberg(p)
 }
 
-fn validate_iceberg(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
     if p.contains_key("icebergQty") && text(p, "timeInForce") != Some("GTC") {
         return Err(Error::Validation("iceberg requires GTC"));
     }
     Ok(())
 }
 
-fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     let quantity = p.contains_key("quantity");
     let quote = p.contains_key("quoteOrderQty");
@@ -291,15 +290,10 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
             .map(str::to_owned);
         let valid_ack = response.is_some_and(|v| {
             if name == "cancel" {
-                serde_json::from_value::<
-                        super::rest_models::OrderCancelReplaceResponseCancelResponse,
-                    >(v.clone())
-                    .is_ok()
+                super::rest_models::OrderCancelReplaceResponseCancelResponse::deserialize(v).is_ok()
             } else {
-                serde_json::from_value::<
-                    super::rest_models::OrderCancelReplaceResponseNewOrderResponseValue,
-                >(v.clone())
-                .is_ok()
+                super::rest_models::OrderCancelReplaceResponseNewOrderResponseValue::deserialize(v)
+                    .is_ok()
             }
         });
         let outcome = match result {
@@ -520,7 +514,7 @@ fn validate_leg(
             _ => key,
         };
         if let Some(v) = p.get(source) {
-            leg.insert(key.into(), v.clone());
+            leg.insert(key.to_owned(), v);
         }
     }
     for (key, value) in p {
@@ -535,7 +529,7 @@ fn validate_leg(
                 } else {
                     name
                 };
-                leg.insert(name, value.clone());
+                leg.insert(name, value);
             }
         }
     }

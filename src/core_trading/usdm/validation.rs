@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::Error;
+use crate::{Error, core::ParameterView};
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 use crate::core_trading::futures::validation::{required, str_field, truth};
 
-pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
     if p.get("recvWindow").is_some_and(|v| {
         crate::core::request::text(v)
@@ -95,7 +94,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     Ok(())
 }
 
-fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if matches!(op, "placeMultipleOrders" | "modifyMultipleOrders") {
         let batch = p
             .get("batchOrders")
@@ -106,20 +105,19 @@ fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
         }
         let mut ids = std::collections::BTreeSet::new();
         for member in batch {
-            let map = member
+            let member = member
                 .as_object()
                 .ok_or(Error::Validation("batch member"))?;
-            let member: BTreeMap<_, _> = map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
             validate(
                 if op == "placeMultipleOrders" {
                     "newOrder"
                 } else {
                     "modifyOrder"
                 },
-                &member,
+                member,
             )?;
-            if let Some(id) = str_field(&member, "newClientOrderId")
-                && !ids.insert(id.to_owned())
+            if let Some(id) = str_field(member, "newClientOrderId")
+                && !ids.insert(id)
             {
                 return Err(Error::Validation("duplicate batch client ID"));
             }
@@ -128,7 +126,7 @@ fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_order_enums(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(
         p,
         &[],
@@ -171,7 +169,7 @@ fn validate_order_enums(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Err
     Ok(())
 }
 
-fn validate_standard_order(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_standard_order(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     match str_field(p, "type") {
         Some("LIMIT") => {
@@ -207,16 +205,13 @@ fn validate_standard_order(op: &str, p: &BTreeMap<String, Value>) -> Result<(), 
 
 // GTD rules are checked against the injected venue clock immediately before sending.
 // Source: the New Order (TRADE) goodTillDate contract in the pinned catalog.
-pub(crate) fn validate_time(p: &BTreeMap<String, Value>, now: u64) -> Result<(), Error> {
+pub(crate) fn validate_time(p: &impl ParameterView, now: u64) -> Result<(), Error> {
     if let Some(batch) = p.get("batchOrders").and_then(Value::as_array) {
         for member in batch {
             let member = member
                 .as_object()
-                .ok_or(Error::Validation("batch member"))?
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect();
-            validate_time(&member, now)?;
+                .ok_or(Error::Validation("batch member"))?;
+            validate_time(member, now)?;
         }
     }
     if str_field(p, "timeInForce") == Some("GTD") {

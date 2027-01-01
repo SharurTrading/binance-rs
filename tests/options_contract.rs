@@ -158,12 +158,20 @@ fn options_batch_preserves_success_refusal_and_malformed_member() {
         .client_order_id(options::ClientOrderId::new("same-id").unwrap())
         .build()
         .unwrap();
-    assert!(
+    let batch = |members| {
         options::rest_requests::PlaceMultipleOrders::new()
-            .orders(vec![nested.clone(), nested])
+            .orders(members)
             .build()
-            .is_err()
-    );
+    };
+    assert!(batch(vec![nested.clone()]).is_ok());
+    assert!(matches!(
+        batch(vec![nested.clone(), nested.clone()]),
+        Err(Error::Validation("duplicate Options batch identity"))
+    ));
+    assert!(matches!(
+        batch(vec![nested.quantity(Decimal::ZERO)]),
+        Err(Error::Validation("positive Options amount"))
+    ));
 }
 
 #[test]
@@ -457,7 +465,36 @@ fn option_block_leg_builder_refuses_missing_and_invalid_native_fields() {
             .build()
             .is_err()
     );
-    assert!(leg.side("BUY").type_value("LIMIT").build().is_ok());
+    let leg = leg.side("BUY").type_value("LIMIT");
+    assert!(leg.clone().build().is_ok());
+    let block = |legs| {
+        options::rest_requests::NewBlockTradeOrder::new()
+            .liquidity("TAKER")
+            .legs(legs)
+            .build()
+    };
+    assert!(block(vec![leg.clone()]).is_ok());
+    for (legs, message) in [
+        (
+            vec![leg.clone(), leg.clone()],
+            "documented single Options block leg",
+        ),
+        (
+            vec![leg.clone().quantity(Decimal::ZERO)],
+            "positive financial magnitude",
+        ),
+        (vec![leg.type_value("MARKET")], "request enum"),
+        (
+            vec![NewBlockTradeOrderLegsInputItem::new()],
+            "required request parameter",
+        ),
+    ] {
+        let error = block(legs).err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
 }
 
 #[tokio::test]

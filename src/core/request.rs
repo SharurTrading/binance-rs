@@ -4,7 +4,10 @@
 use super::{Cost, Error};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
-use std::{borrow::Cow, collections::BTreeMap};
+use std::{
+    borrow::{Borrow, Cow},
+    collections::BTreeMap,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Security {
@@ -83,6 +86,35 @@ pub(crate) trait ReadStreamControl: Request {}
 
 /// A closed set of native position-mode changes explicitly admitted from reserve.
 pub(crate) trait PositionModeControl: Request {}
+
+/// Named request parameters, read where they are held.
+///
+/// A batch member stays in its request's JSON and an order-list leg stays in its list, so
+/// validation checks the values that will be sent rather than a copy of them.
+pub(crate) trait ParameterView {
+    fn get(&self, name: &str) -> Option<&Value>;
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)>;
+    fn contains_key(&self, name: &str) -> bool {
+        self.get(name).is_some()
+    }
+}
+impl<V: Borrow<Value>> ParameterView for BTreeMap<String, V> {
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.get(name).map(Borrow::borrow)
+    }
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.iter()
+            .map(|(name, value)| (name.as_str(), value.borrow()))
+    }
+}
+impl ParameterView for serde_json::Map<String, Value> {
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.get(name)
+    }
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.iter().map(|(name, value)| (name.as_str(), value))
+    }
+}
 
 pub(crate) fn parameters<T: Serialize + ?Sized>(
     request: &T,
@@ -173,18 +205,18 @@ fn exact_decimal(value: &Value) -> Result<rust_decimal::Decimal, Error> {
 }
 
 pub(crate) fn validate_parameters(
-    p: &BTreeMap<String, Value>,
+    p: &impl ParameterView,
     required: &[&str],
     enums: &[(&str, &[&str])],
     bounds: &[(&str, i64, i64)],
 ) -> Result<(), Error> {
     for name in required {
-        if !p.contains_key(*name) {
+        if !p.contains_key(name) {
             return Err(Error::Validation("required request parameter"));
         }
     }
     for (name, choices) in enums {
-        if let Some(value) = p.get(*name) {
+        if let Some(value) = p.get(name) {
             let value = text(value)?;
             if !choices.contains(&value.as_ref()) {
                 return Err(Error::Validation("request enum"));
@@ -192,7 +224,7 @@ pub(crate) fn validate_parameters(
         }
     }
     for (name, min, max) in bounds {
-        if let Some(value) = p.get(*name) {
+        if let Some(value) = p.get(name) {
             let value = text(value)?
                 .parse::<i64>()
                 .map_err(|_| Error::Validation("integer parameter"))?;

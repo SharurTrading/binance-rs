@@ -370,6 +370,59 @@ fn only_the_pending_orders_of_an_opo_leave_out_their_quantity() {
     }
 }
 
+/// Every order of every list has to be complete by itself, whatever its place. Each list
+/// below is accepted until one of its orders loses one field.
+#[test]
+fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
+    let buy = plain(BUY, LIMIT);
+    let sell = plain(SELL, LIMIT);
+    let below = triggered(SELL, STOP_LIMIT, "D");
+    let above = triggered(SELL, STOP_LIMIT, "U");
+    let unsized_leg = |order: &Fields| without(order, "OrderQty");
+    for (name, contingency, opo, orders) in [
+        ("OCO", OCO, false, vec![below.clone(), above.clone()]),
+        ("OTO", TRIGGERS, false, vec![buy.clone(), sell.clone()]),
+        (
+            "OTOCO",
+            TRIGGERS,
+            false,
+            vec![buy.clone(), below.clone(), above.clone()],
+        ),
+        ("OPO", TRIGGERS, true, vec![buy.clone(), unsized_leg(&sell)]),
+        (
+            "OPOCO",
+            TRIGGERS,
+            true,
+            vec![buy.clone(), unsized_leg(&below), unsized_leg(&above)],
+        ),
+    ] {
+        let complete = list(contingency, opo, &orders);
+        assert!(complete.is_ok(), "{name}: {complete:?}");
+        for (position, order) in orders.iter().enumerate() {
+            for (field, reason) in [
+                ("OrderQty", "FIX base quantity xor quote spend required"),
+                ("Price", "missing conditional FIX field"),
+                ("TimeInForce", "missing conditional FIX field"),
+                (
+                    "TriggerPrice",
+                    "FIX trigger price or trailing delta required",
+                ),
+            ] {
+                if order.get(field).is_none() {
+                    continue;
+                }
+                let mut orders = orders.clone();
+                orders[position] = without(order, field);
+                let answer = list(contingency, opo, &orders);
+                assert!(
+                    matches!(&answer, Err(Error::Validation(found)) if *found == reason),
+                    "{name} order {position} without {field}: {answer:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_list_has_the_documented_number_of_orders_and_points_only_at_them() {
     let working = plain(BUY, LIMIT);

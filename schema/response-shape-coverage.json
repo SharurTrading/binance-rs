@@ -8480,6 +8480,24 @@
       {
         "product": "coinm",
         "transport": "streams",
+        "operation": "algoUpdate",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+        "cases": [
+          "stream-0249"
+        ]
+      },
+      {
+        "product": "coinm",
+        "transport": "streams",
+        "operation": "conditionalOrderTriggerReject",
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+        "cases": [
+          "stream-0250"
+        ]
+      },
+      {
+        "product": "coinm",
+        "transport": "streams",
         "operation": "gridUpdate",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
         "cases": [
@@ -9295,7 +9313,7 @@
         ]
       }
     ],
-    "cases": 248
+    "cases": 250
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

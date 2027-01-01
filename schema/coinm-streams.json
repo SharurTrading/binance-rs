@@ -1,7 +1,7 @@
 {
-  "checked": "2026-09-27",
+  "checked": "2027-01-01",
   "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "2b8c1574a1a8934c96bddde6020040241bf5208e77ea9ecd6160a8d7865323a9",
+  "sha256": "b74162e37e01ade6e2c71ac1fd315ba2160573233fb0ba955ba9564dad921dbb",
   "operations": [
     {
       "operationId": "aggregateTradeStreams",
@@ -5089,6 +5089,207 @@
           "a"
         ]
       },
+      "algoUpdate": {
+        "properties": {
+          "e": {
+            "type": "string",
+            "enum": [
+              "ALGO_UPDATE"
+            ]
+          },
+          "T": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "E": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "o": {
+            "properties": {
+              "caid": {
+                "type": "string"
+              },
+              "aid": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "at": {
+                "$ref": "#/components/schemas/AlgoType"
+              },
+              "o": {
+                "$ref": "#/components/schemas/OrderType"
+              },
+              "s": {
+                "type": "string"
+              },
+              "S": {
+                "$ref": "#/components/schemas/OrderSide"
+              },
+              "ps": {
+                "$ref": "#/components/schemas/PositionSide"
+              },
+              "f": {
+                "$ref": "#/components/schemas/TimeInForce"
+              },
+              "q": {
+                "type": "string",
+                "x-decimal": true
+              },
+              "X": {
+                "$ref": "#/components/schemas/AlgoStatus"
+              },
+              "ai": {
+                "type": "string"
+              },
+              "ap": {
+                "type": "string",
+                "x-decimal": true
+              },
+              "aq": {
+                "type": "string",
+                "x-decimal": true
+              },
+              "act": {
+                "$ref": "#/components/schemas/OrderType"
+              },
+              "tp": {
+                "type": "string",
+                "x-decimal": true
+              },
+              "p": {
+                "type": "string",
+                "x-decimal": true
+              },
+              "V": {
+                "$ref": "#/components/schemas/SelfTradePreventionMode"
+              },
+              "wt": {
+                "$ref": "#/components/schemas/WorkingType"
+              },
+              "pm": {
+                "$ref": "#/components/schemas/PriceMatch"
+              },
+              "cp": {
+                "type": "boolean"
+              },
+              "pP": {
+                "type": "boolean"
+              },
+              "R": {
+                "type": "boolean"
+              },
+              "tt": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "gtd": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "rm": {
+                "type": "string"
+              },
+              "ia": {
+                "type": "boolean"
+              },
+              "spt": {
+                "type": "string",
+                "description": "Sub price type, only meaningful for CHASE order.",
+                "x-evidence": {
+                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "checked": "2027-01-01",
+                  "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                }
+              },
+              "spv": {
+                "type": "string",
+                "description": "Sub price value, only meaningful for CHASE order.",
+                "x-evidence": {
+                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "checked": "2027-01-01",
+                  "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                }
+              },
+              "splv": {
+                "type": "string",
+                "description": "Sub price limit value, only meaningful for CHASE order.",
+                "x-evidence": {
+                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "checked": "2027-01-01",
+                  "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                }
+              }
+            },
+            "type": "object",
+            "required": [
+              "caid",
+              "aid",
+              "s",
+              "S",
+              "ps",
+              "X",
+              "q",
+              "o"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "e",
+          "E",
+          "T",
+          "o"
+        ]
+      },
+      "conditionalOrderTriggerReject": {
+        "properties": {
+          "e": {
+            "type": "string",
+            "enum": [
+              "CONDITIONAL_ORDER_TRIGGER_REJECT"
+            ]
+          },
+          "E": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "T": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "or": {
+            "properties": {
+              "s": {
+                "type": "string"
+              },
+              "i": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "r": {
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "required": [
+              "s",
+              "i",
+              "r"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "e",
+          "E",
+          "T",
+          "or"
+        ]
+      },
       "gridUpdate": {
         "type": "object",
         "properties": {
@@ -5484,6 +5685,12 @@
             "$ref": "#/components/schemas/accountUpdate"
           },
           {
+            "$ref": "#/components/schemas/algoUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/conditionalOrderTriggerReject"
+          },
+          {
             "$ref": "#/components/schemas/gridUpdate"
           },
           {
@@ -5498,7 +5705,21 @@
           {
             "$ref": "#/components/schemas/strategyUpdate"
           }
-        ]
+        ],
+        "discriminator": {
+          "propertyName": "e",
+          "mapping": {
+            "ACCOUNT_CONFIG_UPDATE": "#/components/schemas/accountConfigUpdate",
+            "ACCOUNT_UPDATE": "#/components/schemas/accountUpdate",
+            "ALGO_UPDATE": "#/components/schemas/algoUpdate",
+            "CONDITIONAL_ORDER_TRIGGER_REJECT": "#/components/schemas/conditionalOrderTriggerReject",
+            "GRID_UPDATE": "#/components/schemas/gridUpdate",
+            "listenKeyExpired": "#/components/schemas/listenKeyExpired",
+            "MARGIN_CALL": "#/components/schemas/marginCall",
+            "ORDER_TRADE_UPDATE": "#/components/schemas/orderTradeUpdate",
+            "STRATEGY_UPDATE": "#/components/schemas/strategyUpdate"
+          }
+        }
       },
       "ContractStatus": {
         "type": "string",
@@ -5736,6 +5957,32 @@
           "COIN_SWAP_WITHDRAW"
         ],
         "description": "Native `AccountUpdateReason` values documented for this product.",
+        "x-sources": [
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+        ]
+      },
+      "AlgoType": {
+        "type": "string",
+        "enum": [
+          "CONDITIONAL"
+        ],
+        "description": "Native `AlgoType` values documented for this product.",
+        "x-sources": [
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order"
+        ]
+      },
+      "AlgoStatus": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "CANCELED",
+          "TRIGGERING",
+          "TRIGGERED",
+          "FINISHED",
+          "REJECTED",
+          "EXPIRED"
+        ],
+        "description": "Native `AlgoStatus` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
         ]

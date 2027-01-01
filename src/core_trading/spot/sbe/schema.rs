@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Offline schema interpreter. Only documented versions/templates are accepted.
+//! Offline schema interpreter. It reads the pinned version of a schema, and the part of a
+//! newer version that the pinned one describes.
+use super::extension::Version;
 use crate::{Decimal, Error};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -169,6 +171,12 @@ struct Reader<'a> {
     bytes: &'a [u8],
     offset: usize,
     schema: &'a Schema,
+    /// The schema version the message states, once its header is read.
+    stated: u16,
+    version: Version,
+    /// The first variable data of a block is empty. Either the venue sent it so, or it was
+    /// read from the header of a group that this schema does not know.
+    displaced: bool,
     template: Option<u16>,
     ancestors: Vec<u16>,
 }
@@ -176,7 +184,7 @@ impl<'a> Reader<'a> {
     fn error(&self, reason: &'static str) -> Error {
         Error::BinaryDecode {
             schema_id: Some(self.schema.id),
-            version: Some(self.schema.version),
+            version: Some(self.stated),
             template_id: self.template,
             offset: self.offset,
             reason,
@@ -260,21 +268,21 @@ impl<'a> Reader<'a> {
             return Err(self.error("null required binary field"));
         }
         if ty.kind == "enum" {
-            let v = ty
-                .children
-                .iter()
-                .find(|n| {
-                    n.attr("value").is_some_and(|s| {
-                        if primitive == "char" {
-                            s.as_bytes()
-                                .first()
-                                .is_some_and(|b| i128::from(*b) == value)
-                        } else {
-                            s.parse::<i128>().ok() == Some(value)
-                        }
-                    })
+            let listed = ty.children.iter().find(|n| {
+                n.attr("value").is_some_and(|s| {
+                    if primitive == "char" {
+                        s.as_bytes()
+                            .first()
+                            .is_some_and(|b| i128::from(*b) == value)
+                    } else {
+                        s.parse::<i128>().ok() == Some(value)
+                    }
                 })
-                .ok_or_else(|| self.error("unknown binary enum value"))?;
+            });
+            let Some(v) = listed else {
+                return unlisted_value(name, primitive, value)
+                    .ok_or_else(|| self.error("unknown binary enum value"));
+            };
             if self.schema.id == 1 && name != "boolEnum" {
                 return v
                     .attr("value")
@@ -284,7 +292,7 @@ impl<'a> Reader<'a> {
             return enum_value(name, v).ok_or_else(|| self.error("enum representation"));
         }
         if ty.kind == "set" {
-            return self.set_value(ty, value);
+            return Self::set_value(ty, value);
         }
         if let Some(exponent) = node.attr("exponent") {
             let exponent = scope
@@ -321,7 +329,7 @@ impl<'a> Reader<'a> {
             .map(|decimal| Value::String(decimal.to_string()))
             .ok_or_else(|| self.error("binary float cannot be represented exactly"))
     }
-    fn set_value(&self, ty: &Node, value: i128) -> Result<Value, Error> {
+    fn set_value(ty: &Node, value: i128) -> Result<Value, Error> {
         let mut names = Vec::new();
         let mut known = 0_i128;
         for choice in &ty.children {
@@ -339,9 +347,13 @@ impl<'a> Reader<'a> {
                 ));
             }
         }
-        if value & !known != 0 {
-            return Err(self.error("unknown binary set bits"));
-        }
+        // A bit the schema does not list is reported by its number, as `value` states it.
+        let unlisted = value & !known;
+        names.extend(
+            (0..i128::BITS)
+                .filter(|bit| (unlisted >> bit) & 1 == 1)
+                .map(|bit| Value::String(bit.to_string())),
+        );
         Ok(Value::Array(names))
     }
     fn body(
@@ -349,6 +361,7 @@ impl<'a> Reader<'a> {
         nodes: &'a [Node],
         block: usize,
         scope: &mut Vec<(&'a str, Option<i8>)>,
+        entry: bool,
     ) -> Result<Value, Error> {
         let start = self.offset;
         let inherited = scope.len();
@@ -371,13 +384,24 @@ impl<'a> Reader<'a> {
                 insert(self.schema, &mut output, field, value)?;
             }
         }
-        if self.offset - start != block {
-            return Err(self.error("unexpected fixed block length"));
-        }
+        let surplus = self
+            .version
+            .surplus(self.offset - start, block)
+            .ok_or_else(|| self.error("unexpected fixed block length"))?;
+        self.take(surplus)?;
+        // Groups stand before all variable data, so the message does not say that one was
+        // added, and its header is read as the first data. An empty optional element of a
+        // group entry is common, and does not count as a sign of it.
+        let mut first = true;
         for field in nodes.iter().filter(|n| n.kind != "field") {
             let value = match field.kind.as_str() {
                 "group" => self.group(field, scope)?,
-                "data" => self.data(field)?,
+                "data" => {
+                    let value = self.data(field)?;
+                    let empty = value.as_str() == Some("") || (value.is_null() && !entry);
+                    self.displaced |= std::mem::take(&mut first) && empty;
+                    value
+                }
                 _ => return Err(self.error("unknown schema field kind")),
             };
             insert(self.schema, &mut output, field, value)?;
@@ -440,9 +464,13 @@ impl<'a> Reader<'a> {
                 .checked_add(width)
                 .ok_or(Error::Configuration("group entry width overflow"))?;
         }
-        if block != expected_block {
-            return Err(self.error("group block width"));
-        }
+        let surplus = self
+            .version
+            .surplus(expected_block, block)
+            .ok_or_else(|| self.error("group block width"))?;
+        let minimum_entry = minimum_entry
+            .checked_add(surplus)
+            .ok_or_else(|| self.error("group entry width overflow"))?;
         if minimum_entry == 0 {
             return Err(Error::Configuration("group entry has no encoded evidence"));
         }
@@ -450,7 +478,7 @@ impl<'a> Reader<'a> {
             return Err(self.error("truncated group entries"));
         }
         (0..count)
-            .map(|_| self.body(&field.children, block, scope))
+            .map(|_| self.body(&field.children, block, scope, true))
             .collect::<Result<Vec<_>, _>>()
             .map(Value::Array)
     }
@@ -472,13 +500,66 @@ impl<'a> Reader<'a> {
         }
         let bytes = self.take(length)?;
         if name.to_ascii_lowercase().contains("messagedata") {
-            decode_nested(bytes, self.schema, false, self.ancestors.clone())
-        } else {
-            std::str::from_utf8(bytes)
-                .map(|s| Value::String(s.into()))
-                .map_err(|_| self.error("data UTF-8"))
+            return match unlisted_filter(field, bytes, self.schema) {
+                Some(value) => Ok(value),
+                None => decode_nested(bytes, self.schema, false, self.ancestors.clone()),
+            };
         }
+        let text = std::str::from_utf8(bytes).map_err(|_| self.error("data UTF-8"))?;
+        // A NUL is never venue text. It is a zero byte in the header of an unknown group that
+        // was read as this text. A header without one, such as FIX's one-byte block length
+        // and count, is not told from a text here.
+        if self.version == Version::Newer && text.contains('\0') {
+            return Err(self.error("unknown element before known data"));
+        }
+        Ok(Value::String(text.into()))
     }
+}
+/// An enumerated value this schema does not list, as the number or character the venue
+/// sent, which is how a schema states its values. A boolean has no third value to report.
+fn unlisted_value(name: &str, primitive: &str, value: i128) -> Option<Value> {
+    if name == "boolEnum" {
+        return None;
+    }
+    if primitive == "char" {
+        return u8::try_from(value)
+            .ok()
+            .filter(u8::is_ascii_graphic)
+            .map(|byte| Value::String(char::from(byte).into()));
+    }
+    Some(Value::String(value.to_string()))
+}
+/// The message a schema version sends in place of one that only a later schema has.
+const NON_REPRESENTABLE: &str = "NonRepresentableMessage";
+
+/// A filter or execution rule of a kind this schema does not have: a template that a newer
+/// version added, or, in any version, the message that
+/// [stands in for it](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support)
+/// when only a later schema ID has it. It is one of a list of independent facts, so it is
+/// reported under the name the schemas give a value they cannot represent, with its
+/// template, and the rest of the list stays readable. Either one anywhere else, such as in
+/// place of an order reply, is refused.
+fn unlisted_filter(field: &Node, bytes: &[u8], schema: &Schema) -> Option<Value> {
+    let kind = match field.name.as_str() {
+        "filter" => "filterType",
+        "rule" => "ruleType",
+        _ => return None,
+    };
+    let (header, body) = bytes.split_first_chunk::<8>()?;
+    let [block, template, id, version] =
+        [0, 2, 4, 6].map(|at| u16::from_le_bytes([header[at], header[at + 1]]));
+    let compatible = Version::compatible((schema.id, schema.version), (id, version))?;
+    let unlisted = match schema.messages.get(&template) {
+        None => compatible == Version::Newer,
+        Some(node) => node.name == NON_REPRESENTABLE,
+    };
+    let whole = match compatible {
+        Version::Newer => body.len() >= usize::from(block),
+        // Only the stand-in gets here, and the pinned schema gives it no content.
+        Version::Pinned => block == 0 && body.is_empty(),
+    };
+    (unlisted && whole)
+        .then(|| serde_json::json!({kind: "NON_REPRESENTABLE", "templateId": template}))
 }
 fn enum_value(name: &str, value: &Node) -> Option<Value> {
     if name == "boolEnum" {
@@ -581,6 +662,9 @@ fn decode_nested(
         bytes,
         offset: 0,
         schema,
+        stated: schema.version,
+        version: Version::Pinned,
+        displaced: false,
         template: None,
         ancestors,
     };
@@ -601,7 +685,8 @@ fn decode_nested(
         return Err(r.error("recursive binary envelope"));
     }
     r.ancestors.push(template);
-    if id != schema.id || version != schema.version {
+    let pinned = (schema.id, schema.version);
+    let Some(compatible) = Version::compatible(pinned, (id, version)) else {
         return Err(Error::BinaryDecode {
             schema_id: Some(id),
             version: Some(version),
@@ -609,12 +694,14 @@ fn decode_nested(
             offset: 0,
             reason: "unsupported binary schema",
         });
-    }
+    };
+    r.version = compatible;
+    r.stated = version;
     let node = schema
         .messages
         .get(&template)
         .ok_or_else(|| r.error("unknown binary template"))?;
-    if node.name == "NonRepresentableMessage" {
+    if node.name == NON_REPRESENTABLE {
         return Err(r.error("venue non-representable response"));
     }
     let (seq, time) = if fix {
@@ -622,9 +709,15 @@ fn decode_nested(
     } else {
         (None, None)
     };
-    let mut value = r.body(&node.children, block, &mut Vec::new())?;
+    let mut value = r.body(&node.children, block, &mut Vec::new(), false)?;
+    // What a newer version appends after the known elements stays unread.
     if r.offset != bytes.len() {
-        return Err(r.error("trailing binary bytes"));
+        if r.version == Version::Pinned {
+            return Err(r.error("trailing binary bytes"));
+        }
+        if r.displaced {
+            return Err(r.error("unknown element before known data"));
+        }
     }
     if fix {
         let map = value
@@ -773,13 +866,20 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
         .ok_or(Error::Configuration("FIX binary template"))
 }
 
-/// Decode production Spot API schema 3:6 into a native response model. All wire
-/// decimals are projected as exact decimal strings before model deserialization;
-/// timestamps retain the SBE schema's microseconds. No float is used.
+/// Decode production Spot API schema 3:6, or a newer version of schema 3, into a native
+/// response model. All wire decimals are projected as exact decimal strings before model
+/// deserialization; timestamps retain the SBE schema's microseconds. No float is used.
+///
+/// What a newer version appends to a block or a message is skipped; `docs/core-protocols.md`
+/// lists the changes that cannot be detected. An enumerated value or set bit that 3:6 does
+/// not list arrives as its number in decimal text, such as `OrderStatus::Unknown("12")`, and
+/// a filter of a kind that 3:6 does not have as the filter's `Unknown`.
 ///
 /// # Errors
-/// Refuses malformed/truncated records, unknown enums/schema/templates,
-/// non-representable responses, numeric overflow, and native model mismatch.
+/// Refuses malformed/truncated records, another schema, an older version, unknown
+/// templates, a newer message whose first variable data is empty while unread bytes remain,
+/// because an unknown group may have been read as that data, a non-representable message
+/// other than a filter or execution rule, numeric overflow, and native model mismatch.
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
     serde_json::from_value(decode_api_value(bytes)?)
         .map_err(|_| Error::Gap("SBE native API model mismatch"))
@@ -879,6 +979,60 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn values_the_schema_does_not_list_are_reported_as_the_venue_sent_them() {
+        let schema = Schema::load(
+            r#"{"schema":{"kind":"schema","id":"3","version":"6","children":[
+            {"kind":"types","children":[
+                {"kind":"enum","name":"status","encodingType":"uint8","children":[
+                    {"kind":"validValue","name":"New","jsonValue":"NEW","value":"0"}
+                ]},
+                {"kind":"enum","name":"side","encodingType":"char","children":[
+                    {"kind":"validValue","name":"Buy","jsonValue":"BUY","value":"1"}
+                ]},
+                {"kind":"enum","name":"boolEnum","encodingType":"uint8","children":[
+                    {"kind":"validValue","name":"False","value":"0"},
+                    {"kind":"validValue","name":"True","value":"1"}
+                ]},
+                {"kind":"set","name":"modes","encodingType":"uint64","children":[
+                    {"kind":"choice","name":"Maker","jsonValue":"MAKER","value":"1"}
+                ]}
+            ]},
+            {"kind":"message","name":"Values","id":"1","children":[
+                {"kind":"field","name":"status","type":"status"},
+                {"kind":"field","name":"side","type":"side"},
+                {"kind":"field","name":"flag","type":"boolEnum"},
+                {"kind":"field","name":"modes","type":"modes"}
+            ]}
+        ]}}"#,
+        )
+        .unwrap();
+        let decode = |status: u8, side: u8, flag: u8, modes: u64| {
+            let mut bytes = [11_u16, 1, 3, 7].map(u16::to_le_bytes).concat();
+            bytes.extend([status, side, flag]);
+            bytes.extend(modes.to_le_bytes());
+            decode_value(&bytes, &schema, false)
+        };
+        assert_eq!(
+            decode(0, b'1', 1, 0b10).unwrap(),
+            serde_json::json!({"status":"NEW","side":"BUY","flag":true,"modes":["MAKER"]})
+        );
+        assert_eq!(
+            decode(12, b'Z', 0, 1 << 63 | 0b110).unwrap(),
+            serde_json::json!({"status":"12","side":"Z","flag":false,"modes":["MAKER","2","63"]})
+        );
+        for refused in [decode(0, 0xe9, 0, 0), decode(0, b'1', 2, 0)] {
+            assert!(matches!(
+                refused,
+                Err(Error::BinaryDecode {
+                    version: Some(7),
+                    reason: "unknown binary enum value",
+                    ..
+                })
+            ));
+        }
     }
 
     #[test]

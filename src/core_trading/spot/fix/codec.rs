@@ -661,11 +661,16 @@ pub(super) fn validate_required(rules: &Rules, fields: &Fields) -> Result<(), Er
     }
     Ok(())
 }
-/// Decode one little-endian SOFH-framed FIX SBE schema 1:2 response.
+/// Decode one little-endian SOFH-framed FIX SBE response in schema 1:2, or in a newer
+/// version of schema 1. What that version appends to a block or a message is skipped;
+/// `docs/core-protocols.md` lists the changes that cannot be detected. An
+/// enumerated value other than a boolean arrives as [`Value::Code`], listed in 1:2 or not.
 ///
 /// # Errors
-/// Refuses wrong SOFH length/encoding, unknown schema/templates, truncation,
-/// malformed native field values and financial overflow. No checksum is invented.
+/// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
+/// truncation, malformed native field values and financial overflow. In a newer version it
+/// also refuses an empty first variable data element with unread bytes at the end, because
+/// an unknown group may have been read as that data. No checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let prefix: [u8; 6] = bytes
         .get(..6)
@@ -719,6 +724,15 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
         sending_time,
     };
     Ok(Message { header, kind, body })
+}
+/// Whether the binary schema declares this field as an enumeration, which the FIX
+/// dictionary need not define: `OrderCapacity (528)` is only in the binary schema.
+fn is_enumeration(field: &Node) -> Result<bool, Error> {
+    let name = field
+        .attr("type")
+        .ok_or(Error::Configuration("FIX SBE field type"))?;
+    let schema = crate::core_trading::spot::sbe::schema::fix_schema()?;
+    Ok(schema.type_node(name)?.kind == "enum")
 }
 fn project_sbe(
     role: Role,
@@ -797,6 +811,8 @@ fn project_sbe(
                 )
                 .map_err(|_| failure(Some(native_tag), 0, "FIX SBE financial overflow"))?,
             )
+        } else if let (Some(code), true) = (value.as_str(), is_enumeration(node)?) {
+            Value::Code(code.into())
         } else {
             Value::Text(SensitiveString::new(
                 value

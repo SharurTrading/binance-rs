@@ -24,7 +24,9 @@ No live FIX connection, private read, or mutation probe was run.
 Behavior comes from the [FIX API contract](https://developers.binance.com/en/docs/products/spot/fix-api),
 [SBE API FAQ](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md),
 and [SBE market-stream contract](https://developers.binance.com/en/docs/products/spot/sbe-market-data-streams).
-The existence of a newer schema file does not authorize silently negotiating it.
+A REST request, a WebSocket API connection and a FIX message name the pinned version,
+whatever newer schema file exists. An SBE market stream has no version parameter: Binance
+alone chooses the version it sends.
 
 Binance's production lifecycle files list both pins as the latest:
 [API 3:6](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) since 2026-11-12, with 3:5
@@ -35,14 +37,90 @@ deprecated that day and 3:4 retired on 2027-01-07, and
 follows the lifecycle file and the
 [changelog](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2026-11-11).
 
-> [!IMPORTANT]
-> A pin has to move when Binance releases the next schema, not when it retires the
-> pinned one. Once a schema is deprecated, Binance
-> [answers requests for it in the highest compatible schema](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support),
-> and this client refuses a reply whose version is not the pinned one. On 2026-12-24 an
-> unsigned `GET /api/v3/time` naming 3:4, 3:5 or 3:6 was answered in 3:6. The venue may
-> have acted on such a request: a mutation whose reply is refused has an uncertain
-> outcome, as after any unreadable reply.
+### Newer versions of a pinned schema
+
+Once a schema is deprecated, Binance
+[answers requests for it in the highest compatible schema](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support),
+on REST, the WebSocket API and FIX. On 2026-12-24 an unsigned `GET /api/v3/time` naming
+3:4, 3:5 or 3:6 was answered in 3:6. Binance documents nothing of the kind for the market
+streams; reading a newer version of their schema rests on the
+[SBE extension rules](https://github.com/FIXTradingCommunity/fix-simple-binary-encoding/blob/master/v1-0-STANDARD/doc/05SchemaExtensionMechanism.md#constraints)
+alone. All three decoders read the pinned version and any newer version of the same schema
+ID. Another ID, or an older version, is refused.
+
+In a newer version:
+
+| The message has | The client |
+| --- | --- |
+| More fields in a block than the pinned schema lists | Skips them, by the block length that the message or the group states |
+| A block shorter than the known fields | Refuses it |
+| Groups or variable data after the last known element | Leaves them unread. In the pinned version, leftover bytes are refused |
+| A group before the known variable data of the message | Refuses it in most cases. Binance's header does not count groups, so the group's own header is read as the data. The client refuses the message when that puts a zero byte in a text, or makes the first data empty and leaves bytes unread at the end |
+| A filter or execution rule of a new kind | Keeps the rest of the list. The filter is `Unknown`, with `NON_REPRESENTABLE` as its type and the `templateId` |
+| Any other message that the pinned schema does not list, such as a new user event | Refuses it, with the template |
+
+What a refusal ends depends on the connection. On REST it is the error of that call. On the
+WebSocket API and the market streams it is one `RecordLoss`, and the socket stays open. On
+FIX it ends the session, with `Event::Gap` and then `Event::Retired`.
+
+Refusing an empty first element has a cost. A message whose first variable data is really
+empty looks the same, so it is refused if the newer version also appended data to it. The
+messages from Binance whose first variable data may be empty are:
+
+| Protocol | Message, and the first variable data that it may lack |
+| --- | --- |
+| FIX | `ExecutionReport` and `ExecutionReportAck` without `ClOrdID` |
+| FIX | `ListStatus` without `ClListID` |
+| FIX | `Heartbeat` without `TestReqID`, `Reject` without `RefMsgType`, `Logout` without `Text` |
+| API | Session status or logout of a connection without an API key, and an order test without a discount asset |
+| API | Cancel-replace without `cancelResponse`. The schema allows it; every documented reply has one |
+
+So if Binance appends variable data to the FIX `ExecutionReport`, one report without a
+`ClOrdID` ends the order session. The `Gap` lists the requests that this session sent. Read
+the state of those orders, and of any other order whose reports the session delivered, from
+the venue. No API version from 3:0 to 3:6, and no FIX version from 1:0 to 1:2, appended
+variable data to an existing message.
+
+An empty element after the first one costs nothing. In the API order replies and events the
+client order ID comes after the symbol. In FIX `ExecutionReport` and `ExecutionReportAck` it
+comes first.
+
+Nothing in a message tells the client of these changes, and it can then return wrong or
+missing values without an error:
+
+- Fields removed from or moved in a block that did not get shorter.
+- A group or variable data added inside a group entry.
+- A group before the known variable data whose header has no zero byte where the client
+  reads the text. One case is a FIX group with a one-byte block length and a one-byte count.
+  Another is a group of one-byte entries before a text with a two-byte length, such as an
+  error message. A FIX symbol or ID also refuses control characters, so such a FIX group
+  passes as one only with 32 entries or more.
+
+Binance's policy is to give a change that an older decoder cannot read
+[a new schema ID](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support).
+It is not a guarantee. Version 3:1 removed the first two fields, `priceExponent` and
+`qtyExponent`, from a `relatedOrders` entry of the amend reply (template 317) of
+[3:0](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_0.xml)
+and appended four others, so the entry grew from 118 to 127 bytes and a 3:0 decoder reads
+every fixed field in it from the wrong place
+([3:1](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_1.xml)).
+Compare a new version with the pinned one when Binance releases it, and move the pin.
+
+An enumerated value that the pinned schema does not list is reported as the venue's own
+number or character, in any version: `OrderStatus::Unknown("12")`, `"11"` in
+`expiry_reason`, or `Value::Code` in a FIX SBE message. An unlisted bit of a set, such as a
+symbol's order types, is reported as its bit number. It is never mapped to a known value.
+A boolean other than 0 or 1 is refused.
+
+Binance sends
+[`NonRepresentableMessage`](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support)
+(template 999) in place of a message that only a later schema has. In a list of filters or
+execution rules it is one unknown item, as in the table above with `templateId` 999, in any
+version. Anywhere else, such as in place of an order reply, it is refused.
+
+A pin still has to move before Binance retires its version, at least six months after the
+next one, because requests for a retired version fail. Until it moves, callers do not see
+what the newer version adds.
 
 What the pinned schemas add to API 3:4 and FIX SBE 1:1, and where it goes:
 
@@ -125,9 +203,9 @@ checks only that each instruction names another order of the list and sends it a
 source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML
 and performs no network access; `scripts/codegen/synthesize_binary.py` then builds the
 binary corpus from the snapshots. Examples, comments and descriptive provider prose
-are excluded. The runtime uses these pinned facts offline. Unknown versions,
-non-representable responses, unknown binary enums and malformed fields are explicit
-errors; there is no guessed fallback schema.
+are excluded. The runtime uses these pinned facts offline. Other schema IDs, older
+versions, non-representable messages other than a filter or execution rule, and malformed
+fields are explicit errors; there is no guessed fallback schema.
 
 ## API SBE
 
@@ -263,7 +341,9 @@ of queue depth or age.
 `tests/sbe_contract.rs` exercises independent wire fixtures, truncations, exact
 prices/quantities, schema rejection, event identity, nullable candle provenance,
 recursive envelopes, REST/WS negotiation, correlated replies, bans, binary ingress,
-ping servicing and ordered retirement. `tests/spot_sbe_json_parity_contract.rs` shows
+ping servicing and ordered retirement. `tests/sbe_newer_version_contract.rs` reads every
+message of the binary corpus in a synthesized next version of its schema, with fields
+added to every block. `tests/spot_sbe_json_parity_contract.rs` shows
 one message decoding to equal native values from JSON and from SBE, and the fields the
 pinned schema added on every order reply. No live SBE message has been decoded with the
 current pins. `tests/fix_contract.rs` exercises framing,

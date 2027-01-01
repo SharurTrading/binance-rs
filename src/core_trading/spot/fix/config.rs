@@ -12,9 +12,11 @@ pub enum Encoding {
     /// FIX 4.4 ASCII requests and responses, port 9000.
     #[default]
     Ascii,
-    /// ASCII requests, schema 1:2 SBE responses, port 9001.
+    /// ASCII requests, port 9001. SBE responses are in schema 1:2, or in the newer version
+    /// of schema 1 that Binance answers with once 1:2 is deprecated.
     AsciiSbe,
-    /// Schema 1:2 SBE requests and responses, port 9002.
+    /// SBE requests in schema 1:2, port 9002. SBE responses are in 1:2, or in the newer
+    /// version of schema 1 that Binance answers with once 1:2 is deprecated.
     Sbe,
 }
 /// Caller-owned FIX configuration. No runtime or task is started by this builder.

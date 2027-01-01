@@ -407,7 +407,9 @@ async fn rest_sbe_negotiation_preserves_units_and_refuses_successful_json_fallba
         io::{AsyncReadExt, AsyncWriteExt},
         net::TcpListener,
     };
-    for binary in [true, false] {
+    // The pinned schema, a newer version with an added field, and JSON.
+    for version in [Some(6_u16), Some(7), None] {
+        let binary = version.is_some();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let endpoint = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
@@ -420,14 +422,14 @@ async fn rest_sbe_negotiation_preserves_units_and_refuses_successful_json_fallba
             assert!(request.contains("accept: application/sbe\r\n"));
             assert!(request.contains("x-mbx-sbe: 3:6\r\n"));
             assert!(request.contains("x-mbx-time-unit: microsecond\r\n"));
-            let mut body = [8_u16, 102, 3, 6]
-                .into_iter()
-                .flat_map(u16::to_le_bytes)
-                .collect::<Vec<_>>();
-            body.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
-            if !binary {
-                body = br#"{"serverTime":1790471000123456}"#.to_vec();
-            }
+            let body = if let Some(version) = version {
+                let added: &[u8] = if version == 6 { &[] } else { &[0xa5; 3] };
+                let block = 8 + u16::try_from(added.len()).unwrap();
+                let header = [block, 102, 3, version].map(u16::to_le_bytes).concat();
+                [&header, &1_790_471_000_123_456_i64.to_le_bytes()[..], added].concat()
+            } else {
+                br#"{"serverTime":1790471000123456}"#.to_vec()
+            };
             let kind = if binary {
                 "application/sbe"
             } else {
@@ -685,6 +687,71 @@ async fn an_unreadable_order_reply_is_a_record_loss_and_leaves_the_order_unknown
         owner.await.unwrap().unwrap();
         server.await.unwrap();
     }
+}
+
+/// An order acknowledged in the version after the pinned one: the envelope and the reply
+/// inside it both carry a field the client does not know.
+#[tokio::test]
+async fn an_order_reply_in_a_newer_schema_version_settles_its_order() {
+    use binance_client::{Credentials, RequestId, Symbol, spot};
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();
+    let hex = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "api_302_populated")
+        .unwrap()["newer_hex"]
+        .as_str()
+        .unwrap();
+    let result: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+        .collect();
+    let answer: Answer = (
+        "order.place",
+        Box::new(move |id| {
+            let mut reply = api_reply(id, &result);
+            reply[..8].copy_from_slice(&[5_u16, 50, 3, 7].map(u16::to_le_bytes).concat());
+            reply.splice(11..11, [0xa5; 2]);
+            tokio_websockets::Message::binary(reply)
+        }),
+    );
+    let (endpoint, server) = answer_in_turn(vec![answer]).await;
+    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .websocket_url(&endpoint)
+        .unwrap()
+        .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap());
+    let (client, mut events, driver) = spot::WsClient::connect_sbe(config).await.unwrap();
+    let owner = tokio::spawn(driver.run());
+    let order = client
+        .order_place(
+            &spot::ws_requests::OrderPlace::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap())
+                .side("BUY")
+                .type_value("MARKET")
+                .quantity("0.01".parse().unwrap())
+                .new_client_order_id(spot::ClientOrderId::new("audit-1").unwrap()),
+            RequestId::new("order-request").unwrap(),
+            tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+        )
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(order.client_order_id.as_str(), "audit-1");
+    assert_eq!(order.orig_qty, Some("0.01".parse().unwrap()));
+    client.close().await.unwrap();
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Established(_))
+    ));
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Retired(_))
+    ));
+    owner.await.unwrap().unwrap();
+    server.await.unwrap();
 }
 
 /// The pinned amend reply (template 317) with two entries in its `listStatus` group, where

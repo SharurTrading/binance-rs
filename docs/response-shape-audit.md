@@ -59,8 +59,9 @@ replaced; authentication samples and download URLs are replaced.
   ASCII FIX definitions, with absent/present optional forms. There are 400 native
   decoding checks across 193 template/model associations and 73 explicit projection
   assertions. Source hashes match the pinned official XML/dictionaries. The SBE bytes are
-  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, and
-  CI fails when they differ.
+  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, once in
+  the pinned version and once in a next version with added fields, and CI fails when they
+  differ.
 
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding
@@ -144,7 +145,8 @@ payload; an undocumented object form is not inferred. Documentation of a blank
 response is represented by the existing transport-normalized empty receipt, not
 a claim about whether the venue emits zero bytes or `{}`.
 
-Binary template 999 deliberately refuses. Structurally nullable subscription IDs
+Binary template 999 deliberately refuses, except as an item of a filter or execution
+rule list, where it is one `NON_REPRESENTABLE` item. Structurally nullable subscription IDs
 do not establish a valid current subscription: those native checks still refuse.
 Structural cancel/replace smoke cases with null legs retain explicit unknown
 evidence. Legacy listen-key binary templates are structural coverage, not restored

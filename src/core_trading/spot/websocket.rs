@@ -43,7 +43,8 @@ pub struct WsClient {
     pub(crate) budgets: crate::Budgets,
 }
 impl WsClient {
-    /// Connect with production SBE schema 3:6 responses and JSON requests.
+    /// Connect with production SBE schema 3:6 responses, or the newer version of schema 3
+    /// that Binance answers with once 3:6 is deprecated, and JSON requests.
     /// Timestamps retain microseconds. Run and join the returned caller-owned driver.
     ///
     /// # Errors

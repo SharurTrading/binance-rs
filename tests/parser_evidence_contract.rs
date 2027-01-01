@@ -194,7 +194,7 @@ fn spot_reference_price_preserves_explicit_null_and_exact_value() {
 // https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md#klinecandlestick-streams
 #[test]
 fn spot_kline_close_prices_are_exact_decimal_evidence() {
-    // Recorded public Spot payload (BTCUSDT), issue #105.
+    // A shortened Spot kline with stand-in prices and volume, issue #105.
     let wire = json!({"e":"kline","s":"BTCUSDT","E":1_791_417_540_001_i64,"k":{
         "t":1_791_417_480_000_i64,"T":1_791_417_539_999_i64,"s":"BTCUSDT","i":"1m",
         "o":"100.1","h":"102.3","l":"99.9","c":"101.23456789","v":"12","x":true}});

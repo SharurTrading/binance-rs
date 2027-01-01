@@ -16,9 +16,9 @@ An **unofficial**, independent Rust inner client for Binance APIs, maintained by
 
 > [!WARNING]
 > Unreleased and untested for live trading. This crate is under active development
-> and is not ready for production use. Ordinary CI uses synthetic fixtures, loopback
-> servers and recorded Demo frames. Read-only public probes and credentialed Demo
-> captures run only when explicitly invoked. None of this
+> and is not ready for production use. Ordinary CI uses loopback servers, synthetic
+> fixtures, recorded Demo frames and recorded public data. Read-only public probes and
+> credentialed Demo captures run only when explicitly invoked. None of this
 > [evidence](#development-and-verification) establishes live trading readiness.
 > `publish = false` remains in force.
 
@@ -931,13 +931,15 @@ merging into `main`. The read-only freshness job uses public network access;
 the checker tests use offline fixtures.
 
 The Rust tests in ordinary CI never contact Binance. They run against loopback
-servers and fixtures, which are synthetic, taken from Binance's documentation, or
-recorded from the venue:
+servers and fixtures. Most fixtures are synthetic or taken from Binance's
+documentation. The rest were recorded from the venue:
 
-- Unsigned exchange listings from production and Demo.
-- Order replies and user-data events from operator-authorized Demo sessions. They hold
-  no credentials, real listen keys or account alias. Demo order IDs, prices and
-  balances stay as recorded.
+- Public data: exchange listings from production and Demo, and COIN-M funding
+  information from Demo.
+- Order replies, an order refusal and user-data events from credentialed Demo sessions.
+  They hold no credentials, real listen keys or account alias. The Futures recordings
+  keep their Demo order IDs, prices and balances. The Spot execution reports use
+  stand-in IDs.
 
 Tests that contact Binance are ignored by default and run only when explicitly
 invoked. The credential-free Futures Demo probes verify public metadata, depth and
@@ -948,9 +950,14 @@ cargo test --test demo_read_only -- --ignored
 ```
 
 The credentialed tests use Demo only and need the operator's authorization.
-`demo_credentialed` sends a validation-only test order, `advanced_live_read_only` reads
-accounts, and `demo_cross_margin_capture` and `demo_order_echo_capture` place Demo
-orders, then cancel or close them.
+`demo_credentialed` sends a validation-only test order, two tests in
+`advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
+`demo_order_echo_capture` place Demo orders, then cancel or close them.
+
+Two other ignored tests read public data from production without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
+`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
+Demo.
 
 None of this evidence proves that authenticated execution, account modes or every
 long-tail endpoint works on Demo or production. Human review and separately authorized

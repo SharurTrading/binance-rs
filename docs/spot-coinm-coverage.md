@@ -19,7 +19,7 @@ for both products. One post-only order was placed and canceled over each product
 REST and WebSocket API; final reads confirmed canceled status and zero fills.
 An initial COIN-M response decode failure was reconciled after correcting the
 `priceMatch` field: that owned order was also canceled with zero fills and no owned
-open order remained. No secrets or raw account payloads were retained as fixtures.
+open order remained. These probes left no secrets or raw account payloads in fixtures.
 These checks cover basic demo order lifecycles; fills, private execution streams,
 advanced order/list families and account-mode changes were not exercised.
 
@@ -437,7 +437,9 @@ Spot success/failure weights, subscriptions, shutdown, late attribution, and joi
 retirement. Private tests exercise full interval allowances, daily counter evidence,
 and refunds across interval boundaries. Existing shared transport tests also cover
 cancellation, ping/pong, unbounded backlog, and reconnect overlap. The fixtures of
-these suites are synthetic, local, and credential-free.
+these suites are local and hold no credentials. They are synthetic, except the COIN-M
+conditional-order and funding replies in `tests/product_contract.rs`, which were
+recorded on Demo on 2026-10-03 ([#11](https://github.com/SharurTrading/binance-rs/issues/11)).
 
 Advanced Spot lists, SOR, amend/keep-priority, cancel/replace, and ancillary
 queries now have catalog bindings. List and leg IDs are caller-owned; list

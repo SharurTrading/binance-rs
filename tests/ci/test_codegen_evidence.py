@@ -83,7 +83,13 @@ class CodegenEvidence(unittest.TestCase):
         self.assertIn('/// - <https://example.test/listed>\n///\n/// Also named, though not listed there:\n///\n'
                       '/// - `SEEN`: on no page; recorded once.\n///\n', rendered)
         self.assertNotIn('not documented there', rendered)
-        self.assertNotIn('not listed there', self.open_enum_docs([]))
+        # A named value the sources omit does not decode to `Unknown`, so neither text may say it does.
+        self.assertIn('    /// Any other value, kept exactly as the venue sent it.\n    Unknown(String),', rendered)
+        self.assertNotIn('the source documentation does not list', rendered)
+        sourced = self.open_enum_docs([])
+        self.assertNotIn('not listed there', sourced)
+        self.assertIn('    /// A value the source documentation does not list, kept exactly as the venue sent it.\n'
+                      '    Unknown(String),', sourced)
 
     def test_enum_evidence_for_a_value_the_enum_does_not_name_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'evidence for a value the enum does not name'):

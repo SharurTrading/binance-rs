@@ -106,8 +106,8 @@ cited page. `generate.py` emits each component once per product into `enums.rs` 
 open enum (one variant per listed value, exact spelling on encode, `Unknown(String)`
 for anything else) and refuses a component defined two ways within a product. Inline
 `enum` lists stay strings that request builders check before sending. A value listed on
-no page decodes to `Unknown` until a recording carries it. The futures contract enums
-also name recorded values and the other futures market's values; the
+no page decodes to `Unknown` until a recording of that market carries it. The futures
+contract enums also name recorded values and the other futures market's values; the
 [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) is listed by value.
 
 | Market | Enum | Fields | Source |

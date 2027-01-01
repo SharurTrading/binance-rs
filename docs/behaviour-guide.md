@@ -284,10 +284,15 @@ you send. A minimum we derived one day was too small the next.
   exact text ([evidence](enumeration-coverage.md#futures-contract-types-and-statuses)).
 - `PERPETUAL_DELIVERING` is a perpetual being delisted. Its `deliveryDate` has no
   documented meaning; do not read it as an expiry.
-- Statuses `PRE_SETTLE`, `TRADING_HALT` and `TRADING_CANCEL_ONLY` appear in the enums
-  but no page explains them. USDⓈ-M Demo listed one contract in `PRE_SETTLE` and one in
-  `TRADING_HALT` on 2026-12-12 and again on 2027-01-01; we have not seen
-  `TRADING_CANCEL_ONLY`.
+- The English pages list the statuses `PRE_SETTLE`, `TRADING_HALT` and
+  `TRADING_CANCEL_ONLY` without explaining them. The
+  [Chinese USDⓈ-M page](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-usds-futures/common-definition)
+  gives each only a short label: 预结算 (pre-settlement), 交易暂停 (trading paused) and
+  只挂单 (place orders only). The last says the opposite of its name, and the
+  [Chinese COIN-M page](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-coin-futures/common-definition)
+  has the same label, so what `TRADING_CANCEL_ONLY` allows is unconfirmed.
+- USDⓈ-M Demo listed one contract in `PRE_SETTLE` and one in `TRADING_HALT` on
+  2026-12-12 and again on 2027-01-01. We have not seen `TRADING_CANCEL_ONLY`.
 - `!contractInfo` sends both futures markets' rows on either market's stream. Read `st`
   before you use a row: 1 is USDⓈ-M, 2 is COIN-M ([notice](#sources)). A USDⓈ-M row on
   the COIN-M stream can carry a type or status that no COIN-M page lists, such as
@@ -660,7 +665,7 @@ What this client deliberately leaves to you:
 | Algo order events | No COIN-M transition beyond placement is recorded, nor any USDⓈ-M transition beyond placement and cancel, or whether an `ORDER_TRADE_UPDATE` accompanies them |
 | `closePosition=true` stop on a flat position | Not recorded; the stop seen on Demo used `reduceOnly=true` |
 | Futures roll notices | Unknown whether `!contractInfo` pushes a roll |
-| Contract types and statuses on no page | The [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) lists what is recorded; no `!contractInfo` frame is |
+| Contract types and statuses | The [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) lists what is recorded; no `!contractInfo` frame is. What `TRADING_CANCEL_ONLY` allows is unconfirmed: its name and its [Chinese label](#symbols-and-contract-types) disagree |
 | Old Trades Lookup reach | "One month" has no stated length; the edge has not been measured |
 | COIN-M WebSocket API weight | The pages do not say whether it counts against the USDⓈ-M WebSocket limit; the client charges both |
 | Travel Rule V2 withdrawal history weight | The change log once called it a UID weight; the client follows the endpoint page, IP weight 1. The [evidence](wallet-coverage.md#travel-rule-v2-withdrawal-history-weight) includes how a signed reply would settle it |

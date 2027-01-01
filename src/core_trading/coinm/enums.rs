@@ -235,7 +235,7 @@ pub enum ContractStatus {
     Settling,
     /// Venue `CLOSE`.
     Close,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractStatus {
@@ -317,7 +317,7 @@ pub enum ContractType {
     TradifiPerpetual,
     /// Venue `CURRENT_QUARTER DELIVERING`.
     CurrentQuarterDeliveringSpaced,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractType {

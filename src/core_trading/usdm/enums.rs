@@ -334,7 +334,7 @@ pub enum ContractType {
     NextWeek,
     /// Venue `CURRENT_QUARTER DELIVERING`.
     CurrentQuarterDeliveringSpaced,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractType {

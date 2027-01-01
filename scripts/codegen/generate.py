@@ -121,16 +121,20 @@ def render_open_enum(name, values, sources, summary, wire_type='string', names=(
         return render_integer_enum(name, values, sources, summary, variants)
     if len(set(variants)) != len(variants) or any(not re.fullmatch(r'[A-Z][A-Za-z0-9]*', v) or v == 'Unknown' for v in variants):
         raise ValueError(('enum values share an invalid variant spelling', PRODUCT, name))
-    return '\n'.join([f'/// {summary}', '///', '/// One variant per value documented at:', '///',
-        *[f'/// - <{url}>' for url in sources], '///',
-        *(['/// Also named, though not listed there:', '///',
+    if unlisted:
+        remainder = ['/// Also named, though not listed there:', '///',
             *[f'/// - {", ".join(f"`{v}`" for v in group)}: {reason}' for group, reason in unlisted], '///',
-            '/// Any other value the venue sends decodes to `Unknown`'] if unlisted else
-            ['/// A value the venue sends that is not documented there decodes to `Unknown`']),
+            '/// Any other value the venue sends decodes to `Unknown`']
+        unknown = 'Any other value'
+    else:
+        remainder = ['/// A value the venue sends that is not documented there decodes to `Unknown`']
+        unknown = 'A value the source documentation does not list'
+    return '\n'.join([f'/// {summary}', '///', '/// One variant per value documented at:', '///',
+        *[f'/// - <{url}>' for url in sources], '///', *remainder,
         '/// exactly as sent, and encodes back unchanged.',
         '#[derive(Clone, Debug, PartialEq, Eq, Hash)]', '#[non_exhaustive]', f'pub enum {name} {{',
         *[f'    /// Venue `{v}`.\n    {variants[i]},' for i, v in enumerate(values)],
-        '    /// A value the source documentation does not list, kept exactly as the venue sent it.',
+        f'    /// {unknown}, kept exactly as the venue sent it.',
         '    Unknown(String),', '}',
         f'impl {name} {{', '    /// The exact venue spelling.', '    #[must_use]',
         '    pub fn as_str(&self) -> &str {', '        match self {',

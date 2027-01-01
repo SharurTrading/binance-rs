@@ -7,7 +7,9 @@ use serde_json::Value;
 use std::{
     borrow::{Borrow, Cow},
     collections::BTreeMap,
+    ops::{Deref, DerefMut},
 };
+use zeroize::{Zeroize as _, Zeroizing};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Security {
@@ -49,7 +51,8 @@ pub(crate) trait Request: Serialize + Send + Sync {
     }
     /// Standalone builder validation; dispatch supplies its existing snapshot instead.
     fn validate(&self) -> Result<(), Error> {
-        self.validate_with_parameters(&parameters(self)?)
+        let params = parameters(self)?;
+        self.validate_with_parameters(&params)
     }
     fn validate_with_parameters(&self, params: &BTreeMap<String, Value>) -> Result<(), Error>;
     fn validate_authority(&self, _now: u64) -> Result<(), Error> {
@@ -116,14 +119,56 @@ impl ParameterView for serde_json::Map<String, Value> {
     }
 }
 
-pub(crate) fn parameters<T: Serialize + ?Sized>(
-    request: &T,
-) -> Result<BTreeMap<String, Value>, Error> {
+/// One request's parameters by name.
+///
+/// They can include a listen key, a listen token or an API key, so the text of every value
+/// is zeroized on drop.
+#[derive(Default)]
+pub(crate) struct Parameters(BTreeMap<String, Value>);
+
+impl Deref for Parameters {
+    type Target = BTreeMap<String, Value>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+impl DerefMut for Parameters {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+impl ParameterView for Parameters {
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.0.get(name)
+    }
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        ParameterView::iter(&self.0)
+    }
+}
+impl Drop for Parameters {
+    fn drop(&mut self) {
+        self.0.values_mut().for_each(wipe);
+    }
+}
+
+/// Zeroize every string `value` holds. Object names and numbers are left as they are.
+pub(crate) fn wipe(value: &mut Value) {
+    match value {
+        Value::String(text) => text.zeroize(),
+        Value::Array(entries) => entries.iter_mut().for_each(wipe),
+        Value::Object(entries) => entries.values_mut().for_each(wipe),
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+pub(crate) fn parameters<T: Serialize + ?Sized>(request: &T) -> Result<Parameters, Error> {
     let value = serde_json::to_value(request).map_err(|_| Error::Validation("request encoding"))?;
     let Value::Object(map) = value else {
         return Err(Error::Validation("request must be an object"));
     };
-    Ok(map.into_iter().filter(|(_, v)| !v.is_null()).collect())
+    Ok(Parameters(
+        map.into_iter().filter(|(_, v)| !v.is_null()).collect(),
+    ))
 }
 
 pub(crate) fn order_ids(p: &BTreeMap<String, Value>) -> BTreeMap<String, String> {
@@ -192,12 +237,22 @@ pub(crate) fn text(value: &Value) -> Result<Cow<'_, str>, Error> {
     }
 }
 
-pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<String, Error> {
-    let mut form = url::form_urlencoded::Serializer::new(String::new());
-    for (name, value) in params {
-        form.append_pair(name, &text(value)?);
-    }
-    Ok(form.finish())
+/// The form encoding of `params`, zeroized on drop.
+pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<Zeroizing<String>, Error> {
+    let pairs = params
+        .iter()
+        .map(|(name, value)| Ok((name.as_str(), text(value)?)))
+        .collect::<Result<Vec<_>, Error>>()?;
+    // Room for every byte to be escaped, so the text never moves and leaves a copy behind.
+    let capacity = pairs
+        .iter()
+        .flat_map(|(name, value)| [name.len(), value.len()])
+        .fold(0_usize, |total, size| {
+            total.saturating_add(size.saturating_mul(3).saturating_add(1))
+        });
+    let mut query = Zeroizing::new(String::with_capacity(capacity));
+    url::form_urlencoded::Serializer::new(&mut *query).extend_pairs(pairs);
+    Ok(query)
 }
 
 fn exact_decimal(value: &Value) -> Result<rust_decimal::Decimal, Error> {
@@ -273,6 +328,42 @@ pub(crate) fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wiping_a_value_clears_every_string_in_it() {
+        let mut value = serde_json::json!({
+            "listenKey": "synthetic-listen-key",
+            "nested": [{"token": "synthetic-token", "count": 7}, "synthetic-text", null, true],
+        });
+        wipe(&mut value);
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "listenKey": "",
+                "nested": [{"token": "", "count": 7}, "", null, true],
+            })
+        );
+    }
+
+    /// A reallocation would leave an uncleared copy behind.
+    #[test]
+    fn encoded_parameters_are_written_without_moving() -> Result<(), Error> {
+        for (key, sent) in [
+            ("synthetic-Key_0", "synthetic-Key_0"),
+            ("&&&&&&&&", "%26%26%26%26%26%26%26%26"),
+        ] {
+            let params = BTreeMap::from([
+                ("count".to_owned(), serde_json::json!(7)),
+                ("listenKey".to_owned(), serde_json::json!(key)),
+            ]);
+            let query = encode(&params)?;
+            assert_eq!(query.as_str(), format!("count=7&listenKey={sent}"));
+            let written = "count".len() + "7".len() + "listenKey".len() + key.len();
+            assert_eq!(query.capacity(), 3 * written + 4);
+        }
+        Ok(())
+    }
+
     #[test]
     fn precision_overflow_financial_strings_are_refused_without_rounding() {
         for name in [

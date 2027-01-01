@@ -8,7 +8,7 @@ use super::{
     event_payloads::{MarketPayload, UserPayload, market_payload, user_payload},
 };
 use crate::core::socket::{QueueStats, SocketEvents};
-use crate::core::{Socket, SocketEvent};
+use crate::core::{Socket, SocketEvent, SocketUri};
 use crate::{Error, SensitiveString};
 use std::collections::BTreeMap;
 
@@ -135,22 +135,14 @@ impl Streams {
     /// renewals do not imply execution continuity, and expiration is an explicit event.
     ///
     /// # Errors
-    /// Refuses an empty listen key or failed connection.
+    /// Refuses a listen key that is not one path segment, or a failed connection.
     pub async fn user_data(
         config: Config,
         listen_key: &SensitiveString,
     ) -> Result<(Self, ConnectionDriver), Error> {
-        if listen_key.as_str().is_empty() {
-            return Err(Error::Validation("empty listen key"));
-        }
-        let mut url = config.streams.clone();
-        url.set_path("/private/ws/");
-        url.path_segments_mut()
-            .map_err(|()| Error::Configuration("private stream URL"))?
-            .pop_if_empty()
-            .push(listen_key.as_str());
+        let uri = SocketUri::with_key(config.streams.clone(), "/private/ws/", listen_key, "")?;
         let (socket, events, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.budgets,

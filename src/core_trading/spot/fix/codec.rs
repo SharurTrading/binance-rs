@@ -816,16 +816,7 @@ fn project_sbe(
 struct BinaryBuffer(serde_json::Value);
 impl Drop for BinaryBuffer {
     fn drop(&mut self) {
-        fn clear(value: &mut serde_json::Value) {
-            use zeroize::Zeroize as _;
-            match value {
-                serde_json::Value::String(text) => text.zeroize(),
-                serde_json::Value::Array(entries) => entries.iter_mut().for_each(clear),
-                serde_json::Value::Object(entries) => entries.values_mut().for_each(clear),
-                _ => (),
-            }
-        }
-        clear(&mut self.0);
+        crate::core::request::wipe(&mut self.0);
     }
 }
 

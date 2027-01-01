@@ -361,7 +361,7 @@ impl HttpClient {
             let body = super::super::time::timeout_at(
                 self.clock.as_ref(),
                 deadline,
-                super::super::reply_body::read(response.into_body(), status),
+                super::super::reply_body::read(response.into_body(), status, op.security),
             )
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))

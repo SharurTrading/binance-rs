@@ -7,7 +7,9 @@ use super::{
     event_payloads::{UnknownMessage, UserPayload, user_payload},
 };
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
-use crate::core::{Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, VenuePool};
+use crate::core::{
+    Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, SocketUri, VenuePool,
+};
 use crate::{
     AccountKey, Budgets, Clock, Error, RequestId, Response, SensitiveString, StreamControl,
     SystemClock, WeightPools,
@@ -588,15 +590,9 @@ impl RiskStream {
         if key.as_str().is_empty() || key.as_str().chars().any(char::is_control) {
             return Err(Error::Validation("Margin risk listen key"));
         }
-        let mut url = config.risk;
-        url.path_segments_mut()
-            .map_err(|()| Error::Configuration("Margin risk URI path"))?
-            .clear()
-            .push("ws")
-            .push(key.as_str());
-        url.set_query(None);
+        let uri = SocketUri::with_key(config.risk, "/ws/", key, "")?;
         let (socket, events, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.risk_budgets,

@@ -7,9 +7,9 @@ use super::{
     Config, ConnectionDriver,
     event_payloads::{MarketPayload, UserPayload, market_payload, user_payload},
 };
-use crate::core::SocketEvent;
 use crate::core::control::Membership;
 use crate::core::socket::QueueStats;
+use crate::core::{SocketEvent, SocketUri};
 use crate::core_trading::futures::streams::StreamSocket;
 use crate::{Error, SensitiveString};
 use tokio::time::Instant;
@@ -93,21 +93,13 @@ impl Streams {
     /// renewals do not imply execution continuity, and expiration is an explicit event.
     ///
     /// # Errors
-    /// Refuses an empty listen key or failed connection.
+    /// Refuses a listen key that is not one path segment, or a failed connection.
     pub async fn user_data(
         config: Config,
         listen_key: &SensitiveString,
     ) -> Result<(Self, ConnectionDriver), Error> {
-        if listen_key.as_str().is_empty() {
-            return Err(Error::Validation("empty listen key"));
-        }
-        let mut url = config.streams.clone();
-        url.set_path("/ws/");
-        url.path_segments_mut()
-            .map_err(|()| Error::Configuration("private stream URL"))?
-            .pop_if_empty()
-            .push(listen_key.as_str());
-        let (inner, driver) = StreamSocket::connect(config, url, None).await?;
+        let uri = SocketUri::with_key(config.streams.clone(), "/ws/", listen_key, "")?;
+        let (inner, driver) = StreamSocket::connect(config, uri, None).await?;
         Ok((Self { inner }, ConnectionDriver { inner: driver }))
     }
     /// Next source-ordered data/lifecycle event. Backlog never discards a fact.

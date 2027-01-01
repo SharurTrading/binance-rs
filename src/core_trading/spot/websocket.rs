@@ -292,7 +292,7 @@ impl WsClient {
             .socket
             .call(
                 op,
-                std::collections::BTreeMap::new(),
+                crate::core::Parameters::default(),
                 crate::core::Cost {
                     ws_weight: 2,
                     ..Default::default()

@@ -341,7 +341,7 @@ class Models:
                         summary = description_docs(field_schema['description'])+f'\n    /// Wire key: `{key}`.'
                     setters += [f'    /// {summary}', '    #[must_use]',f'    pub fn {field}(mut self,value:{arg})->Self {{ self.{field}=Some({value});self }}']
                 op='newOrder' if name.startswith('PlaceMultipleOrders') else 'modifyOrder' if name.startswith('ModifyMultipleOrders') else schema.get('x-validation-op','nestedInput')
-                validation=f'super::validation::validate({lit(op)}, &crate::core::parameters(&self)?)?;'
+                validation=f'let p=crate::core::parameters(&self)?;super::validation::validate({lit(op)},&p)?;'
                 if PRODUCT in ['margin','options']:
                     required='&['+', '.join(lit(k) for k in sorted(schema.get('required',[])))+']'
                     enums='&['+', '.join('('+lit(k)+', &['+', '.join(lit(str(v)) for v in s['enum'])+'])' for k,s in props.items() if s.get('enum'))+']'

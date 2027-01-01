@@ -64,7 +64,8 @@ pub enum AccountScope {
     Isolated(crate::Symbol),
 }
 
-/// Issued token paired with source account provenance; secrets redact and zeroize.
+/// Issued token paired with source account provenance. The token is a
+/// [`SensitiveString`](crate::SensitiveString), redacted and zeroized as that type states.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ListenToken {

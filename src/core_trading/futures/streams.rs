@@ -5,9 +5,9 @@
 
 use super::{Config, Product};
 use crate::Error;
-use crate::core::Socket;
 use crate::core::control::{self, Membership};
 use crate::core::socket::{SocketDriver, SocketEvents, SocketPolicy};
+use crate::core::{Socket, SocketUri};
 use tokio::time::Instant;
 
 pub(crate) struct StreamSocket {
@@ -20,12 +20,12 @@ pub(crate) struct StreamSocket {
 impl StreamSocket {
     pub(crate) async fn connect<P: Product>(
         config: Config<P>,
-        url: url::Url,
+        uri: impl Into<SocketUri>,
         membership: Option<Membership>,
     ) -> Result<(Self, SocketDriver), Error> {
         let private = membership.is_none();
         let (socket, events, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.budgets,

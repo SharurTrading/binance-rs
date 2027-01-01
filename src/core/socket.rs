@@ -109,7 +109,7 @@ type ControlReply = oneshot::Sender<Result<Option<Vec<String>>, Error>>;
 enum Command {
     Call {
         op: Box<Operation>,
-        params: BTreeMap<String, Value>,
+        params: super::Parameters,
         cost: Box<Cost>,
         id: RequestId,
         deadline: Instant,
@@ -310,7 +310,7 @@ pub(crate) struct SocketPolicy {
 
 impl Socket {
     pub async fn connect_with_policy(
-        url: url::Url,
+        uri: impl Into<super::SocketUri>,
         credentials: Option<Credentials>,
         clock: Arc<dyn Clock>,
         budgets: Budgets,
@@ -330,7 +330,7 @@ impl Socket {
             None
         };
         let ws = crate::core::socket_handshake::connect(
-            &url,
+            uri.into(),
             api_key,
             Arc::clone(&clock),
             &budgets,
@@ -391,7 +391,7 @@ impl Socket {
     pub async fn call(
         &self,
         op: Operation,
-        params: BTreeMap<String, Value>,
+        params: super::Parameters,
         cost: Cost,
         id: RequestId,
         deadline: Instant,
@@ -557,7 +557,7 @@ impl SocketDriver {
                             params.insert("signature".into(), credentials.sign(&payload)?.into());
                         }
                     }
-                    let body=serde_json::to_string(&serde_json::json!({"id":id.as_str(),"method":op.path.trim_start_matches('/'),"params":params}))
+                    let body=serde_json::to_string(&serde_json::json!({"id":id.as_str(),"method":op.path.trim_start_matches('/'),"params":*params}))
                         .map_err(|_|Error::Validation("WebSocket encoding"))?;
                     let admitted_at =
                         self.budgets

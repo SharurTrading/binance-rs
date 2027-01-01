@@ -170,18 +170,14 @@ impl HttpClient {
         }
         let mut url = self.base.clone();
         url.set_path(op.path);
-        let query = request::encode(params)?;
+        let mut query = request::encode(params)?;
         // Append to the exact buffer the signer saw; signature must be last.
-        let query = if op.security == Security::Signed {
+        if op.security == Security::Signed {
             let signature = credentials
                 .ok_or(Error::CredentialsRequired)?
                 .sign(&query)?;
-            let mut form = url::form_urlencoded::Serializer::new(query);
-            form.append_pair("signature", &signature);
-            form.finish()
-        } else {
-            query
-        };
+            url::form_urlencoded::Serializer::new(&mut *query).append_pair("signature", &signature);
+        }
         let method = reqwest::Method::from_bytes(op.method.as_bytes())
             .map_err(|_| Error::Configuration("HTTP method"))?;
         let mut builder = self.client.request(method, url);
@@ -206,7 +202,8 @@ impl HttpClient {
                 reqwest::header::CONTENT_TYPE,
                 reqwest::header::HeaderValue::from_static("application/x-www-form-urlencoded"),
             );
-            *wire.body_mut() = Some(query.into());
+            // The body keeps this buffer, which is cleared when the last handle to it drops.
+            *wire.body_mut() = Some(hyper::body::Bytes::from_owner(query).into());
         }
         Ok(wire)
     }
@@ -347,7 +344,7 @@ impl HttpClient {
             outcome,
             crate::core::response_rates::Transport::Http(cost),
         )?;
-        let body = super::reply_body::read(reqwest::Body::from(response), status);
+        let body = super::reply_body::read(reqwest::Body::from(response), status, op.security);
         let body = super::time::timeout_at(clock, attempt_deadline, body)
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{ClientId, CompId, Timestamp, WireId};
+use crate::core::zeroized::zeroized;
 use crate::core_trading::spot::sbe::schema::Node;
 use crate::{Asset, Decimal, Error, Outcome, SensitiveString, Symbol};
 use serde::Deserialize;
@@ -677,11 +678,12 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     {
         return Err(failure(None, 0, "SOFH length/encoding"));
     }
-    let mut value = BinaryBuffer(crate::core_trading::spot::sbe::schema::decode_fix_value(
+    // A binary Logon contains API key and signature fields, so the projection is zeroized as
+    // well as the raw framing buffer, including on an early error while projecting it.
+    let mut value = zeroized(crate::core_trading::spot::sbe::schema::decode_fix_value(
         &bytes[6..],
     )?);
     let map = value
-        .0
         .as_object_mut()
         .ok_or_else(|| failure(None, 6, "FIX SBE body"))?;
     let sequence = map
@@ -809,24 +811,6 @@ fn project_sbe(
         });
     }
     Ok(fields)
-}
-
-// FIX binary Logon contains API key/signature fields. Zeroize the projection as
-// well as the raw framing buffer, including early errors while projecting it.
-struct BinaryBuffer(serde_json::Value);
-impl Drop for BinaryBuffer {
-    fn drop(&mut self) {
-        fn clear(value: &mut serde_json::Value) {
-            use zeroize::Zeroize as _;
-            match value {
-                serde_json::Value::String(text) => text.zeroize(),
-                serde_json::Value::Array(entries) => entries.iter_mut().for_each(clear),
-                serde_json::Value::Object(entries) => entries.values_mut().for_each(clear),
-                _ => (),
-            }
-        }
-        clear(&mut self.0);
-    }
 }
 
 #[cfg(test)]

@@ -4,7 +4,9 @@
 //! Response evidence for one caller-owned WebSocket upgrade attempt.
 
 use crate::core::socket::SocketPolicy;
-use crate::core::{Budgets, Clock, Error, Outcome, RateEvidence, ResponseMeta, TransportFailure};
+use crate::core::{
+    Budgets, Clock, Error, Outcome, RateEvidence, ResponseMeta, SocketUri, TransportFailure,
+};
 use std::{
     collections::BTreeMap,
     future::Future,
@@ -286,13 +288,14 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for HandshakeStream<S> {
 }
 
 pub(crate) async fn connect(
-    url: &url::Url,
+    uri: SocketUri,
     api_key: Option<reqwest::header::HeaderValue>,
     clock: Arc<dyn Clock>,
     budgets: &Budgets,
     timeout: Duration,
     policy: &SocketPolicy,
 ) -> Result<SocketStream, Error> {
+    let (url, request) = uri.into_parts()?;
     let connector = match url.scheme() {
         "wss" => Connector::Rustls(tokio_rustls::TlsConnector::from(Arc::new(
             crate::core::socket::tls_config()?,
@@ -308,10 +311,7 @@ pub(crate) async fn connect(
     let port = url
         .port_or_known_default()
         .ok_or(Error::Configuration("WebSocket port"))?;
-    let mut builder = ClientBuilder::new()
-        .uri(url.as_str())
-        .map_err(|_| Error::Configuration("WebSocket URI"))?
-        .limits(Limits::unlimited());
+    let mut builder = ClientBuilder::from_uri(request).limits(Limits::unlimited());
     if let Some(api_key) = api_key {
         builder = builder
             .add_header(
@@ -655,7 +655,7 @@ mod tests {
                 stream.write_all(response.as_bytes()).await.unwrap();
             });
             let error = connect(
-                &url,
+                url.into(),
                 None,
                 clock,
                 budgets,
@@ -867,7 +867,7 @@ mod tests {
                 let (address, server) = venue().await;
                 let url = url::Url::parse(&format!("ws://{address}")).unwrap();
                 let socket = connect(
-                    &url,
+                    url.into(),
                     None,
                     clock(),
                     &budgets,

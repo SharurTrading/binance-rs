@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use super::{Cost, Error};
+use super::{
+    Cost, Error,
+    zeroized::{Zeroized, zeroized},
+};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     borrow::{Borrow, Cow},
     collections::BTreeMap,
 };
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Security {
@@ -49,7 +53,8 @@ pub(crate) trait Request: Serialize + Send + Sync {
     }
     /// Standalone builder validation; dispatch supplies its existing snapshot instead.
     fn validate(&self) -> Result<(), Error> {
-        self.validate_with_parameters(&parameters(self)?)
+        let params = parameters(self)?;
+        self.validate_with_parameters(&params)
     }
     fn validate_with_parameters(&self, params: &BTreeMap<String, Value>) -> Result<(), Error>;
     fn validate_authority(&self, _now: u64) -> Result<(), Error> {
@@ -116,14 +121,27 @@ impl ParameterView for serde_json::Map<String, Value> {
     }
 }
 
-pub(crate) fn parameters<T: Serialize + ?Sized>(
-    request: &T,
-) -> Result<BTreeMap<String, Value>, Error> {
+/// One request's parameters by name, zeroized on drop.
+pub(crate) type Parameters = Zeroized<BTreeMap<String, Value>>;
+
+impl ParameterView for Parameters {
+    fn get(&self, name: &str) -> Option<&Value> {
+        BTreeMap::get(self, name)
+    }
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        let parameters: &BTreeMap<String, Value> = self;
+        ParameterView::iter(parameters)
+    }
+}
+
+pub(crate) fn parameters<T: Serialize + ?Sized>(request: &T) -> Result<Parameters, Error> {
     let value = serde_json::to_value(request).map_err(|_| Error::Validation("request encoding"))?;
     let Value::Object(map) = value else {
         return Err(Error::Validation("request must be an object"));
     };
-    Ok(map.into_iter().filter(|(_, v)| !v.is_null()).collect())
+    Ok(zeroized(
+        map.into_iter().filter(|(_, v)| !v.is_null()).collect(),
+    ))
 }
 
 pub(crate) fn order_ids(p: &BTreeMap<String, Value>) -> BTreeMap<String, String> {
@@ -192,12 +210,22 @@ pub(crate) fn text(value: &Value) -> Result<Cow<'_, str>, Error> {
     }
 }
 
-pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<String, Error> {
-    let mut form = url::form_urlencoded::Serializer::new(String::new());
-    for (name, value) in params {
-        form.append_pair(name, &text(value)?);
-    }
-    Ok(form.finish())
+/// The form encoding of `params`, zeroized on drop.
+pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<Zeroizing<String>, Error> {
+    let pairs = params
+        .iter()
+        .map(|(name, value)| Ok((name.as_str(), text(value)?)))
+        .collect::<Result<Vec<_>, Error>>()?;
+    // Room for every byte to be escaped, so the text never moves and leaves a copy behind.
+    let capacity = pairs
+        .iter()
+        .flat_map(|(name, value)| [name.len(), value.len()])
+        .fold(0_usize, |total, size| {
+            total.saturating_add(size.saturating_mul(3).saturating_add(1))
+        });
+    let mut query = Zeroizing::new(String::with_capacity(capacity));
+    url::form_urlencoded::Serializer::new(&mut *query).extend_pairs(pairs);
+    Ok(query)
 }
 
 fn exact_decimal(value: &Value) -> Result<rust_decimal::Decimal, Error> {
@@ -273,6 +301,39 @@ pub(crate) fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::zeroized::assert_zeroized_on_drop;
+    use zeroize::Zeroize as _;
+
+    #[test]
+    fn request_parameters_are_cleared_on_drop() -> Result<(), Error> {
+        let key = crate::SensitiveString::new("synthetic-listen-key");
+        let mut params = parameters(&BTreeMap::from([("listenKey", key)]))?;
+        assert_eq!(params["listenKey"], "synthetic-listen-key");
+        assert_zeroized_on_drop(&params);
+        params.zeroize();
+        assert_eq!(params["listenKey"], "");
+        Ok(())
+    }
+
+    /// A reallocation would leave an uncleared copy behind.
+    #[test]
+    fn encoded_parameters_are_written_without_moving() -> Result<(), Error> {
+        for (key, sent) in [
+            ("synthetic-Key_0", "synthetic-Key_0"),
+            ("&&&&&&&&", "%26%26%26%26%26%26%26%26"),
+        ] {
+            let params = BTreeMap::from([
+                ("count".to_owned(), serde_json::json!(7)),
+                ("listenKey".to_owned(), serde_json::json!(key)),
+            ]);
+            let query = encode(&params)?;
+            assert_eq!(query.as_str(), format!("count=7&listenKey={sent}"));
+            let written = "count".len() + "7".len() + "listenKey".len() + key.len();
+            assert_eq!(query.capacity(), 3 * written + 4);
+        }
+        Ok(())
+    }
+
     #[test]
     fn precision_overflow_financial_strings_are_refused_without_rounding() {
         for name in [

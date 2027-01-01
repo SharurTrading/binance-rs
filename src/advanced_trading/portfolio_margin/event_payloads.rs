@@ -5,6 +5,7 @@
 
 //! Native stream dispatch with retained future-event evidence.
 pub use crate::core::wire::UnknownMessage;
+use crate::core::zeroized::{Zeroized, zeroized};
 /// A native event, without cross-product account or instrument normalization.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -43,6 +44,8 @@ pub enum Payload {
 /// the field and the type expected there.
 /// Returns [`crate::Error::Gap`] for a user event that states no kind.
 pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, crate::Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     if kind.is_none() {
         let event = value
             .get("e")
@@ -62,33 +65,35 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
         commission_evidence(event, &value)?;
 
         return match event {
-            "ACCOUNT_CONFIG_UPDATE" => {
-                decode_value("ACCOUNT_CONFIG_UPDATE", value, Payload::AccountConfigUpdate)
-            }
-            "ACCOUNT_UPDATE" => decode_value("ACCOUNT_UPDATE", value, Payload::AccountUpdate),
-            "ALGO_UPDATE" => decode_value("ALGO_UPDATE", value, Payload::AlgoOrderUpdate),
-            "balanceUpdate" => decode_value("balanceUpdate", value, Payload::BalanceUpdate),
+            "ACCOUNT_CONFIG_UPDATE" => decode_value(
+                "ACCOUNT_CONFIG_UPDATE",
+                &value,
+                Payload::AccountConfigUpdate,
+            ),
+            "ACCOUNT_UPDATE" => decode_value("ACCOUNT_UPDATE", &value, Payload::AccountUpdate),
+            "ALGO_UPDATE" => decode_value("ALGO_UPDATE", &value, Payload::AlgoOrderUpdate),
+            "balanceUpdate" => decode_value("balanceUpdate", &value, Payload::BalanceUpdate),
             "CONDITIONAL_ORDER_TRADE_UPDATE" => decode_value(
                 "CONDITIONAL_ORDER_TRADE_UPDATE",
-                value,
+                &value,
                 Payload::ConditionalOrderTradeUpdate,
             ),
-            "executionReport" => decode_value("executionReport", value, Payload::ExecutionReport),
-            "liabilityChange" => decode_value("liabilityChange", value, Payload::LiabilityChange),
+            "executionReport" => decode_value("executionReport", &value, Payload::ExecutionReport),
+            "liabilityChange" => decode_value("liabilityChange", &value, Payload::LiabilityChange),
             "listenKeyExpired" => {
-                decode_value("listenKeyExpired", value, Payload::ListenKeyExpired)
+                decode_value("listenKeyExpired", &value, Payload::ListenKeyExpired)
             }
-            "openOrderLoss" => decode_value("openOrderLoss", value, Payload::OpenOrderLoss),
+            "openOrderLoss" => decode_value("openOrderLoss", &value, Payload::OpenOrderLoss),
             "ORDER_TRADE_UPDATE" => {
-                decode_value("ORDER_TRADE_UPDATE", value, Payload::OrderTradeUpdate)
+                decode_value("ORDER_TRADE_UPDATE", &value, Payload::OrderTradeUpdate)
             }
             "outboundAccountPosition" => decode_value(
                 "outboundAccountPosition",
-                value,
+                &value,
                 Payload::OutboundAccountPosition,
             ),
-            "riskLevelChange" => decode_value("riskLevelChange", value, Payload::RiskLevelChange),
-            _ => Ok(Payload::Unknown(value.into())),
+            "riskLevelChange" => decode_value("riskLevelChange", &value, Payload::RiskLevelChange),
+            _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
         };
     }
     match kind {
@@ -137,20 +142,20 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
         Some("riskLevelChange") => {
             decode_market("riskLevelChange", value, None, Payload::RiskLevelChange)
         }
-        _ => Ok(Payload::Unknown(value.into())),
+        _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: &Zeroized<serde_json::Value>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
+    crate::core::decode::decode_account_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: Zeroized<serde_json::Value>,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
@@ -160,9 +165,9 @@ fn decode_market<T: serde::de::DeserializeOwned>(
             .and_then(serde_json::Value::as_str)
             .is_some_and(|actual| actual != expected)
     }) {
-        return Ok(Payload::Unknown(value.into()));
+        return Ok(Payload::Unknown(UnknownMessage::kept(value)));
     }
-    decode_value(kind, value, wrap)
+    decode_value(kind, &value, wrap)
 }
 
 fn commission_evidence(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {

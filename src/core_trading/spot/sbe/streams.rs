@@ -292,7 +292,7 @@ impl MarketStreams {
                 } else {
                     // Decoded from a borrow so a failure can still name the
                     // envelope's stream without cloning every text frame.
-                    if let Ok(payload) = MarketEvent::deserialize(&value) {
+                    if let Ok(payload) = MarketEvent::deserialize(&**value) {
                         StreamEvent::Data {
                             generation,
                             payload,

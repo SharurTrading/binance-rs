@@ -5119,7 +5119,8 @@ impl UserDataFilterInput {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("userDataFilter", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("userDataFilter", &p)?;
         Ok(self)
     }
 }

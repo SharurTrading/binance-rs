@@ -7,7 +7,9 @@ use super::{
     event_payloads::{UnknownMessage, UserPayload, user_payload},
 };
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
-use crate::core::{Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, VenuePool};
+use crate::core::{
+    Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, SocketUri, VenuePool,
+};
 use crate::{
     AccountKey, Budgets, Clock, Error, RequestId, Response, SensitiveString, StreamControl,
     SystemClock, WeightPools,
@@ -294,7 +296,7 @@ const SUBSCRIBE: Operation = Operation {
     validate_time: super::validation::validate_time,
 };
 fn decode_subscription(
-    value: serde_json::Value,
+    value: &serde_json::Value,
     meta: crate::ResponseMeta,
 ) -> Result<Response<Subscription>, Error> {
     let result: Response<Subscription> =
@@ -363,7 +365,7 @@ impl WsClient {
                 deadline,
             )
             .await?;
-        decode_subscription(value, meta)
+        decode_subscription(&value, meta)
     }
 
     /// Request shutdown promptly; drain events through retirement, then join the driver.
@@ -542,7 +544,7 @@ impl ApiEvents {
                     ApiEvent::Late {
                         generation,
                         id,
-                        result: decode_subscription(value, meta),
+                        result: decode_subscription(&value, meta),
                     }
                 } else {
                     self.inner.stop();
@@ -581,7 +583,7 @@ impl ApiEvents {
                 } else {
                     ApiEvent::Unknown {
                         generation,
-                        payload: value.into(),
+                        payload: value.take().into(),
                     }
                 }
             }
@@ -607,15 +609,9 @@ impl RiskStream {
         if key.as_str().is_empty() || key.as_str().chars().any(char::is_control) {
             return Err(Error::Validation("Margin risk listen key"));
         }
-        let mut url = config.risk;
-        url.path_segments_mut()
-            .map_err(|()| Error::Configuration("Margin risk URI path"))?
-            .clear()
-            .push("ws")
-            .push(key.as_str());
-        url.set_query(None);
+        let uri = SocketUri::with_key(config.risk, "/ws/", key, "")?;
         let (socket, events, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.risk_budgets,
@@ -654,7 +650,10 @@ impl RiskStream {
                 generation,
                 error: stopped(&self.events, UNEXPECTED_BINARY),
             },
-            SocketEvent::Data { generation, value } => match user_payload(value) {
+            SocketEvent::Data {
+                generation,
+                mut value,
+            } => match user_payload(value.take()) {
                 Ok(payload) => RiskEvent::Data {
                     generation,
                     payload,

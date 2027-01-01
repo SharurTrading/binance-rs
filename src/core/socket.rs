@@ -4,6 +4,7 @@
 use super::{
     Budgets, Clock, Cost, Credentials, Error, Operation, Outcome, RateEvidence, ReceiptRetry,
     RequestId, ResponseMeta, Security, StreamControl,
+    zeroized::{Zeroized, json_text, zeroized, zeroized_bytes},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
@@ -67,11 +68,13 @@ impl QueueMetrics {
     }
 }
 
+/// One accepted event. A message can name a listen key and may never be read, so each is
+/// zeroized unless a consumer takes it out.
 pub(crate) enum SocketEvent {
     Established(u64),
     Data {
         generation: u64,
-        value: Value,
+        value: Zeroized<Value>,
     },
     NativeBinary {
         generation: u64,
@@ -83,7 +86,7 @@ pub(crate) enum SocketEvent {
         // Boxed so this rare-attribution variant does not size every queued
         // event after the operation facts grew to carry pinned rate evidence.
         op: Box<Operation>,
-        value: Value,
+        value: Zeroized<Value>,
         meta: ResponseMeta,
     },
     RecordLoss {
@@ -106,14 +109,39 @@ pub(crate) enum SocketEvent {
 
 type ControlReply = oneshot::Sender<Result<Option<Vec<String>>, Error>>;
 
+/// One answer's payload, or why there is none.
+type Answer = Result<(Zeroized<Value>, ResponseMeta), Error>;
+
+/// One request as the WebSocket API reads it. Its parameters can include a listen token and
+/// its API key, so they are written once, into text that is zeroized on drop.
+fn call_message(
+    id: &RequestId,
+    op: &Operation,
+    params: &BTreeMap<String, Value>,
+) -> Result<Message, Error> {
+    #[derive(serde::Serialize)]
+    struct Call<'a> {
+        id: &'a str,
+        method: &'a str,
+        params: &'a BTreeMap<String, Value>,
+    }
+    let text = json_text(&Call {
+        id: id.as_str(),
+        method: op.path.trim_start_matches('/'),
+        params,
+    })
+    .map_err(|_| Error::Validation("WebSocket encoding"))?;
+    Ok(Message::text(zeroized_bytes(text)))
+}
+
 enum Command {
     Call {
         op: Box<Operation>,
-        params: BTreeMap<String, Value>,
+        params: super::Parameters,
         cost: Box<Cost>,
         id: RequestId,
         deadline: Instant,
-        reply: oneshot::Sender<Result<(Value, ResponseMeta), Error>>,
+        reply: oneshot::Sender<Answer>,
     },
     Control {
         control: StreamControl,
@@ -164,7 +192,7 @@ struct Pending {
     op: Operation,
     id: RequestId,
     deadline: Instant,
-    reply: Option<oneshot::Sender<Result<(Value, ResponseMeta), Error>>>,
+    reply: Option<oneshot::Sender<Answer>>,
 }
 
 struct PendingControl {
@@ -310,7 +338,7 @@ pub(crate) struct SocketPolicy {
 
 impl Socket {
     pub async fn connect_with_policy(
-        url: url::Url,
+        uri: impl Into<super::SocketUri>,
         credentials: Option<Credentials>,
         clock: Arc<dyn Clock>,
         budgets: Budgets,
@@ -330,7 +358,7 @@ impl Socket {
             None
         };
         let ws = crate::core::socket_handshake::connect(
-            &url,
+            uri.into(),
             api_key,
             Arc::clone(&clock),
             &budgets,
@@ -391,11 +419,11 @@ impl Socket {
     pub async fn call(
         &self,
         op: Operation,
-        params: BTreeMap<String, Value>,
+        params: super::Parameters,
         cost: Cost,
         id: RequestId,
         deadline: Instant,
-    ) -> Result<(Value, ResponseMeta), Error> {
+    ) -> Answer {
         let client_order_ids = super::request::order_ids(&params);
         let (reply, rx) = oneshot::channel();
         self.tx
@@ -480,7 +508,7 @@ impl SocketDriver {
             .binary_decoder
             .ok_or(Error::Gap("unexpected binary event on JSON connection"))?;
         match decode(bytes) {
-            Ok(BinaryPayload::Json(value)) => self.response(value),
+            Ok(BinaryPayload::Json(value)) => self.response(zeroized(value)),
             Ok(BinaryPayload::Native(payload)) => self.emit(SocketEvent::NativeBinary {
                 generation: self.generation,
                 payload,
@@ -557,8 +585,7 @@ impl SocketDriver {
                             params.insert("signature".into(), credentials.sign(&payload)?.into());
                         }
                     }
-                    let body=serde_json::to_string(&serde_json::json!({"id":id.as_str(),"method":op.path.trim_start_matches('/'),"params":params}))
-                        .map_err(|_|Error::Validation("WebSocket encoding"))?;
+                    let message = call_message(&id, &op, &params)?;
                     let admitted_at =
                         self.budgets
                             .with_receipt_retry(self.clock.as_ref(), now, |now| {
@@ -567,9 +594,9 @@ impl SocketDriver {
                     let authority_time = self.clock.now_millis()?;
                     (op.validate_time)(&params, authority_time)?;
                     cost.validate_authority(op.name, authority_time)?;
-                    Ok((body, admitted_at))
+                    Ok((message, admitted_at))
                 })();
-                let (body, admitted_at) = match prepare {
+                let (message, admitted_at) = match prepare {
                     Ok(prepared) => prepared,
                     Err(error) => {
                         let _ = reply.send(Err(error));
@@ -577,7 +604,7 @@ impl SocketDriver {
                     }
                 };
                 match self
-                    .send_frame(body, op.name, deadline, || reply.is_closed(), false)
+                    .send_frame(message, op.name, deadline, || reply.is_closed(), false)
                     .await
                 {
                     FrameWrite::Unsent(error) => {
@@ -607,7 +634,7 @@ impl SocketDriver {
     /// caller can add correlation state after it knows whether writing began.
     async fn send_frame(
         &mut self,
-        body: String,
+        message: Message,
         operation: &'static str,
         deadline: Instant,
         caller_closed: impl Fn() -> bool,
@@ -645,7 +672,7 @@ impl SocketDriver {
             attempted = true;
             FrameWrite::Attempted(
                 self.ws
-                    .send(Message::text(body))
+                    .send(message)
                     .await
                     .map_err(|_| Error::Gap("WebSocket send failure")),
             )
@@ -725,7 +752,13 @@ impl SocketDriver {
         }
         .to_string();
         match self
-            .send_frame(body, control.method(), deadline, || reply.is_closed(), true)
+            .send_frame(
+                Message::text(body),
+                control.method(),
+                deadline,
+                || reply.is_closed(),
+                true,
+            )
             .await
         {
             FrameWrite::Unsent(error) => {
@@ -799,7 +832,7 @@ impl SocketDriver {
             }
         }
     }
-    fn response(&mut self, mut value: Value) -> Result<(), Error> {
+    fn response(&mut self, mut value: Zeroized<Value>) -> Result<(), Error> {
         if value.get("status").and_then(Value::as_u64) == Some(401)
             && value
                 .get("error")
@@ -957,11 +990,11 @@ impl SocketDriver {
         // Malformed rate evidence has two accepted destinations: the correlated
         // answer and the full original frame before the gap. Only that path copies
         // the payload; ordinary answers move it out of the consumed frame.
-        let payload = if rate_gap.is_some() {
+        let payload = zeroized(if rate_gap.is_some() {
             payload.clone()
         } else {
             payload.take()
-        };
+        });
         let unanswered = match p.reply.take() {
             Some(reply) => reply.send(Ok((payload, meta))).err().transpose()?,
             None => Some((payload, meta)),
@@ -1032,7 +1065,7 @@ impl SocketDriver {
                 },
                 frame=self.ws.next()=>match frame {
                     Some(Ok(message)) if message.is_text()=>{
-                        match serde_json::from_slice::<Value>(message.as_payload()) {
+                        match serde_json::from_slice(message.as_payload()).map(zeroized::<Value>) {
                             Ok(value) if self.require_binary_success && value.get("status").and_then(Value::as_u64).is_none_or(|status|status<400)=>Err(Error::Gap("SBE API successful JSON fallback")),
                             Ok(value)=>self.response(value),
                             Err(_)=>self.emit(SocketEvent::RecordLoss { generation:self.generation, error:Error::Gap("malformed JSON event") }),

@@ -5,9 +5,10 @@ use super::{
     Budgets, Clock, Cost, Credentials, Error, ExitRead, Operation, Outcome, RateEvidence,
     ReadStreamControl, RecoveryRead, Request, RequestAdmission, RequestReceipt, Response,
     ResponseMeta, Security, TransportFailure, request,
+    zeroized::{Zeroized, zeroized, zeroized_bytes},
 };
 use serde::de::DeserializeOwned;
-use std::{borrow::Borrow, collections::BTreeMap, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use tokio::time::Instant;
 #[path = "http_mode.rs"]
 mod mode;
@@ -170,18 +171,14 @@ impl HttpClient {
         }
         let mut url = self.base.clone();
         url.set_path(op.path);
-        let query = request::encode(params)?;
+        let mut query = request::encode(params)?;
         // Append to the exact buffer the signer saw; signature must be last.
-        let query = if op.security == Security::Signed {
+        if op.security == Security::Signed {
             let signature = credentials
                 .ok_or(Error::CredentialsRequired)?
                 .sign(&query)?;
-            let mut form = url::form_urlencoded::Serializer::new(query);
-            form.append_pair("signature", &signature);
-            form.finish()
-        } else {
-            query
-        };
+            url::form_urlencoded::Serializer::new(&mut *query).append_pair("signature", &signature);
+        }
         let method = reqwest::Method::from_bytes(op.method.as_bytes())
             .map_err(|_| Error::Configuration("HTTP method"))?;
         let mut builder = self.client.request(method, url);
@@ -206,7 +203,7 @@ impl HttpClient {
                 reqwest::header::CONTENT_TYPE,
                 reqwest::header::HeaderValue::from_static("application/x-www-form-urlencoded"),
             );
-            *wire.body_mut() = Some(query.into());
+            *wire.body_mut() = Some(zeroized_bytes(query).into());
         }
         Ok(wire)
     }
@@ -366,7 +363,7 @@ impl HttpClient {
                     transport_after_response(&meta, outcome, TransportFailure::RateEvidenceFailed)
                 })?;
         }
-        self.decode_response(op, status, value, meta, observed_at)
+        self.decode_response(op, status, &value, meta, observed_at)
     }
 
     /// Enforce the unsent bound on the first poll while preserving completed response evidence.
@@ -410,7 +407,7 @@ impl HttpClient {
         status: u16,
         binary_content: bool,
         meta: &ResponseMeta,
-    ) -> Result<serde_json::Value, Error> {
+    ) -> Result<Zeroized<serde_json::Value>, Error> {
         let op = R::OP;
         let outcome = if op.mutation {
             Outcome::Unknown
@@ -428,7 +425,9 @@ impl HttpClient {
         } else {
             self.decode_body(body, status, binary_content)
         };
-        let value = decoded.map_err(|failure| transport_after_response(meta, outcome, failure))?;
+        let value = decoded
+            .map(zeroized)
+            .map_err(|failure| transport_after_response(meta, outcome, failure))?;
         if R::response_failed(&value) {
             return Err(
                 super::error::failure_for(op, status, &value, meta.rates.clone())
@@ -443,13 +442,13 @@ impl HttpClient {
         &self,
         op: Operation,
         status: u16,
-        value: serde_json::Value,
+        value: &serde_json::Value,
         meta: ResponseMeta,
         observed_at: u64,
     ) -> Result<Response<T>, Error> {
         if op.path == "/papi/v1/rateLimit/order" && (200..300).contains(&status) {
-            let mut response: Response<T> = decode(op, status, &value, meta)?;
-            if self.budgets.adopt_portfolio_order_limits(&value).is_err() {
+            let mut response: Response<T> = decode(op, status, value, meta)?;
+            if self.budgets.adopt_portfolio_order_limits(value).is_err() {
                 response.meta.rates.stated_limits_unusable = true;
                 return Err(transport_after_response(
                     &response.meta,
@@ -460,13 +459,10 @@ impl HttpClient {
             return Ok(response);
         }
         if op.path == "/api/v3/rateLimit/order" && (200..300).contains(&status) {
-            let mut response: Response<T> = decode(op, status, &value, meta)?;
+            let mut response: Response<T> = decode(op, status, value, meta)?;
             let mut query_rates = RateEvidence::default();
-            let adoption =
-                super::socket::order_query_rates(&value, &mut query_rates).and_then(|()| {
-                    self.budgets
-                        .adopt_response_limits(None, Some(&value), false)
-                });
+            let adoption = super::socket::order_query_rates(value, &mut query_rates)
+                .and_then(|()| self.budgets.adopt_response_limits(None, Some(value), false));
             if adoption.is_err() {
                 response.meta.rates.stated_limits_unusable = true;
                 return Err(transport_after_response(
@@ -557,23 +553,24 @@ pub(crate) fn transport_after_response(
     }
 }
 
-pub(crate) fn decode<'de, T: DeserializeOwned>(
+/// Decode one reply, or refuse it when its status or venue code reports a failure.
+///
+/// The reply stays whole, so that its zeroizing owner clears every string in it even when the
+/// model refuses one.
+pub(crate) fn decode<T: DeserializeOwned>(
     op: Operation,
     status: u16,
-    value: impl Borrow<serde_json::Value> + serde::Deserializer<'de, Error = serde_json::Error>,
+    value: &serde_json::Value,
     meta: ResponseMeta,
 ) -> Result<Response<T>, Error> {
     if !(200..300).contains(&status)
         || value
-            .borrow()
             .get("code")
             .and_then(serde_json::Value::as_i64)
             .is_some_and(|v| v < 0)
     {
-        return Err(
-            super::error::failure_for(op, status, value.borrow(), meta.rates)
-                .with_order_ids(meta.client_order_ids),
-        );
+        return Err(super::error::failure_for(op, status, value, meta.rates)
+            .with_order_ids(meta.client_order_ids));
     }
     let data = T::deserialize(value).map_err(|_| {
         let outcome = if op.mutation {

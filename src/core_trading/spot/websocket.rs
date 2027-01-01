@@ -9,7 +9,7 @@ use super::{
 };
 use crate::core::decode::malformed;
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents};
-use crate::core::{Request, Socket, SocketEvent};
+use crate::core::{Request, Socket, SocketEvent, zeroized::Zeroized};
 use crate::{Error, RequestId, Response};
 use tokio::time::Instant;
 
@@ -179,7 +179,7 @@ impl WsClient {
         };
         let (value, meta) = self.socket.call(R::OP, params, cost, id, deadline).await?;
         let response: Response<R::Response> =
-            crate::core::http::decode(R::OP, meta.status, value, meta)?;
+            crate::core::http::decode(R::OP, meta.status, &value, meta)?;
         if R::OP.path == "/account.rateLimits.orders" && response.meta.rates.stated_limits_unusable
         {
             return Err(Error::Transport {
@@ -295,7 +295,7 @@ impl WsClient {
             .socket
             .call(
                 op,
-                std::collections::BTreeMap::new(),
+                crate::core::Parameters::default(),
                 crate::core::Cost {
                     ws_weight: 2,
                     ..Default::default()
@@ -304,7 +304,7 @@ impl WsClient {
                 deadline,
             )
             .await?;
-        crate::core::http::decode(op, meta.status, value, meta)
+        crate::core::http::decode(op, meta.status, &value, meta)
     }
 }
 
@@ -418,7 +418,7 @@ impl ApiEvents {
                 generation,
                 id,
                 op,
-                value,
+                mut value,
                 meta,
             } => {
                 let result = if !(200..300).contains(&meta.status)
@@ -435,7 +435,7 @@ impl ApiEvents {
                     )
                     .with_order_ids(meta.client_order_ids.clone()))
                 } else {
-                    api_payload(op.name, value)
+                    api_payload(op.name, value.take())
                         .map_err(|_| Error::Transport {
                             client_order_ids: meta.client_order_ids.clone(),
                             operation: op.name,
@@ -477,14 +477,14 @@ fn unattributed(event: serde_json::Value) -> Error {
 
 // Decode uncorrelated ingress separately from lifecycle and late-answer mapping.
 // Subscription identity is resolved before the owned event leaves its envelope.
-fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent, Error> {
+fn decode_data(generation: u64, mut value: Zeroized<serde_json::Value>) -> Result<ApiEvent, Error> {
     let notice = value.get("event").unwrap_or(&value);
     if notice.get("e").and_then(serde_json::Value::as_str) == Some("serverShutdown") {
         let (_, shutdown_time) = super::streams::shutdown_notice(notice)?;
         return Ok(ApiEvent::ServerShutdown {
             generation,
             shutdown_time,
-            payload: value.into(),
+            payload: value.take().into(),
         });
     }
     if value.get("event").is_some() {
@@ -505,7 +505,7 @@ fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent
     } else {
         Ok(ApiEvent::Unknown {
             generation,
-            payload: value.into(),
+            payload: value.take().into(),
         })
     }
 }

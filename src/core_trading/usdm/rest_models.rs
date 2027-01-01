@@ -5193,7 +5193,8 @@ impl ModifyMultipleOrdersBatchOrdersInputItem {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("modifyOrder", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("modifyOrder", &p)?;
         Ok(self)
     }
 }
@@ -5449,7 +5450,8 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("newOrder", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("newOrder", &p)?;
         Ok(self)
     }
 }

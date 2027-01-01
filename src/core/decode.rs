@@ -8,7 +8,7 @@
 //! value never appears: serde's own messages quote it, so only the expected
 //! type is extracted from them (BN-ERROR-01, BN-SECRET-01, issue #209).
 
-use crate::Error;
+use crate::{Error, core::zeroized::Zeroized};
 use serde::de::{DeserializeOwned, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde_json::Value;
 use std::cell::RefCell;
@@ -127,10 +127,21 @@ pub(crate) struct Refused {
     pub(crate) expected: String,
 }
 
+impl Refused {
+    /// The failure of a known event of this kind.
+    fn event(self, kind: &str) -> Error {
+        Error::MalformedEvent {
+            kind: kind.to_owned(),
+            field: self.field,
+            expected: self.expected,
+        }
+    }
+}
+
 /// Decode one value, naming the failing field. `root` names the value itself.
-pub(crate) fn decode_named<T: DeserializeOwned>(
+pub(crate) fn decode_named<'de, T: DeserializeOwned>(
     root: &'static str,
-    value: Value,
+    value: impl serde::Deserializer<'de, Error = serde_json::Error>,
 ) -> Result<T, Refused> {
     let track = Rc::new(Track {
         root,
@@ -157,11 +168,23 @@ pub(crate) fn decode_named<T: DeserializeOwned>(
 /// # Errors
 /// Returns [`Error::MalformedEvent`] when the typed model refuses the value.
 pub(crate) fn decode_event<T: DeserializeOwned>(kind: &str, value: Value) -> Result<T, Error> {
-    decode_named("(event)", value).map_err(|Refused { field, expected }| Error::MalformedEvent {
-        kind: kind.to_owned(),
-        field,
-        expected,
-    })
+    decode_named("(event)", value).map_err(|refused| refused.event(kind))
+}
+
+/// Decode one event or answer of an account's connection, as [`decode_event`] does.
+///
+/// It can name a listen key, whatever else is wrong with it. It is borrowed from zeroizing
+/// storage and stays whole, so its owner clears every string in it, whether the model takes
+/// it or refuses it. Market data names no key and is decoded by value, which copies less.
+///
+/// # Errors
+/// Returns [`Error::MalformedEvent`] when the typed model refuses the value.
+pub(crate) fn decode_account_event<T: DeserializeOwned>(
+    kind: &str,
+    value: &Zeroized<Value>,
+) -> Result<T, Error> {
+    let value: &Value = value;
+    decode_named("(event)", value).map_err(|refused| refused.event(kind))
 }
 
 /// Report a known event whose fields each decode but together lack required evidence, or
@@ -787,6 +810,7 @@ mod corpus;
 )]
 mod tests {
     use super::*;
+    use crate::core::zeroized::zeroized;
     use serde::Deserialize;
 
     #[derive(Debug, Deserialize)]
@@ -817,8 +841,8 @@ mod tests {
     #[test]
     fn failing_field_is_named_with_path_and_expected_type_without_its_value() {
         let secret = "SECRET-LISTEN-KEY-VALUE";
-        let value = serde_json::json!({"a":{"P":[{"iw":secret}]}});
-        let error = decode_event::<Outer>("ACCOUNT_UPDATE", value).unwrap_err();
+        let value = zeroized(serde_json::json!({"a":{"P":[{"iw":secret}]}}));
+        let error = decode_account_event::<Outer>("ACCOUNT_UPDATE", &value).unwrap_err();
         let shown = format!("{error} {error:?}");
         assert!(shown.contains("ACCOUNT_UPDATE"), "{shown}");
         assert!(shown.contains("a.P[0].iw"), "{shown}");
@@ -828,8 +852,8 @@ mod tests {
 
     #[test]
     fn scalar_type_failure_names_the_field_and_expected_integer() {
-        let value = serde_json::json!({"E":"not-a-time"});
-        let error = decode_event::<Inner>("listenKeyExpired", value).unwrap_err();
+        let value = zeroized(serde_json::json!({"E":"not-a-time"}));
+        let error = decode_account_event::<Inner>("listenKeyExpired", &value).unwrap_err();
         let shown = format!("{error}");
         assert!(shown.contains("listenKeyExpired"), "{shown}");
         assert!(shown.contains('E'), "{shown}");
@@ -839,16 +863,30 @@ mod tests {
 
     #[test]
     fn missing_field_is_named_without_inventing_a_value() {
-        let error = decode_event::<Inner>("listenKeyExpired", serde_json::json!({})).unwrap_err();
+        let value = zeroized(serde_json::json!({}));
+        let error = decode_account_event::<Inner>("listenKeyExpired", &value).unwrap_err();
         let shown = format!("{error}");
         assert!(shown.contains('E'), "{shown}");
         assert!(shown.contains("required"), "{shown}");
     }
 
     #[test]
+    fn a_refused_account_event_stays_whole_for_its_owner_to_clear() {
+        use zeroize::Zeroize as _;
+        let event = serde_json::json!({"E": "late", "listenKey": "synthetic-listen-key"});
+        let mut value = zeroized(event.clone());
+        // Named in full: it takes nothing but zeroizing storage.
+        let decode: fn(&str, &Zeroized<Value>) -> Result<Inner, Error> = decode_account_event;
+        assert!(decode("listenKeyExpired", &value).is_err());
+        assert_eq!(**value, event);
+        value.zeroize();
+        assert_eq!(**value, serde_json::json!({"E": "", "listenKey": ""}));
+    }
+
+    #[test]
     fn well_formed_value_still_decodes() {
-        let decoded: Inner =
-            decode_event("listenKeyExpired", serde_json::json!({"E": 42})).unwrap();
+        let value = zeroized(serde_json::json!({"E": 42}));
+        let decoded: Inner = decode_account_event("listenKeyExpired", &value).unwrap();
         assert_eq!(decoded.event_time, 42);
     }
 }

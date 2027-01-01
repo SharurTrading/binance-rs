@@ -13,7 +13,7 @@ use super::websocket::{
 };
 use super::{KeyValidity, ListenKeyRenewal, UserDataListenKey, ValidUntil};
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
-use crate::core::{Cost, Socket, SocketEvent};
+use crate::core::{Cost, Socket, SocketEvent, SocketUri, zeroized::Zeroized};
 use crate::{Clock, Error, SensitiveString};
 use serde_json::Value;
 use std::{sync::Arc, time::Duration};
@@ -247,10 +247,10 @@ impl UserDataStream {
         config: WsConfig,
         key: &UserDataListenKey,
     ) -> Result<(Self, UserDataEvents, UserDataDriver), Error> {
-        let url = route(config.user_data, key)?;
+        let uri = route(config.user_data, key)?;
         let clock = Arc::clone(&config.clock);
         let (socket, inner, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.user_data_budgets,
@@ -354,13 +354,8 @@ fn take_key(message: &mut Value) -> Option<SensitiveString> {
 }
 
 /// The documented `/private/ws/<listenKey>` route on `host`.
-fn route(mut host: url::Url, key: &UserDataListenKey) -> Result<url::Url, Error> {
-    host.path_segments_mut()
-        .map_err(|()| Error::Configuration("Margin user-data URI path"))?
-        .clear()
-        .extend(["private", "ws", key.secret().as_str()]);
-    host.set_query(None);
-    Ok(host)
+fn route(host: url::Url, key: &UserDataListenKey) -> Result<SocketUri, Error> {
+    SocketUri::with_key(host, "/private/ws/", key.secret(), "")
 }
 
 /// Caller-owned driver of one v2 user-data generation and its key's validity.
@@ -469,18 +464,18 @@ impl UserDataEvents {
         })
     }
 
-    fn data(&mut self, generation: u64, mut value: Value) -> UserDataEvent {
+    fn data(&mut self, generation: u64, mut value: Zeroized<Value>) -> UserDataEvent {
         let end = match value.get("e").and_then(Value::as_str) {
             Some("eventStreamTerminated") => KeyEnd::Terminated {
                 event_time: value.get("E").and_then(Value::as_i64),
-                payload: value.into(),
+                payload: value.take().into(),
             },
             Some("listenKeyExpired") => KeyEnd::Expired {
                 listen_key: take_key(&mut value),
-                payload: value.into(),
+                payload: value.take().into(),
             },
             Some(_) => {
-                return match user_payload(value) {
+                return match user_payload(value.take()) {
                     Ok(payload) => UserDataEvent::Data {
                         generation,
                         account: EventAccount::of(&payload),
@@ -494,7 +489,7 @@ impl UserDataEvents {
                 return UserDataEvent::Data {
                     generation,
                     account: EventAccount::Unknown,
-                    payload: UserPayload::Unknown(value.into()),
+                    payload: UserPayload::Unknown(value.take().into()),
                 };
             }
         };
@@ -529,9 +524,7 @@ mod tests {
     fn the_default_host_is_the_published_production_stream() {
         let config = WsConfig::with_pools(&WeightPools::new()).unwrap();
         let key = UserDataListenKey::new(SensitiveString::new("synthetic")).unwrap();
-        assert_eq!(
-            route(config.user_data, &key).unwrap().as_str(),
-            "wss://fstream.binance.com/private/ws/synthetic"
-        );
+        let (_, request) = route(config.user_data, &key).unwrap().into_parts().unwrap();
+        assert_eq!(request, "wss://fstream.binance.com/private/ws/synthetic");
     }
 }

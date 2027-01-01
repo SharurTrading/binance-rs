@@ -5,6 +5,8 @@
 pub use crate::core::wire::UnknownMessage;
 use serde_json::Value;
 
+use crate::core::zeroized::zeroized;
+
 /// Native Margin execution and risk evidence, never projected into Spot account state.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -41,35 +43,37 @@ pub enum UserPayload {
 /// Returns a named field diagnostic for malformed known events, or an
 /// explicit gap for a missing event discriminator.
 pub fn user_payload(value: Value) -> Result<UserPayload, crate::Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     let kind = value
         .get("e")
         .and_then(Value::as_str)
         .ok_or(crate::Error::Gap("Margin event type required"))?
         .to_owned();
     match kind.as_str() {
-        "marginLevelChange" => crate::core::decode::decode_event(&kind, value)
+        "marginLevelChange" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::MarginLevelChange(Box::new(v))),
-        "liabilityChange" => crate::core::decode::decode_event(&kind, value)
+        "liabilityChange" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::LiabilityChange(Box::new(v))),
-        "MARGIN_LEVEL_STATUS_CHANGE" => crate::core::decode::decode_event(&kind, value)
+        "MARGIN_LEVEL_STATUS_CHANGE" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::MarginLevelStatusChange(Box::new(v))),
-        "USER_LIABILITY_CHANGE" => crate::core::decode::decode_event(&kind, value)
+        "USER_LIABILITY_CHANGE" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::UserLiabilityChange(Box::new(v))),
-        "balanceUpdate" => crate::core::decode::decode_event(&kind, value)
+        "balanceUpdate" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::BalanceUpdate(Box::new(v))),
-        "outboundAccountPosition" => crate::core::decode::decode_event(&kind, value)
+        "outboundAccountPosition" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::OutboundAccountPosition(Box::new(v))),
-        "executionReport" => crate::core::decode::decode_event(&kind, value)
+        "executionReport" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::ExecutionReport(Box::new(v))),
-        "listStatus" => crate::core::decode::decode_event(&kind, value)
+        "listStatus" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::ListStatus(Box::new(v))),
-        "listenKeyExpired" => crate::core::decode::decode_event(&kind, value)
+        "listenKeyExpired" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
         "eventStreamTerminated" => value
             .get("E")
             .and_then(Value::as_i64)
             .map(|event_time| UserPayload::EventStreamTerminated { event_time })
             .ok_or_else(|| crate::core::decode::malformed(&kind, "E", "a 64-bit integer")),
-        _ => Ok(UserPayload::Unknown(value.into())),
+        _ => Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
     }
 }

@@ -16,9 +16,11 @@ pub(crate) mod sapi;
 pub(crate) mod sapi_error_codes;
 pub(crate) mod socket;
 mod socket_handshake;
+mod socket_uri;
 mod time;
 mod venue_message;
 pub(crate) mod wire;
+pub(crate) mod zeroized;
 
 pub use control::StreamControl;
 pub use credentials::{Credentials, Signer};
@@ -37,8 +39,9 @@ pub(crate) use rate::{Cost, ReceiptRetry, StatedLimit};
 pub(crate) use request::{
     ExitRead, Operation, PositionModeControl, ReadStreamControl, RecoveryRead, Request, Security,
 };
-pub(crate) use request::{ParameterView, parameters, validate_parameters};
+pub(crate) use request::{ParameterView, Parameters, parameters, validate_parameters};
 pub(crate) use socket::{Socket, SocketEvent};
+pub(crate) use socket_uri::SocketUri;
 pub(crate) use time::validate_url;
 pub use time::{Clock, SystemClock, TimeUnit};
 pub use venue_message::VenueMessage;

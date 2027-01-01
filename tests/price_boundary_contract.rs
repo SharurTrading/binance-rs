@@ -164,6 +164,8 @@ fn spot_list_leg_prices_and_stops_preserve_exact_signs() {
 #[test]
 fn margin_working_pending_and_stop_limit_prices_preserve_exact_signs() {
     for price in prices() {
+        // A pair that sells has its stop price below its limit price.
+        let stop = price - Decimal::ONE;
         let request = margin::rest_requests::MarginAccountNewOtoco::new()
             .symbol(symbol())
             .working_type("LIMIT")
@@ -177,7 +179,7 @@ fn margin_working_pending_and_stop_limit_prices_preserve_exact_signs() {
             .pending_above_price(price)
             .pending_below_type("STOP_LOSS_LIMIT")
             .pending_below_price(price)
-            .pending_below_stop_price(price)
+            .pending_below_stop_price(stop)
             .pending_below_time_in_force("GTC")
             .list_client_order_id(margin::ClientOrderId::new("list").unwrap())
             .working_client_order_id(margin::ClientOrderId::new("working").unwrap())
@@ -185,21 +187,17 @@ fn margin_working_pending_and_stop_limit_prices_preserve_exact_signs() {
             .pending_below_client_order_id(margin::ClientOrderId::new("below").unwrap())
             .build()
             .unwrap();
-        for name in [
-            "workingPrice",
-            "pendingAbovePrice",
-            "pendingBelowPrice",
-            "pendingBelowStopPrice",
-        ] {
+        for name in ["workingPrice", "pendingAbovePrice", "pendingBelowPrice"] {
             exact(&request, name, price);
         }
+        exact(&request, "pendingBelowStopPrice", stop);
         assert!(request.pending_quantity(Decimal::ZERO).build().is_err());
         let request = margin::rest_requests::MarginAccountNewOco::new()
             .symbol(symbol())
             .side("SELL")
             .quantity(Decimal::ONE)
             .price(price)
-            .stop_price(price)
+            .stop_price(stop)
             .stop_limit_price(price)
             .stop_limit_time_in_force("GTC")
             .list_client_order_id(margin::ClientOrderId::new("list").unwrap())
@@ -207,9 +205,10 @@ fn margin_working_pending_and_stop_limit_prices_preserve_exact_signs() {
             .stop_client_order_id(margin::ClientOrderId::new("stop").unwrap())
             .build()
             .unwrap();
-        for name in ["price", "stopPrice", "stopLimitPrice"] {
+        for name in ["price", "stopLimitPrice"] {
             exact(&request, name, price);
         }
+        exact(&request, "stopPrice", stop);
     }
 }
 

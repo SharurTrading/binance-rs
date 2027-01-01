@@ -34,14 +34,11 @@ order-list `-1` sentinel remains explicit individual-order evidence. Unknown
 negative membership sentinels return `OrderListKindError` carrying the unchanged
 identity; they never fabricate a normal list. Caller IDs
 preserve caller-selected spelling; the Margin catalog defines no Futures grammar.
-OTO working/pending quantities and sides remain
-caller-selected; stop/limit/iceberg conditions retain the documented contract.
+[Order lists](#order-lists) and [iceberg orders](#iceberg-orders) have sections of their own.
 Pending OTO/OTOCO trailing deltas retain native `Decimal` values, including
 fractional inputs, as specified by the [OTO table](https://developers.binance.com/legacy-docs/margin_trading/trade/Margin-Account-New-OTO)
 and [OTOCO table](https://developers.binance.com/legacy-docs/margin_trading/trade/Margin-Account-New-OTOCO).
-The OTOCO below type remains optional and absent on the wire when omitted; no
-type is invented. Its type-dependent conditions apply when supplied; the
-independent trailing-price and iceberg-GTC conditions still apply. No decimal passes through a float;
+A pending order with a trailing delta also needs its price. No decimal passes through a float;
 unrepresentable input and malformed financial data fail rather than round.
 
 Cross account assets retain borrowed, interest, free, locked and net amounts.
@@ -127,6 +124,73 @@ storage. Sending or receiving one still leaves copies that are not cleared, and
 [SECURITY.md](../SECURITY.md#listen-keys-in-memory) lists those of a listen key or token.
 An API key has more, some of them in this library. Unknown payload diagnostics are
 redacted. No signed URL or raw body is logged.
+
+## Order lists
+
+Checked **2027-01-02**. An OCO, OTO or OTOCO is refused before sending when a Margin page
+rules out how its orders fit together. Nothing is taken from the Spot rules.
+
+| Rule | Lists | Where Margin states it |
+| --- | --- | --- |
+| A pair is one limit order and one stop-loss order | OCO, OTOCO | The [OCO page](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oco) names "the limit order" and "the stop loss/stop loss limit leg". The [error page](https://developers.binance.com/en/docs/products/margin-trading/error-code) refuses two contingent orders (`-1110`) and a pair without one (`-1122`) |
+| To sell, limit price > last price > stop price. To buy, limit price < last price < stop price | OCO, OTOCO | The error page, under "The relationship of the prices for the orders is not correct.", and the [Chinese OCO page](https://developers.binance.com/zh-CN/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oco). The English one leaves it out |
+| The two pending orders follow the rules of an OCO | OTOCO | The [OTOCO page](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) |
+| `pendingSide` is the opposite of `workingSide` | OTO, OTOCO | Error `-2018` |
+| `pendingQuantity` is the same as `workingQuantity` | OTO, OTOCO | Error `-2017` |
+
+An OTOCO calls its pending orders above and below, so its price rule also decides their types:
+
+| `pendingSide` | `pendingAboveType` | `pendingBelowType` |
+| --- | --- | --- |
+| `BUY` | `STOP_LOSS`, `STOP_LOSS_LIMIT` | `LIMIT_MAKER` |
+| `SELL` | `LIMIT_MAKER` | `STOP_LOSS`, `STOP_LOSS_LIMIT` |
+
+An OCO names no types. There, and in an OTOCO that states both, the client compares the limit
+price with the stop price. Where the two lie around the last price is the venue's answer.
+
+What the pages leave open, and where they disagree:
+
+- No page explains "above" and "below". The client reads them as above and below the last
+  price, as the price rule has it.
+- `pendingBelowType` is not a required parameter, yet the OTOCO page says that the list always
+  has three orders. The client sends a list without it, invents no type, and then checks the
+  type above alone.
+- The [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25)
+  mentions `TAKE_PROFIT` as a pending type of an OTOCO. The OTOCO page does not list it, and an
+  OCO has no such order, so the client refuses it.
+- The same entry says that a `STOP_LOSS` order in a list gets `-3116`, whose message limits that
+  to "this account". The client cannot tell which accounts it means, so it sends the order.
+- The [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto)
+  and OTOCO pages do not repeat `-2017` and `-2018`. The error page states no exception to
+  them.
+- The example requests are filled with placeholder values: every price is `1.0`. The OCO
+  example therefore breaks the price rule, and the OTOCO example puts `LIMIT_MAKER` above in a
+  pair that buys. The OTO and OTOCO examples also leave out parameters that their own tables
+  require. The client refuses all three as printed.
+
+## Iceberg orders
+
+Checked **2027-01-02**. An order with an iceberg quantity has to be `GTC`: error `-1124` of the
+[error page](https://developers.binance.com/en/docs/products/margin-trading/error-code) says
+that the parameter "is not supported" otherwise. A stated `IOC` or `FOK` is always refused
+before sending. Whether the time in force may stay unstated depends on the request:
+
+| Order | What its page says | The client |
+| --- | --- | --- |
+| Any order of an [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) or [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) | The iceberg quantity "can only be used if" the time in force of that order "is `GTC`". `LIMIT_MAKER` is no exception | Needs `GTC` stated, also for a `LIMIT_MAKER` |
+| The limit order of an [OCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oco) | `limitIcebergQty` has no condition, and no parameter states the time in force | Sends it |
+| The stop-loss order of an OCO | `stopIcebergQty` has no condition | Needs `stopLimitTimeInForce` `GTC`, for `-1124` |
+| A [single](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order) `LIMIT_MAKER` | Nothing. `icebergQty` is "used with" three other types | Sends it with `GTC` or with no time in force |
+| Any other single order | No condition | Needs `GTC` stated, for `-1124` |
+
+The single-order page does not say that `icebergQty` works with those three types only. The
+OTO and OTOCO pages give an iceberg quantity to orders that may be a `LIMIT_MAKER`. So nothing
+rules out a single one, and nothing says that it must state `GTC`. No order was placed to
+confirm this. If the venue does want `GTC`, it refuses the order, and the caller can state it.
+
+The OTO page marks `workingIcebergQty` as required and the OTOCO page does not. The client
+leaves it optional in both: it can only be used with `GTC`, and the OTO page also allows `IOC`
+and `FOK`.
 
 ## Capital flow
 

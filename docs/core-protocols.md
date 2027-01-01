@@ -93,6 +93,8 @@ missing values without an error:
 - Variable data reordered, replaced or inserted before the known elements, when the bytes
   still read as the known ones. In an order reply this can exchange the symbol,
   `origClientOrderId` and `clientOrderId`.
+- Groups reordered, replaced or inserted before a known group, in a message without
+  variable data. In a depth reply this can exchange bids and asks.
 - A group or variable data added inside a group entry.
 - A group before the known variable data whose header has no zero byte where the client
   reads the text. One case is a FIX group with a one-byte block length and a one-byte count.

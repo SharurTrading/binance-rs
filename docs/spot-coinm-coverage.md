@@ -368,7 +368,7 @@ WebSocket replies retain the original operation, generation, and caller identity
 `tests/spot_quote_notional_contract.rs` and `tests/spot_user_data_filter_contract.rs`
 cover quote notional limits, applied prevention modes, subscription filters and
 shutdown times. `tests/spot_pegged_orders_contract.rs` checks the peg rules on every
-request and leg.
+request and leg, and that neither transport sends a request they refuse.
 
 COIN-M's post-migration conditional surface is now bound from the integration
 notice plus an operator-authorized demo probe (2026-10-03, tracked by

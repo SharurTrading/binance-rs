@@ -9,11 +9,14 @@
 #[allow(dead_code, reason = "shared synthetic fixture helpers")]
 mod support;
 use binance_client::{
-    Credentials, Decimal, Error, Symbol, WeightPools, spot, spot::fix,
-    spot::rest_requests::OrderListOco,
+    Credentials, Decimal, Error, RequestId, Symbol, WeightPools, spot, spot::fix,
 };
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use support::{FixedClock, HttpFixture, deadline};
+use tokio::net::TcpListener;
+use tokio_websockets::{Message, ServerBuilder};
 
 /// The pegged terms of one order, or of the list leg that places it.
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +102,27 @@ macro_rules! refusal {
     }};
 }
 
+/// A single order of one BTC, without its type.
+macro_rules! single {
+    ($order:ident) => {
+        $order::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .side("BUY")
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id("new"))
+    };
+}
+
+/// The same order in place of one that it cancels.
+macro_rules! replacement {
+    ($order:ident) => {
+        single!($order)
+            .cancel_replace_mode("STOP_ON_FAILURE")
+            .cancel_order_id(7)
+            .cancel_new_client_order_id(id("cancel"))
+    };
+}
+
 /// An OCO of two unpegged stops. A `LIMIT_MAKER` may replace the one above when the pair
 /// sells and the one below when it buys.
 macro_rules! oco {
@@ -165,19 +189,7 @@ macro_rules! placements {
                 OrderCancelReplace, OrderTest, $new, $oco, $opo, $opoco, $oto, $otoco,
             };
             let quantity = Decimal::ONE;
-            macro_rules! single {
-                ($order:ident) => {
-                    $order::new()
-                        .symbol(Symbol::new("BTCUSDT").unwrap())
-                        .side("BUY")
-                        .quantity(quantity)
-                        .new_client_order_id(id("new"))
-                };
-            }
-            let replace = single!(OrderCancelReplace)
-                .cancel_replace_mode("STOP_ON_FAILURE")
-                .cancel_order_id(7)
-                .cancel_new_client_order_id(id("cancel"));
+            let replace = replacement!(OrderCancelReplace);
             let oto = one_pending!($oto).pending_quantity(quantity);
             let opo = one_pending!($opo);
             let otoco = |side| two_pending!($otoco, side).pending_quantity(quantity);
@@ -345,24 +357,128 @@ fn a_peg_offset_is_at_most_a_hundred_levels_deeper_into_the_book() {
     }
 }
 
-#[tokio::test]
-async fn a_ruled_out_peg_reaches_no_connection() {
-    let fixture = HttpFixture::new(200, "", "{}", None, false).await;
-    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+/// What each request of one transport answers when it is sent with a `LIMIT_MAKER` pegged
+/// to the opposite side. The setters return the request itself, so a caller can send one
+/// that was never built, and only the send can refuse it.
+macro_rules! send_unbuilt {
+    ($client:ident [$($id:expr)?], $requests:ident, $place:ident $new:ident,
+        $place_oco:ident $oco:ident, $place_oto:ident $oto:ident,
+        $place_otoco:ident $otoco:ident, $place_opo:ident $opo:ident,
+        $place_opoco:ident $opoco:ident) => {{
+        use spot::$requests::{
+            OrderCancelReplace, OrderTest, $new, $oco, $opo, $opoco, $oto, $otoco,
+        };
+        macro_rules! send {
+            ($send:ident, $request:expr) => {
+                $client.$send(&$request, $($id,)? deadline()).await.err()
+            };
+        }
+        macro_rules! ruled_out {
+            ($request:expr) => {
+                $request.type_value("LIMIT_MAKER").peg_price_type("MARKET_PEG")
+            };
+        }
+        let oco = oco!($oco, "SELL")
+            .above_type("LIMIT_MAKER")
+            .above_peg_price_type("MARKET_PEG");
+        let oto = one_pending!($oto).pending_quantity(Decimal::ONE);
+        let otoco = two_pending!($otoco, "SELL").pending_quantity(Decimal::ONE);
+        let opo = one_pending!($opo);
+        let opoco = two_pending!($opoco, "SELL");
+        [
+            ("new order", send!($place, ruled_out!(single!($new)))),
+            ("order test", send!(order_test, ruled_out!(single!(OrderTest)))),
+            ("cancel-replace",
+                send!(order_cancel_replace, ruled_out!(replacement!(OrderCancelReplace)))),
+            ("OCO", send!($place_oco, oco)),
+            ("OTO", send!($place_oto, oto.working_peg_price_type("MARKET_PEG"))),
+            ("OTOCO", send!($place_otoco, otoco.working_peg_price_type("MARKET_PEG"))),
+            ("OPO", send!($place_opo, opo.working_peg_price_type("MARKET_PEG"))),
+            ("OPOCO", send!($place_opoco, opoco.working_peg_price_type("MARKET_PEG"))),
+        ]
+    }};
+}
+
+fn assert_refused_at_send(answers: [(&str, Option<Error>); 8]) {
+    for (request, error) in answers {
+        assert!(
+            matches!(
+                error,
+                Some(Error::Validation("LIMIT_MAKER allows only PRIMARY_PEG"))
+            ),
+            "{request}: {error:?}"
+        );
+    }
+}
+
+fn config() -> spot::Config {
+    spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
         .unwrap()
         .clock(Arc::new(FixedClock(1_700_000_001_000)))
         .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap())
-        .rest_url(&fixture.url)
-        .unwrap();
-    let client = spot::RestClient::new(config).unwrap();
-    let list = oco!(OrderListOco, "SELL")
-        .above_type("LIMIT_MAKER")
-        .above_peg_price_type("MARKET_PEG");
-    assert!(matches!(
-        client.order_list_oco(&list, deadline()).await,
-        Err(Error::Validation("LIMIT_MAKER allows only PRIMARY_PEG"))
+}
+
+#[tokio::test]
+async fn a_ruled_out_peg_reaches_no_rest_connection() {
+    let fixture = HttpFixture::new(200, "", "{}", None, false).await;
+    let client = spot::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+    assert_refused_at_send(send_unbuilt!(
+        client [], rest_requests, new_order NewOrder, order_list_oco OrderListOco,
+        order_list_oto OrderListOto, order_list_otoco OrderListOtoco,
+        order_list_opo OrderListOpo, order_list_opoco OrderListOpoco
     ));
     assert_eq!(fixture.connections_accepted(), 0);
+}
+
+/// The socket is open and carries an allowed peg, so the peer would have read a ruled-out
+/// one.
+#[tokio::test]
+async fn a_ruled_out_peg_is_never_written_to_an_open_websocket() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let peer = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (_, mut peer) = ServerBuilder::new().accept(stream).await.unwrap();
+        let mut read = Vec::new();
+        while let Some(message) = peer.next().await {
+            let message = message.unwrap();
+            if message.is_close() {
+                peer.flush().await.unwrap();
+                break;
+            }
+            let request: Value = serde_json::from_slice(message.as_payload()).unwrap();
+            let answer = json!({"id": request["id"], "status": 200, "result": {}});
+            peer.send(Message::text(answer.to_string())).await.unwrap();
+            read.push((request["method"].clone(), request["id"].clone()));
+        }
+        read
+    });
+    let (client, _events, driver) = spot::WsClient::connect(config().websocket_url(&url).unwrap())
+        .await
+        .unwrap();
+    let driver = tokio::spawn(driver.run());
+    assert_refused_at_send(send_unbuilt!(
+        client [RequestId::new("ruled-out").unwrap()], ws_requests, order_place OrderPlace,
+        order_list_place_oco OrderListPlaceOco, order_list_place_oto OrderListPlaceOto,
+        order_list_place_otoco OrderListPlaceOtoco, order_list_place_opo OrderListPlaceOpo,
+        order_list_place_opoco OrderListPlaceOpoco
+    ));
+    let allowed = {
+        use spot::ws_requests::OrderTest;
+        single!(OrderTest)
+            .type_value("LIMIT_MAKER")
+            .peg_price_type("PRIMARY_PEG")
+    };
+    client
+        .order_test(&allowed, RequestId::new("allowed").unwrap(), deadline())
+        .await
+        .unwrap();
+    client.close().await.unwrap();
+    driver.await.unwrap().unwrap();
+    assert_eq!(
+        peer.await.unwrap(),
+        [(json!("order.test"), json!("allowed"))]
+    );
 }
 
 type FixFields = Vec<(&'static str, fix::Value)>;
@@ -464,13 +580,29 @@ const IOC: (&str, &str) = ("TimeInForce", "3");
 /// FIX marks a pegged order with `OrdType (40)` `P`, a `LIMIT_MAKER` with `ExecInst (18)`
 /// `6` and a stop order with its trigger:
 /// <https://developers.binance.com/en/docs/products/spot/fix-api>.
+///
+/// Only the price of a pegged order comes from the book, so the other fields that page
+/// requires of a limit or stop-limit order, `TimeInForce (59)` and the trigger, stay
+/// required.
 #[test]
 fn every_fix_order_message_applies_the_same_peg_rules() {
+    const MISSING: &str = "missing conditional FIX field";
+    let stop_limit = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]);
+    let without = |order: &FixFields, missing: &str| -> FixFields {
+        let fields = order.iter().filter(|(name, _)| *name != missing);
+        fields.cloned().collect()
+    };
+    let mut trailing_stop_limit = without(
+        &without(&stop_limit, "TriggerPrice"),
+        "TriggerPriceDirection",
+    );
+    trailing_stop_limit.push(("TriggerTrailingDeltaBips", fix::Value::Integer(100)));
     for allowed in [
         fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]),
         fix_order(&[PEGGED, FIXED, MARKET_PEG, IOC]),
         fix_order(&[PEGGED, FIXED, PRIMARY_PEG, POST_ONLY]),
-        fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]),
+        stop_limit.clone(),
+        trailing_stop_limit,
     ] {
         for error in fix_refusals(&allowed) {
             assert!(error.is_none(), "{allowed:?}: {error:?}");
@@ -493,6 +625,14 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
             fix_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]),
             "FIX PRIMARY_PEG on a limit order requires GTC",
         ),
+        (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
+        (fix_order(&[PEGGED, FIXED, MARKET_PEG]), MISSING),
+        (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
+        (
+            without(&stop_limit, "TriggerType"),
+            "FIX trigger constants required",
+        ),
+        (without(&stop_limit, "TriggerPriceDirection"), MISSING),
     ] {
         for error in fix_refusals(&refused) {
             assert!(

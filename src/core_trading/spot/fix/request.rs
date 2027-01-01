@@ -278,22 +278,12 @@ fn order(fields: &Fields) -> Result<(), Error> {
             if !base {
                 return Err(Error::Validation("FIX contingent quantity uses base asset"));
             }
-            if fields.get("TriggerPrice").is_none()
-                && fields.get("TriggerTrailingDeltaBips").is_none()
-            {
+            if !triggered(fields) {
                 return Err(Error::Validation(
                     "FIX trigger price or trailing delta required",
                 ));
             }
-            if code(fields, "TriggerType") != Some("4")
-                || code(fields, "TriggerAction") != Some("1")
-                || code(fields, "TriggerPriceType") != Some("2")
-            {
-                return Err(Error::Validation("FIX trigger constants required"));
-            }
-            if fields.get("TriggerPrice").is_some() {
-                require(fields, &["TriggerPriceDirection"])?;
-            }
+            trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
@@ -303,6 +293,15 @@ fn order(fields: &Fields) -> Result<(), Error> {
                 return Err(Error::Validation("FIX pegged quantity uses base asset"));
             }
             require(fields, &["PegPriceType", "PegMoveType"])?;
+            // The peg replaces only the price. The FIX page requires the rest of a limit
+            // order, or of a stop-limit order once it has a trigger:
+            // https://developers.binance.com/en/docs/products/spot/fix-api
+            if triggered(fields) {
+                trigger(fields)?;
+            }
+            if code(fields, "ExecInst") != Some("6") {
+                require(fields, &["TimeInForce"])?;
+            }
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
@@ -315,6 +314,23 @@ fn order(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
+    }
+    Ok(())
+}
+fn triggered(fields: &Fields) -> bool {
+    ["TriggerPrice", "TriggerTrailingDeltaBips"]
+        .iter()
+        .any(|name| fields.get(name).is_some())
+}
+fn trigger(fields: &Fields) -> Result<(), Error> {
+    if code(fields, "TriggerType") != Some("4")
+        || code(fields, "TriggerAction") != Some("1")
+        || code(fields, "TriggerPriceType") != Some("2")
+    {
+        return Err(Error::Validation("FIX trigger constants required"));
+    }
+    if fields.get("TriggerPrice").is_some() {
+        require(fields, &["TriggerPriceDirection"])?;
     }
     Ok(())
 }
@@ -344,10 +360,8 @@ fn peg(fields: &Fields) -> Result<(), Error> {
             ))
         };
     }
-    let triggered = ["TriggerPrice", "TriggerTrailingDeltaBips"]
-        .iter()
-        .any(|name| fields.get(name).is_some());
-    if primary && !triggered && code(fields, "TimeInForce").is_some_and(|v| v != "1") {
+    // A missing time in force is a missing field of the order, whatever the price.
+    if primary && !triggered(fields) && code(fields, "TimeInForce").is_some_and(|v| v != "1") {
         return Err(Error::Validation(
             "FIX PRIMARY_PEG on a limit order requires GTC",
         ));

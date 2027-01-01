@@ -288,6 +288,36 @@ support pegged orders, and its requests have no peg setter. Whether a symbol all
 is the venue's `pegInstructionsAllowed`; the builders do not consult it. FIX order entry
 applies the same table, see [FIX and SBE](core-protocols.md#sources-and-pinned-facts).
 
+## Spot iceberg orders
+
+An order with `icebergQty` has to be `GTC`. With any other time in force, or none, it is
+refused before sending, over REST and the WebSocket API: alone, as a test, in a
+cancel-replace, with SOR, and as a leg of an OCO, OTO, OTOCO, OPO or OPOCO. Only a
+`LIMIT_MAKER` order or leg may leave its time in force out.
+
+The documentation contradicts itself on that exception:
+
+| Source | Time in force of a `LIMIT_MAKER` iceberg |
+| --- | --- |
+| OCO parameter tables ([REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco), [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco)) | `aboveTimeInForce` or `belowTimeInForce` has to be `GTC`, with no exception |
+| [Error `-1160`](https://developers.binance.com/en/docs/products/spot/errors) | The message has no exception, and neither has the sentence on FIX. The explanation asks `GTC` only of a `STOP_LOSS_LIMIT` leg |
+| [OTO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oto), [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-otoco), [OPO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opo) and [OPOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opoco) parameter tables | Not needed when the type is `LIMIT_MAKER` |
+| [Deprecated OCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco) | `limitIcebergQty` makes the `LIMIT_MAKER` leg an iceberg, and no parameter states that leg's time in force |
+| Single order ([REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order), [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-place)) | Every iceberg must be `GTC`, but `timeInForce` is not among the parameters a `LIMIT_MAKER` needs |
+
+The [OCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade)
+shows how these fit together: its `LIMIT_MAKER` leg states no time in force, and the
+reply reports that leg as `GTC`. The client therefore reads the rule as one about the order
+rather than about the parameter, for single orders and for every list. No order was placed
+to confirm this. If the venue does insist on the parameter, it refuses the order, and the
+caller can state `GTC`, which the client sends as given.
+
+The deprecated `orderOco` and `orderListPlace` need `stopLimitTimeInForce` `GTC` beside
+`stopIcebergQty`, as the
+[WebSocket API page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place)
+says. FIX order entry follows the same rule with `MaxFloor (111)`, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
 ## Spot order lists
 
 OCO, OTOCO, OPO and OPOCO requests are refused before sending, over REST and the WebSocket

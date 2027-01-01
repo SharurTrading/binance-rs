@@ -82,6 +82,13 @@ requires of a limit or stop-limit order stay required: `TimeInForce (59)` unless
 complete trigger has `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`. The FIX
 page states no limit for `PegOffsetValue (211)`, so its value is sent as given.
 
+An order with `MaxFloor (111)` is an
+[iceberg](spot-coinm-coverage.md#spot-iceberg-orders), alone, in a cancel-replace and in a
+list. [Error `-1160`](https://developers.binance.com/en/docs/products/spot/errors) asks GTC
+of it, so it is refused with any other `TimeInForce (59)`, and without one. Only a
+`LIMIT_MAKER`, which is a limit order with `ExecInst (18)` `6`, priced or pegged, may leave
+the field out.
+
 A `NewOrderList <E>` follows the pair and side rules of the
 [other Spot order lists](spot-coinm-coverage.md#spot-order-lists) and the table "Supported
 Order List Types" of the [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api).

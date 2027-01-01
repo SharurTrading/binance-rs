@@ -309,6 +309,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
+    iceberg(fields)?;
     if let Some(Value::Integer(v)) = fields.get("TriggerTrailingDeltaBips")
         && *v <= 0
     {
@@ -320,6 +321,31 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         return Err(Error::Validation("FIX target strategy minimum"));
     }
     Ok(())
+}
+// Error -1160 asks GTC of an order with `MaxFloor (111)`. Only a `LIMIT_MAKER` is that without
+// `TimeInForce (59)`. A market or stop order may leave the field out too, except as an
+// iceberg. docs/spot-coinm-coverage.md#spot-iceberg-orders compares the pages:
+// https://developers.binance.com/en/docs/products/spot/errors
+fn iceberg(fields: &Fields) -> Result<(), Error> {
+    let gtc = match code(fields, "TimeInForce") {
+        Some(time_in_force) => time_in_force == "1",
+        None => limit_maker(fields),
+    };
+    if fields.get("MaxFloor").is_some() && !gtc {
+        return Err(Error::Validation("FIX iceberg requires GTC"));
+    }
+    Ok(())
+}
+/// Whether this is the order other APIs call `LIMIT_MAKER`: a limit order with
+/// `ExecInst (18)` `6`, at its own price or pegged. A trigger makes a pegged order a
+/// stop-limit order.
+pub(super) fn limit_maker(fields: &Fields) -> bool {
+    let limit = match code(fields, "OrdType") {
+        Some("2") => true,
+        Some("P") => !triggered(fields),
+        _ => false,
+    };
+    limit && code(fields, "ExecInst") == Some("6")
 }
 // Any one of these fields says that the order waits for a trigger, complete or not.
 pub(super) fn triggered(fields: &Fields) -> bool {

@@ -203,6 +203,25 @@ async fn documented_buy_pair_sends_its_limit_maker_leg_below_on_both_transports(
     }
 }
 
+/// The same pair with a tenth of its `LIMIT_MAKER` leg on show. The example names no time in
+/// force for that leg, so neither does the client.
+#[tokio::test]
+async fn a_limit_maker_leg_is_sent_as_an_iceberg_without_a_time_in_force_on_both_transports() {
+    macro_rules! iceberg {
+        ($request:ty) => {
+            documented_buy_pair!($request).below_iceberg_qty(decimal("0.10"))
+        };
+    }
+    let rest = sent_over_rest(&iceberg!(spot::rest_requests::OrderListOco)).await;
+    let socket = sent_over_websocket(&iceberg!(spot::ws_requests::OrderListPlaceOco)).await;
+    assert_eq!(rest["belowType"], "LIMIT_MAKER");
+    assert_eq!(rest["belowIcebergQty"], "0.10");
+    assert_eq!(rest.get("belowTimeInForce"), None);
+    assert_eq!(socket["belowType"], "LIMIT_MAKER");
+    assert_eq!(socket["belowIcebergQty"], "0.10");
+    assert_eq!(socket.get("belowTimeInForce"), None);
+}
+
 /// The OTOCO request example of the WebSocket API document, without its pair:
 /// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade>.
 macro_rules! documented_otoco {

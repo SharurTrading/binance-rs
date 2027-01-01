@@ -7,7 +7,7 @@
 
 use super::{
     Fields, Value,
-    request::{code, order, order_terms, triggered},
+    request::{code, limit_maker, order, order_terms, triggered},
 };
 use crate::{
     Error,
@@ -98,7 +98,7 @@ fn pair_leg(pair_side: Side, order: &Fields) -> Result<PairLeg, Error> {
     match code(order, "OrdType") {
         Some("3" | "4") => (),
         Some("P") if triggered(order) => (),
-        Some("2" | "P") if code(order, "ExecInst") == Some("6") => return Ok(PairLeg::Profit),
+        _ if limit_maker(order) => return Ok(PairLeg::Profit),
         _ => {
             return Err(Error::Validation(
                 "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",

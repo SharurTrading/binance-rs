@@ -67,6 +67,11 @@ fn plain(side: &str, terms: &[(&str, &str)]) -> Fields {
     sized(unsized_order(side, terms))
 }
 
+/// The same order with `ExecInst (18)` `6`.
+fn post_only(order: &Fields) -> Fields {
+    order.clone().with("ExecInst", code("6")).unwrap()
+}
+
 /// The order waits for the last price to go `U`p or `D`own to its trigger price.
 fn waiting(order: Fields, direction: &str) -> Fields {
     [
@@ -232,6 +237,18 @@ fn a_pair_of_anything_but_one_stop_loss_and_one_profit_is_refused() {
             (
                 &plain(side, MARKET),
                 &stop_loss,
+                "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
+            ),
+            // `LIMIT_MAKER` is a limit order and `ExecInst (18)` `6`, never one of them alone.
+            (
+                &stop_loss,
+                &post_only(&plain(side, MARKET)),
+                "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
+            ),
+            (
+                &stop_loss,
+                // Without its trigger this is a pegged limit order.
+                &plain(side, PEGGED_STOP_LIMIT),
                 "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
             ),
         ] {
@@ -418,6 +435,116 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
                     matches!(&answer, Err(Error::Validation(found)) if *found == reason),
                     "{name} order {position} without {field}: {answer:?}"
                 );
+            }
+        }
+    }
+}
+
+/// The order alone, as a replacement, as the pending order of an OTO and of an OPO, and as
+/// the working order of an OTO.
+fn placed_outside_a_pair(order: &Fields) -> [Result<Request, Error>; 5] {
+    let request = |kind, ids: &[(&str, &str)]| {
+        let fields = order.fields().iter().fold(
+            Request::builder(Role::OrderEntry, kind),
+            |request, field| {
+                let name = field.name.as_deref().unwrap();
+                request.field(name, field.value.clone()).unwrap()
+            },
+        );
+        ids.iter().fold(fields, |request, (name, id)| {
+            request
+                .field(name, Value::ClientId(ClientId::new(*id).unwrap()))
+                .unwrap()
+        })
+    };
+    [
+        request(RequestKind::NewOrderSingle, &[("ClOrdID", "new")]).build(),
+        request(
+            RequestKind::CancelReplace,
+            &[
+                ("ClOrdID", "new"),
+                ("CancelClOrdID", "cancel"),
+                ("OrigClOrdID", "old"),
+            ],
+        )
+        .field("OrderCancelRequestAndNewOrderSingleMode", code("1"))
+        .unwrap()
+        .build(),
+        list(TRIGGERS, false, &[plain(BUY, LIMIT), order.clone()]),
+        list(
+            TRIGGERS,
+            true,
+            &[plain(BUY, LIMIT), without(order, "OrderQty")],
+        ),
+        list(TRIGGERS, false, &[order.clone(), plain(BUY, MARKET)]),
+    ]
+}
+
+/// The same order with a tenth of its quantity on show.
+fn iceberg(order: &Fields) -> Fields {
+    order
+        .clone()
+        .with("MaxFloor", Value::Quantity("0.0125".parse().unwrap()))
+        .unwrap()
+}
+
+/// An order with `MaxFloor (111)` is an iceberg, and error -1160 asks GTC of it:
+/// <https://developers.binance.com/en/docs/products/spot/errors>.
+#[test]
+fn an_iceberg_that_names_a_time_in_force_names_gtc_alone_and_in_a_list() {
+    let stop_loss = triggered(SELL, STOP, "D");
+    for (terms, in_a_pair) in [(LIMIT_MAKER, true), (LIMIT, false)] {
+        for (time_in_force, accepted) in [("1", true), ("3", false), ("4", false)] {
+            let order = iceberg(&without(&plain(SELL, terms), "TimeInForce"))
+                .with("TimeInForce", code(time_in_force))
+                .unwrap();
+            let mut answers = Vec::from(placed_outside_a_pair(&order));
+            if in_a_pair {
+                answers.extend(lists_of_pair(SELL, &stop_loss, &order));
+            }
+            for answer in answers {
+                if accepted {
+                    assert!(answer.is_ok(), "{order:?}: {answer:?}");
+                } else {
+                    assert_refused(&answer, "FIX iceberg requires GTC");
+                }
+            }
+        }
+    }
+}
+
+/// With `ExecInst (18)` `6` a limit order is a `LIMIT_MAKER`, which is GTC without
+/// `TimeInForce (59)`. The FIX page asks the field of no market or stop order either, but
+/// none of those is GTC by itself, so as an iceberg it has to say so.
+#[test]
+fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
+    const MISSING: Option<&str> = Some("missing conditional FIX field");
+    const NOT_GTC: Option<&str> = Some("FIX iceberg requires GTC");
+    let stop_loss = triggered(SELL, STOP, "D");
+    for (order, refusal) in [
+        (plain(SELL, LIMIT_MAKER), None),
+        (plain(SELL, PEGGED_LIMIT_MAKER), None),
+        (plain(SELL, LIMIT), MISSING),
+        (triggered(SELL, STOP_LIMIT, "U"), MISSING),
+        (plain(SELL, MARKET), NOT_GTC),
+        (triggered(SELL, STOP, "U"), NOT_GTC),
+        (trailing(SELL, STOP, None), NOT_GTC),
+        // `ExecInst (18)` `6` makes a `LIMIT_MAKER` of a limit order only.
+        (post_only(&plain(SELL, MARKET)), NOT_GTC),
+        (post_only(&triggered(SELL, STOP, "U")), NOT_GTC),
+        (post_only(&trailing(SELL, STOP, None)), NOT_GTC),
+        (post_only(&triggered(SELL, STOP_LIMIT, "U")), MISSING),
+        // Its trigger makes a pegged order a stop-limit order, whatever else it says.
+        (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), NOT_GTC),
+    ] {
+        let order = iceberg(&without(&order, "TimeInForce"));
+        let answers = placed_outside_a_pair(&order)
+            .into_iter()
+            .chain(lists_of_pair(SELL, &stop_loss, &order));
+        for answer in answers {
+            match refusal {
+                None => assert!(answer.is_ok(), "{order:?}: {answer:?}"),
+                Some(reason) => assert_refused(&answer, reason),
             }
         }
     }

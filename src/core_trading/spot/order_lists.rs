@@ -3,7 +3,7 @@
 
 //! What the venue documents about the orders of a list and how they fit together.
 
-use super::validation::{required, text, validate_iceberg, validate_order_terms};
+use super::validation::{required, text, validate_order};
 use crate::{Error, core::ParameterView};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -162,16 +162,5 @@ fn validate_leg(
             }
         }
     }
-    validate_order_terms(&leg)?;
-    // Working and pending LIMIT_MAKER legs may leave out the time in force beside a display
-    // quantity; one they state has to be GTC. The legs of a plain OCO always need GTC:
-    // https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade
-    let triggered_list = !matches!(prefix, "above" | "below");
-    if triggered_list
-        && text(&leg, "type") == Some("LIMIT_MAKER")
-        && !leg.contains_key("timeInForce")
-    {
-        return Ok(());
-    }
-    validate_iceberg(&leg)
+    validate_order(&leg)
 }

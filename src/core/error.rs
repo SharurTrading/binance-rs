@@ -52,6 +52,8 @@ pub enum TransportFailure {
     UnexpectedContentType,
     /// A decoded response could not be converted to its operation's response type.
     ResponseDecodeFailed,
+    /// The reply was read in full, and its listing has no row for the requested symbol.
+    SymbolNotListed,
 }
 
 /// Venue rate evidence retained on successes and failures.

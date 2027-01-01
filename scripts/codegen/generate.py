@@ -628,8 +628,9 @@ def generate(kind):
             return_type='super::ListenKeyRenewal'
             call='self.renew_user_data_key(request, deadline).await'
         limit_docs = ['    /// Adopts counted IP limits for every client sharing this pool.'] if kind == 'ws' and (PRODUCT, op['operationId']) == ('spot', 'exchangeInfo') else []
-        limit_errors = ['    /// A counted limit without a positive value returns [`Error::Gap`] and leaves',
-            '    /// the pool\'s limits unchanged; the attempt remains charged.'] if limit_docs else []
+        limit_errors = ['    /// A counted limit without a positive value fails with [`Error::Transport`] and',
+            '    /// `TransportFailure::RateEvidenceFailed`. It leaves the pool\'s limits unchanged;',
+            '    /// the attempt remains charged.'] if limit_docs else []
         if PRODUCT == 'spot' and (kind, op['operationId']) in [('rest', 'rateLimitOrder'), ('ws', 'accountRateLimitsOrders')]:
             limit_docs = ['    /// Adopts validated limits and counts for this account owner only.',
                 '    /// The stricter account or exchange-information statement binds.']

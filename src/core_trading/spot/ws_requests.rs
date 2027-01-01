@@ -7098,8 +7098,9 @@ impl super::WsClient {
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
-    /// A counted limit without a positive value returns [`Error::Gap`] and leaves
-    /// the pool's limits unchanged; the attempt remains charged.
+    /// A counted limit without a positive value fails with [`Error::Transport`] and
+    /// `TransportFailure::RateEvidenceFailed`. It leaves the pool's limits unchanged;
+    /// the attempt remains charged.
     pub async fn exchange_info(
         &self,
         request: &ExchangeInfo,

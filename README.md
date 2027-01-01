@@ -187,12 +187,14 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   caller order IDs (parameter paths identify nested batch members).
   `Error::Transport.failure` provides an optional `TransportFailure` category for
   HTTP failures: response headers, rate evidence, body read, JSON/binary decoding,
-  content type, or response model decoding. It holds no raw dependency error,
-  response body, or URL. WebSocket transport errors use `None`, apart from the
-  shared response model decoder's `ResponseDecodeFailed` category. Adding this
-  public field changes exhaustive `Error::Transport` matches and construction
-  literals; callers should use `..` when matching and continue to use `Outcome`
-  to decide whether a mutation needs venue reconciliation. A failure applying
+  content type, or response model decoding. `SymbolNotListed` means a futures
+  single-symbol exchange information read got a complete listing without its symbol.
+  The category holds no raw dependency error, response body, or URL. WebSocket
+  transport errors use `None`, apart from the shared response model decoder's
+  `ResponseDecodeFailed` category. Adding this public field changes exhaustive
+  `Error::Transport` matches and construction literals; callers should use `..` when
+  matching and continue to use `Outcome` to decide whether a mutation needs venue
+  reconciliation. A failure applying
   rate evidence after a response now reports `Unknown` for a sent mutation or
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
   previously surfaced as a configuration error classified `NotSent`.
@@ -293,9 +295,9 @@ result hands its `rateLimits` to the pool, and the
 latest stated `REQUEST_WEIGHT` per minute (and Spot's `RAW_REQUESTS` per five
 minutes) replaces it for every client of the pool; stated `ORDERS` limits replace the
 account order limits (see [Order limits](#order-limits)). A counted window stated without a
-positive limit is refused as `Error::Gap` and leaves the pool unchanged; of two
-statements of one window in a reply, the stricter binds. Every `X-MBX-USED-WEIGHT-1M` raises
-the pool's count, and a `Retry-After` or `418` holds every client of the pool. A
+positive limit fails the read with `TransportFailure::RateEvidenceFailed` and leaves the
+pool unchanged; of two statements of one window in a reply, the stricter binds. Every
+`X-MBX-USED-WEIGHT-1M` raises the pool's count, and a `Retry-After` or `418` holds every client of the pool. A
 request the pool cannot take is refused unsent as `Error::Admission` with its retry
 delay.
 
@@ -361,9 +363,9 @@ API window with its limit, source, use and reset time.
 Spot's [WebSocket exchange information](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/general)
 updates the same IP owner as REST, including clients configured separately from
 the same registry. The whole counted statement is validated before either limit
-changes; a missing, null, zero or negative counted limit returns `Error::Gap`,
-preserving the prior limits and every charged attempt. Other implemented
-WebSocket API catalogs offer no exchange-information method.
+changes; a missing, null, zero or negative counted limit fails the read with
+`TransportFailure::RateEvidenceFailed`, preserving the prior limits and every charged
+attempt. Other implemented WebSocket API catalogs offer no exchange-information method.
 
 Wallet, Convert, Margin and Sub Account REST draw from a separate process SAPI IP pool;
 their endpoint weight counters remain independent. Margin WebSocket API uses the Spot

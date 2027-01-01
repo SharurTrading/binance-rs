@@ -37,9 +37,8 @@ Optionally enable the formatting/Clippy pre-commit hook:
 git config core.hooksPath hooks
 ```
 
-Use synthetic fixtures and local mock servers. Commit a recording from the venue only
-if [SECURITY.md](SECURITY.md) allows it. Live provider access does not belong in
-ordinary tests. Describe validation and relevant protocol sources in every PR;
+Use synthetic fixtures and local mock servers. Live provider access does not belong
+in ordinary tests. Describe validation and relevant protocol sources in every PR;
 disclose AI authorship with the exact model name when applicable.
 
 Bindings derive from pinned protocol facts in `schema/`. The generator uses the

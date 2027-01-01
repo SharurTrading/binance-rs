@@ -743,6 +743,21 @@ def generate_margin_events():
     write(CORE_TRADING/'margin/stream_models.rs',HEADER+'//! Generated native Margin risk and execution payloads.\n\n'+'\n'.join(imports)+'\n\n'+text+'\n')
 
 
+def market_arm(stream, schema):
+    """Decode one market event. An event with two documented shapes is told apart by the
+    key only one of them requires, so that a malformed field is still named."""
+    kind=stream['name'][0].lower()+stream['name'][1:]
+    decode='crate::core::decode::decode_event(kind,value)'
+    if 'oneOf' not in schema:
+        return f'        "{kind}"=>{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(v))),\n'
+    required=[set(v['required']) for v in schema['oneOf']]
+    if len(required)!=2 or any(len(keys)!=1 for keys in [required[0]-required[1],required[1]-required[0]]):
+        raise ValueError(('indistinct event alternatives',PRODUCT,stream['name']))
+    first,second=(next(iter(keys)) for keys in [required[0]-required[1],required[1]-required[0]])
+    arms=[f'{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(super::stream_models::{stream["type"]}::{name}(Box::new(v)))))' for name in schema['x-variant-names']]
+    return f'        "{kind}"=>if value.get({lit(first)}).is_none_or(Value::is_null) && value.get({lit(second)}).is_some() {{{arms[1]}}} else {{{arms[0]}}},\n'
+
+
 def generate_events(coverage):
     ws=coverage['ws']
     text='''//! Typed payload dispatch for API and market/user-data events.
@@ -820,8 +835,10 @@ def generate_events(coverage):
 pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error> {
     match kind {
 '''
+    snap=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())
+    shapes={pascal(op['operationId']):op['responses'].get('Raw Stream',next(iter(op['responses'].values()))) for op in snap['operations']}
     for o in coverage['streams']:
-     text+=f'        "{o["name"][0].lower()+o["name"][1:]}"=>crate::core::decode::decode_event(kind,value).map(|v|MarketPayload::{o["name"]}(Box::new(v))),\n'
+     text+=market_arm(o,next(iter(shapes[o['name']]['content'].values()))['schema'])
     text+='''        // An unrecognized stream kind is retained evidence, not a continuity
         // break; a malformed payload of a known kind names its field.
         _=>Ok(MarketPayload::Unknown(value.into())),
@@ -833,22 +850,22 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     #[non_exhaustive]
     pub enum UserPayload {
     '''
-    ss=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())['components']['schemas']
+    ss=snap['components']['schemas']
     for n,s in ss.items():
      if n=='User Data Stream Events' or 'e' not in s.get('properties',{}):continue
      name=pascal(n);text+=f'    /// Provider `{n}` event.\n    {name}(Box<super::stream_models::{name}Event>),\n'
     # Evidence guards are emitted only for events this product's own pinned
     # stream schema documents. A foreign product's event name is never borrowed
-    # into a local continuity failure; the catch-all retains it as unknown.
+    # into a local record loss; the catch-all retains it as unknown.
     documented={s['properties']['e']['enum'][0] for s in ss.values()
         if isinstance(s,dict) and 'e' in s.get('properties',{}) and 'enum' in s['properties'].get('e',{})}
     guards=''
-    for event,probe,message in [
-        ('ACCOUNT_UPDATE','value.get("a").is_none_or(|a|a.get("B").is_none() && a.get("P").is_none())','account event has no balance/position evidence'),
-        ('ACCOUNT_CONFIG_UPDATE','value.get("ac").is_none() && value.get("ai").is_none()','account configuration event has no evidence'),
+    for event,probe,field,expected in [
+        ('ACCOUNT_UPDATE','value.get("a").is_some_and(|a|a.is_object() && a.get("B").is_none() && a.get("P").is_none())','a','an object stating balances (B) or positions (P)'),
+        ('ACCOUNT_CONFIG_UPDATE','value.get("ac").is_none() && value.get("ai").is_none()','(event)','an object stating a symbol (ac) or account (ai) configuration'),
     ]:
         if event in documented:
-            guards+=f'        if event=="{event}" && {probe} {{return Err(Error::Gap("{message}"));}}\n'
+            guards+=f'        if event=="{event}" && {probe} {{return Err(crate::core::decode::malformed("{event}","{field}","{expected}"));}}\n'
     text+='''    /// A future event type, preserved for explicit consumer handling.
         Unknown(UnknownMessage),
     }

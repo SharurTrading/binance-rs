@@ -3,8 +3,11 @@
 
 use super::{
     Config,
-    event_payloads::{ApiPayload, SessionStatus, UnknownMessage, api_payload},
+    event_payloads::{
+        ApiPayload, SessionStatus, UnknownMessage, UserPayload, api_payload, user_payload,
+    },
 };
+use crate::core::decode::malformed;
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents};
 use crate::core::{Request, Socket, SocketEvent};
 use crate::{Error, RequestId, Response};
@@ -336,7 +339,7 @@ pub enum ApiEvent {
         /// When the venue will end this session, in the session's time unit;
         /// `Ok(None)` when the notice does not state it.
         ///
-        /// A stated time that is not an integer is `Err(Error::Gap)`; the notice
+        /// A stated time that is not an integer is `Err(Error::MalformedEvent)`; the notice
         /// itself is still delivered.
         shutdown_time: Result<Option<i64>, Error>,
         /// Exact shutdown notice, retained without a continuity assertion.
@@ -352,6 +355,8 @@ pub enum ApiEvent {
     /// One complete message could not be decoded; the generation remains open.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
+    /// The message can be the reply to a pending request, which cannot then be matched.
+    /// That request stays pending until its own deadline; a mutation's outcome is unknown.
     RecordLoss {
         /// Source socket generation.
         generation: u64,
@@ -439,7 +444,7 @@ impl ApiEvents {
                             } else {
                                 crate::Outcome::ReadFailed
                             },
-                            failure: None,
+                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
                             meta: Some(Box::new(meta.clone())),
                         })
                         .map(|data| Response { data, meta })
@@ -454,13 +459,28 @@ impl ApiEvents {
     }
 }
 
+// The loss of an event whose envelope names no usable subscription. Only an event this
+// build models is named: the kind of any other is venue text.
+fn unattributed(event: serde_json::Value) -> Error {
+    let kind = event
+        .get("e")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    match (user_payload(event), kind) {
+        (Err(error), _) => error,
+        (Ok(UserPayload::Unknown(_)), _) | (Ok(_), None) => {
+            Error::Gap("Spot subscription identity")
+        }
+        (Ok(_), Some(kind)) => malformed(&kind, "subscriptionId", "a nonnegative 64-bit integer"),
+    }
+}
+
 // Decode uncorrelated ingress separately from lifecycle and late-answer mapping.
 // Subscription identity is resolved before the owned event leaves its envelope.
 fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent, Error> {
     let notice = value.get("event").unwrap_or(&value);
     if notice.get("e").and_then(serde_json::Value::as_str) == Some("serverShutdown") {
-        let (_, shutdown_time) = super::streams::shutdown_notice(notice)
-            .ok_or(Error::Gap("malformed shutdown notice"))?;
+        let (_, shutdown_time) = super::streams::shutdown_notice(notice)?;
         return Ok(ApiEvent::ServerShutdown {
             generation,
             shutdown_time,
@@ -471,9 +491,12 @@ fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent
         let subscription_id = value
             .get("subscriptionId")
             .and_then(serde_json::Value::as_i64)
-            .filter(|id| *id >= 0)
-            .ok_or(Error::Gap("Spot subscription identity"))?;
-        let payload = super::event_payloads::user_payload(value["event"].take())?;
+            .filter(|id| *id >= 0);
+        let event = value["event"].take();
+        let Some(subscription_id) = subscription_id else {
+            return Err(unattributed(event));
+        };
+        let payload = user_payload(event)?;
         Ok(ApiEvent::UserData {
             generation,
             subscription_id,

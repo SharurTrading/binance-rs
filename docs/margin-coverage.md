@@ -196,7 +196,8 @@ values fail explicitly when malformed; partial liability arrays never replace an
 account. The payload alone never says which margin account it belongs to; see
 [the account an event belongs to](#the-account-an-event-belongs-to).
 Unknown events retain original evidence; malformed known events produce an
-explicit nonterminal `RecordLoss`; later messages keep the open generation without
+explicit nonterminal `RecordLoss` naming the event kind, the field and the type
+expected there; later messages keep the open generation without
 acknowledgement. Actual transport or session failures still end with `Gap` and
 `Retired`. Every event and late reply retains its socket generation;
 late subscription replies retain caller correlation and quota metadata. Unexpected

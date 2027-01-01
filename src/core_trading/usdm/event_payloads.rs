@@ -294,12 +294,20 @@ pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
     if event == "ACCOUNT_UPDATE"
         && value
             .get("a")
-            .is_none_or(|a| a.get("B").is_none() && a.get("P").is_none())
+            .is_some_and(|a| a.is_object() && a.get("B").is_none() && a.get("P").is_none())
     {
-        return Err(Error::Gap("account event has no balance/position evidence"));
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_UPDATE",
+            "a",
+            "an object stating balances (B) or positions (P)",
+        ));
     }
     if event == "ACCOUNT_CONFIG_UPDATE" && value.get("ac").is_none() && value.get("ai").is_none() {
-        return Err(Error::Gap("account configuration event has no evidence"));
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_CONFIG_UPDATE",
+            "(event)",
+            "an object stating a symbol (ac) or account (ai) configuration",
+        ));
     }
     match event {
         "ACCOUNT_CONFIG_UPDATE" => {

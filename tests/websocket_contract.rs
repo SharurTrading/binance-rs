@@ -15,7 +15,9 @@ use binance_client::usdm::{
     streams::StreamPayload,
     ws_requests::NewOrder,
 };
-use binance_client::{ClientOrderId, Decimal, Error, Outcome, RequestId, SensitiveString, Symbol};
+use binance_client::{
+    ClientOrderId, Decimal, Error, Outcome, RequestId, SensitiveString, Symbol, TransportFailure,
+};
 use futures_util::{FutureExt, SinkExt, StreamExt};
 use serde_json::{Value, json};
 #[cfg(test)]
@@ -591,6 +593,74 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn late_reply_that_does_not_decode_states_its_cause_and_caller_identity() {
+        let (listener, url) = listener().await;
+        let (seen, got) = oneshot::channel();
+        let (release, gate) = oneshot::channel();
+        let server = tokio::spawn(async move {
+            let mut ws = accept(listener).await;
+            let frame = next_json(&mut ws).await;
+            seen.send(()).unwrap();
+            gate.await.unwrap();
+            ws.send(Message::text(
+                json!({"id":frame["id"],"status":200,"result":{"orderId":"SECRET-WIRE-VALUE"}})
+                    .to_string(),
+            ))
+            .await
+            .unwrap();
+            finish_server(ws).await;
+        });
+        let (client, mut events, driver) = WsClient::connect(config().websocket_url(&url).unwrap())
+            .await
+            .unwrap();
+        let driver = tokio::spawn(driver.run());
+        events.recv().await.unwrap();
+        let caller = client.clone();
+        let call = tokio::spawn(async move {
+            caller
+                .new_order(&order(), RequestId::new("late-2").unwrap(), deadline())
+                .await
+        });
+        got.await.unwrap();
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(4)).await;
+        assert_eq!(
+            call.await.unwrap().unwrap_err().outcome(),
+            Some(Outcome::Unknown)
+        );
+        tokio::time::resume();
+        release.send(()).unwrap();
+        match events.recv().await.unwrap() {
+            ApiEvent::LateResponse {
+                id,
+                generation,
+                result,
+            } => {
+                assert_eq!(id.as_str(), "late-2");
+                assert_eq!(generation, client.generation());
+                let error = result.unwrap_err();
+                assert!(!format!("{error} {error:?}").contains("SECRET"));
+                let Error::Transport {
+                    outcome,
+                    failure,
+                    client_order_ids,
+                    ..
+                } = error
+                else {
+                    panic!("transport evidence required: {error:?}")
+                };
+                // The venue accepted the request; only its answer could not be read.
+                assert_eq!(outcome, Outcome::Unknown);
+                assert_eq!(failure, Some(TransportFailure::ResponseDecodeFailed));
+                assert!(client_order_ids.contains_key("newClientOrderId"));
+            }
+            other => panic!("late correlation missing: {other:?}"),
+        }
+        retire(&client, &mut events, driver).await;
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn late_websocket_503_keeps_documented_outcomes_from_the_pinned_snapshot() {
         // A 503 error reply arriving after the caller timed out classifies like
         // its REST sibling: only the pinned documented failure messages are
@@ -929,7 +999,7 @@ mod tests {
         // reported lost; the next diff on the same generation keeps its chain ids.
         assert!(matches!(
             streams.recv().await,
-            Some(StreamEvent::RecordLoss { generation: g, stream: Some(name), error: Error::MalformedEvent { kind, field, .. } }) if g == generation && name == "btcusdt@depth@100ms" && kind == "diffBookDepthStreams" && field == "b[0]"
+            Some(StreamEvent::RecordLoss { generation: g, stream: Some(name), error: Error::MalformedEvent { kind, field, .. } }) if g == generation && name == "btcusdt@depth@100ms" && kind == "diffBookDepthStreams" && field == "b[0][0]"
         ));
         let Some(StreamEvent::Data {
             generation: g,

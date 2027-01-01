@@ -231,6 +231,8 @@ pub enum ApiEvent<P: ApiProduct> {
     /// One complete message could not be decoded; the generation remains open.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
+    /// The message can be the reply to a pending request, which cannot then be matched.
+    /// That request stays pending until its own deadline; a mutation's outcome is unknown.
     RecordLoss {
         /// Source socket generation.
         generation: u64,
@@ -310,7 +312,7 @@ impl<P: ApiProduct> ApiEvents<P> {
                             } else {
                                 crate::Outcome::ReadFailed
                             },
-                            failure: None,
+                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
                             meta: Some(Box::new(meta)),
                         }),
                     }

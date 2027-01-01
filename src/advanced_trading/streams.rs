@@ -30,7 +30,9 @@ pub trait StreamingProduct: Product {
     /// Decode native evidence; future kinds remain explicit unknown payloads.
     ///
     /// # Errors
-    /// Returns a gap for malformed known data.
+    /// Returns [`Error::MalformedEvent`] for a malformed known event, naming its kind,
+    /// the field and the type expected there, and [`Error::Gap`] for a user event that
+    /// states no kind.
     fn decode(kind: Option<&str>, value: Value) -> Result<Self::Payload, Error>;
 }
 /// A typed native public stream name; execution streams use `user_data` instead.

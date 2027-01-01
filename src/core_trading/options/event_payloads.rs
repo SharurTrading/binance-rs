@@ -91,7 +91,11 @@ pub fn user_payload(mut value: Value) -> Result<UserPayload, Error> {
             let record: super::stream_models::OrderTradeUpdateEvent =
                 crate::core::decode::decode_event("ORDER_TRADE_UPDATE", value)?;
             if record.o.n != crate::Decimal::ZERO && record.o.upper_n.is_none() {
-                return Err(Error::Gap("Options commission asset required"));
+                return Err(crate::core::decode::malformed(
+                    "ORDER_TRADE_UPDATE",
+                    "o.N",
+                    "the asset of a nonzero commission",
+                ));
             }
             Ok(UserPayload::OrderTradeUpdate(Box::new(record)))
         }

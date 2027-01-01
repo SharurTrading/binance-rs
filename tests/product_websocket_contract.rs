@@ -312,6 +312,94 @@ async fn spot_late_order_reply_keeps_original_caller_and_generation_after_timeou
 }
 
 #[tokio::test]
+async fn spot_late_order_reply_that_does_not_decode_states_its_cause_and_caller() {
+    let (l, url) = listener().await;
+    let (sent_tx, sent_rx) = oneshot::channel();
+    let (release_tx, release_rx) = oneshot::channel();
+    let server = tokio::spawn(async move {
+        let mut peer = accept(l).await;
+        let request: Value =
+            serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
+        assert_eq!(request["method"], "order.place");
+        assert_eq!(request["params"]["newClientOrderId"], "caller &/订单");
+        sent_tx.send(()).unwrap();
+        release_rx.await.unwrap();
+        peer.send(Message::text(json!({"id":request["id"],"status":200,"result":{"orderId":"SECRET-WIRE-VALUE","clientOrderId":"caller &/订单"}}).to_string())).await.unwrap();
+        finish(peer).await;
+    });
+    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .websocket_url(&url)
+        .unwrap()
+        .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+    let (client, mut events, driver) = spot::WsClient::connect(config).await.unwrap();
+    let driver = tokio::spawn(driver.run());
+    events.recv().await.unwrap();
+    let c = client.clone();
+    let request = tokio::spawn(async move {
+        c.order_place(
+            &spot::ws_requests::OrderPlace::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap())
+                .side("BUY")
+                .type_value("MARKET")
+                .quote_order_qty(Decimal::ONE)
+                .new_client_order_id(spot::ClientOrderId::new("caller &/订单").unwrap()),
+            RequestId::new("original-request").unwrap(),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .await
+    });
+    sent_rx.await.unwrap();
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(1)).await;
+    let error = request.await.unwrap().unwrap_err();
+    assert_eq!(error.outcome(), Some(Outcome::Unknown));
+    let Error::Transport {
+        client_order_ids, ..
+    } = error
+    else {
+        panic!("missing caller ID")
+    };
+    assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+    tokio::time::resume();
+    release_tx.send(()).unwrap();
+    match events.recv().await.unwrap() {
+        spot::ApiEvent::LateResponse {
+            generation,
+            id,
+            result: Err(error),
+        } => {
+            assert_eq!(generation, client.generation());
+            assert_eq!(id.as_str(), "original-request");
+            assert!(!format!("{error} {error:?}").contains("SECRET"));
+            let Error::Transport {
+                outcome,
+                failure,
+                client_order_ids,
+                ..
+            } = error
+            else {
+                panic!("transport evidence required: {error:?}")
+            };
+            assert_eq!(outcome, Outcome::Unknown);
+            assert_eq!(
+                failure,
+                Some(binance_client::TransportFailure::ResponseDecodeFailed)
+            );
+            assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+        }
+        other => panic!("unexpected event {other:?}"),
+    }
+    client.close().await.unwrap();
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Retired(_))
+    ));
+    driver.await.unwrap().unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
 async fn coinm_market_stream_uses_plain_combined_path_and_joins_retirement() {
     let (l, url) = listener().await;
     let server = tokio::spawn(async move {

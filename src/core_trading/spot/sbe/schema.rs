@@ -666,38 +666,44 @@ fn decode_nested(
         }
     }
     if !fix {
-        api_projection(&node.name, &mut value)?;
+        api_projection(&node.name, &mut value, |reason| r.error(reason))?;
     }
     Ok(value)
 }
-fn api_projection(name: &str, value: &mut Value) -> Result<(), Error> {
+/// Give a decoded message the shape its documented JSON has. `refuse` builds the error for
+/// a message that does not fit that shape: the record is lost, and its socket is not.
+fn api_projection(
+    name: &str,
+    value: &mut Value,
+    refuse: impl Fn(&'static str) -> Error,
+) -> Result<(), Error> {
     match name {
         "WebSocketSessionSubscriptionsResponse" => {
             *value = value
                 .get_mut("subscriptions")
                 .filter(|v| v.is_array())
-                .ok_or(Error::Gap("SBE subscription list shape"))?
+                .ok_or_else(|| refuse("subscription list shape"))?
                 .take();
         }
         "CancelOpenOrdersResponse" => {
             for row in value
                 .as_array_mut()
-                .ok_or(Error::Gap("SBE cancel-all array"))?
+                .ok_or_else(|| refuse("cancel-all array"))?
             {
                 *row = row
                     .get_mut("response")
-                    .ok_or(Error::Gap("SBE cancel-all member"))?
+                    .ok_or_else(|| refuse("cancel-all member"))?
                     .take();
             }
         }
-        "OrderAmendKeepPriorityResponse" => project_amend(value)?,
+        "OrderAmendKeepPriorityResponse" => project_amend(value, &refuse)?,
         _ => {}
     }
     if name == "KlinesResponse" {
-        let rows = value.as_array_mut().ok_or(Error::Gap("SBE kline shape"))?;
+        let rows = value.as_array_mut().ok_or_else(|| refuse("kline shape"))?;
         for row in rows {
             row.as_array_mut()
-                .ok_or(Error::Gap("SBE kline row"))?
+                .ok_or_else(|| refuse("kline row"))?
                 .push(Value::Null);
         }
     }
@@ -712,7 +718,7 @@ fn api_projection(name: &str, value: &mut Value) -> Result<(), Error> {
         "ServerShutdownEvent" => "serverShutdown",
         _ => return Ok(()),
     };
-    let map = value.as_object_mut().ok_or(Error::Gap("SBE event shape"))?;
+    let map = value.as_object_mut().ok_or_else(|| refuse("event shape"))?;
     map.insert("e".into(), Value::String(event.into()));
     if let Some(subscription) = map.remove("subscriptionId") {
         *value = serde_json::json!({"subscriptionId":subscription,"event":value.take()});
@@ -721,18 +727,18 @@ fn api_projection(name: &str, value: &mut Value) -> Result<(), Error> {
 }
 // Template317 encodes order fields flat and an optional list-status group,
 // while both documented JSON APIs use amendedOrder and one listStatus object.
-fn project_amend(value: &mut Value) -> Result<(), Error> {
+fn project_amend(value: &mut Value, refuse: impl Fn(&'static str) -> Error) -> Result<(), Error> {
     let Value::Object(mut fields) = value.take() else {
-        return Err(Error::Gap("SBE amend shape"));
+        return Err(refuse("amend shape"));
     };
     let statuses = fields
         .remove("listStatus")
-        .ok_or(Error::Gap("SBE amend list-status group"))?;
+        .ok_or_else(|| refuse("amend list-status group"))?;
     let Value::Array(mut statuses) = statuses else {
-        return Err(Error::Gap("SBE amend list-status array"));
+        return Err(refuse("amend list-status array"));
     };
     if statuses.len() > 1 {
-        return Err(Error::Gap("SBE amend list-status cardinality"));
+        return Err(refuse("amend list-status cardinality"));
     }
     let mut result = Map::new();
     for key in ["transactTime", "executionId"] {
@@ -740,7 +746,7 @@ fn project_amend(value: &mut Value) -> Result<(), Error> {
             key.into(),
             fields
                 .remove(key)
-                .ok_or(Error::Gap("SBE amend root identity"))?,
+                .ok_or_else(|| refuse("amend root identity"))?,
         );
     }
     // relatedOrders is a separate schema group; retain its native evidence.
@@ -889,7 +895,14 @@ mod tests {
             .as_str()
             .unwrap()
             .as_ptr();
-        project_amend(&mut value).unwrap();
+        let refuse = |reason| Error::BinaryDecode {
+            schema_id: None,
+            version: None,
+            template_id: None,
+            offset: 0,
+            reason,
+        };
+        project_amend(&mut value, refuse).unwrap();
         assert_eq!(
             value,
             serde_json::json!({
@@ -913,8 +926,11 @@ mod tests {
         );
         let mut invalid = serde_json::json!({"listStatus":[{},{}]});
         assert!(matches!(
-            project_amend(&mut invalid),
-            Err(Error::Gap("SBE amend list-status cardinality"))
+            project_amend(&mut invalid, refuse),
+            Err(Error::BinaryDecode {
+                reason: "amend list-status cardinality",
+                ..
+            })
         ));
     }
 

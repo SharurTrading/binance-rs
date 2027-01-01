@@ -771,6 +771,92 @@ mod sockets {
         server.await.unwrap();
     }
     #[tokio::test]
+    async fn subscription_answer_with_a_negative_identity_or_expiry_states_its_cause() {
+        for (subscription_id, expiration_time) in [(-1, 2000), (7, -1)] {
+            for late in [false, true] {
+                let request = margin::SubscribeToken::new(&issued_token()).unwrap();
+                let (listener, url) = listener().await;
+                let (sent, received) = oneshot::channel();
+                let (answer, permit) = oneshot::channel();
+                let server = tokio::spawn(async move {
+                    let mut ws = accept(listener).await;
+                    let frame = ws.next().await.unwrap().unwrap();
+                    let frame: Value = serde_json::from_slice(frame.as_payload()).unwrap();
+                    sent.send(()).unwrap();
+                    permit.await.unwrap();
+                    ws.send(Message::text(json!({"id":frame["id"],"status":200,"result":{"subscriptionId":subscription_id,"expirationTime":expiration_time},"rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":6000,"count":2}]}).to_string())).await.unwrap();
+                    finish(ws).await;
+                });
+                let config = margin::WsConfig::with_pools(&binance_client::WeightPools::new())
+                    .unwrap()
+                    .api_url(&url)
+                    .unwrap()
+                    .clock(Arc::new(FixedClock(1000)));
+                let (client, mut events, driver) = margin::WsClient::connect(config).await.unwrap();
+                let driver = tokio::spawn(driver.run());
+                assert!(matches!(
+                    events.recv().await,
+                    Some(margin::ApiEvent::Established(_))
+                ));
+                let sender = client.clone();
+                let call = tokio::spawn(async move {
+                    sender
+                        .subscribe_listen_token(
+                            &request,
+                            RequestId::new("negative-margin").unwrap(),
+                            tokio::time::Instant::now() + Duration::from_secs(5),
+                        )
+                        .await
+                });
+                received.await.unwrap();
+                let result = if late {
+                    tokio::time::pause();
+                    tokio::time::advance(Duration::from_secs(5)).await;
+                    tokio::time::resume();
+                    assert!(matches!(
+                        call.await.unwrap(),
+                        Err(Error::Transport { failure: None, .. })
+                    ));
+                    answer.send(()).unwrap();
+                    let Some(margin::ApiEvent::Late { id, result, .. }) = events.recv().await
+                    else {
+                        panic!("late answer required")
+                    };
+                    assert_eq!(id.as_str(), "negative-margin");
+                    result
+                } else {
+                    answer.send(()).unwrap();
+                    call.await.unwrap()
+                };
+                let Err(Error::Transport {
+                    operation,
+                    outcome,
+                    failure,
+                    meta: Some(meta),
+                    ..
+                }) = result
+                else {
+                    panic!("transport evidence required: {result:?}")
+                };
+                assert_eq!(operation, "userDataStreamSubscribeListenToken");
+                assert_eq!(outcome, Outcome::Unknown);
+                assert_eq!(
+                    failure,
+                    Some(binance_client::TransportFailure::ResponseDecodeFailed)
+                );
+                assert_eq!(meta.status, 200);
+                assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 2);
+                client.close().await.unwrap();
+                assert!(matches!(
+                    events.recv().await,
+                    Some(margin::ApiEvent::Retired(_))
+                ));
+                driver.await.unwrap().unwrap();
+                server.await.unwrap();
+            }
+        }
+    }
+    #[tokio::test]
     async fn risk_socket_preserves_liabilities_after_a_malformed_record() {
         let (listener, url) = listener().await;
         let (continue_tx, continue_rx) = oneshot::channel();

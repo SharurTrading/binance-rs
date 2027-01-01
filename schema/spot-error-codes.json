@@ -16,7 +16,13 @@
   "general_info_source": "https://developers.binance.com/en/docs/products/spot/rest-api",
   "mirror": "https://github.com/binance/binance-spot-api-docs/blob/master/errors.md",
   "sbe_faq_source": "https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq",
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. Exception: an answer to an operation under cancel_replace_legs.operations that reports a result for both legs is settled by those legs and not by its own code. A leg is accepted when it reports success with a valid receipt, and rejected when it reports a failure whose code this rule makes definitive. Under a status in cancel_replace_legs.statuses the outcome is partial when one leg was accepted and the other rejected, and a rejection when the cancellation was rejected and the new order was rejected or not attempted. Any other pair of legs and any other status leave the outcome unknown.",
+  "cancel_replace_legs": {
+    "operations": ["orderCancelReplace"],
+    "statuses": [400, 409, 429],
+    "source": "https://developers.binance.com/en/docs/products/spot/rest-api",
+    "reason": "The cancel-replace table documents a failed or partly failed answer under these statuses only, with a result for each leg. The legs say what was done, which the outer -2021 or -2022 does not."
+  },
   "definitive": [
     -1002, -1013, -1014, -1015, -1016, -1018, -1020, -1021, -1022, -1100, -1101, -1102,
     -1103, -1104, -1105, -1106, -1108, -1111, -1112, -1114, -1115, -1116, -1117, -1118,

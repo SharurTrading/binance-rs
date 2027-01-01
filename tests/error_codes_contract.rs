@@ -518,13 +518,16 @@ fn every_page_code_is_in_exactly_one_set_with_the_venues_words_for_an_open_one()
 }
 
 /// The fields that settle an answer another way than the two page sets alone do.
-const EXCEPTIONS: [&str; 6] = [
+const EXCEPTIONS: [&str; 9] = [
     "http_503_failures",
     "definitive_http_503",
     "documented_elsewhere",
     "observed",
     "repayment",
     "definitive_submission_statuses",
+    "partial_cancellation",
+    "cancel_replace_legs",
+    "batch_members",
 ];
 
 #[test]
@@ -719,6 +722,138 @@ fn the_repayment_operations_are_the_ones_the_rest_facts_mark() {
             .map(|op| op["operationId"].as_str().unwrap())
             .collect();
         assert_eq!(marked, pinned);
+    }
+}
+
+/// The generated bindings take the operations that can report a partial outcome from the
+/// request facts.
+#[test]
+fn the_partial_operations_are_the_ones_the_request_facts_mark() {
+    for (evidence, field, facts) in [
+        (
+            STOCKS_PAGE,
+            "partial_cancellation",
+            include_str!("../schema/stocks-rest.json"),
+        ),
+        (
+            SPOT_PAGE,
+            "cancel_replace_legs",
+            include_str!("../schema/spot-rest.json"),
+        ),
+        (
+            SPOT_PAGE,
+            "cancel_replace_legs",
+            include_str!("../schema/spot-ws.json"),
+        ),
+    ] {
+        let facts = page(facts);
+        let marked: Vec<&Value> = facts["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|op| op["x-partial-result"] == true)
+            .map(|op| &op["operationId"])
+            .collect();
+        let pinned = page(evidence);
+        let pinned: Vec<&Value> = pinned[field]["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect();
+        assert_eq!(marked, pinned, "{field}");
+    }
+}
+
+#[tokio::test]
+async fn a_stocks_partial_cancellation_code_is_partial_for_a_cancel_all_only() {
+    let page = page(STOCKS_PAGE);
+    let partial: Vec<i64> =
+        serde_json::from_value(page["partial_cancellation"]["codes"].clone()).unwrap();
+    assert_ne!(partial, [] as [i64; 0]);
+    let request = stocks::rest_requests::CancelAllEquityOrders::new();
+    let cancel_all = async |url: &str| {
+        stocks::RestClient::new(advanced_config(url))
+            .unwrap()
+            .cancel_all_equity_orders(&request, deadline())
+            .await
+            .unwrap_err()
+    };
+    for code in never_definitive_codes(&page) {
+        let expected = if partial.contains(&code) {
+            Outcome::Partial
+        } else {
+            Outcome::Unknown
+        };
+        assert_eq!(refused_with(code, &cancel_all).await, expected, "{code}");
+    }
+    for code in partial {
+        assert_eq!(
+            venue_failure(Product::Stocks, 400, &refusal(code)).await.1,
+            Outcome::Unknown,
+            "{code} on an order"
+        );
+    }
+}
+
+/// The outcome a Spot cancel-replace reports for an outer `code` and its two legs.
+async fn cancel_replaced(status: u16, code: i64, legs: &Value) -> Outcome {
+    let body = json!({"code": code, "msg": "synthetic", "data": legs}).to_string();
+    let fixture = HttpFixture::new(status, "", &body, None, false).await;
+    let client = spot::RestClient::new(spot_config().rest_url(&fixture.url).unwrap()).unwrap();
+    let error = client
+        .order_cancel_replace(&cancel_replace(), deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(fixture.connections_accepted(), 1);
+    fixture.finish().await;
+    let Error::Venue(failure) = error else {
+        panic!("{code} at {status}: missing venue failure: {error:?}")
+    };
+    assert_eq!(failure.code, Some(code));
+    failure.outcome
+}
+
+#[tokio::test]
+async fn a_spot_cancel_replace_is_settled_by_its_legs_and_not_by_its_own_code() {
+    let page = page(SPOT_PAGE);
+    let statuses: Vec<u16> =
+        serde_json::from_value(page["cancel_replace_legs"]["statuses"].clone()).unwrap();
+    let replaced = |new_order_code: i64| {
+        json!({
+            "cancelResult": "SUCCESS",
+            "cancelResponse": {"orderId": 11, "clientOrderId": "cancel"},
+            "newOrderResult": "FAILURE",
+            "newOrderResponse": {"code": new_order_code},
+        })
+    };
+    let refused = json!({
+        "cancelResult": "FAILURE",
+        "cancelResponse": {"code": -2011},
+        "newOrderResult": "NOT_ATTEMPTED",
+        "newOrderResponse": null,
+    });
+    for status in [400, 403, 408, 409, 418, 429, 503] {
+        let settled = |outcome| {
+            if statuses.contains(&status) {
+                outcome
+            } else {
+                Outcome::Unknown
+            }
+        };
+        // The page lists -2021 as never definitive and -2022 as a refusal.
+        for code in [-2021, -2022] {
+            for (legs, outcome) in [
+                (replaced(-2010), Outcome::Partial),
+                (refused.clone(), Outcome::Rejected),
+                (replaced(UNLISTED), Outcome::Unknown),
+            ] {
+                assert_eq!(
+                    cancel_replaced(status, code, &legs).await,
+                    settled(outcome),
+                    "{code} at {status}: {legs}"
+                );
+            }
+        }
     }
 }
 

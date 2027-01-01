@@ -543,6 +543,7 @@ account as well as by id.
 | --- | --- |
 | `NotSent` | Refused before sending: validation, credentials, budget or an expired deadline |
 | Definitive rejection | A documented error code that proves the venue did not act |
+| `Partial` | The venue did part of the request: a Spot cancel-replace with one leg done, or a Stocks cancel-all that cancelled only some orders |
 | `Unknown` | Timeout, disconnect, truncated or undecodable reply, or an unknown code. The order may exist |
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
@@ -557,6 +558,11 @@ account as well as by id.
   leaves out and its Demo venue states. Margin also refuses with `-1209`, `-3086`,
   `-3116` and `-3118`, which only its other pages document. A Futures batch member is
   refused only on a code both Futures pages document.
+- Two operations can report more than their code says. A Spot cancel-replace that reports
+  a result for both legs is settled by the legs, not by its own `-2021` or `-2022`, under
+  the `400`, `409` and `429` its
+  [page](https://developers.binance.com/en/docs/products/spot/rest-api) documents. Code
+  `486447` is `Partial` on a Stocks cancel-all and `Unknown` on any other operation.
 - On Margin and Portfolio Margin a code that refuses a repayment, such as `-3041` or
   `51017`, is a rejection only for an operation that is itself a repayment. An order can
   repay after it is cancelled or executes, so on a cancel or an order the code leaves the

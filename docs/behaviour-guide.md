@@ -234,7 +234,9 @@ Spot cancel/replace answers `409` with the new order's response, which can list 
 when the new order uses the `FULL` response type.
 [Binance documents](https://developers.binance.com/en/docs/products/spot/rest-api) `FULL` as
 the default for `MARKET` and `LIMIT` orders and `ACK` for the rest. Its `409` example shows
-no fills, and we have not recorded such a reply.
+no fills, and we have not recorded such a reply. Each leg of that reply keeps the client
+order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
+and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
 ### Shutdown
 

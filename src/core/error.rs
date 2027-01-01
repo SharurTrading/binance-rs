@@ -202,8 +202,14 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue.
+    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// none, or when `client_order_id_omitted`. The ID the caller sent is in
+    /// [`VenueFailure::client_order_ids`].
     pub client_order_id: Option<String>,
+    /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
+    /// because a cut ID would name another order. An acknowledgment left without its ID has
+    /// an unknown outcome.
+    pub client_order_id_omitted: bool,
 }
 
 /// Client errors never retain the transport request URL or raw response body.

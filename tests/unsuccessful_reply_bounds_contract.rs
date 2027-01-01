@@ -412,9 +412,9 @@ fn partly_replaced(fills: usize) -> String {
     .to_string()
 }
 
-#[tokio::test]
-async fn a_partly_successful_replace_with_thousands_of_fills_stays_within_the_bound() {
-    let venue = Venue::new(vec![reply("409 fixture", partly_replaced(8000).as_bytes())]).await;
+/// What a client makes of `body` as the `409` reply to a cancel/replace.
+async fn replace_failure(body: &str) -> VenueFailure {
+    let venue = Venue::new(vec![reply("409 fixture", body.as_bytes())]).await;
     let error = spot::RestClient::new(spot_config().rest_url(&venue.url).unwrap())
         .unwrap()
         .order_cancel_replace(
@@ -431,10 +431,43 @@ async fn a_partly_successful_replace_with_thousands_of_fills_stays_within_the_bo
         )
         .await
         .unwrap_err();
-    let failure = venue_failure(error);
+    venue.finish();
+    venue_failure(error)
+}
+
+#[tokio::test]
+async fn a_partly_successful_replace_with_thousands_of_fills_stays_within_the_bound() {
+    let failure = replace_failure(&partly_replaced(8000)).await;
     assert_eq!(failure.outcome, Outcome::Partial);
     assert_eq!(failure.partial.unwrap().legs["newOrder"].order_id, Some(11));
-    venue.finish();
+}
+
+#[tokio::test]
+async fn an_overlong_leg_identity_is_left_out_and_marked_never_cut() {
+    for (length, kept) in [(TEXT, true), (TEXT + 1, false)] {
+        let id = "i".repeat(length);
+        let mut body: serde_json::Value = serde_json::from_str(&partly_replaced(1)).unwrap();
+        for response in ["cancelResponse", "newOrderResponse"] {
+            body["data"][response]["clientOrderId"] = id.as_str().into();
+        }
+        let failure = replace_failure(&body.to_string()).await;
+        assert_eq!(format!("{failure:?}").contains("iiii"), kept);
+        let partial = failure.partial.unwrap();
+        for leg in partial.legs.values() {
+            assert_eq!(leg.client_order_id.as_deref(), kept.then_some(id.as_str()));
+            assert_eq!(leg.client_order_id_omitted, !kept);
+        }
+        // A refusal needs no identity. An acceptance that cannot be tied to one is unknown.
+        assert_eq!(partial.legs["cancel"].outcome, Outcome::Rejected);
+        let (leg, whole) = if kept {
+            (Outcome::Accepted, Outcome::Partial)
+        } else {
+            (Outcome::Unknown, Outcome::Unknown)
+        };
+        assert_eq!(partial.legs["newOrder"].outcome, leg);
+        assert_eq!(partial.legs["newOrder"].order_id, Some(11));
+        assert_eq!(failure.outcome, whole);
+    }
 }
 
 async fn upgrade_error(wire: Vec<u8>) -> (Error, Error) {

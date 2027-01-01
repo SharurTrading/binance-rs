@@ -13,6 +13,11 @@ pub(super) fn retained(text: &str) -> (&str, bool) {
     (kept, kept.len() < text.len())
 }
 
+/// Whether an error can keep all of a venue text. For an identity, which must not be cut.
+pub(crate) fn fits_in_error(text: &str) -> bool {
+    text.len() <= TEXT_LIMIT
+}
+
 /// Venue explanation retained for explicit inspection after a refusal: exact up to 4 KiB
 /// (4,096 bytes), and cut at the last whole character within that when longer.
 ///

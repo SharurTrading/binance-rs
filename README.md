@@ -209,8 +209,11 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   market-stream controls. It keeps the exact text up to
   4 KiB; a longer one is cut there and `is_truncated()` says so. `VenueFailure` cuts its
   string code and service status the same way and sets `text_truncated` when any of the
-  three was cut. Codes and outcomes are read before the cut. The explanation is redacted
-  in error formatting and debugging; it may echo a URL, IP address, or token. Access through
+  three was cut. Codes and outcomes are read before the cut. A Spot cancel/replace leg
+  never cuts the client order ID the venue returned: one over 4 KiB is left out and
+  `client_order_id_omitted` is set, and an acknowledged leg without its ID is `Unknown`.
+  `VenueMessage` is redacted in error formatting and debugging; it may echo a URL, IP
+  address, or token. Access through
   `expose_sensitive_text()` is explicit and caller-owned: do not automatically log
   or persist the returned text. A Spot FIX refusal is a `fix::Message`, not a
   `VenueFailure`: its `Text (58)` field arrives whole as a redacted `SensitiveString`,

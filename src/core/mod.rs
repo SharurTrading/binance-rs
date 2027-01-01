@@ -42,3 +42,4 @@ pub(crate) use socket::{Socket, SocketEvent};
 pub(crate) use time::validate_url;
 pub use time::{Clock, SystemClock, TimeUnit};
 pub use venue_message::VenueMessage;
+pub(crate) use venue_message::fits_in_error;

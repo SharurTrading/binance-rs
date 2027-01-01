@@ -29,7 +29,8 @@ pub enum Payload {
 /// Decode one named market stream, or a user event when `kind` is absent.
 ///
 /// # Errors
-/// Returns a gap for malformed known evidence, including financial parse failures.
+/// Returns [`crate::Error::MalformedEvent`] for a malformed known event, naming its kind,
+/// the field and the type expected there.
 pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, crate::Error> {
     let kind = kind.or_else(
         || match value.get("e").and_then(serde_json::Value::as_str) {

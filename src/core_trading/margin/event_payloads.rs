@@ -69,11 +69,7 @@ pub fn user_payload(value: Value) -> Result<UserPayload, crate::Error> {
             .get("E")
             .and_then(Value::as_i64)
             .map(|event_time| UserPayload::EventStreamTerminated { event_time })
-            .ok_or(crate::Error::MalformedEvent {
-                kind: "eventStreamTerminated".to_owned(),
-                field: "E".to_owned(),
-                expected: "a 64-bit integer".to_owned(),
-            }),
+            .ok_or_else(|| crate::core::decode::malformed(&kind, "E", "a 64-bit integer")),
         _ => Ok(UserPayload::Unknown(value.into())),
     }
 }

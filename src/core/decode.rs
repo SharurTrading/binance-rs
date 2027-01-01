@@ -82,7 +82,8 @@ fn missing_field(message: &str) -> Option<String> {
 
 /// The expected type from a serde message, with the offending value removed.
 /// Expected descriptions name types, never wire values; a tail that could
-/// quote one is refused in favour of the caller's static label.
+/// quote one is refused in favour of the caller's static label. The fixed
+/// sentences are compared whole, because a wire value could contain one.
 fn expected_type(message: &str) -> Option<String> {
     for (needle, expected) in [
         ("invalid or unrepresentable decimal", "an exact decimal"),
@@ -97,7 +98,7 @@ fn expected_type(message: &str) -> Option<String> {
             "an integer identity or string",
         ),
     ] {
-        if message.contains(needle) {
+        if message == needle {
             return Some(expected.to_owned());
         }
     }
@@ -156,6 +157,16 @@ pub(crate) fn decode_event<T: DeserializeOwned>(kind: &str, value: Value) -> Res
         field,
         expected,
     })
+}
+
+/// Report a known event whose fields each decode but together lack required evidence, or
+/// whose field is read without a typed model. Name the type expected, never the value.
+pub(crate) fn malformed(kind: &str, field: &str, expected: &'static str) -> Error {
+    Error::MalformedEvent {
+        kind: kind.to_owned(),
+        field: field.to_owned(),
+        expected: expected.to_owned(),
+    }
 }
 
 struct Tracked<D> {
@@ -752,6 +763,15 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for CaptureVisitor<V> {
         self.visitor.visit_bool(value)
     }
 }
+
+#[cfg(test)]
+#[path = "decode_tests.rs"]
+#[allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "the synthetic corpus must decode for assertions"
+)]
+mod corpus;
 
 #[cfg(test)]
 #[allow(

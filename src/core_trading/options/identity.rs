@@ -3,6 +3,7 @@
 
 //! Options identities retain native spelling; no asset or expiry inference.
 use crate::Error;
+use crate::core::wire::refused;
 use serde::{Deserialize, Serialize};
 macro_rules! text_id {
     ($name:ident, $doc:literal) => {
@@ -30,7 +31,9 @@ macro_rules! text_id {
         }
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+                Self::new(String::deserialize(d)?).map_err(|_| {
+                    refused("a nonempty identity without spaces or control characters")
+                })
             }
         }
     };
@@ -46,7 +49,10 @@ text_id!(
 
 /// Native integer identity representation; string-valued venue IDs retain spelling.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "invalid identity, expected an integer or decimal text identity"
+)]
 enum IntegerIdentity {
     Number(i64),
     Text(String),
@@ -101,9 +107,8 @@ macro_rules! integer_id {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 match IntegerIdentity::deserialize(d)? {
                     IntegerIdentity::Number(value) => Ok(Self::new(value)),
-                    IntegerIdentity::Text(value) => {
-                        Self::from_text(value).map_err(serde::de::Error::custom)
-                    }
+                    IntegerIdentity::Text(value) => Self::from_text(value)
+                        .map_err(|_| refused("an integer or decimal text identity")),
                 }
             }
         }

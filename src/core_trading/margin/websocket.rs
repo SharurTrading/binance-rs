@@ -304,7 +304,7 @@ fn decode_subscription(
             client_order_ids: result.meta.client_order_ids.clone(),
             operation: SUBSCRIBE.name,
             outcome: crate::Outcome::Unknown,
-            failure: None,
+            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
             meta: Some(Box::new(result.meta)),
         });
     }
@@ -487,6 +487,23 @@ pub(super) fn stopped(events: &SocketEvents, error: Error) -> Error {
 /// The failure of a JSON socket that delivered a native binary payload.
 pub(super) const UNEXPECTED_BINARY: Error =
     Error::Configuration("unexpected native binary socket payload");
+// The loss of an event whose envelope names no usable subscription. Only an event this
+// build models is named: the kind of any other is venue text.
+fn unattributed(event: serde_json::Value) -> Error {
+    let kind = event
+        .get("e")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    match (user_payload(event), kind) {
+        (Err(error), _) => error,
+        (Ok(UserPayload::Unknown(_)), _) | (Ok(_), None) => {
+            Error::Gap("Margin subscription identity required")
+        }
+        (Ok(_), Some(kind)) => {
+            crate::core::decode::malformed(&kind, "subscriptionId", "a nonnegative 64-bit integer")
+        }
+    }
+}
 /// Single consumer preserving all accepted Margin user events in source order.
 pub struct ApiEvents {
     inner: SocketEvents,
@@ -542,15 +559,15 @@ impl ApiEvents {
                 mut value,
             } => {
                 if value.get("event").is_some() {
-                    let decoded = value
+                    let subscription_id = value
                         .get("subscriptionId")
                         .and_then(serde_json::Value::as_i64)
-                        .filter(|n| *n >= 0)
-                        .ok_or(Error::Gap("Margin subscription identity required"))
-                        .and_then(|subscription_id| {
-                            user_payload(value["event"].take())
-                                .map(|payload| (subscription_id, payload))
-                        });
+                        .filter(|n| *n >= 0);
+                    let event = value["event"].take();
+                    let decoded = match subscription_id {
+                        Some(id) => user_payload(event).map(|payload| (id, payload)),
+                        None => Err(unattributed(event)),
+                    };
                     match decoded {
                         Ok((subscription_id, payload)) => ApiEvent::UserData {
                             generation,
@@ -610,7 +627,8 @@ impl RiskStream {
         .await?;
         Ok((Self { socket, events }, ConnectionDriver { inner: driver }))
     }
-    /// Receive every accepted risk event in source order; malformed known records gap.
+    /// Receive every accepted risk event in source order. A malformed known event reports
+    /// [`RiskEvent::RecordLoss`] and later events keep arriving.
     pub async fn recv(&mut self) -> Option<RiskEvent> {
         Some(match self.events.recv().await? {
             SocketEvent::ControlLate {

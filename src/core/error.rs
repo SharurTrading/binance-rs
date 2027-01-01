@@ -311,9 +311,10 @@ pub enum Error {
     /// retained and the failing field's wire value never appears.
     #[error("malformed {kind} event at {field}: expected {expected}")]
     MalformedEvent {
-        /// Venue event kind, stream kind, or correlated operation.
+        /// Venue event kind, or the stream kind of a market payload.
         kind: String,
-        /// Path of the field that failed to decode, by wire field names.
+        /// Path of the field that failed to decode, by wire field names, such as
+        /// `a.P[0].iw`; `(event)` when no single field is at fault.
         field: String,
         /// Type the model expected at that path; never a wire value.
         expected: String,

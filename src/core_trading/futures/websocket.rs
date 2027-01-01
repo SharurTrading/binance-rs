@@ -310,7 +310,7 @@ impl<P: ApiProduct> ApiEvents<P> {
                             } else {
                                 crate::Outcome::ReadFailed
                             },
-                            failure: None,
+                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
                             meta: Some(Box::new(meta)),
                         }),
                     }

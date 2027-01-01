@@ -27,16 +27,29 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
         .map_err(|_| "invalid or unrepresentable decimal")
 }
 
-pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
-    Vec::<Vec<Value>>::deserialize(d)?
-        .into_iter()
-        .map(|row| {
-            row.iter()
-                .map(|value| parse_decimal(value).map_err(serde::de::Error::custom))
-                .collect()
-        })
-        .collect()
+/// Refuse a value, saying only what its type expected: never the value itself.
+pub(crate) fn refused<E: serde::de::Error>(expected: &'static str) -> E {
+    E::invalid_value(serde::de::Unexpected::Other("wire value"), &expected)
 }
+
+/// One column of a row, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+struct Column(#[serde(deserialize_with = "decimal")] Decimal);
+
+pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
+    Ok(Vec::<Vec<Column>>::deserialize(d)?
+        .into_iter()
+        .map(|row| row.into_iter().map(|Column(value)| value).collect())
+        .collect())
+}
+
+/// A book level's price and quantity, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+#[serde(expecting = "a price and quantity pair")]
+pub(crate) struct PriceRow(
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+);
 
 pub(crate) fn decimal<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
     parse_decimal(&Value::deserialize(d)?).map_err(serde::de::Error::custom)

@@ -108,7 +108,7 @@ async fn native_binary_and_json_shutdown_keep_one_generation_and_source_order() 
         matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: Some(name), error: Error::Gap("unexpected SBE market text") }) if g == generation && name == "btcusdt@bestBidAsk")
     );
     assert!(
-        matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: Error::Gap("malformed SBE shutdown notice") }) if g == generation)
+        matches!(events.recv().await, Some(StreamEvent::RecordLoss { generation: g, stream: None, error: Error::MalformedEvent { kind, field, .. } }) if g == generation && kind == "serverShutdown" && field == "E")
     );
     assert!(
         matches!(events.recv().await, Some(StreamEvent::Data { generation: g, payload: MarketEvent::BestBidAsk(q) }) if g == generation && q.book_update_id == 42)

@@ -204,7 +204,8 @@ resubscription, renewal, mutation replay or background runtime is hidden.
 Known malformed financial evidence fails; future events/fields remain redacted
 native evidence. Raw frames carry no fabricated combined-stream identity. A
 `RecordLoss` names the redacted combined-stream name its envelope carried, and
-none for a raw or execution frame.
+none for a raw or execution frame. For a known event it also names the event or stream
+kind, the field that failed and the type expected there.
 
 `tests/advanced_trading_contract.rs`, `tests/advanced_streams_contract.rs` and
 `core::rate::rolling` fixtures cover native routes, exact financial parsing,

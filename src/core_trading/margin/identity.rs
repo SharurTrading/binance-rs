@@ -3,6 +3,7 @@
 
 //! Native Margin identities preserve exact wire representation and caller spelling.
 use crate::Error;
+use crate::core::wire::refused;
 use serde::{Deserialize, Serialize};
 /// Caller-selected Margin identity. The Margin catalog does not define Futures grammar.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -28,11 +29,15 @@ impl ClientOrderId {
 }
 impl<'de> Deserialize<'de> for ClientOrderId {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+        Self::new(String::deserialize(d)?)
+            .map_err(|_| refused("a nonempty client order ID without control characters"))
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "invalid identity, expected an integer or decimal text identity"
+)]
 enum WireInteger {
     Number(i64),
     Text(String),
@@ -90,9 +95,8 @@ macro_rules! integer_identity {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 match WireInteger::deserialize(d)? {
                     WireInteger::Number(value) => Ok(Self::new(value)),
-                    WireInteger::Text(value) => {
-                        Self::from_text(value).map_err(serde::de::Error::custom)
-                    }
+                    WireInteger::Text(value) => Self::from_text(value)
+                        .map_err(|_| refused("an integer or decimal text identity")),
                 }
             }
         }

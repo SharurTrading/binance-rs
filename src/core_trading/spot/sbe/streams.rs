@@ -148,7 +148,7 @@ pub enum StreamEvent {
         /// When the venue will end this session, in microseconds; `Ok(None)` when
         /// the notice does not state it.
         ///
-        /// A stated time that is not an integer is `Err(Error::Gap)`; the notice
+        /// A stated time that is not an integer is `Err(Error::MalformedEvent)`; the notice
         /// itself is still delivered.
         shutdown_time: Result<Option<i64>, Error>,
     },
@@ -277,20 +277,17 @@ impl MarketStreams {
             SocketEvent::Data { generation, value } => {
                 let data = value.get("data").unwrap_or(&value);
                 if data.get("e").and_then(serde_json::Value::as_str) == Some("serverShutdown") {
-                    if let Some((event_time, shutdown_time)) =
-                        crate::core_trading::spot::streams::shutdown_notice(data)
-                    {
-                        StreamEvent::ServerShutdown {
+                    match crate::core_trading::spot::streams::shutdown_notice(data) {
+                        Ok((event_time, shutdown_time)) => StreamEvent::ServerShutdown {
                             generation,
                             event_time,
                             shutdown_time,
-                        }
-                    } else {
-                        StreamEvent::RecordLoss {
+                        },
+                        Err(error) => StreamEvent::RecordLoss {
                             generation,
                             stream: envelope_stream(&value),
-                            error: Error::Gap("malformed SBE shutdown notice"),
-                        }
+                            error,
+                        },
                     }
                 } else {
                     // Decoded from a borrow so a failure can still name the

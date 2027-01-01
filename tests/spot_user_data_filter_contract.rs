@@ -257,17 +257,17 @@ async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
         Some(spot::StreamEvent::ServerShutdown {
             generation: g,
             event_time: 6,
-            shutdown_time: Err(Error::Gap(_)),
-        }) if g == generation
+            shutdown_time: Err(Error::MalformedEvent { field, .. }),
+        }) if g == generation && field == "T"
     ));
     // An unenveloped notice names no stream; an enveloped one names its own.
     assert!(matches!(
         events.recv().await,
-        Some(spot::StreamEvent::RecordLoss { generation: g, stream: None, error: Error::Gap("malformed shutdown notice") }) if g == generation
+        Some(spot::StreamEvent::RecordLoss { generation: g, stream: None, error: Error::MalformedEvent { kind, field, .. } }) if g == generation && kind == "serverShutdown" && field == "E"
     ));
     assert!(matches!(
         events.recv().await,
-        Some(spot::StreamEvent::RecordLoss { generation: g, stream: Some(s), error: Error::Gap("malformed shutdown notice") }) if g == generation && s == "!serverShutdown"
+        Some(spot::StreamEvent::RecordLoss { generation: g, stream: Some(s), error: Error::MalformedEvent { field, .. } }) if g == generation && field == "E" && s == "!serverShutdown"
     ));
     events.close().await.unwrap();
     assert!(matches!(events.recv().await, Some(spot::StreamEvent::Retired(g)) if g == generation));
@@ -309,9 +309,10 @@ async fn api_socket_delivers_every_shutdown_notice_with_what_it_states() {
     match events.recv().await {
         Some(spot::ApiEvent::ServerShutdown {
             generation: g,
-            shutdown_time: Err(Error::Gap(_)),
+            shutdown_time: Err(Error::MalformedEvent { field, .. }),
             payload,
         }) => {
+            assert_eq!(field, "T");
             assert_eq!(g, generation);
             assert_eq!(payload.as_value()["event"]["E"], 6);
         }
@@ -319,7 +320,7 @@ async fn api_socket_delivers_every_shutdown_notice_with_what_it_states() {
     }
     assert!(matches!(
         events.recv().await,
-        Some(spot::ApiEvent::RecordLoss { generation: g, error: Error::Gap(_) }) if g == generation
+        Some(spot::ApiEvent::RecordLoss { generation: g, error: Error::MalformedEvent { field, .. } }) if g == generation && field == "E"
     ));
     client.close().await.unwrap();
     assert!(matches!(events.recv().await, Some(spot::ApiEvent::Retired(g)) if g == generation));

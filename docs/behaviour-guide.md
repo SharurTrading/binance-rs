@@ -185,6 +185,25 @@ malformed member does not produce a partially decoded success.
 | `Gap` with pong or incoming-message-budget failure | The connection could not fulfil its control duties | `Retired` |
 | `Gap` with authentication, control-answer or correlated-response lifecycle failure | Session or request authority could not be maintained | `Retired`; request ambiguity and rate evidence stay explicit |
 
+When the lost record is an event the client knows, `error` is
+`Error::MalformedEvent { kind, field, expected }`: the event kind (for a market
+record, the stream kind), the path of the field that failed, such as `a.P[0].iw` or
+`b[0][1]`, and the type expected there. `field` is `(event)` when no single field is at
+fault. None of the three holds a wire value, and neither do `Display` and `Debug`. This
+covers user events and market records alike, including the `serverShutdown` notice and
+an event whose envelope names no usable `subscriptionId`. Three other cases read
+differently:
+
+- An event kind the client does not know is not a loss. It arrives as `Unknown` with its
+  payload.
+- A frame with no known event to name, such as one that is not JSON, reports
+  `Error::Gap` with a fixed sentence. A binary SBE frame reports `Error::BinaryDecode`
+  with its template and byte offset.
+- A reply to a request is never a `RecordLoss`. A result that does not fit its
+  operation's response type is `Error::Transport` with
+  `TransportFailure::ResponseDecodeFailed`, on time or late. It keeps the operation,
+  outcome, caller order IDs and rate evidence, and does not name the field.
+
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.
 

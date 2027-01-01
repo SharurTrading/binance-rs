@@ -282,6 +282,65 @@ fn every_placement_leg_requires_its_own_caller_identity() {
             .is_ok()
     );
 }
+#[test]
+fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
+    let identified = || {
+        otoco()
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
+    };
+    for accepted in [
+        identified(),
+        identified()
+            .pending_above_iceberg_qty(Decimal::new(1, 1))
+            .pending_above_time_in_force("GTC"),
+        identified()
+            .pending_below_type("STOP_LOSS_LIMIT")
+            .pending_below_price(Decimal::new(89, 0))
+            .pending_below_time_in_force("GTC"),
+    ] {
+        let error = accepted.build().err();
+        assert!(error.is_none(), "{error:?}");
+    }
+    for (refused, message) in [
+        (
+            identified()
+                .working_time_in_force("IOC")
+                .working_iceberg_qty(Decimal::new(1, 1)),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_above_type("STOP_LOSS"),
+            "Margin stop trigger required",
+        ),
+        (
+            identified().pending_below_type("STOP_LOSS_LIMIT"),
+            "required Margin parameter",
+        ),
+        (
+            identified()
+                .pending_above_iceberg_qty(Decimal::new(1, 1))
+                .pending_above_time_in_force("IOC"),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_below_iceberg_qty(Decimal::new(1, 1)),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_below_trailing_delta(Decimal::ONE),
+            "required Margin parameter",
+        ),
+    ] {
+        let error = refused.build().err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
+}
 #[tokio::test]
 async fn per_ip_leverage_cap_applies_across_accounts_and_clones() {
     let budgets = binance_client::Budgets::new(binance_client::BudgetLimits::spot()).unwrap();

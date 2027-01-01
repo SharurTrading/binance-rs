@@ -6819,7 +6819,8 @@
                         "a": {
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "description": "Deliver only events for these assets; events that carry no asset are still delivered.",
                           "x-rust-name": "assets"
@@ -6835,7 +6836,8 @@
                         "s": {
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "description": "Deliver only events for these symbols; events that carry no symbol are still delivered.",
                           "x-rust-name": "symbols"
@@ -6952,7 +6954,8 @@
                         "a": {
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "description": "Deliver only events for these assets; events that carry no asset are still delivered.",
                           "x-rust-name": "assets"
@@ -6968,7 +6971,8 @@
                         "s": {
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "description": "Deliver only events for these symbols; events that carry no symbol are still delivered.",
                           "x-rust-name": "symbols"

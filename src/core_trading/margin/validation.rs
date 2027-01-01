@@ -13,7 +13,14 @@ fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn order(p: &BTreeMap<String, Value>, prefix: &str, has_quote: bool) -> Result<(), Error> {
+/// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
+/// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
+fn order(
+    p: &BTreeMap<String, Value>,
+    prefix: &str,
+    quantity: &str,
+    has_quote: bool,
+) -> Result<(), Error> {
     let key = |plain: &str, capitalized: &str| {
         if prefix.is_empty() {
             plain.to_owned()
@@ -22,31 +29,30 @@ fn order(p: &BTreeMap<String, Value>, prefix: &str, has_quote: bool) -> Result<(
         }
     };
     let kind = key("type", "Type");
-    let quantity = key("quantity", "Quantity");
     let price = key("price", "Price");
     let tif = key("timeInForce", "TimeInForce");
     let stop = key("stopPrice", "StopPrice");
     let trailing = key("trailingDelta", "TrailingDelta");
     let iceberg = key("icebergQty", "IcebergQty");
     let quote = has_quote && p.contains_key("quoteOrderQty");
-    if quote && p.contains_key(&quantity) {
+    if quote && p.contains_key(quantity) {
         return Err(Error::Validation(
             "Margin base quantity conflicts with quote spend",
         ));
     }
     match text(p, &kind) {
         Some("MARKET") => {
-            if p.contains_key(&quantity) == quote {
+            if p.contains_key(quantity) == quote {
                 return Err(Error::Validation("Margin MARKET amount direction"));
             }
             if p.contains_key(&price) || p.contains_key(&tif) {
                 return Err(Error::Validation("Margin MARKET price or timeInForce"));
             }
         }
-        Some("LIMIT") => required(p, &[&quantity, &price, &tif])?,
-        Some("LIMIT_MAKER") => required(p, &[&quantity, &price])?,
+        Some("LIMIT") => required(p, &[quantity, &price, &tif])?,
+        Some("LIMIT_MAKER") => required(p, &[quantity, &price])?,
         Some("STOP_LOSS" | "TAKE_PROFIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
-            required(p, &[&quantity])?;
+            required(p, &[quantity])?;
             if !p.contains_key(&stop) && !p.contains_key(&trailing) {
                 return Err(Error::Validation("Margin stop trigger required"));
             }
@@ -181,7 +187,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     validate_range(op, p)?;
     validate_scope_and_lists(p)?;
     match op {
-        "marginAccountNewOrder" => order(p, "", true)?,
+        "marginAccountNewOrder" => order(p, "", "quantity", true)?,
         "marginAccountNewOco" => {
             if p.contains_key("stopLimitPrice") != p.contains_key("stopLimitTimeInForce") {
                 return Err(Error::Validation(
@@ -193,25 +199,21 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
             }
         }
         "marginAccountNewOto" => {
-            order(p, "working", false)?;
-            order(p, "pending", false)?;
+            order(p, "working", "workingQuantity", false)?;
+            order(p, "pending", "pendingQuantity", false)?;
             if p.contains_key("pendingTrailingDelta") {
                 required(p, &["pendingPrice"])?;
             }
         }
         "marginAccountNewOtoco" => {
-            order(p, "working", false)?;
+            order(p, "working", "workingQuantity", false)?;
+            if !p.contains_key("pendingQuantity") {
+                return Err(Error::Validation("Margin pending quantity"));
+            }
             for prefix in ["pendingAbove", "pendingBelow"] {
-                let mut leg = p.clone();
-                leg.insert(
-                    format!("{prefix}Quantity"),
-                    p.get("pendingQuantity")
-                        .cloned()
-                        .ok_or(Error::Validation("Margin pending quantity"))?,
-                );
                 // The native below type is optional; absence does not authorize inventing it.
                 if p.contains_key(&format!("{prefix}Type")) {
-                    order(&leg, prefix, false)?;
+                    order(p, prefix, "pendingQuantity", false)?;
                 }
                 if p.contains_key(&format!("{prefix}IcebergQty"))
                     && text(p, &format!("{prefix}TimeInForce")) != Some("GTC")

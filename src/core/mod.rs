@@ -34,7 +34,7 @@ pub(crate) use rate::{Cost, ReceiptRetry, StatedLimit};
 pub(crate) use request::{
     ExitRead, Operation, PositionModeControl, ReadStreamControl, RecoveryRead, Request, Security,
 };
-pub(crate) use request::{parameters, validate_parameters};
+pub(crate) use request::{ParameterView, parameters, validate_parameters};
 pub(crate) use socket::{Socket, SocketEvent};
 pub(crate) use time::validate_url;
 pub use time::{Clock, SystemClock, TimeUnit};

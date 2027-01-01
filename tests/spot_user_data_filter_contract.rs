@@ -13,7 +13,7 @@ use binance_client::spot::ws_models::UserDataFilterInput;
 use binance_client::spot::ws_requests::{
     UserDataStreamSubscribe, UserDataStreamSubscribeSignature,
 };
-use binance_client::{Credentials, Error, RequestId, Symbol, spot};
+use binance_client::{Asset, Credentials, Error, RequestId, Symbol, spot};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
@@ -46,6 +46,12 @@ async fn finish(mut peer: WebSocketStream<TcpStream>) {
 }
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
+}
+fn symbols(values: &[&str]) -> Vec<Symbol> {
+    values.iter().map(|v| Symbol::new(*v).unwrap()).collect()
+}
+fn assets(values: &[&str]) -> Vec<Asset> {
+    values.iter().map(|v| Asset::new(*v).unwrap()).collect()
 }
 
 #[test]
@@ -84,12 +90,20 @@ fn a_filter_the_venue_would_refuse_is_refused_before_sending() {
             "user data filter value",
         ),
         (
-            UserDataFilterInput::new().symbols(strings(&[""])),
-            "user data filter value",
+            UserDataFilterInput::new().symbols(Vec::new()),
+            "empty user data filter values",
         ),
         (
-            UserDataFilterInput::new().assets(strings(&[""])),
-            "user data filter value",
+            UserDataFilterInput::new().assets(Vec::new()),
+            "empty user data filter values",
+        ),
+        (
+            UserDataFilterInput::new().symbols(symbols(&["BTCUSDT", "BTCUSDT"])),
+            "duplicate user data filter value",
+        ),
+        (
+            UserDataFilterInput::new().assets(assets(&["BTC", "BTC"])),
+            "duplicate user data filter value",
         ),
     ] {
         assert!(
@@ -104,6 +118,31 @@ fn a_filter_the_venue_would_refuse_is_refused_before_sending() {
             "{message}"
         );
     }
+}
+
+/// The filter takes only `Symbol` and `Asset`, so an invalid name is refused before there
+/// is a filter to put it in.
+#[test]
+fn a_filter_names_symbols_and_assets_by_their_validated_identities() {
+    for invalid in ["", "BTC\nUSDT"] {
+        assert!(matches!(
+            Symbol::new(invalid),
+            Err(Error::Validation("Symbol"))
+        ));
+        assert!(matches!(
+            Asset::new(invalid),
+            Err(Error::Validation("Asset"))
+        ));
+    }
+    let filter = UserDataFilterInput::new()
+        .symbols(symbols(&["BTCUSDT", "ETHUSDT"]))
+        .assets(assets(&["BTC", "USDT"]))
+        .build()
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(filter).unwrap(),
+        json!({"a": ["BTC", "USDT"], "s": ["BTCUSDT", "ETHUSDT"]})
+    );
 }
 
 #[tokio::test]
@@ -151,9 +190,9 @@ async fn signature_subscription_signs_its_filter_with_sorted_keys_and_no_whitesp
     assert!(matches!(events.recv().await, Some(spot::ApiEvent::Established(g)) if g == generation));
     let filter = UserDataFilterInput::new()
         .execution_types(strings(&["TRADE"]))
-        .symbols(strings(&["BAZUSD"]))
+        .symbols(symbols(&["BAZUSD"]))
         .event_types(strings(&["executionReport", "balanceUpdate"]))
-        .assets(strings(&["BTC"]));
+        .assets(assets(&["BTC"]));
     let response = client
         .user_data_stream_subscribe_signature(
             &UserDataStreamSubscribeSignature::new().filter(filter),

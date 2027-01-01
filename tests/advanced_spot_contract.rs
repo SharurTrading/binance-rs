@@ -543,6 +543,64 @@ fn limit_maker_legs_of_triggered_lists_take_an_iceberg_without_a_time_in_force()
 }
 
 #[test]
+fn each_list_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
+    let oto = |pending_type: &str| {
+        buy_then_sell_oto(pending_type)
+            .working_type("LIMIT")
+            .working_time_in_force("GTC")
+    };
+    assert!(oto("MARKET").build().is_ok());
+    for (refused, message) in [
+        (
+            oto("MARKET")
+                .working_time_in_force("IOC")
+                .working_iceberg_qty(Decimal::ONE),
+            "iceberg requires GTC",
+        ),
+        (
+            oto("MARKET").pending_price(Decimal::from(120)),
+            "MARKET price/peg",
+        ),
+        (oto("LIMIT_MAKER"), "Spot limit price required"),
+        (
+            oto("LIMIT").pending_price(Decimal::from(120)),
+            "required Spot parameter",
+        ),
+        (oto("STOP_LOSS"), "Spot stop trigger required"),
+        (
+            oto("LIMIT_MAKER")
+                .pending_price(Decimal::from(120))
+                .pending_peg_offset_value(1),
+            "peg offset pair",
+        ),
+    ] {
+        let error = refused.build().err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
+    for (refused, message) in [
+        (
+            buy_oco().below_type("TAKE_PROFIT"),
+            "Spot stop trigger required",
+        ),
+        (
+            buy_oco()
+                .below_type("STOP_LOSS_LIMIT")
+                .below_stop_price(Decimal::from(90)),
+            "required Spot parameter",
+        ),
+    ] {
+        let error = refused.build().err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
+}
+
+#[test]
 fn pending_legs_accept_a_positive_trailing_delta_as_their_only_trigger() {
     let trailing = |delta: Decimal| {
         buy_then_sell_oto("STOP_LOSS")

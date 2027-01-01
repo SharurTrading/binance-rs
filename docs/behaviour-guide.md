@@ -38,7 +38,7 @@ says so. Nothing here is a promise about production behaviour.
 | A cheap signed read proves a key: Spot `GET /api/v3/account` (weight 20, add `omitZeroBalances=true`), USDⓈ-M `GET /fapi/v1/accountConfig` (5), COIN-M `GET /dapi/v1/balance` (1) | Prove the key once at connect, before you open any stream |
 | The Spot account reply carries the account `uid`. No signed Futures read we know of returns it | Futures callers must be told the UID; you cannot discover it |
 | The Spot `uid` need not match the UID supplied for the same key's USDⓈ-M account, since no Futures read returns one. On Demo (2026-10-16) the Spot `uid` differed from the UID supplied for the USDⓈ-M Demo account on one key. Demo Spot and Futures are separate hosts, and production keys were not compared | Identify a Spot account from its own signed `GET /api/v3/account` reply; do not reuse a Futures UID for it |
-| Venue error text can echo URLs, IP addresses or tokens. The client keeps it behind `VenueMessage`, redacted in `Debug` and `Display` | Call `expose_sensitive_text()` only when you mean to, and never log or store the result automatically |
+| Venue error text can echo URLs, IP addresses or tokens. On REST, the WebSocket API and market-stream controls the client keeps up to 4 KiB of it behind `VenueMessage`, redacted in `Debug` and `Display`. A Spot FIX refusal's `Text (58)` is kept whole as a `SensitiveString`, redacted in `Debug` | Call `expose_sensitive_text()`, or `as_str()` on the FIX field, only when you mean to, and never log or store the result automatically. `VenueMessage::is_truncated()` says when the venue sent more |
 
 ### Demo and production
 
@@ -185,6 +185,37 @@ malformed member does not produce a partially decoded success.
 | `Gap` with pong or incoming-message-budget failure | The connection could not fulfil its control duties | `Retired` |
 | `Gap` with authentication, control-answer or correlated-response lifecycle failure | Session or request authority could not be maintained | `Retired`; request ambiguity and rate evidence stay explicit |
 
+When the lost record is an event the client knows, `error` is
+`Error::MalformedEvent { kind, field, expected }`: the event kind (for a market
+record, the stream kind), the path of the field that failed, such as `a.P[0].iw` or
+`b[0][1]`, and the type expected there. `field` is `(event)` when no single field is at
+fault. None of the three holds a wire value, and neither do `Display` and `Debug`. This
+covers user events and market records alike, including the `serverShutdown` notice and
+an event whose envelope names no usable `subscriptionId`. Other cases read differently:
+
+- An event kind the client does not know is not a loss. It arrives as `Unknown` with its
+  payload.
+- A field that no model names is kept with its event. The exception is a JSON integer
+  that needs more than 64 and at most 128 bits: the event is lost, `field` names that
+  field, and `expected` is `an integer within 64 bits`. [#256](https://github.com/SharurTrading/binance-rs/issues/256) tracks this.
+- A frame with no known event to name, such as one that is not JSON, reports
+  `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
+  `Error::BinaryDecode` with its template and byte offset.
+- A reply that the client can read and match to its API request is not a `RecordLoss`.
+  If its result does not fit the operation's response type, the error is
+  `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, on time or late. It
+  keeps the operation, outcome, caller order IDs and rate evidence, and does not name
+  the field, which [#257](https://github.com/SharurTrading/binance-rs/issues/257) tracks. A reply with no usable status, or with neither a result nor an error, ends
+  the generation with a `Gap`. So does a malformed answer to a stream subscribe,
+  unsubscribe or list message, and a successful JSON reply on an SBE connection.
+- A reply that the client cannot read is a `RecordLoss`, because it cannot be matched to
+  its request. That is text that is not JSON, or an SBE frame that does not decode, even
+  when only the result inside it is damaged. A `RecordLoss` that arrives while an order
+  is pending can therefore be the answer to that order. The request stays pending until
+  its own deadline, or until the generation ends if that is sooner. It then fails with
+  `failure: None` and `Outcome::Unknown` for a mutation or `Outcome::ReadFailed` for a
+  read. Read the order back from the venue; do not send it again.
+
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.
 
@@ -206,8 +237,9 @@ The raw payload is never retained.
 | Envelope naming a stream whose `data` is missing or does not decode | `Some(name)` |
 | Unenveloped shutdown notice, or any user-data record | `None` |
 
-An unreadable unsolicited message cannot identify a pending request; that request
-retains its own deadline and ambiguity rather than receiving an invented answer.
+An unreadable message cannot identify a pending request, even when it is the reply to
+one; that request retains its own deadline and ambiguity rather than receiving an
+invented answer.
 FIX framing, checksum, header, sequence and session failures remain terminal:
 there is no speculative byte resynchronization or sequence advancement.
 
@@ -226,6 +258,17 @@ after about ten seconds with status `200` while a later read succeeded. Since
 [#128](https://github.com/SharurTrading/binance-rs/pull/128) the error's
 `TransportFailure` says which step failed: headers, rate evidence, body read, decode
 or response model.
+
+A reply outside `2xx` is accepted up to 1 MiB. A longer one is `ResponseBodyTooLarge`: the
+client keeps its status and rate headers, drops the body and takes no verdict from it, so
+an order sent that way is `Unknown`. The bound is that high because a partly successful
+Spot cancel/replace answers `409` with the new order's response, which can list every fill
+when the new order uses the `FULL` response type.
+[Binance documents](https://developers.binance.com/en/docs/products/spot/rest-api) `FULL` as
+the default for `MARKET` and `LIMIT` orders and `ACK` for the rest. Its `409` example shows
+no fills, and we have not recorded such a reply. Each leg of that reply keeps the client
+order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
+and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
 ### Shutdown
 
@@ -267,13 +310,25 @@ you send. A minimum we derived one day was too small the next.
   weekly from a monthly or a quarterly: only the listing row's `contractType` says.
 - Two weekly contracts can deliver in one month. Binance documents no delivery day
   for monthlies, so a monthly and a quarterly could share a month.
-- Listing rows contained `contractType` values no enum lists: `CURRENT_WEEK`,
-  `NEXT_WEEK`, and a space-spelled `CURRENT_QUARTER DELIVERING`. The client keeps
-  these as `Unknown` with the exact text ([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
+- Demo listing rows carry `contractType` values that no page lists: `CURRENT_WEEK` and
+  `NEXT_WEEK` on USDⓈ-M, and a space-spelled `CURRENT_QUARTER DELIVERING` on both
+  markets. The client names these; any other unlisted value stays `Unknown` with the
+  exact text ([evidence](enumeration-coverage.md#futures-contract-types-and-statuses)).
 - `PERPETUAL_DELIVERING` is a perpetual being delisted. Its `deliveryDate` has no
   documented meaning; do not read it as an expiry.
-- Statuses `PRE_SETTLE`, `TRADING_HALT` and `TRADING_CANCEL_ONLY` appear in the enums
-  but no page defines them, and we have not seen one live.
+- The English pages list the statuses `PRE_SETTLE`, `TRADING_HALT` and
+  `TRADING_CANCEL_ONLY` without explaining them. The
+  [Chinese USDⓈ-M page](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-usds-futures/common-definition)
+  gives each only a short label: 预结算 (pre-settlement), 交易暂停 (trading paused) and
+  只挂单 (place orders only). The last says the opposite of its name, and the
+  [Chinese COIN-M page](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-coin-futures/common-definition)
+  has the same label, so what `TRADING_CANCEL_ONLY` allows is unconfirmed.
+- USDⓈ-M Demo listed one contract in `PRE_SETTLE` and one in `TRADING_HALT` on
+  2026-12-12 and again on 2027-01-01. We have not seen `TRADING_CANCEL_ONLY`.
+- `!contractInfo` sends both futures markets' rows on either market's stream. Read `st`
+  before you use a row: 1 is USDⓈ-M, 2 is COIN-M ([notice](#sources)). A USDⓈ-M row on
+  the COIN-M stream can carry a type or status that no COIN-M page lists, such as
+  `TRADIFI_PERPETUAL` or `SETTLING`.
 - Binance documents no roll notice. `!contractInfo` pushes listings, settlements and
   bracket changes; whether it pushes a quarterly roll is unknown. Re-read the listing
   to see a roll.
@@ -319,8 +374,9 @@ use different joining rules, so do not share one routine between them.
 | Each next event | `U` at most the book's id + 1 | `pu` equals the previous event's `u` |
 | Extra check | Re-fetch if the snapshot is older than the first buffered event | — |
 
-A 1,000-level snapshot costs 50 weight on Spot and 20 on Futures. Levels deeper than
-the snapshot appear once they change.
+A 1,000-level snapshot costs 50 weight on Spot and 20 on Futures. Spot snapshots reach
+7,500 levels a side, at weight 500. Levels deeper than the snapshot appear once they
+change.
 
 ### Trades and history
 
@@ -352,8 +408,8 @@ last millisecond. Drop the newest millisecond from a full page and ask again fro
 | --- | --- |
 | Client order ids | The client requires `newClientOrderId` on every new order on USDⓈ-M, COIN-M and Spot, and `clientAlgoId` on every new algo order on USDⓈ-M and COIN-M (Spot has no algo orders), although the venue treats both as optional (documented). A Spot order list needs `listClientOrderId` and a client id for each leg. Keep your own and query by it later |
 | USDⓈ-M conditional orders | Stop, take-profit and trailing orders go to the algo endpoint (`/fapi/v1/algoOrder`) with `clientAlgoId`. Regular `newOrder` takes only `LIMIT` and `MARKET` |
-| Two namespaces | Regular and algo orders have separate ids and open-order lists, and on USDⓈ-M separate cancel-all calls (COIN-M has no conditional cancel-all, below). Check both lists before you call an account clear |
-| COIN-M conditional orders | Binance documents no COIN-M conditional cancel-all. The [UM/CM integration notice](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice), section C.5, names only `POST` and `DELETE /dapi/v1/algoOrder` and `GET /dapi/v1/openAlgoOrders`, where USDⓈ-M also has `DELETE /fapi/v1/algoOpenOrders`. The client offers `new_algo_order`, `cancel_algo_order` (one order) and `open_algo_orders`: list the open algo orders and cancel each one. For an exit, list them with `open_algo_orders_for_exit`; each `cancel_algo_order` is already admitted from the exit reserve |
+| Two namespaces | Regular and algo orders have separate ids and open-order lists, and separate cancel-all calls (the client binds no COIN-M conditional one yet, [#250](https://github.com/SharurTrading/binance-rs/issues/250)). Check both lists before you call an account clear |
+| COIN-M conditional orders | The client offers `new_algo_order`, `cancel_algo_order` (one order), `query_algo_order` (one order, by `algoId` or `clientAlgoId`), `open_algo_orders` and `query_all_algo_orders` (history). Binance has documented a conditional cancel-all, `DELETE /dapi/v1/algoOpenOrders`, since [2026-11-27](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27), but the client does not bind it yet ([#250](https://github.com/SharurTrading/binance-rs/issues/250)): list the open algo orders and cancel each one. For an exit, list them with `open_algo_orders_for_exit`; each `cancel_algo_order` is already admitted from the exit reserve |
 | Post-only | Futures `GTX`; Spot uses order type `LIMIT_MAKER` instead of a time in force |
 | GTD | Expiry must be more than 600 seconds after venue time; the client rechecks just before sending |
 | GTC lifetime | Futures GTC orders live one calendar year ([2024-04-09 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2024-04-09)) |
@@ -401,7 +457,7 @@ Seen on Demo on 2026-10-16: USDⓈ-M in one-way mode on `BTCUSDT`, and Spot.
 | Fact | What to do |
 | --- | --- |
 | A resting `STOP_MARKET` sent with `reduceOnly=true` and a quantity equal to the whole position was not cancelled when another order closed the position. It stayed working on the flat position for the 30 seconds we watched, until we cancelled it. A `closePosition=true` stop was not recorded | After any close that did not go through the protective order, cancel the protection yourself, then read the algo open-order list |
-| `ALGO_UPDATE` arrived on the USDⓈ-M user stream when a conditional order was placed and when it was cancelled. We recorded no other transition (trigger, expiry or trigger reject), and whether an `ORDER_TRADE_UPDATE` also arrived for the placement or the cancel is not recorded | Handle it as its own event. Only the USDⓈ-M client decodes it, as `usdm::UserPayload::AlgoUpdate`; `coinm::UserPayload` has no such variant, so an `ALGO_UPDATE` on a COIN-M stream would arrive as `UserPayload::Unknown`, which is not a gap |
+| `ALGO_UPDATE` arrived on the USDⓈ-M user stream when a conditional order was placed and when it was cancelled. We recorded no other transition (trigger, expiry or trigger reject), and whether an `ORDER_TRADE_UPDATE` also arrived for the placement or the cancel is not recorded | Handle it as its own event: it arrives as `UserPayload::AlgoUpdate` on USDⓈ-M and on COIN-M, where Demo pushed it for a placement on 2026-12-12 |
 | USDⓈ-M `DELETE /fapi/v1/allOpenOrders` and `DELETE /fapi/v1/algoOpenOrders` each answer `{"code":200,"msg":...}` with no order list. The cancellations show only on the user stream | Keep the stream open across the call and take the cancellations from it, then read both open-order lists |
 | Spot `DELETE /api/v3/openOrders` answers with cancelled orders and one entry for each cancelled order list. A list entry carries no `orderId` | Match `BatchResult::Success` as `DeleteOpenOrdersResponseItem::Order` or `OrderList`. List receipts retain their member orders and reports. Unknown future or malformed members remain `BatchResult::Unknown`; resolve those members with venue reads |
 | Spot WebSocket API `openOrders.cancelAll` answers with the same two kinds of entry | Match `OpenOrdersCancelAllResponseItem::Order` or `OrderList` inside each successful batch member. Keep failures and unknown receipts alongside the known receipts |
@@ -468,7 +524,10 @@ with none of these at hand needs the listing before its money can be booked.
 Both clients type `ma` as a retained `MarginAsset`: readable asset text is
 validated, and any other statement (a number, an empty string) is kept exactly
 as `Unreadable`, so one row's unreadable margin asset never loses the whole
-partial statement. The COIN-M client types `ma` on the position row too. Our COIN-M `ACCOUNT_UPDATE` captures of
+partial statement. Binance's documentation lists no `ma` on a position row
+([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-balance-and-position-update),
+[COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-balance-and-position-update)),
+so the field is optional: `None` means the row stated no margin asset. Our COIN-M `ACCOUNT_UPDATE` captures of
 2026-10-11 and 2026-10-17 show it on a position row (`BTC` on `BTCUSD_PERP`). COIN-M's
 `ORDER_TRADE_UPDATE` also carries `ma` on the order row (`BTC` on 2026-10-17), which the
 COIN-M client models; USDⓈ-M's does not.
@@ -543,23 +602,60 @@ account as well as by id.
 | --- | --- |
 | `NotSent` | Refused before sending: validation, credentials, budget or an expired deadline |
 | Definitive rejection | A documented error code that proves the venue did not act |
+| `Partial` | The venue did part of the request: a Spot cancel-replace with one leg done, or a Stocks cancel-all that cancelled only some orders |
 | `Unknown` | Timeout, disconnect, truncated or undecodable reply, or an unknown code. The order may exist |
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
   an order. Resolve `Unknown` by querying with your client order id.
-- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500 from the codes their own
-  error-code page documents as refusals, pinned in
-  `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
-  unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
-  batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
-  cancel-replace `-2021`. COIN-M also refuses with `-5022`, a post-only order that would
-  take, which its page leaves out and its Demo venue states. A `408` is never a refusal, whatever code it carries. A Futures
-  batch member is refused only on a code both Futures pages document.
+- Every product has an official error-code page and classifies a reply below HTTP 500,
+  except `408`, from the codes that page documents as refusals. They are pinned in
+  `schema/*-error-codes.json` beside the codes that stay unknown, each with the reason:
+  an unknown execution, an internal error or a timeout, a request rate limit or a ban, a
+  busy or unavailable system, a failure with no stated cause, a partial, pending or
+  aggregate batch result, and on Spot also the FIX session and SBE encoding layer.
+  COIN-M also refuses with `-5022`, a post-only order that would take, which its page
+  leaves out and its Demo venue states. Margin also refuses with `-1209`, `-3086`,
+  `-3116` and `-3118`, which only its other pages document. A Futures batch member is
+  refused only on a code both Futures pages document.
+- Two operations can report more than their code says. A Spot cancel-replace that reports
+  a result for both legs is settled by the legs, not by its own `-2021` or `-2022`, under
+  the `400`, `409` and `429` its
+  [page](https://developers.binance.com/en/docs/products/spot/rest-api) documents. Code
+  `486447` is `Partial` on a Stocks cancel-all and `Unknown` on any other operation.
+- On Margin and Portfolio Margin a code that refuses a repayment, such as `-3041` or
+  `51017`, is a rejection only for an operation that is itself a repayment. An order can
+  repay after it is cancelled or executes, so on a cancel or an order the code leaves the
+  outcome `Unknown`.
+- A rejection is about the request it answers. One for a duplicate client id says this
+  request placed nothing; an earlier order with that id can exist.
+- In every product an HTTP `408` leaves a mutation `Unknown`, whatever code the body
+  carries, and a read `ReadFailed`. The [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
+  and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)
+  pages document it as a timeout while waiting for the venue's backend server. No other
+  product's page mentions it:
+  [Spot](https://developers.binance.com/en/docs/products/spot/rest-api),
+  [Margin](https://developers.binance.com/en/docs/products/margin-trading/general-info),
+  [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info),
+  [Wallet](https://developers.binance.com/en/docs/products/wallet/general-info),
+  [Convert](https://developers.binance.com/en/docs/products/convert/general-info),
+  [Sub Account](https://developers.binance.com/en/docs/products/sub-account/general-info),
+  [Algo](https://developers.binance.com/en/docs/products/algo/general-info),
+  [Copy Trading](https://developers.binance.com/en/docs/products/copy-trading/general-info),
+  [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info),
+  [Portfolio Margin Pro](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin-pro/general-info),
+  [Alpha](https://developers.binance.com/en/docs/products/alpha/general-info), and
+  [Stocks](https://developers.binance.com/en/docs/products/stocks/general-info) with the
+  [SAPI page](https://developers.binance.com/en/docs/products/common/sapi/general-info) it refers to.
+  Most of them call `4XX` a malformed request, but so do the two Futures pages, so that
+  sentence does not make a `408` a refusal.
 - On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not
-  accepted. Other `503` and `5xx` texts are documented as unknown. Spot `5xx` replies
-  are always unknown.
+  accepted. [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info#http-503-status-message-variants--handling)
+  and [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+  document the first two the same way. On Portfolio Margin any `503` with code `-1008`
+  is a rejection too. Every other `503` and `5xx` reply, and every `5xx` reply of another
+  product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and
@@ -601,12 +697,13 @@ What this client deliberately leaves to you:
 | Hedge-mode closes | Accepted hedge-mode `MARKET` closes recorded once (USDⓈ-M Demo, 2026-10-17); a refused hedge-mode close is not recorded |
 | Refused reduce-only close | Not recorded; neither `-2022` `ReduceOnly Order is rejected.` nor an `ALGO_UPDATE` `rm` `Reduce Only reject` says why the order was refused |
 | COIN-M positions outside `TRADING` | That a `marginAsset` or `pair` position read lists a delivering, settling or halted contract is inferred from Binance's note, not recorded live |
-| Algo order events | Whether COIN-M pushes `ALGO_UPDATE` is not recorded, nor is any USDⓈ-M transition beyond placement and cancel, or whether an `ORDER_TRADE_UPDATE` accompanies them |
+| Algo order events | No COIN-M transition beyond placement is recorded, nor any USDⓈ-M transition beyond placement and cancel, or whether an `ORDER_TRADE_UPDATE` accompanies them |
 | `closePosition=true` stop on a flat position | Not recorded; the stop seen on Demo used `reduceOnly=true` |
 | Futures roll notices | Unknown whether `!contractInfo` pushes a roll |
-| Undefined statuses and contract types | Tracked in [#80](https://github.com/SharurTrading/binance-rs/issues/80) |
+| Contract types and statuses | The [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) lists what is recorded; no `!contractInfo` frame is. What `TRADING_CANCEL_ONLY` allows is unconfirmed: its name and its [Chinese label](#symbols-and-contract-types) disagree |
 | Old Trades Lookup reach | "One month" has no stated length; the edge has not been measured |
 | COIN-M WebSocket API weight | The pages do not say whether it counts against the USDⓈ-M WebSocket limit; the client charges both |
+| Travel Rule V2 withdrawal history weight | The change log once called it a UID weight; the client follows the endpoint page, IP weight 1. The [evidence](wallet-coverage.md#travel-rule-v2-withdrawal-history-weight) includes how a signed reply would settle it |
 | Production rate headers | Demo header accounting may differ from production |
 | Margin v2 connection limit | The pages do not say which counter it charges; the client counts it with Spot's connections and applies the host's holds to the Futures pool |
 | Margin v2 user-data stream | No recorded evidence; the [published gaps](margin-coverage.md#what-binance-does-not-publish) include the account of an order or balance event |

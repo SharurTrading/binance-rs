@@ -5,7 +5,7 @@
 pub use crate::core::wire::UnknownMessage;
 use serde_json::Value;
 
-use crate::Error;
+use crate::{Error, core::zeroized::zeroized};
 
 /// Provider-native market evidence, without consumer policy.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,41 +63,46 @@ pub enum UserPayload {
 /// # Errors
 /// Returns a named field diagnostic for malformed known records, or a
 /// continuity gap for a missing event kind.
-pub fn user_payload(mut value: Value) -> Result<UserPayload, Error> {
-    let value = if value.get("stream").is_some() {
-        value
-            .get_mut("data")
-            .map(Value::take)
-            .ok_or(Error::Gap("Options private stream envelope"))?
-    } else {
-        value
-    };
+pub fn user_payload(value: Value) -> Result<UserPayload, Error> {
+    // A message can name the listen key, even one that is refused here, and so can the stream
+    // name of its envelope, so both are zeroized on drop.
+    let mut value = zeroized(value);
+    if value.get("stream").is_some() {
+        let data = value.get_mut("data").map(Value::take);
+        value = zeroized(data.ok_or(Error::Gap("Options private stream envelope"))?);
+    }
     let event = value
         .get("e")
         .and_then(Value::as_str)
         .ok_or(Error::Gap("Options user event kind"))?;
     match event {
-        "ACCOUNT_UPDATE" => crate::core::decode::decode_event("ACCOUNT_UPDATE", value)
+        "ACCOUNT_UPDATE" => crate::core::decode::decode_account_event("ACCOUNT_UPDATE", &value)
             .map(|v| UserPayload::AccountUpdate(Box::new(v))),
         "BALANCE_POSITION_UPDATE" => {
-            crate::core::decode::decode_event("BALANCE_POSITION_UPDATE", value)
+            crate::core::decode::decode_account_event("BALANCE_POSITION_UPDATE", &value)
                 .map(|v| UserPayload::BalancePositionUpdate(Box::new(v)))
         }
-        "GREEK_UPDATE" => crate::core::decode::decode_event("GREEK_UPDATE", value)
+        "GREEK_UPDATE" => crate::core::decode::decode_account_event("GREEK_UPDATE", &value)
             .map(|v| UserPayload::GreekUpdate(Box::new(v))),
-        "listenKeyExpired" => crate::core::decode::decode_event("listenKeyExpired", value)
+        "listenKeyExpired" => crate::core::decode::decode_account_event("listenKeyExpired", &value)
             .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
         "ORDER_TRADE_UPDATE" => {
             let record: super::stream_models::OrderTradeUpdateEvent =
-                crate::core::decode::decode_event("ORDER_TRADE_UPDATE", value)?;
+                crate::core::decode::decode_account_event("ORDER_TRADE_UPDATE", &value)?;
             if record.o.n != crate::Decimal::ZERO && record.o.upper_n.is_none() {
-                return Err(Error::Gap("Options commission asset required"));
+                return Err(crate::core::decode::malformed(
+                    "ORDER_TRADE_UPDATE",
+                    "o.N",
+                    "the asset of a nonzero commission",
+                ));
             }
             Ok(UserPayload::OrderTradeUpdate(Box::new(record)))
         }
-        "RISK_LEVEL_CHANGE" => crate::core::decode::decode_event("RISK_LEVEL_CHANGE", value)
-            .map(|v| UserPayload::RiskLevelChange(Box::new(v))),
-        _ => Ok(UserPayload::Unknown(value.into())),
+        "RISK_LEVEL_CHANGE" => {
+            crate::core::decode::decode_account_event("RISK_LEVEL_CHANGE", &value)
+                .map(|v| UserPayload::RiskLevelChange(Box::new(v)))
+        }
+        _ => Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
     }
 }
 

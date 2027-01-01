@@ -389,3 +389,57 @@ fn missing_assets_position_mode_and_full_depth_continuity_are_gaps() {
         );
     }
 }
+
+#[test]
+fn portfolio_open_order_loss_is_one_exact_account_total() {
+    use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};
+    let frame = serde_json::json!({"e":"openOrderLoss","E":1_678_710_578_788_i64,"o":"-310.123456789123456789"});
+    let Payload::OpenOrderLoss(event) = decode(None, frame.clone()).unwrap() else {
+        panic!("native open-order loss")
+    };
+    let value = serde_json::to_value(&event).unwrap();
+    assert_eq!(value, frame);
+    // The per-asset payload Binance retired on 2026-11-23 states no account total.
+    for stale in [
+        serde_json::json!({"e":"openOrderLoss","E":1,"O":[{"a":"BUSD","o":"-0.1232313"}]}),
+        serde_json::json!({"e":"openOrderLoss","E":1,"o":""}),
+        serde_json::json!({"e":"openOrderLoss","E":1}),
+    ] {
+        let Err(binance_client::Error::MalformedEvent { kind, .. }) = decode(None, stale) else {
+            panic!("malformed open-order loss")
+        };
+        assert_eq!(kind, "openOrderLoss");
+    }
+}
+
+/// The user-data page and the stream catalog name this event differently, so both decode.
+#[test]
+fn portfolio_risk_level_change_decodes_under_both_documented_names() {
+    use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};
+    for name in ["riskLevelChange", "RISK_LEVEL_CHANGE"] {
+        let mut frame = serde_json::json!({"e":name,"E":1,"u":"1.99999999","s":"MARGIN_CALL","eq":"30.23416728","ae":"30.23416728","m":"15.11708371"});
+        let Payload::RiskLevelChange(event) = decode(None, frame.clone()).unwrap() else {
+            panic!("{name}: not the risk event")
+        };
+        assert_eq!((event.e.as_str(), event.s.as_str()), (name, "MARGIN_CALL"));
+        // A loss names the kind that was sent, not its other spelling.
+        frame["u"] = serde_json::json!("high");
+        let Err(binance_client::Error::MalformedEvent { kind, .. }) = decode(None, frame) else {
+            panic!("{name}: a malformed level must fail")
+        };
+        assert_eq!(kind, name);
+    }
+}
+
+#[test]
+fn portfolio_algo_updates_name_their_coin_margined_orders() {
+    use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};
+    let frame = serde_json::json!({"e":"ALGO_UPDATE","T":1,"E":2,"fs":"CM","ao":{"caid":"caller-cm-algo","aid":7,"at":"CONDITIONAL","o":"STOP_MARKET","s":"BTCUSD_PERP","S":"SELL","q":"3","X":"NEW","tp":"90000.1","p":"0"}});
+    let Payload::AlgoOrderUpdate(event) = decode(None, frame).unwrap() else {
+        panic!("native algo update")
+    };
+    assert_eq!(event.fs, "CM");
+    assert_eq!(event.ao.caid.as_deref(), Some("caller-cm-algo"));
+    assert_eq!(event.ao.s, "BTCUSD_PERP");
+    assert_eq!(event.ao.q, Decimal::from(3));
+}

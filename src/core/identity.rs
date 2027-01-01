@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::Error;
+use super::wire::refused;
 use serde::{Deserialize, Serialize};
 
 macro_rules! identity {
-    ($name:ident, $doc:literal, $validate:expr) => {
+    ($name:ident, $doc:literal, $expected:literal, $validate:expr) => {
         #[doc = $doc]
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
         #[serde(transparent)]
@@ -35,7 +36,7 @@ macro_rules! identity {
         }
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+                Self::new(String::deserialize(d)?).map_err(|_| refused($expected))
             }
         }
     };
@@ -43,16 +44,19 @@ macro_rules! identity {
 identity!(
     Asset,
     "A provider asset identity, including Unicode; never a reporting currency selection.",
+    "a nonempty asset without control characters",
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 identity!(
     Symbol,
     "A provider-supplied symbol; never infer assets from its spelling.",
+    "a nonempty symbol without control characters",
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 identity!(
     ClientOrderId,
     "Caller-owned Futures client order ID, with Binance's documented grammar.",
+    "a client order ID in the documented Futures grammar",
     |s: &str| !s.is_empty()
         && s.len() <= 36
         && s.bytes()
@@ -61,10 +65,15 @@ identity!(
 identity!(
     RequestId,
     "Caller-supplied WebSocket correlation ID, unique within a socket generation.",
+    "a nonempty request ID without control characters",
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 
-/// Redacted, zeroized provider secret (listen keys and signed download links).
+/// A provider secret, such as a listen key or a signed download link: redacted, and
+/// zeroized when its last clone drops.
+///
+/// Sending or receiving one also leaves copies that are not cleared, most of them inside the
+/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of a listen key or token.
 #[derive(Clone)]
 pub struct SensitiveString(std::sync::Arc<zeroize::Zeroizing<String>>);
 impl SensitiveString {

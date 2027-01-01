@@ -10,7 +10,9 @@
 )]
 
 use binance_client::WeightPools;
-use binance_client::{Credentials, Decimal, Error, Outcome, RequestId, Symbol, coinm, spot, usdm};
+use binance_client::{
+    ClientOrderId, Credentials, Decimal, Error, Outcome, RequestId, Symbol, coinm, spot, usdm,
+};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -312,6 +314,94 @@ async fn spot_late_order_reply_keeps_original_caller_and_generation_after_timeou
 }
 
 #[tokio::test]
+async fn spot_late_order_reply_that_does_not_decode_states_its_cause_and_caller() {
+    let (l, url) = listener().await;
+    let (sent_tx, sent_rx) = oneshot::channel();
+    let (release_tx, release_rx) = oneshot::channel();
+    let server = tokio::spawn(async move {
+        let mut peer = accept(l).await;
+        let request: Value =
+            serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
+        assert_eq!(request["method"], "order.place");
+        assert_eq!(request["params"]["newClientOrderId"], "caller &/订单");
+        sent_tx.send(()).unwrap();
+        release_rx.await.unwrap();
+        peer.send(Message::text(json!({"id":request["id"],"status":200,"result":{"orderId":"SECRET-WIRE-VALUE","clientOrderId":"caller &/订单"}}).to_string())).await.unwrap();
+        finish(peer).await;
+    });
+    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .websocket_url(&url)
+        .unwrap()
+        .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+    let (client, mut events, driver) = spot::WsClient::connect(config).await.unwrap();
+    let driver = tokio::spawn(driver.run());
+    events.recv().await.unwrap();
+    let c = client.clone();
+    let request = tokio::spawn(async move {
+        c.order_place(
+            &spot::ws_requests::OrderPlace::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap())
+                .side("BUY")
+                .type_value("MARKET")
+                .quote_order_qty(Decimal::ONE)
+                .new_client_order_id(spot::ClientOrderId::new("caller &/订单").unwrap()),
+            RequestId::new("original-request").unwrap(),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .await
+    });
+    sent_rx.await.unwrap();
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(1)).await;
+    let error = request.await.unwrap().unwrap_err();
+    assert_eq!(error.outcome(), Some(Outcome::Unknown));
+    let Error::Transport {
+        client_order_ids, ..
+    } = error
+    else {
+        panic!("missing caller ID")
+    };
+    assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+    tokio::time::resume();
+    release_tx.send(()).unwrap();
+    match events.recv().await.unwrap() {
+        spot::ApiEvent::LateResponse {
+            generation,
+            id,
+            result: Err(error),
+        } => {
+            assert_eq!(generation, client.generation());
+            assert_eq!(id.as_str(), "original-request");
+            assert!(!format!("{error} {error:?}").contains("SECRET"));
+            let Error::Transport {
+                outcome,
+                failure,
+                client_order_ids,
+                ..
+            } = error
+            else {
+                panic!("transport evidence required: {error:?}")
+            };
+            assert_eq!(outcome, Outcome::Unknown);
+            assert_eq!(
+                failure,
+                Some(binance_client::TransportFailure::ResponseDecodeFailed)
+            );
+            assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+        }
+        other => panic!("unexpected event {other:?}"),
+    }
+    client.close().await.unwrap();
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Retired(_))
+    ));
+    driver.await.unwrap().unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
 async fn coinm_market_stream_uses_plain_combined_path_and_joins_retirement() {
     let (l, url) = listener().await;
     let server = tokio::spawn(async move {
@@ -352,7 +442,7 @@ async fn coinm_contract_info_without_brackets_is_delivered_without_a_gap() {
     let server = tokio::spawn(async move {
         let (stream, _) = l.accept().await.unwrap();
         let (_, mut peer) = ServerBuilder::new().accept(stream).await.unwrap();
-        peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":1,"s":"BTCUSD_261225","ps":"BTCUSD","ct":"CURRENT_QUARTER","dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"SETTLING","st":2}}).to_string())).await.unwrap();
+        peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":1,"s":"BTCUSDT_261225","ct":"CURRENT_QUARTER","dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"SETTLING","st":1}}).to_string())).await.unwrap();
         peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":2,"s":"BTCUSD_PERP","ps":"BTCUSD","ct":"PERPETUAL","dt":4_133_404_800_000_i64,"ot":1_597_042_800_000_i64,"cs":"TRADING","bks":[{"bs":1,"bnf":0,"bnc":5,"mmr":0.004,"cf":0,"mi":101,"ma":125}],"st":2}}).to_string())).await.unwrap();
         finish(peer).await;
     });
@@ -380,11 +470,8 @@ async fn coinm_contract_info_without_brackets_is_delivered_without_a_gap() {
     assert_eq!(
         delivered,
         [
-            // COIN-M does not document `SETTLING`; it is kept, not refused.
-            (
-                coinm::enums::ContractStatus::Unknown("SETTLING".to_owned()),
-                None
-            ),
+            // A USDⓈ-M row: the COIN-M stream carries both markets.
+            (coinm::enums::ContractStatus::Settling, None),
             (coinm::enums::ContractStatus::Trading, Some(1))
         ]
     );
@@ -1218,3 +1305,82 @@ async fn a_user_data_socket_refuses_membership_changes() {
     driver.await.unwrap().unwrap();
     server.await.unwrap();
 }
+
+/// A caller can hand the client an order it never passed to `build`. The socket is open and
+/// carries the corrected order, so the peer would have read the refused one.
+macro_rules! unbuilt_order_contract {
+    ($name:ident, $product:ident, $symbol:literal) => {
+        #[tokio::test]
+        async fn $name() {
+            let (l, url) = listener().await;
+            let server = tokio::spawn(async move {
+                let mut peer = accept(l).await;
+                let mut read = Vec::new();
+                while let Some(message) = peer.next().await {
+                    let message = message.unwrap();
+                    if message.is_close() {
+                        peer.flush().await.unwrap();
+                        break;
+                    }
+                    let request: Value = serde_json::from_slice(message.as_payload()).unwrap();
+                    let answer = json!({
+                        "id": request["id"],
+                        "status": 200,
+                        "result": {"orderId": 17, "clientOrderId": "caller-1", "symbol": $symbol}
+                    });
+                    peer.send(Message::text(answer.to_string())).await.unwrap();
+                    read.push((request["method"].clone(), request["id"].clone()));
+                }
+                read
+            });
+            let config = $product::Config::with_pools(
+                $product::Environment::Demo,
+                &WeightPools::new(),
+            )
+            .unwrap()
+            .websocket_url(&url)
+            .unwrap()
+            .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+            let (client, _events, driver) = $product::WsClient::connect(config).await.unwrap();
+            let driver = tokio::spawn(driver.run());
+            let unpriced = $product::ws_requests::NewOrder::new()
+                .symbol(Symbol::new($symbol).unwrap())
+                .side("BUY")
+                .type_value("LIMIT")
+                .time_in_force("GTC")
+                .quantity(Decimal::ONE)
+                .new_client_order_id(ClientOrderId::new("caller-1").unwrap());
+            let refused = client
+                .new_order(&unpriced, RequestId::new("unpriced").unwrap(), deadline())
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(refused, Error::Validation("LIMIT needs price or priceMatch")),
+                "{refused:?}"
+            );
+            let priced = unpriced.price(Decimal::from(100));
+            let placed = client
+                .new_order(&priced, RequestId::new("priced").unwrap(), deadline())
+                .await
+                .unwrap();
+            assert_eq!(placed.data.order_id, 17);
+            client.close().await.unwrap();
+            driver.await.unwrap().unwrap();
+            assert_eq!(
+                server.await.unwrap(),
+                [(json!("order.place"), json!("priced"))]
+            );
+        }
+    };
+}
+
+unbuilt_order_contract!(
+    an_invalid_unbuilt_usdm_order_is_never_written_to_an_open_websocket,
+    usdm,
+    "BTCUSDT"
+);
+unbuilt_order_contract!(
+    an_invalid_unbuilt_coinm_order_is_never_written_to_an_open_websocket,
+    coinm,
+    "BTCUSD_PERP"
+);

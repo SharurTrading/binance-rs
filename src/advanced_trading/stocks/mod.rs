@@ -5,6 +5,7 @@
 //! The caller owns credentials, runtime, deadlines and recovery.
 
 mod client;
+mod error_codes;
 pub mod event_payloads;
 mod identity;
 mod rate;

@@ -3831,6 +3831,9 @@ impl super::RestClient {
 
     /// [dustConvert](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
     ///
+    /// Binance [announced that this operation is removed](https://developers.binance.com/en/docs/products/margin-trading/change-log) from 2026-10-30,
+    /// naming [`dust_transfer`](Self::dust_transfer) as its replacement. The Wallet catalog still lists it and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn dust_convert(

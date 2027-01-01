@@ -6,6 +6,9 @@ SPDX-License-Identifier: MIT-0
 # Convert REST coverage and protocol evidence
 
 Checked **2026-10-10** against the official catalog: all nine SAPI REST operations.
+`sendQuoteRequest` is newer: it follows the
+[change log](https://developers.binance.com/en/docs/products/convert/change-log) entry of
+2026-12-23, so `validTime` takes `10s` or `30s` and no longer `1m`.
 This product is separate from USDⓈ-M Futures Convert. No credentialed or live
 mutation probe was run; catalog bindings never establish execution readiness.
 
@@ -35,17 +38,15 @@ truncated body or malformed receipt remains ambiguous, and mutations are never
 retried. Caller cancellation does not establish venue cancellation.
 
 Acceptance outcomes recognize the documented `PROCESS`, `ACCEPT_SUCCESS`,
-`SUCCESS`, and `FAIL` enum of `acceptQuote.orderStatus`, pinned (with the
-definitive error-code list) in `schema/convert-error-codes.json` and
+`SUCCESS`, and `FAIL` enum of `acceptQuote.orderStatus`, pinned (with every code of
+the error-code page) in `schema/convert-error-codes.json` and
 machine-checked in CI. Processing/accepted acknowledgments do not prove
 completion or fills. The limit placement and cancellation `status` fields have
 no documented enum — the catalog publishes example values (`PROCESS`,
 `CANCELED`) only — so their outcomes stay `Unknown` and the caller reads the
-exact native string. Known request refusals use Convert's own error-code
-documentation, machine-checked against the same snapshot; unknown codes and
-every 5xx remain ambiguous. The current error page
-explicitly documents `-1002 UNAUTHORIZED`, classified as a definitive refusal
-below 500.
+exact native string. A code Convert's own error-code page documents as a refusal is
+definitive below 500, except at 408, machine-checked against the same snapshot. The
+page's other codes, unknown codes, HTTP 408 and every 5xx remain ambiguous.
 
 SAPI admission shares the endpoint IP/UID owners described in
 [Wallet coverage](wallet-coverage.md). Each endpoint independently charges its

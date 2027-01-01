@@ -6,7 +6,8 @@
 //!
 //! These probes never run in normal CI (`--ignored` only) and require the
 //! operator's explicit authorization (BN-VALIDATE-01): each probe places and
-//! fully closes one minimal demo market position on its market. Credentials
+//! fully closes one minimal demo market position on its market, and refuses
+//! to start unless `TEST_PLACES_DEMO_ORDERS` is `1`. Credentials
 //! are read from the environment (`TEST_KEY`, `TEST_SECRET`); they, the listen
 //! key, signed URLs and authentication payloads are never logged. An
 //! account-alias field, when present on the wire, is removed and the frame
@@ -23,8 +24,13 @@
 //! verified: the probe fails rather than passing while holding venue state.
 
 #[cfg(test)]
+#[path = "support/order_probe.rs"]
+mod order_probe;
+
+#[cfg(test)]
 mod tests {
-    use binance_client::{ClientOrderId, Credentials, Decimal, Symbol};
+    use super::order_probe::credentials;
+    use binance_client::{ClientOrderId, Decimal, Symbol};
     use futures_util::{SinkExt, StreamExt};
     use serde_json::Value;
     use std::sync::Arc;
@@ -36,12 +42,6 @@ mod tests {
 
     fn deadline() -> tokio::time::Instant {
         tokio::time::Instant::now() + Duration::from_secs(15)
-    }
-
-    fn credentials() -> Credentials {
-        let key = std::env::var("TEST_KEY").expect("TEST_KEY set for the authorized probe");
-        let secret = std::env::var("TEST_SECRET").expect("TEST_SECRET set");
-        Credentials::hmac(&key, &secret).expect("valid demo credentials")
     }
 
     fn tls_config() -> rustls::ClientConfig {

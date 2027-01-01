@@ -54,6 +54,9 @@ fn coinm_contract_status_reads_every_documented_value() {
         ("DELIVERED", S::Delivered),
         ("TRADING_HALT", S::TradingHalt),
         ("TRADING_CANCEL_ONLY", S::TradingCancelOnly),
+        ("PRE_SETTLE", S::PreSettle),
+        ("SETTLING", S::Settling),
+        ("CLOSE", S::Close),
     ];
     for (spelling, status) in &documented {
         decodes_and_reencodes(spelling, status);
@@ -72,6 +75,8 @@ fn usdm_contract_type_reads_every_documented_value() {
         ("NEXT_QUARTER", T::NextQuarter),
         ("PERPETUAL_DELIVERING", T::PerpetualDelivering),
         ("TRADIFI_PERPETUAL", T::TradifiPerpetual),
+        ("CURRENT_QUARTER_DELIVERING", T::CurrentQuarterDelivering),
+        ("NEXT_QUARTER_DELIVERING", T::NextQuarterDelivering),
     ];
     for (spelling, kind) in &documented {
         decodes_and_reencodes(spelling, kind);
@@ -89,6 +94,9 @@ fn coinm_contract_type_reads_every_documented_value() {
         ("CURRENT_QUARTER_DELIVERING", T::CurrentQuarterDelivering),
         ("NEXT_QUARTER_DELIVERING", T::NextQuarterDelivering),
         ("PERPETUAL_DELIVERING", T::PerpetualDelivering),
+        ("CURRENT_MONTH", T::CurrentMonth),
+        ("NEXT_MONTH", T::NextMonth),
+        ("TRADIFI_PERPETUAL", T::TradifiPerpetual),
     ];
     for (spelling, kind) in &documented {
         decodes_and_reencodes(spelling, kind);
@@ -123,8 +131,8 @@ fn usdm_funding_rate_type_reads_every_documented_value() {
 
 #[test]
 fn undocumented_values_are_kept_exactly_and_reencode_unchanged() {
-    // Evidenced by the 2026-12-12 Demo listings (#80): these spellings are
-    // named variants now, distinct from the underscored delivering spelling.
+    // On no page, but recorded in Demo listings (#80), so these are named. The
+    // spaced delivering spelling stays distinct from the underscored one.
     decodes_and_reencodes(
         "CURRENT_QUARTER DELIVERING",
         &coinm::enums::ContractType::CurrentQuarterDeliveringSpaced,
@@ -136,12 +144,8 @@ fn undocumented_values_are_kept_exactly_and_reencode_unchanged() {
     decodes_and_reencodes("CURRENT_WEEK", &usdm::enums::ContractType::CurrentWeek);
     decodes_and_reencodes("NEXT_WEEK", &usdm::enums::ContractType::NextWeek);
     decodes_and_reencodes(
-        "TRADIFI_PERPETUAL",
-        &coinm::enums::ContractType::Unknown("TRADIFI_PERPETUAL".to_owned()),
-    );
-    decodes_and_reencodes(
-        "SETTLING",
-        &coinm::enums::ContractStatus::Unknown("SETTLING".to_owned()),
+        "AUCTION_MATCH",
+        &coinm::enums::ContractStatus::Unknown("AUCTION_MATCH".to_owned()),
     );
     decodes_and_reencodes(
         "AUCTION_MATCH",
@@ -402,4 +406,48 @@ fn an_undocumented_contract_status_on_the_stream_is_retained_not_refused() {
         event.ct,
         usdm::enums::ContractType::CurrentQuarterDeliveringSpaced
     );
+}
+
+/// Each market's `!contractInfo` carries both markets' rows, told apart by `st`
+/// (1 is USDⓈ-M, 2 is COIN-M), so each names the other market's documented values.
+#[test]
+fn both_contract_info_streams_name_either_markets_documented_values() {
+    let usdm_rows = [
+        ("PERPETUAL", "PRE_SETTLE"),
+        ("PERPETUAL", "SETTLING"),
+        ("PERPETUAL", "CLOSE"),
+        ("CURRENT_MONTH", "PENDING_TRADING"),
+        ("NEXT_MONTH", "TRADING"),
+        ("TRADIFI_PERPETUAL", "TRADING"),
+    ];
+    let coinm_rows = [
+        ("CURRENT_QUARTER_DELIVERING", "DELIVERING"),
+        ("NEXT_QUARTER_DELIVERING", "DELIVERING"),
+    ];
+    let rows = usdm_rows
+        .map(|row| (row, "BTCUSDT", 1))
+        .into_iter()
+        .chain(coinm_rows.map(|row| (row, "BTCUSD_261225", 2)));
+    for ((kind, status), symbol, market) in rows {
+        let frame = json!({"e": "contractInfo", "E": 1, "s": symbol, "ct": kind,
+            "dt": 1_798_185_600_000_i64, "ot": 1_782_979_200_000_i64, "cs": status, "st": market});
+        let event: coinm::stream_models::ContractInfoStreamEvent =
+            serde_json::from_value(frame.clone()).unwrap();
+        assert!(
+            !matches!(event.ct, coinm::enums::ContractType::Unknown(_))
+                && !matches!(event.cs, coinm::enums::ContractStatus::Unknown(_)),
+            "COIN-M stream: {event:?}"
+        );
+        assert_eq!((event.ct.as_str(), event.cs.as_str()), (kind, status));
+        assert_eq!(event.st, Some(market));
+        let event: usdm::stream_models::ContractInfoStreamEvent =
+            serde_json::from_value(frame).unwrap();
+        assert!(
+            !matches!(event.ct, usdm::enums::ContractType::Unknown(_))
+                && !matches!(event.cs, usdm::enums::ContractStatus::Unknown(_)),
+            "USD-M stream: {event:?}"
+        );
+        assert_eq!((event.ct.as_str(), event.cs.as_str()), (kind, status));
+        assert_eq!(event.st, Some(market));
+    }
 }

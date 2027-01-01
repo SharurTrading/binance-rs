@@ -3,7 +3,10 @@
 
 //! Product-neutral exact JSON values and retained future evidence.
 
-use crate::{Decimal, Symbol};
+use crate::{
+    Decimal, Symbol,
+    core::zeroized::{Zeroized, zeroized},
+};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -27,16 +30,52 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
         .map_err(|_| "invalid or unrepresentable decimal")
 }
 
-pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
-    Vec::<Vec<Value>>::deserialize(d)?
-        .into_iter()
-        .map(|row| {
-            row.iter()
-                .map(|value| parse_decimal(value).map_err(serde::de::Error::custom))
-                .collect()
-        })
-        .collect()
+/// Refuse a value, saying only what its type expected: never the value itself.
+pub(crate) fn refused<E: serde::de::Error>(expected: &'static str) -> E {
+    E::invalid_value(serde::de::Unexpected::Other("wire value"), &expected)
 }
+
+/// What [`IntegerIdentity`] expects, for refusals.
+pub(crate) const INTEGER_IDENTITY: &str = "an integer or decimal text identity";
+
+/// An integer identity as the venue sent it: a JSON integer, or text with its spelling.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum IntegerIdentity {
+    Number(i64),
+    Text(String),
+}
+// Not derived: the buffer serde reads untagged data into refuses an integer beyond 64
+// bits as "any value", which is not the type expected here.
+impl<'de> Deserialize<'de> for IntegerIdentity {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match Value::deserialize(d)? {
+            Value::Number(value) => value.as_i64().map(Self::Number),
+            Value::String(value) => Some(Self::Text(value)),
+            _ => None,
+        }
+        .ok_or_else(|| refused(INTEGER_IDENTITY))
+    }
+}
+
+/// One column of a row, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+struct Column(#[serde(deserialize_with = "decimal")] Decimal);
+
+pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
+    Ok(Vec::<Vec<Column>>::deserialize(d)?
+        .into_iter()
+        .map(|row| row.into_iter().map(|Column(value)| value).collect())
+        .collect())
+}
+
+/// A book level's price and quantity, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+#[serde(expecting = "a price and quantity pair")]
+pub(crate) struct PriceRow(
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+);
 
 pub(crate) fn decimal<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
     parse_decimal(&Value::deserialize(d)?).map_err(serde::de::Error::custom)
@@ -84,15 +123,19 @@ pub(crate) fn decimal_empty<'de, D: Deserializer<'de>>(d: D) -> Result<Option<De
     }
 }
 
-/// Unknown future payloads are retained, with redacted Debug output.
-#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct UnknownMessage(Value);
+/// Unknown future payloads are retained, with redacted Debug output. One can name a listen
+/// key, so its text is zeroized on drop.
+#[derive(Clone, PartialEq, Eq)]
+pub struct UnknownMessage(Zeroized<Value>);
 impl UnknownMessage {
     /// Explicit provider payload access; do not log sensitive account data.
     #[must_use]
     pub fn as_value(&self) -> &Value {
         &self.0
+    }
+    /// Keep `value` in the zeroizing storage it already has.
+    pub(crate) fn kept(value: Zeroized<Value>) -> Self {
+        Self(value)
     }
 }
 impl std::fmt::Debug for UnknownMessage {
@@ -102,7 +145,17 @@ impl std::fmt::Debug for UnknownMessage {
 }
 impl From<Value> for UnknownMessage {
     fn from(v: Value) -> Self {
-        Self(v)
+        Self(zeroized(v))
+    }
+}
+impl serde::Serialize for UnknownMessage {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.as_value().serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for UnknownMessage {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Value::deserialize(d).map(Self::from)
     }
 }
 
@@ -164,6 +217,18 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unknown_payload_is_kept_as_received_and_zeroized_on_drop() {
+        use zeroize::Zeroize as _;
+        let text = r#"{"amount":1.50,"e":"futureEvent","listenKey":"synthetic-listen-key"}"#;
+        let mut message: UnknownMessage = serde_json::from_str(text).unwrap();
+        assert_eq!(serde_json::to_string(&message).unwrap(), text);
+        assert_eq!(message, UnknownMessage::from(message.as_value().clone()));
+        crate::core::zeroized::assert_zeroized_on_drop(&message.0);
+        message.0.zeroize();
+        assert_eq!(message.as_value()["listenKey"], "");
+    }
 
     #[derive(Debug, Deserialize)]
     struct Ordinary {

@@ -73,18 +73,12 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
 }
 pub(crate) use crate::advanced_trading::validation::validate_time;
 
-// Product-local validation/authentication refusals; unknown and 5xx remain ambiguous.
+/// Whether an answer carries a code the product's error-code page documents as a refusal,
+/// or the failed submission status an order placement documents.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    // Native refusal codes pinned in schema/stocks-error-codes.json.
-    (status < 500 && value.get("status").and_then(serde_json::Value::as_str) == Some("F"))
-        || crate::advanced_trading::validation::definitive(
-            status,
-            value,
-            &[
-                -2015, -2014, -1131, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103,
-                -1102, -1101, -1100, -1022, -1021, -1020, -1002, -26004, 486_405, 486_410,
-            ],
-        )
+    (crate::core::error::refusal_status(status)
+        && value.get("status").and_then(serde_json::Value::as_str) == Some("F"))
+        || crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
 }
 
 pub(crate) fn response_failed(op: &str, value: &serde_json::Value) -> bool {
@@ -106,12 +100,13 @@ pub(crate) fn response_failed(op: &str, value: &serde_json::Value) -> bool {
         }
 }
 
-// Stocks reports only aggregate partial-cancellation evidence, without leg IDs.
-pub(crate) fn partial(_status: u16, value: &serde_json::Value) -> Option<crate::PartialOperation> {
-    (value.get("code").and_then(serde_json::Value::as_i64) == Some(486_447)).then(|| {
-        crate::PartialOperation {
-            legs: std::collections::BTreeMap::new(),
-            outcome: crate::Outcome::Partial,
-        }
+// Stocks reports only aggregate partial-cancellation evidence, without leg IDs. Under a
+// 408 or 5xx it is no verdict either, and the code stays on the failure.
+pub(crate) fn partial(status: u16, value: &serde_json::Value) -> Option<crate::PartialOperation> {
+    (crate::core::error::refusal_status(status)
+        && value.get("code").and_then(serde_json::Value::as_i64) == Some(486_447))
+    .then(|| crate::PartialOperation {
+        legs: std::collections::BTreeMap::new(),
+        outcome: crate::Outcome::Partial,
     })
 }

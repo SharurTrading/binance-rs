@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use crate::Error;
+use crate::core::wire::refused;
 use serde::{Deserialize, Serialize};
 /// Caller-owned Stocks order/conversion ID with the native 32–36 character grammar.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -32,6 +33,8 @@ impl ClientOrderId {
 }
 impl<'de> Deserialize<'de> for ClientOrderId {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+        Self::new(String::deserialize(d)?).map_err(|_| {
+            refused("a client order ID of 32 to 36 letters, digits, underscores or hyphens")
+        })
     }
 }

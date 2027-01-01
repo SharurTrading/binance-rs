@@ -7,9 +7,9 @@ use super::{
     Config, ConnectionDriver,
     event_payloads::{MarketPayload, UserPayload, market_payload, user_payload},
 };
-use crate::core::SocketEvent;
 use crate::core::control::Membership;
 use crate::core::socket::QueueStats;
+use crate::core::{SocketEvent, SocketUri};
 use crate::core_trading::futures::streams::StreamSocket;
 use crate::{Error, SensitiveString};
 use tokio::time::Instant;
@@ -115,21 +115,13 @@ impl Streams {
     /// renewals do not imply execution continuity, and expiration is an explicit event.
     ///
     /// # Errors
-    /// Refuses an empty listen key or failed connection.
+    /// Refuses a listen key that is not one path segment, or a failed connection.
     pub async fn user_data(
         config: Config,
         listen_key: &SensitiveString,
     ) -> Result<(Self, ConnectionDriver), Error> {
-        if listen_key.as_str().is_empty() {
-            return Err(Error::Validation("empty listen key"));
-        }
-        let mut url = config.streams.clone();
-        url.set_path("/private/ws/");
-        url.path_segments_mut()
-            .map_err(|()| Error::Configuration("private stream URL"))?
-            .pop_if_empty()
-            .push(listen_key.as_str());
-        let (inner, driver) = StreamSocket::connect(config, url, None).await?;
+        let uri = SocketUri::with_key(config.streams.clone(), "/private/ws/", listen_key, "")?;
+        let (inner, driver) = StreamSocket::connect(config, uri, None).await?;
         Ok((
             Self {
                 inner,
@@ -163,7 +155,7 @@ impl Streams {
                 mut value,
             } => {
                 let decoded = if self.inner.private {
-                    user_payload(value)
+                    user_payload(value.take())
                         .map(StreamPayload::User)
                         // User data arrives without a combined-stream envelope.
                         .map_err(|error| (None, error))
@@ -186,7 +178,8 @@ impl Streams {
                         }
                         // A stream name this build did not subscribe or model is
                         // retained evidence on a live socket, not a continuity
-                        // break; only a malformed envelope of a known kind gaps.
+                        // break. A malformed envelope, or a malformed payload of a
+                        // known kind, is a record loss.
                         (Some(name), None, Some(data)) => Ok(StreamPayload::Market {
                             stream: name,
                             payload: MarketPayload::Unknown(data.take().into()),

@@ -9,9 +9,10 @@ use serde_json::Value;
 /// Whether a venue answer is a documented refusal of the request on a Futures product
 /// whose error-code page documents `codes` as refusals.
 ///
-/// Below HTTP 500 the answer's code decides: a documented refusal is definitive, and
-/// any other code leaves the outcome unknown. A `503` carrying a message the
-/// general-info page documents as a failed operation is definitive as well.
+/// Below HTTP 500, except `408`, the answer's code decides: a documented refusal is
+/// definitive, and any other code leaves the outcome unknown. A `408` leaves it unknown
+/// whatever the code. A `503` carrying a message the general-info page documents as a
+/// failed operation is definitive as well.
 pub(crate) fn definitive(status: u16, value: &Value, codes: &[i64]) -> bool {
     (refusal_status(status)
         && value

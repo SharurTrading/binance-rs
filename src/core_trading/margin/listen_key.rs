@@ -19,7 +19,7 @@ use tokio::time::Instant;
 /// "有效期延长至本次调用后1小时。": the validity runs until one hour after this call.
 const RENEWAL: Duration = Duration::from_hours(1);
 
-/// A Margin v2 user-data listen key; redacted in diagnostics and zeroized on drop.
+/// A Margin v2 user-data listen key, redacted and zeroized as a [`SensitiveString`] is.
 ///
 /// It is a different type from the v1 risk key, whose route and contract differ.
 /// Binance does not publish how long a newly created key is valid, nor whether a

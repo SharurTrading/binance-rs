@@ -44,6 +44,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow"
     },
     {
+      "name": "queryCrossIsolatedMarginCapitalFlowV2",
+      "method": "GET",
+      "path": "/sapi/v2/margin/capital-flow",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2"
+    },
+    {
       "name": "queryCrossMarginAccountDetails",
       "method": "GET",
       "path": "/sapi/v1/margin/account",

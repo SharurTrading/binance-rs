@@ -3,11 +3,13 @@
 
 use super::super::Request;
 use super::*;
+use crate::core::zeroized::{assert_zeroized_bytes, assert_zeroized_on_drop};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_websockets::{ServerBuilder, WebSocketStream};
+use zeroize::Zeroize as _;
 
-type ResponseReceiver = oneshot::Receiver<Result<(Value, ResponseMeta), Error>>;
+type ResponseReceiver = oneshot::Receiver<Answer>;
 
 async fn fixture()
 -> Result<(SocketDriver, SocketEvents, WebSocketStream<TcpStream>), Box<dyn std::error::Error>> {
@@ -63,15 +65,83 @@ async fn cancelled_waiter_gets_one_late_answer_with_original_attribution()
     drop(rx);
     driver.pending.insert("correlated".into(), pending);
     let payload = json!({"orderId":7,"clientOrderId":"retained:1","future":{"nested":[1,2,3]}});
-    driver.response(json!({"id":"correlated","status":200,"result":payload}))?;
+    driver.response(zeroized(
+        json!({"id":"correlated","status":200,"result":payload}),
+    ))?;
     let event = events.recv().await;
     assert!(
         matches!(event, Some(SocketEvent::Late { id, value, meta, .. })
-        if id.as_str() == "correlated" && value == payload && meta.status == 200
+        if id.as_str() == "correlated" && **value == payload && meta.status == 200
         && meta.client_order_ids["newClientOrderId"] == "retained:1")
     );
     assert!(driver.pending.is_empty());
     assert!(events.rx.try_recv().is_err());
+    Ok(())
+}
+
+/// This crate owns an answer or event until a caller takes it, which may be never.
+#[tokio::test]
+async fn answers_and_events_nobody_takes_are_zeroized() -> Result<(), Box<dyn std::error::Error>> {
+    fn check(mut value: Zeroized<Value>) {
+        assert_eq!(value["listenKey"], "synthetic-listen-key");
+        assert_zeroized_on_drop(&value);
+        value.zeroize();
+        assert_eq!(value["listenKey"], "");
+    }
+    let (mut driver, mut events, _peer) = fixture().await?;
+    let key = json!({"listenKey": "synthetic-listen-key"});
+    let answer = json!({"id": "correlated", "status": 200, "result": key});
+    // Malformed limits keep a copy of the payload for the caller beside the whole answer.
+    let mut malformed = answer.clone();
+    malformed["rateLimits"] = json!([{"rateLimitType": "REQUEST_WEIGHT", "interval": "MINUTE",
+        "intervalNum": 1, "limit": 0, "count": 3}]);
+    for frame in [&answer, &malformed] {
+        for read in [true, false] {
+            let (pending, rx) = pending()?;
+            let rx = read.then_some(rx);
+            driver.pending.insert("correlated".into(), pending);
+            let settled = driver.response(zeroized(frame.clone()));
+            assert_eq!(settled.is_ok(), *frame == answer);
+            match rx {
+                Some(rx) => check(rx.await??.0),
+                None => match events.recv().await {
+                    Some(SocketEvent::Late { value, .. }) => check(value),
+                    _ => return Err("a late answer is delivered".into()),
+                },
+            }
+            if settled.is_err() {
+                match events.recv().await {
+                    Some(SocketEvent::Data { mut value, .. }) => {
+                        check(zeroized(value["result"].take()));
+                    }
+                    _ => return Err("the whole answer is delivered".into()),
+                }
+            }
+        }
+    }
+    driver.response(zeroized(key))?;
+    match events.recv().await {
+        Some(SocketEvent::Data { value, .. }) => check(value),
+        _ => return Err("an event is delivered".into()),
+    }
+    Ok(())
+}
+
+#[test]
+fn a_call_message_is_the_documented_json_in_a_zeroizing_buffer() -> Result<(), Error> {
+    let op = Operation {
+        path: "/userDataStream.subscribe.listenToken",
+        ..<crate::usdm::ws_requests::NewOrder as Request>::OP
+    };
+    let params = BTreeMap::from([("listenToken".to_owned(), json!("synthetic\"token"))]);
+    let message = call_message(&RequestId::new("one")?, &op, &params)?;
+    assert!(message.is_text());
+    let text = hyper::body::Bytes::from(message.into_payload());
+    assert_eq!(
+        text,
+        r#"{"id":"one","method":"userDataStream.subscribe.listenToken","params":{"listenToken":"synthetic\"token"}}"#
+    );
+    assert_zeroized_bytes(&text);
     Ok(())
 }
 
@@ -90,9 +160,9 @@ async fn uncounted_rate_limit_sentinel_keeps_the_answer_without_a_gap()
         "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":-1,"count":-1},
                       {"rateLimitType":"ORDERS","interval":"SECOND","intervalNum":10,"limit":300,"count":1}],
         "futureEnvelope":{"retained":true}});
-    driver.response(frame.clone())?;
+    driver.response(zeroized(frame.clone()))?;
     let (received, meta) = rx.await??;
-    assert_eq!(received, payload);
+    assert_eq!(**received, payload);
     assert!(!meta.rates.stated_limits_unusable);
     assert_eq!(meta.rates.counters["x-mbx-order-count-10s"], 1);
     assert!(driver.pending.is_empty());
@@ -112,16 +182,18 @@ async fn malformed_limits_deliver_correlated_answer_and_full_frame_before_gap()
     let frame = json!({"id":"correlated","status":200,"result":payload,
         "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":0,"count":3}],
         "futureEnvelope":{"retained":true}});
-    let result = driver.response(frame.clone());
+    let result = driver.response(zeroized(frame.clone()));
     assert!(matches!(
         result,
         Err(Error::Gap("stated rate limit without a positive limit"))
     ));
     let (received, meta) = rx.await??;
-    assert_eq!(received, payload);
+    assert_eq!(**received, payload);
     assert!(meta.rates.stated_limits_unusable);
     assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 3);
-    assert!(matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if value == frame));
+    assert!(
+        matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
+    );
     assert!(driver.pending.is_empty());
     assert!(events.rx.try_recv().is_err());
     Ok(())
@@ -135,7 +207,7 @@ async fn missing_payload_keeps_original_frame_and_correlated_response_evidence()
     driver.pending.insert("correlated".into(), pending);
     let frame = json!({"id":"correlated","status":200,"futureEnvelope":[1,2,3]});
     assert!(matches!(
-        driver.response(frame.clone()),
+        driver.response(zeroized(frame.clone())),
         Err(Error::Gap("WebSocket response payload"))
     ));
     let result = rx.await?;
@@ -143,7 +215,9 @@ async fn missing_payload_keeps_original_frame_and_correlated_response_evidence()
         matches!(result, Err(Error::Transport { meta:Some(meta), outcome:Outcome::Unknown, .. })
         if meta.status == 200 && meta.client_order_ids["newClientOrderId"] == "retained:1")
     );
-    assert!(matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if value == frame));
+    assert!(
+        matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
+    );
     Ok(())
 }
 
@@ -158,14 +232,16 @@ async fn malformed_limits_after_cancellation_deliver_late_answer_then_original_f
     let frame = json!({"id":"correlated","status":200,"result":payload,
         "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":0,"count":3}]});
     assert!(matches!(
-        driver.response(frame.clone()),
+        driver.response(zeroized(frame.clone())),
         Err(Error::Gap("stated rate limit without a positive limit"))
     ));
     assert!(
         matches!(events.recv().await, Some(SocketEvent::Late { id, value, meta, .. })
-        if id.as_str() == "correlated" && value == payload && meta.rates.stated_limits_unusable)
+        if id.as_str() == "correlated" && **value == payload && meta.rates.stated_limits_unusable)
     );
-    assert!(matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if value == frame));
+    assert!(
+        matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
+    );
     assert!(events.rx.try_recv().is_err());
     Ok(())
 }

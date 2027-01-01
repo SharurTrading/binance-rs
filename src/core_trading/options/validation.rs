@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Decimal, Error};
+use crate::{Decimal, Error, core::ParameterView};
 use jiff::{Timestamp, ToSpan, tz::TimeZone};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
+fn required(p: &impl ParameterView, keys: &[&str]) -> Result<(), Error> {
     crate::core::validate_parameters(p, keys, &[], &[])
 }
-pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     validate_common(p)?;
     match op {
         "newOrder" => {
@@ -76,71 +77,11 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-/// Only the explicitly documented Options invalid-input/access/rejection codes
-/// prove refusal. Internal, network, timeout and future codes remain ambiguous.
+/// Whether an answer carries a code the product's error-code page documents as a refusal, or
+/// is a `503` with a message its general-info page documents as a failed operation.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    status < 500
-        && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
-            matches!(
-                c,
-                -1002
-                    | -1014
-                    | -1015
-                    | -1020
-                    | -1021
-                    | -1022
-                    | -1100
-                    | -1101
-                    | -1102
-                    | -1103
-                    | -1104
-                    | -1105
-                    | -1106
-                    | -1111
-                    | -1115
-                    | -1116
-                    | -1117
-                    | -1118
-                    | -1119
-                    | -1120
-                    | -1121
-                    | -1125
-                    | -1127
-                    | -1128
-                    | -1129
-                    | -1130
-                    | -1131
-                    | -2010
-                    | -2013
-                    | -2014
-                    | -2015
-                    | -2018
-                    | -2027
-                    | -4001
-                    | -4002
-                    | -4003
-                    | -4004
-                    | -4005
-                    | -4013
-                    | -4029
-                    | -4030
-                    | -4055
-                    | -4056
-                    | -5010
-                    | -6001
-                    | -6002
-                    | -6003
-                    | -6004
-                    | -6005
-                    | -6006
-                    | -6008
-                    | -6009
-                    | -6011
-                    | -6012
-                    | -6013
-                    | -6073
-            )
-        })
+    crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
+        || crate::core::error::documented_503_failure(status, value)
 }
 
 pub(crate) fn validate_three_month_history(
@@ -191,7 +132,7 @@ fn validate_history_window(
     Ok(())
 }
 
-fn validate_cancel_batch(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_cancel_batch(p: &impl ParameterView) -> Result<(), Error> {
     // The current official schema's x-parameters-notes-cn explicitly forbids
     // sending both lists. The English note only says at least one is required.
     // Both facts are retained in schema/options-rest.json for this operation.
@@ -209,9 +150,9 @@ fn validate_cancel_batch(p: &BTreeMap<String, Value>) -> Result<(), Error> {
             if values.is_empty()
                 || values.iter().any(|v| {
                     if key == "orderIds" {
-                        serde_json::from_value::<super::OrderId>(v.clone()).is_err()
+                        super::OrderId::deserialize(v).is_err()
                     } else {
-                        serde_json::from_value::<super::ClientOrderId>(v.clone()).is_err()
+                        super::ClientOrderId::deserialize(v).is_err()
                     }
                 })
             {
@@ -229,7 +170,7 @@ fn validate_cancel_batch(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     }
 }
 
-fn validate_place_batch(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_place_batch(p: &impl ParameterView) -> Result<(), Error> {
     let values = p
         .get("orders")
         .and_then(Value::as_array)
@@ -241,25 +182,22 @@ fn validate_place_batch(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     }
     let mut identities = BTreeSet::new();
     for value in values {
-        let member: BTreeMap<_, _> = value
+        let member = value
             .as_object()
-            .ok_or(Error::Validation("Options batch member"))?
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        validate("newOrder", &member)?;
+            .ok_or(Error::Validation("Options batch member"))?;
+        validate("newOrder", member)?;
         let id = member
             .get("clientOrderId")
             .and_then(Value::as_str)
             .ok_or(Error::Validation("Options batch caller identity"))?;
-        if !identities.insert(id.to_owned()) {
+        if !identities.insert(id) {
             return Err(Error::Validation("duplicate Options batch identity"));
         }
     }
     Ok(())
 }
 
-fn validate_block_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_block_order(p: &impl ParameterView) -> Result<(), Error> {
     let legs = p
         .get("legs")
         .and_then(Value::as_array)
@@ -267,36 +205,28 @@ fn validate_block_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     if legs.len() != 1 {
         return Err(Error::Validation("documented single Options block leg"));
     }
-    let leg: BTreeMap<_, _> = legs[0]
+    let leg = legs[0]
         .as_object()
-        .ok_or(Error::Validation("Options block leg"))?
-        .iter()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    required(&leg, &["symbol", "side", "type", "quantity", "price"])?;
-    validate("blockLeg", &leg)?;
-    crate::core::validate_parameters(&leg, &[], &[("type", &["LIMIT"])], &[])
+        .ok_or(Error::Validation("Options block leg"))?;
+    required(leg, &["symbol", "side", "type", "quantity", "price"])?;
+    validate("blockLeg", leg)?;
+    crate::core::validate_parameters(leg, &[], &[("type", &["LIMIT"])], &[])
 }
 
-fn validate_common(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    for (key, value) in p {
+fn validate_common(p: &impl ParameterView) -> Result<(), Error> {
+    for (key, value) in p.iter() {
         if value.as_str().is_some_and(str::is_empty) {
             return Err(Error::Validation("empty Options parameter"));
         }
-        if matches!(
-            key.as_str(),
-            "quantity" | "price" | "qtyLimit" | "deltaLimit"
-        ) {
+        if matches!(key, "quantity" | "price" | "qtyLimit" | "deltaLimit") {
             let amount = super::wire::parse_decimal(value)
                 .map_err(|_| Error::Validation("Options financial parameter"))?;
             if key != "price" && amount <= Decimal::ZERO {
                 return Err(Error::Validation("positive Options amount"));
             }
         }
-        if matches!(
-            key.as_str(),
-            "startTime" | "endTime" | "frozenTimeInMilliseconds"
-        ) && value.as_i64().is_some_and(|v| v < 0)
+        if matches!(key, "startTime" | "endTime" | "frozenTimeInMilliseconds")
+            && value.as_i64().is_some_and(|v| v < 0)
         {
             return Err(Error::Validation("negative Options time"));
         }

@@ -35,7 +35,7 @@ def facts(product):
             'OrderStatus':(['NEW','PARTIALLY_FILLED','FILLED','CANCELED',*(['REJECTED'] if product=='usdm' else []),'EXPIRED','EXPIRED_IN_MATCH'],[common,events]),
             'OrderType':([*ORDER_TYPES,'LIQUIDATION'],[common,events]),
             'PositionSide':(['BOTH','LONG','SHORT'],[common]),
-            'TimeInForce':(['GTC','IOC','FOK','GTX',*(['GTD','RPI'] if product=='usdm' else [])],[common]),
+            'TimeInForce':(['GTC','IOC','FOK','GTX',*(['GTD','RPI','OTC'] if product=='usdm' else []),'GTE_GTC'],[common,events]),
             'WorkingType':(['MARK_PRICE','CONTRACT_PRICE'],[common]),
             'SelfTradePreventionMode':(['NONE','EXPIRE_TAKER','EXPIRE_BOTH','EXPIRE_MAKER'],[common,trade]),
             'PriceMatch':(PRICE_MATCH,[common]),
@@ -46,10 +46,15 @@ def facts(product):
             'RateLimitInterval':((['SECOND'] if product=='usdm' else [])+['MINUTE'],[common,*([f'https://developers.binance.com/en/docs/products/derivatives-trading-{family}-futures/websocket-api-general-info'] if product=='usdm' else [])]),
         }
         result = {name:fact(name,*values) for name,values in definitions.items()}
-        algo_source='https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams'
-        algo_sources=[algo_source] if product=='usdm' else ['https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice',algo_source]
-        result['AlgoStatus']=fact('AlgoStatus',['NEW','CANCELED','TRIGGERING','TRIGGERED','FINISHED','REJECTED','EXPIRED'],algo_sources)
-        result['AlgoType']=fact('AlgoType',['CONDITIONAL'],[trade.replace('#new-order','#new-algo-order')] if product=='usdm' else [algo_sources[0],'https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order'])
+        # The common definitions omit `GTE_GTC`; the user-data page names it and the recording carries it.
+        result['TimeInForce']['x-evidence']={
+            'source':events,
+            'checked':'2027-01-01',
+            'issue':'https://github.com/SharurTrading/binance-rs/issues/181',
+            'reason':'The common definitions and the catalog do not list GTE_GTC. The user-data page names it as the time in force of a conditional order that the venue expires once the positions on its symbol are closed. The authorized Demo recording of 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) carries it on a close-position order in the placement reply, the query reply and the ALGO_UPDATE event.',
+        }
+        result['AlgoStatus']=fact('AlgoStatus',['NEW','CANCELED','TRIGGERING','TRIGGERED','FINISHED','REJECTED','EXPIRED'],[events])
+        result['AlgoType']=fact('AlgoType',['CONDITIONAL'],[trade.replace('#new-order','#new-algo-order')])
         result['KlineInterval'] = fact('KlineInterval',(['1s'] if product=='usdm' else [])+INTERVALS,[common],INTERVAL_NAMES)
         return result
     if product == 'spot':
@@ -138,7 +143,7 @@ def apply(product, kind):
             if order:
                 for key,name in {'status':'OrderStatus','type':'OrderType','origType':'OrderType','S':'OrderSide','o':'OrderType','ot':'OrderType','f':'TimeInForce','x':'ExecutionType','X':'OrderStatus','wt':'WorkingType','ps':'PositionSide','V':'SelfTradePreventionMode','pm':'PriceMatch'}.items():set_field(props,key,name)
             if product=='usdm' and context=='tradeLite':set_field(props,'S','OrderSide')
-            if product=='usdm' and context=='algoUpdate':
+            if product in ['usdm','coinm'] and context=='algoUpdate':
                 for key,name in {'at':'AlgoType','X':'AlgoStatus','act':'OrderType'}.items():set_field(props,key,name)
             if product=='spot' and context=='executionReport':
                 for key,name in {'S':'OrderSide','o':'OrderType','f':'TimeInForce','x':'ExecutionType','X':'OrderStatus','V':'SelfTradePreventionMode','b':'AllocationType','k':'WorkingFloor'}.items():set_field(props,key,name)

@@ -5,6 +5,7 @@
 
 //! Native stream dispatch with retained future-event evidence.
 pub use crate::core::wire::UnknownMessage;
+use crate::core::zeroized::{Zeroized, zeroized};
 /// A native event, without cross-product account or instrument normalization.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -39,52 +40,52 @@ pub enum Payload {
 /// Decode one named market stream, or a user event when `kind` is absent.
 ///
 /// # Errors
-/// Returns a gap for malformed known evidence, including financial parse failures.
+/// Returns [`crate::Error::MalformedEvent`] for a malformed known event, naming its kind,
+/// the field and the type expected there.
+/// Returns [`crate::Error::Gap`] for a user event that states no kind.
 pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, crate::Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     if kind.is_none() {
         let event = value
             .get("e")
             .and_then(serde_json::Value::as_str)
             .ok_or(crate::Error::Gap("native user event type required"))?;
-        if event == "ACCOUNT_UPDATE"
-            && value
-                .get("a")
-                .is_none_or(|a| a.get("B").is_none() && a.get("P").is_none())
-        {
-            return Err(crate::Error::Gap(
-                "native account update has no balance or position evidence",
-            ));
-        }
-        commission_gap(event, &value)?;
+        account_update_evidence(event, &value)?;
+        commission_evidence(event, &value)?;
 
         return match event {
-            "ACCOUNT_CONFIG_UPDATE" => {
-                decode_value("ACCOUNT_CONFIG_UPDATE", value, Payload::AccountConfigUpdate)
-            }
-            "ACCOUNT_UPDATE" => decode_value("ACCOUNT_UPDATE", value, Payload::AccountUpdate),
-            "ALGO_UPDATE" => decode_value("ALGO_UPDATE", value, Payload::AlgoOrderUpdate),
-            "balanceUpdate" => decode_value("balanceUpdate", value, Payload::BalanceUpdate),
+            "ACCOUNT_CONFIG_UPDATE" => decode_value(
+                "ACCOUNT_CONFIG_UPDATE",
+                &value,
+                Payload::AccountConfigUpdate,
+            ),
+            "ACCOUNT_UPDATE" => decode_value("ACCOUNT_UPDATE", &value, Payload::AccountUpdate),
+            "ALGO_UPDATE" => decode_value("ALGO_UPDATE", &value, Payload::AlgoOrderUpdate),
+            "balanceUpdate" => decode_value("balanceUpdate", &value, Payload::BalanceUpdate),
             "CONDITIONAL_ORDER_TRADE_UPDATE" => decode_value(
                 "CONDITIONAL_ORDER_TRADE_UPDATE",
-                value,
+                &value,
                 Payload::ConditionalOrderTradeUpdate,
             ),
-            "executionReport" => decode_value("executionReport", value, Payload::ExecutionReport),
-            "liabilityChange" => decode_value("liabilityChange", value, Payload::LiabilityChange),
+            "executionReport" => decode_value("executionReport", &value, Payload::ExecutionReport),
+            "liabilityChange" => decode_value("liabilityChange", &value, Payload::LiabilityChange),
             "listenKeyExpired" => {
-                decode_value("listenKeyExpired", value, Payload::ListenKeyExpired)
+                decode_value("listenKeyExpired", &value, Payload::ListenKeyExpired)
             }
-            "openOrderLoss" => decode_value("openOrderLoss", value, Payload::OpenOrderLoss),
+            "openOrderLoss" => decode_value("openOrderLoss", &value, Payload::OpenOrderLoss),
             "ORDER_TRADE_UPDATE" => {
-                decode_value("ORDER_TRADE_UPDATE", value, Payload::OrderTradeUpdate)
+                decode_value("ORDER_TRADE_UPDATE", &value, Payload::OrderTradeUpdate)
             }
             "outboundAccountPosition" => decode_value(
                 "outboundAccountPosition",
-                value,
+                &value,
                 Payload::OutboundAccountPosition,
             ),
-            "riskLevelChange" => decode_value("riskLevelChange", value, Payload::RiskLevelChange),
-            _ => Ok(Payload::Unknown(value.into())),
+            event @ ("riskLevelChange" | "RISK_LEVEL_CHANGE") => {
+                decode_value(event, &value, Payload::RiskLevelChange)
+            }
+            _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
         };
     }
     match kind {
@@ -133,20 +134,20 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
         Some("riskLevelChange") => {
             decode_market("riskLevelChange", value, None, Payload::RiskLevelChange)
         }
-        _ => Ok(Payload::Unknown(value.into())),
+        _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: &Zeroized<serde_json::Value>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
+    crate::core::decode::decode_account_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: Zeroized<serde_json::Value>,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
@@ -156,26 +157,47 @@ fn decode_market<T: serde::de::DeserializeOwned>(
             .and_then(serde_json::Value::as_str)
             .is_some_and(|actual| actual != expected)
     }) {
-        return Ok(Payload::Unknown(value.into()));
+        return Ok(Payload::Unknown(UnknownMessage::kept(value)));
     }
-    decode_value(kind, value, wrap)
+    decode_value(kind, &value, wrap)
 }
 
-fn commission_gap(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
-    let commission = match event {
-        "ORDER_TRADE_UPDATE" => value.get("o"),
-        "executionReport" => Some(value),
-        _ => None,
+// A null member states nothing, as an absent one does.
+fn account_update_evidence(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
+    if event == "ACCOUNT_UPDATE"
+        && value.get("a").is_some_and(|a| {
+            a.is_object()
+                && a.get("B").is_none_or(serde_json::Value::is_null)
+                && a.get("P").is_none_or(serde_json::Value::is_null)
+        })
+    {
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_UPDATE",
+            "a",
+            "an object stating balances (B) or positions (P)",
+        ));
+    }
+    Ok(())
+}
+fn commission_evidence(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
+    let (commission, amount_field, asset_field) = match event {
+        "ORDER_TRADE_UPDATE" => (value.get("o"), "o.n", "o.N"),
+        "executionReport" => (Some(value), "n", "N"),
+        _ => return Ok(()),
     };
+    let malformed = |field, expected| crate::core::decode::malformed(event, field, expected);
     if let Some(commission) = commission {
         if let Some(amount) = commission.get("n") {
             let amount = super::wire::parse_decimal(amount)
-                .map_err(|_| crate::Error::Gap("native commission amount"))?;
+                .map_err(|_| malformed(amount_field, "an exact decimal"))?;
             if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {
-                return Err(crate::Error::Gap("native commission asset required"));
+                return Err(malformed(asset_field, "the asset of a nonzero commission"));
             }
         } else if commission.get("N").is_some_and(|asset| !asset.is_null()) {
-            return Err(crate::Error::Gap("native commission amount required"));
+            return Err(malformed(
+                amount_field,
+                "the amount of a commission whose asset is stated",
+            ));
         }
     }
     Ok(())

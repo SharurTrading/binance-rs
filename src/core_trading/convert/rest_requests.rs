@@ -705,7 +705,7 @@ impl Request for SendQuoteRequest {
                         "SPOT_EARN",
                     ],
                 ),
-                ("validTime", &["10s", "30s", "1m"]),
+                ("validTime", &["10s", "30s"]),
             ],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
         )?;

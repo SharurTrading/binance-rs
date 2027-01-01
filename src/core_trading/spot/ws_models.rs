@@ -5072,11 +5072,11 @@ pub struct UserDataStreamSubscribeResponse {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct UserDataFilterInput {
     #[serde(rename = "a", skip_serializing_if = "Option::is_none")]
-    assets: Option<Vec<String>>,
+    assets: Option<Vec<crate::Asset>>,
     #[serde(rename = "e", skip_serializing_if = "Option::is_none")]
     event_types: Option<Vec<String>>,
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "x", skip_serializing_if = "Option::is_none")]
     execution_types: Option<Vec<String>>,
 }
@@ -5089,7 +5089,7 @@ impl UserDataFilterInput {
     /// Deliver only events for these assets; events that carry no asset are still delivered.
     /// Wire key: `a`.
     #[must_use]
-    pub fn assets(mut self, value: Vec<String>) -> Self {
+    pub fn assets(mut self, value: Vec<crate::Asset>) -> Self {
         self.assets = Some(value);
         self
     }
@@ -5103,7 +5103,7 @@ impl UserDataFilterInput {
     /// Deliver only events for these symbols; events that carry no symbol are still delivered.
     /// Wire key: `s`.
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -5119,7 +5119,8 @@ impl UserDataFilterInput {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("userDataFilter", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("userDataFilter", &p)?;
         Ok(self)
     }
 }

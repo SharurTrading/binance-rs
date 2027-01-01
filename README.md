@@ -16,8 +16,11 @@ An **unofficial**, independent Rust inner client for Binance APIs, maintained by
 
 > [!WARNING]
 > Unreleased and untested for live trading. This crate is under active development
-> and is not ready for production use. Synthetic tests and read-only public probes
-> do not establish live trading readiness. `publish = false` remains in force.
+> and is not ready for production use. Ordinary CI uses loopback servers, synthetic
+> fixtures, recorded Demo frames and recorded public data. Read-only public probes and
+> credentialed Demo captures run only when explicitly invoked. None of this
+> [evidence](#development-and-verification) establishes live trading readiness.
+> `publish = false` remains in force.
 
 External-wallet withdrawals and withdrawal destination/configuration APIs are
 excluded from this crate. Internal Binance transfers and read-only withdrawal
@@ -37,16 +40,16 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 7 |
-| Margin | 69 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
+| COIN-M (initial coverage) | 69 | 10 + 3 session methods | 19 | 9 |
+| Margin | 70 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
 Advanced Trading clients are available under `binance_client::advanced_trading`:
 
 | Product | REST | Market stream definitions | User event kinds |
 | --- | ---: | ---: | ---: |
-| Portfolio Margin | 102 | — | 12 |
-| Portfolio Margin Pro | 24 | — | 2 |
+| Portfolio Margin | 114 | — | 12 |
+| Portfolio Margin Pro | 25 | — | 2 |
 | Algo Trading (Spot/Futures TWAP and VP) | 12 | — | — |
 | Copy Trading | 2 | — | — |
 | Alpha Trading | 6 | 13 | — |
@@ -75,12 +78,10 @@ cancel/replace partial evidence, and explicit microsecond units.
 Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
-A `LIMIT_MAKER` leg goes below in a buy pair and above in a sell pair, and only one leg
-may be one. An OTOCO's pending side decides; an OPOCO pair only sells, so its
-`LIMIT_MAKER` is always above.
-COIN-M migrated
-algo evidence remains tracked in
-[issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
+An order list whose legs or sides the venue's documentation rules out is refused before
+sending; see [Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists).
+The evidence for COIN-M conditional orders and their user events is in
+[Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,
 SBE API responses and four binary market streams, with explicit fixture limits.
 
@@ -163,8 +164,8 @@ builders validate required/conditional inputs on `build()` and again at dispatch
 Outgoing enum values are checked; unknown incoming fields remain open to provider
 additions. Contract status and contract type (USDⓈ-M and COIN-M), Spot symbol status
 and the USDⓈ-M funding rate type decode to typed enums in each product's `enums`
-module: one variant per documented value, with the exact venue spelling kept on
-encode, and `Unknown(String)` holding any value the venue's pages do not list.
+module: one variant per documented or recorded value, with the exact venue spelling
+kept on encode, and `Unknown(String)` holding any other value.
 Mapping these to trading meaning is the consumer's. Other enum-valued fields remain
 strings ([#77](https://github.com/SharurTrading/binance-rs/issues/77),
 [#78](https://github.com/SharurTrading/binance-rs/issues/78)). Callers use current exchange filters to check tick,
@@ -186,21 +187,41 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
 - Responses/errors retain safe status, venue code, rate counters, retry timing, and
   caller order IDs (parameter paths identify nested batch members).
   `Error::Transport.failure` provides an optional `TransportFailure` category for
-  HTTP failures: response headers, rate evidence, body read, JSON/binary decoding,
-  content type, or response model decoding. It holds no raw dependency error,
-  response body, or URL. WebSocket transport errors use `None`, apart from the
-  shared response model decoder's `ResponseDecodeFailed` category. Adding this
-  public field changes exhaustive `Error::Transport` matches and construction
-  literals; callers should use `..` when matching and continue to use `Outcome`
-  to decide whether a mutation needs venue reconciliation. A failure applying
+  HTTP failures: response headers, rate evidence, body read, body size, JSON/binary
+  decoding, content type, or response model decoding. `SymbolNotListed` means a futures
+  single-symbol exchange information read got a complete listing without its symbol.
+  The category holds no raw dependency error, response body, or URL. An
+  `Error::Transport` from a WebSocket upgrade always names a category. After the
+  upgrade, WebSocket transport errors use `None`, with three exceptions:
+  `ResponseDecodeFailed` for a reply matched to its API request, on time or late, whose
+  result does not fit the operation's response type, and `RateEvidenceFailed` when a Spot
+  `exchange_info` result states an unusable limit or a Spot `account_rate_limits_orders`
+  result states an unusable limit or count. Adding this public field changes
+  exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
+  matching and continue to use `Outcome` to decide whether a mutation needs venue
+  reconciliation. A failure applying
   rate evidence after a response now reports `Unknown` for a sent mutation or
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
   previously surfaced as a configuration error classified `NotSent`.
-  Venue failures and market-stream control refusals also retain an exact optional
-  venue explanation as `VenueMessage`. It is redacted in error formatting and
-  debugging; it may echo a URL, IP address, or token. Access through
+  The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
+  A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
+  the body is kept or classified, the connection is not reused with bytes unread, and a
+  mutation stays `Outcome::Unknown` even if the part received looked like a refusal.
+  `2xx` bodies and WebSocket messages have no such bound.
+  Venue failures and market-stream control refusals also retain an optional
+  venue explanation as `VenueMessage`. This covers REST, the WebSocket API and
+  market-stream controls. It keeps the exact text up to
+  4 KiB; a longer one is cut there and `is_truncated()` says so. `VenueFailure` cuts its
+  string code and service status the same way and sets `text_truncated` when any of the
+  three was cut. Codes and outcomes are read before the cut. A Spot cancel/replace leg
+  never cuts the client order ID the venue returned: one over 4 KiB is left out and
+  `client_order_id_omitted` is set, and an acknowledged leg without its ID is `Unknown`.
+  `VenueMessage` is redacted in error formatting and debugging; it may echo a URL, IP
+  address, or token. Access through
   `expose_sensitive_text()` is explicit and caller-owned: do not automatically log
-  or persist the returned text.
+  or persist the returned text. A Spot FIX refusal is a `fix::Message`, not a
+  `VenueFailure`: its `Text (58)` field arrives whole as a redacted `SensitiveString`,
+  with no size bound or truncation marker.
   Batch results preserve input order and each member's success/refusal/uncertainty.
   Malformed members retain redacted `BatchResult::Unknown` evidence without hiding
   successful receipts. Resolve uncertain members with venue reads; never replay
@@ -214,7 +235,9 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   A `429` cooldown or untimed `418` ban governs later connection attempts sharing
   the pool, including recovery connections. `WebSocketHandshakeRejected` identifies
   a non-101 response; `WebSocketHandshakeInvalid` identifies a received 101 that
-  failed native upgrade validation. A sent upgrade fails as `ReadFailed`; an attempt
+  failed native upgrade validation; `WebSocketHandshakeTooLarge` identifies reply headers
+  still incomplete after 64 KiB. The body of a refused upgrade is never read for evidence.
+  A sent upgrade fails as `ReadFailed`; an attempt
   that sent no upgrade request bytes is `NotSent`. Immediately before the first
   upgrade bytes, the original charge is checked against current shared cooldowns,
   limits and reserves. Setup that outlives any charged native quota window or moves
@@ -231,10 +254,13 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
   reports one malformed complete WebSocket message without closing the
-  generation. On market sockets `stream` is the combined-stream name the lost
-  record's envelope carried, such as `btcusdt@depth@100ms`, and `None` when the
-  frame was not JSON, named no stream, was binary SBE, or came from a user-data
-  socket; the raw payload is never exposed. Later
+  generation. On an API socket that message can be the reply to a pending request, an
+  order included; the request then stays pending until its own deadline. On market
+  sockets `stream` is the combined-stream name the lost record's envelope carried, such
+  as `btcusdt@depth@100ms`, and `None` when the frame was not JSON, named no stream, was
+  binary SBE, or came from a user-data socket; the raw payload is never exposed. For a
+  known event, `error` is `Error::MalformedEvent`, which names the event kind, the field
+  that failed and the type expected there, never the value. Later
   messages remain deliverable in source order without acknowledgement. Terminal
   transport/session/control faults still report `Gap` followed by `Retired`.
 - Market and execution connections are separate. Mixed market routes are refused.
@@ -293,11 +319,11 @@ result hands its `rateLimits` to the pool, and the
 latest stated `REQUEST_WEIGHT` per minute (and Spot's `RAW_REQUESTS` per five
 minutes) replaces it for every client of the pool; stated `ORDERS` limits replace the
 account order limits (see [Order limits](#order-limits)). A counted window stated without a
-positive limit is refused as `Error::Gap` and leaves the pool unchanged; of two
-statements of one window in a reply, the stricter binds. Every `X-MBX-USED-WEIGHT-1M` raises
-the pool's count, and a `Retry-After` or `418` holds every client of the pool. A
-request the pool cannot take is refused unsent as `Error::Admission` with its retry
-delay.
+positive limit fails the read with `TransportFailure::RateEvidenceFailed` and leaves the
+pool unchanged; of two statements of one window in a reply, the stricter binds. Every
+`X-MBX-USED-WEIGHT-1M` raises the pool's count, and a `Retry-After` or `418` holds
+every client of the pool. A request the pool cannot take is refused unsent as
+`Error::Admission` with its retry delay.
 
 ### Trade read admission evidence
 
@@ -361,9 +387,9 @@ API window with its limit, source, use and reset time.
 Spot's [WebSocket exchange information](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/general)
 updates the same IP owner as REST, including clients configured separately from
 the same registry. The whole counted statement is validated before either limit
-changes; a missing, null, zero or negative counted limit returns `Error::Gap`,
-preserving the prior limits and every charged attempt. Other implemented
-WebSocket API catalogs offer no exchange-information method.
+changes; a missing, null, zero or negative counted limit fails the read with
+`TransportFailure::RateEvidenceFailed`, preserving the prior limits and every charged
+attempt. Other implemented WebSocket API catalogs offer no exchange-information method.
 
 Wallet, Convert, Margin and Sub Account REST draw from a separate process SAPI IP pool;
 their endpoint weight counters remain independent. Margin WebSocket API uses the Spot
@@ -905,16 +931,40 @@ multiple edits made on the same day. The weekly schedule becomes active after
 merging into `main`. The read-only freshness job uses public network access;
 the checker tests use offline fixtures.
 
-Read-only demo probes are ignored by default and require explicit invocation:
+The Rust tests in ordinary CI never contact Binance. They run against loopback
+servers and fixtures. Most fixtures are synthetic or taken from Binance's
+documentation. The rest were recorded from the venue:
+
+- Public data: exchange listings from production and Demo, and COIN-M funding
+  information from Demo.
+- Order replies, an order refusal and user-data events from credentialed Demo sessions.
+  They hold no credentials, real listen keys or account alias. The Futures recordings
+  keep their Demo order IDs, prices and balances. The Spot execution reports use
+  stand-in IDs.
+
+Tests that contact Binance are ignored by default and run only when explicitly
+invoked. The credential-free Futures Demo probes verify public metadata, depth and
+USDⓈ-M stream membership only:
 
 ```sh
 cargo test --test demo_read_only -- --ignored
 ```
 
-These probes verify public metadata, depth and USDⓈ-M stream membership only. They do not prove authenticated
-execution, account modes, or all long-tail endpoints work on demo or production.
-Human review and separately authorized demo trading are required before claiming
-execution readiness. There are no credentials or captured user data in the fixtures.
+The credentialed tests use Demo only and need the operator's authorization.
+`demo_credentialed` sends a validation-only test order, two tests in
+`advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
+`demo_order_echo_capture` place Demo orders, then cancel or close them. The
+three `demo_` files read `TEST_KEY` and `TEST_SECRET`. A test in the last two also
+refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+
+Two other ignored tests read public data from production without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
+`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
+Demo.
+
+None of this evidence proves that authenticated execution, account modes or every
+long-tail endpoint works on Demo or production. Human review and separately authorized
+Demo trading are required before claiming execution readiness.
 
 ## License
 

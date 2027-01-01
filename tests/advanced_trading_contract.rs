@@ -607,8 +607,15 @@ fn native_conditional_bounds_and_price_match_amendments_are_usable() {
         .type_value("TRAILING_STOP_MARKET")
         .quantity(Decimal::ONE)
         .client_algo_id(ClientOrderId::new("um-trailing").unwrap());
-    assert!(um.clone().callback_rate(Decimal::from(10)).build().is_ok());
-    assert!(um.callback_rate(Decimal::new(101, 1)).build().is_err());
+    assert!(um.clone().callback_rate(Decimal::new(1, 1)).build().is_ok());
+    assert!(um.clone().callback_rate(Decimal::from(20)).build().is_ok());
+    assert!(
+        um.clone()
+            .callback_rate(Decimal::new(9, 2))
+            .build()
+            .is_err()
+    );
+    assert!(um.callback_rate(Decimal::new(201, 1)).build().is_err());
     assert!(
         SetMarginCallLevel::new()
             .margin_call_level(Decimal::new(11, 1))
@@ -724,4 +731,223 @@ async fn portfolio_reported_account_order_limit_binds_across_clients_without_cou
     ));
     assert_eq!(order.connections_accepted(), 1);
     order.finish().await;
+}
+
+#[test]
+fn asset_collection_names_a_wallet_exactly_when_it_states_an_amount() {
+    use binance_client::{Asset, advanced_trading::portfolio_margin_pro as pro};
+    macro_rules! check {
+        ($request:ty) => {
+            let all = <$request>::new().asset(Asset::new("USDT").unwrap());
+            assert!(all.clone().build().is_ok());
+            assert!(all.clone().amount(Decimal::ONE).build().is_err());
+            assert!(all.clone().future_type("UM").build().is_err());
+            for wallet in ["UM", "CM", "OPTION"] {
+                let one = all.clone().amount(Decimal::ONE).future_type(wallet);
+                assert!(one.build().is_ok(), "{wallet}");
+            }
+        };
+    }
+    check!(portfolio_margin::rest_requests::FundCollectionByAsset);
+    check!(pro::rest_requests::FundCollectionByAsset);
+}
+
+#[test]
+fn um_leverage_has_no_fixed_maximum() {
+    use portfolio_margin::rest_requests::ChangeUmInitialLeverage;
+    let request = ChangeUmInitialLeverage::new().symbol(Symbol::new("BTCUSDT").unwrap());
+    assert!(request.clone().leverage(150).build().is_ok());
+    assert!(request.leverage(0).build().is_err());
+}
+
+fn cm_algo_order() -> portfolio_margin::rest_requests::NewCmAlgoOrder {
+    portfolio_margin::rest_requests::NewCmAlgoOrder::new()
+        .algo_type("CONDITIONAL")
+        .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+        .side("SELL")
+}
+
+#[test]
+fn cm_algo_orders_require_a_caller_id_and_their_type_fields() {
+    use binance_client::ClientOrderId;
+    use portfolio_margin::rest_requests::{
+        CancelCmAlgoOrder, QueryCmAlgoOrderHistory, QueryCurrentCmOpenAlgoOrder,
+    };
+    let stop = cm_algo_order()
+        .type_value("STOP_MARKET")
+        .trigger_price(Decimal::ONE)
+        .quantity(Decimal::ONE);
+    assert!(stop.clone().build().is_err());
+    let stop = stop.client_algo_id(ClientOrderId::new("caller-cm-algo").unwrap());
+    assert!(stop.clone().build().is_ok());
+    // COIN-M algo orders document no good-till-date.
+    assert!(stop.clone().time_in_force("GTX").build().is_ok());
+    assert!(stop.clone().time_in_force("GTD").build().is_err());
+    // Close-all replaces the contract count.
+    assert!(stop.close_position("true").build().is_err());
+    let trailing = cm_algo_order()
+        .type_value("TRAILING_STOP_MARKET")
+        .quantity(Decimal::ONE)
+        .client_algo_id(ClientOrderId::new("caller-cm-trailing").unwrap());
+    assert!(trailing.clone().build().is_err());
+    for (rate, accepted) in [
+        (Decimal::new(9, 2), false),
+        (Decimal::new(1, 1), true),
+        (Decimal::from(20), true),
+        (Decimal::new(201, 1), false),
+    ] {
+        let request = trailing.clone().callback_rate(rate);
+        assert_eq!(request.build().is_ok(), accepted, "{rate}");
+    }
+    let symbol = Symbol::new("BTCUSD_PERP").unwrap();
+    assert!(CancelCmAlgoOrder::new().build().is_err());
+    assert!(CancelCmAlgoOrder::new().algo_id(7).build().is_ok());
+    assert!(QueryCurrentCmOpenAlgoOrder::new().build().is_err());
+    assert!(
+        QueryCurrentCmOpenAlgoOrder::new()
+            .algo_id(7)
+            .build()
+            .is_ok()
+    );
+    let history = QueryCmAlgoOrderHistory::new().symbol(symbol).start_time(0);
+    let week = 7 * 86_400_000;
+    assert!(history.clone().end_time(week - 1).build().is_ok());
+    assert!(history.end_time(week).build().is_err());
+}
+
+#[tokio::test]
+async fn cm_algo_operations_charge_their_documented_weight_and_one_order() {
+    use portfolio_margin::rest_requests::{NewCmAlgoOrder, QueryAllCurrentCmOpenAlgoOrders};
+    let mut fixture = HttpFixture::new(200, "", "[]", None, false).await;
+    let config: portfolio_margin::Config = native_config().rest_url(&fixture.url).unwrap();
+    let client = portfolio_margin::RestClient::new(config.clone()).unwrap();
+    let all = QueryAllCurrentCmOpenAlgoOrders::new();
+    let one = all.clone().symbol(Symbol::new("BTCUSD_PERP").unwrap());
+    for (request, used) in [(one, 1), (all, 41)] {
+        let orders = client
+            .query_all_current_cm_open_algo_orders(&request, deadline())
+            .await
+            .unwrap();
+        assert_eq!(orders.data.len(), 0);
+        assert_eq!(config.pool_usage().unwrap().request_weight.used, used);
+        let wire = fixture.requests.recv().await.unwrap();
+        assert!(wire.starts_with("GET /papi/v1/cm/algo/openAlgoOrders?"));
+    }
+    fixture.finish().await;
+
+    let mut lost = HttpFixture::new(200, "", "{", Some(100), false).await;
+    let config = config.rest_url(&lost.url).unwrap();
+    let client = portfolio_margin::RestClient::new(config.clone()).unwrap();
+    let order: NewCmAlgoOrder = cm_algo_order()
+        .type_value("STOP_MARKET")
+        .trigger_price(Decimal::ONE)
+        .close_position("true")
+        .client_algo_id(binance_client::ClientOrderId::new("caller-cm-algo").unwrap());
+    let error = client
+        .new_cm_algo_order(&order, deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(error.outcome(), Some(Outcome::Unknown));
+    let wire = lost.requests.recv().await.unwrap();
+    assert!(wire.starts_with("POST /papi/v1/cm/algo/order"));
+    assert!(wire.contains("clientAlgoId=caller-cm-algo"));
+    assert_eq!(lost.connections_accepted(), 1);
+    let usage = config.account_usage().unwrap();
+    let placed: Vec<u64> = usage.orders.iter().map(|window| window.used).collect();
+    assert_eq!(placed, [1], "one placement in the documented minute window");
+    lost.finish().await;
+}
+
+#[tokio::test]
+async fn portfolio_download_jobs_each_keep_their_own_monthly_limit() {
+    use portfolio_margin::rest_requests as pm;
+    let fixture = HttpFixture::new(200, "", r#"{"downloadId":"1"}"#, None, false).await;
+    // A raised weight limit leaves the monthly job limit as the only one that binds.
+    let config: portfolio_margin::Config = native_config()
+        .budgets(
+            binance_client::Budgets::new(
+                binance_client::BudgetLimits::portfolio_margin().weight_per_minute(1_000_000),
+            )
+            .unwrap(),
+        )
+        .rest_url(&fixture.url)
+        .unwrap();
+    let client = portfolio_margin::RestClient::new(config.clone()).unwrap();
+    let mut jobs = 0;
+    macro_rules! drain {
+        ($request:ident, $method:ident, $limit:expr) => {
+            let request = pm::$request::new().start_time(0).end_time(1);
+            for _ in 0..$limit {
+                client.$method(&request, deadline()).await.unwrap();
+                jobs += 1;
+            }
+            assert!(matches!(
+                client.$method(&request, deadline()).await,
+                Err(Error::Admission { .. })
+            ));
+            let year = 365 * 86_400_000;
+            assert!(request.clone().end_time(year).build().is_ok());
+            assert!(request.end_time(year + 1).build().is_err());
+        };
+    }
+    drain!(
+        GetDownloadIdForUmFuturesOrderHistory,
+        get_download_id_for_um_futures_order_history,
+        10
+    );
+    drain!(
+        GetDownloadIdForUmFuturesTradeHistory,
+        get_download_id_for_um_futures_trade_history,
+        5
+    );
+    drain!(
+        GetDownloadIdForUmFuturesTransactionHistory,
+        get_download_id_for_um_futures_transaction_history,
+        5
+    );
+    drain!(
+        GetDownloadIdForCmFuturesOrderHistory,
+        get_download_id_for_cm_futures_order_history,
+        10
+    );
+    drain!(
+        GetDownloadIdForCmFuturesTradeHistory,
+        get_download_id_for_cm_futures_trade_history,
+        5
+    );
+    drain!(
+        GetDownloadIdForCmFuturesTransactionHistory,
+        get_download_id_for_cm_futures_transaction_history,
+        5
+    );
+    assert_eq!(jobs, 40);
+    assert_eq!(fixture.connections_accepted(), jobs);
+    let used = config.pool_usage().unwrap().request_weight.used;
+    assert_eq!(used, 40 * 1_500);
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn retail_collateral_tiers_are_a_key_only_read() {
+    use binance_client::advanced_trading::portfolio_margin_pro as pro;
+    let body = r#"[{"asset":"BNB","collateralInfo":[{"tierFloor":"0.0000","tierCap":"1000.0000","collateralRate":"0.123456789123456789","cum":"0.0000"}]}]"#;
+    let mut fixture = HttpFixture::new(200, "", body, None, false).await;
+    let client = pro::RestClient::new(native_config().rest_url(&fixture.url).unwrap()).unwrap();
+    let request = pro::rest_requests::GetPortfolioMarginTieredCollateralRates::new();
+    let tiers = client
+        .get_portfolio_margin_tiered_collateral_rates(&request, deadline())
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(tiers[0].asset.as_str(), "BNB");
+    let tier = &tiers[0].collateral_info.as_ref().unwrap()[0];
+    assert_eq!(
+        tier.collateral_rate,
+        Some(Decimal::from_str_exact("0.123456789123456789").unwrap())
+    );
+    let wire = fixture.requests.recv().await.unwrap();
+    assert!(wire.starts_with("GET /sapi/v2/portfolio/retail/collateralRate"));
+    assert!(wire.to_ascii_lowercase().contains("x-mbx-apikey"));
+    assert!(!wire.contains("signature=") && !wire.contains("timestamp="));
+    fixture.finish().await;
 }

@@ -7,8 +7,10 @@ SPDX-License-Identifier: MIT-0
 
 Checked **2026-09-27**; the Spot catalog snapshots were compared again on
 **2026-11-20** for the [2026-11-11 Spot changelog](#spot-changelog-2026-11-11).
-The Spot depth changes were reviewed on **2026-11-27** against the
+The Spot depth changes were reviewed on **2027-01-01** against the
 [2026-11-24 Spot changelog](#spot-changelog-2026-11-24).
+The COIN-M stream catalog was compared again on **2027-01-01** for the
+[2026-11-27 COIN-M user events](#coin-m-user-events-2026-11-27).
 These are initial JSON implementations, with working
 transport and deterministic fixtures. Catalog bindings do not establish complete
 product coverage or live execution readiness. Separately authorized demo probes on
@@ -17,14 +19,14 @@ for both products. One post-only order was placed and canceled over each product
 REST and WebSocket API; final reads confirmed canceled status and zero fills.
 An initial COIN-M response decode failure was reconciled after correcting the
 `priceMatch` field: that owned order was also canceled with zero fills and no owned
-open order remained. No secrets or raw account payloads were retained as fixtures.
+open order remained. These probes left no secrets or raw account payloads in fixtures.
 These checks cover basic demo order lifecycles; fills, private execution streams,
 advanced order/list families and account-mode changes were not exercised.
 
 | Product | REST | Catalog WebSocket API | Market definitions | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
 | Spot | 48 | 52 | 15 | 6 |
-| COIN-M | 68 | 10 | 19 | 7 |
+| COIN-M | 69 | 10 | 19 | 9 |
 
 Each WebSocket client additionally exposes session logon/status/logout. Clients
 return a caller-owned driver: run it, close explicitly, drain the accepted prefix
@@ -103,17 +105,18 @@ schemas list no values for these response fields, so each list was added from th
 cited page. `generate.py` emits each component once per product into `enums.rs` as an
 open enum (one variant per listed value, exact spelling on encode, `Unknown(String)`
 for anything else) and refuses a component defined two ways within a product. Inline
-`enum` lists stay strings that request builders check before sending. Values seen in
-replies but listed on no page decode to `Unknown` until evidence is recorded
-([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
+`enum` lists stay strings that request builders check before sending. A value listed on
+no page decodes to `Unknown` until a recording of that market carries it. The futures
+contract enums also name recorded values and the other futures market's values; the
+[evidence](enumeration-coverage.md#futures-contract-types-and-statuses) is listed by value.
 
 | Market | Enum | Fields | Source |
 | --- | --- | --- | --- |
-| USDⓈ-M | `ContractStatus` | exchange information `status`, `!contractInfo` `cs` | [common definitions](https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition) |
-| USDⓈ-M | `ContractType` | exchange information and basis `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition); `TRADIFI_PERPETUAL` from [continuous klines](https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data) |
+| USDⓈ-M | `ContractStatus` | exchange information `status`, `!contractInfo` `cs` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition) |
+| USDⓈ-M | `ContractType` | exchange information and basis `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition); `TRADIFI_PERPETUAL` from [continuous klines](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
 | USDⓈ-M | `FundingRateType` | funding rate history `rateType` | [funding rate history](https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Get-Funding-Rate-History) |
-| COIN-M | `ContractStatus` | exchange information `contractStatus`, `!contractInfo` `cs` | [common definitions](https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition) |
-| COIN-M | `ContractType` | exchange information, basis, open interest, open interest statistics and taker volume `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition) |
+| COIN-M | `ContractStatus` | exchange information `contractStatus`, `!contractInfo` `cs` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
+| COIN-M | `ContractType` | exchange information, basis, open interest, open interest statistics and taker volume `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
 | Spot | `SymbolStatus` | REST and WebSocket API exchange information `status` | [Spot enums](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#symbol-status-status) |
 
 Authoritative behavior references:
@@ -166,7 +169,8 @@ Spot market sockets use the combined `/stream` route. COIN-M keeps its own plain
 combined `/stream` and private `/ws/<listenKey>` routes rather than adopting the
 USDⓈ-M Public/Market/Private prefixes. Socket queue lag does not cause dropping,
 resnapshot, or retirement. A malformed known event is a nonterminal `RecordLoss`
-naming the market stream its envelope carried; real transport loss is a `Gap`.
+naming the market stream its envelope carried, the event kind, the field that failed and
+the type expected there; real transport loss is a `Gap`.
 
 Both products' market sockets connect with any number of streams, including none,
 and change membership on the open socket through `subscribe`, `unsubscribe` and
@@ -221,10 +225,19 @@ and FIX Market Data.
 
 | Surface | Venue contract | In this client |
 | --- | --- | --- |
-| REST `GET /api/v3/depth` and WebSocket API `depth` | Up to 7,500 levels per side, with request weight 500 for 5,001–7,500. Defaults to 100 and truncates requests above 7,500 to 7,500 levels per side | Both request builders cap depth at 5,000. The shared admission weight table ends at 250 for 1,001–5,000 |
-| FIX Market Data `MarketDataRequest <V>` | `MarketDepth (264)` accepts 2–7,500 for the initial diff-depth snapshot and 1 for book ticker | The existing integer field can encode 7,500. The request builder leaves the depth range unvalidated, and fixtures do not cover the expanded snapshot |
+| REST `GET /api/v3/depth` and WebSocket API `depth` | Up to 7,500 levels a side, at request weight 500 from 5,001. The default stays 100. A larger `limit` is answered with 7,500 levels | Both request builders accept 1 to 7,500, and admission charges the documented weight of the `limit` |
+| FIX Market Data `MarketDataRequest <V>` | `MarketDepth (264)` is `1` for the book ticker, or `2` to `7500` levels a side in the first diff-depth snapshot | The request builder refuses any other depth with `Error::Validation`. Text and binary snapshots of 7,500 levels a side decode whole, and a session delivers each snapshot before its updates |
 
-SDK adoption is tracked in [#192](https://github.com/SharurTrading/binance-rs/issues/192).
+Both REST and WebSocket builders refuse a `limit` above 7,500 before sending. The
+venue would cut the reply to 7,500 levels without saying so, and its weight table ends
+at 7,500. The FIX page documents no outcome for a larger depth.
+`tests/spot_depth_levels_contract.rs` covers all three APIs.
+
+The weight the venue reports differs from its pages. Three public REST requests to
+`api.binance.com` on 2027-01-01, for `limit` 5,001, 7,500 and 10,000, returned 5,001,
+7,500 and 7,500 levels a side, and `X-MBX-USED-WEIGHT-1M` read 250, 500 and 750: 250
+each, not 500. Admission charges the documented 500, so this client counts more than
+the venue did that day, never less. The WebSocket API and FIX were not checked live.
 
 ## Spot changelog 2026-11-11
 
@@ -237,9 +250,9 @@ entries dated after the previous review, and what each changed here:
 | 2026-11-11 | Order responses echo `quoteNotionalLimit`; exchange information states `marketQuoteNotionalLimitAllowed` and `limitQuoteNotionalLimitAllowed` | Optional exact `Decimal` on every order-shaped response the FAQ lists (placement, status, open and all orders, cancel, cancel-replace, amend and list reports); two optional booleans on each symbol, absent until the venue states them |
 | 2026-11-11 | `preventedMatches[]` of a `FULL` response and `eV` on `executionReport` state the [self-trade prevention mode applied](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md) when it differs from the order's own | `prevented_matches` is typed on REST `newOrder`, WebSocket API `orderPlace`, the cancel-replace new-order leg and every order-list placement's `orderReports`, with exact prices and quantities and the applied mode as `SelfTradePreventionMode`; `executionReport` gains `Qq` and `eV` |
 | 2026-11-11 | [Expiry reasons](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#expiry-reasons) `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` and `EXHAUSTED` | `expiryReason` and `eR` stay exact strings, so both arrive unchanged. REST `newOrder`, `deleteOpenOrders`, `sorOrder` and the OCO and legacy OCO reports now type the field as the other order responses did, and the WebSocket API cancel-replace new-order leg types its `fills` as REST does |
-| 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are text checked when the request is built; typing them is tracked in [#182](https://github.com/SharurTrading/binance-rs/issues/182) |
+| 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are `Symbol` and `Asset` values, so an empty one or one with a control character is refused before there is a filter; whether the venue lists it is the venue's answer (`-1121` or `-1108`) |
 | 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. The WebSocket API event also retains the whole notice |
-| 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500 is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
+| 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500, except at `408`, is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
 | 2026-11-11 | New `-1015` message text; BUY limit orders release surplus lock when they rest; SBE order-list cancel replies carry the original `listClientOrderId` | No wire change. Error text is never matched, balances arrive as the venue pushes them, and identities are decoded as sent |
 | 2026-11-11 | FIX order entry gains `QuoteNotionalLimit (25057)`, `EffectiveSelfTradePreventionMode (25058)` and two `ExpiryReason (25056)` values | See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
 | 2026-11-11 | API SBE schema 3:6 and FIX SBE schema 1:2 | Both pinned, with every added field and value in the native models; see [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
@@ -256,6 +269,123 @@ the official Markdown pages cited in the table, and each such fact in
 Whether a symbol accepts a quote notional limit is the venue's statement in exchange
 information; the builders do not consult it.
 
+## Pegged Spot orders
+
+Every builder that can peg an order refuses what the
+[pegged orders page](https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders)
+rules out: `newOrder`, `orderTest`, `orderCancelReplace` and each leg of the OCO, OTO,
+OTOCO, OPO and OPOCO lists, over REST and the WebSocket API.
+
+| Order or leg | `PRIMARY_PEG` | `MARKET_PEG` |
+| --- | --- | --- |
+| `LIMIT` | Only with `GTC` | Any time in force |
+| `LIMIT_MAKER` | Allowed | Refused |
+| `STOP_LOSS_LIMIT`, `TAKE_PROFIT_LIMIT` | Any time in force | Any time in force |
+| `MARKET`, `STOP_LOSS`, `TAKE_PROFIT` | Refused | Refused |
+
+`pegOffsetValue` and `pegOffsetType` go together and need `pegPriceType`. The offset is
+refused above 100 or below zero. The
+[WebSocket API page](https://developers.binance.com/en/docs/products/spot/web-socket-api)
+states the maximum for every order and leg; the
+[REST page](https://developers.binance.com/en/docs/products/spot/rest-api) leaves it out
+for most legs and contradicts it for none. No page states a minimum, but the offset
+counts levels "deeper into the order book". Zero is sent as given.
+
+The peg names are `PRIMARY_PEG` and `MARKET_PEG`, as both API pages list them; one table
+of the pegged orders page shortens them to `PRIMARY` and `MARKET`. `price` is optional on
+a pegged order, except `workingPrice`, which the list pages mark mandatory. SOR does not
+support pegged orders, and its requests have no peg setter. Whether a symbol allows pegs
+is the venue's `pegInstructionsAllowed`; the builders do not consult it. FIX order entry
+applies the same table and pairs the offset fields the same way, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
+## Spot strategy types
+
+Binance reserves strategy types below 1,000,000. The
+[REST](https://developers.binance.com/en/docs/products/spot/rest-api) and
+[WebSocket API](https://developers.binance.com/en/docs/products/spot/web-socket-api) pages
+say so for `strategyType` and for its name on every list leg, `limitStrategyType` and
+`stopStrategyType` of the deprecated OCO included. The
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) says it for
+`TargetStrategy (847)`. Every builder that takes one refuses a lower value before sending.
+No page limits `strategyId`.
+
+## Spot iceberg orders
+
+An order with `icebergQty` has to be `GTC`. With any other time in force, or none, it is
+refused before sending, over REST and the WebSocket API: alone, as a test, in a
+cancel-replace, with SOR, and as a leg of an OCO, OTO, OTOCO, OPO or OPOCO. Only a
+`LIMIT_MAKER` order or leg may leave its time in force out.
+
+The documentation contradicts itself on that exception:
+
+| Source | Time in force of a `LIMIT_MAKER` iceberg |
+| --- | --- |
+| OCO parameter tables ([REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco), [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco)) | `aboveTimeInForce` or `belowTimeInForce` has to be `GTC`, with no exception |
+| [Error `-1160`](https://developers.binance.com/en/docs/products/spot/errors) | The message has no exception, and neither has the sentence on FIX. The explanation asks `GTC` only of a `STOP_LOSS_LIMIT` leg |
+| [OTO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oto), [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-otoco), [OPO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opo) and [OPOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opoco) parameter tables | Not needed when the type is `LIMIT_MAKER` |
+| [Deprecated OCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco) | `limitIcebergQty` makes the `LIMIT_MAKER` leg an iceberg, and no parameter states that leg's time in force |
+| Single order ([REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order), [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-place)) | Every iceberg must be `GTC`, but `timeInForce` is not among the parameters a `LIMIT_MAKER` needs |
+
+The [OCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade)
+shows how these fit together: its `LIMIT_MAKER` leg states no time in force, and the
+reply reports that leg as `GTC`. The client therefore reads the rule as one about the order
+rather than about the parameter, for single orders and for every list. No order was placed
+to confirm this. If the venue does insist on the parameter, it refuses the order, and the
+caller can state `GTC`, which the client sends as given.
+
+The deprecated `orderOco` and `orderListPlace` need `stopLimitTimeInForce` `GTC` beside
+`stopIcebergQty`, as the
+[WebSocket API page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place)
+says. FIX order entry follows the same rule with `MaxFloor (111)`, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
+## Spot order lists
+
+OCO, OTOCO, OPO and OPOCO requests are refused before sending, over REST and the WebSocket
+API, when the [error page](https://developers.binance.com/en/docs/products/spot/errors)
+rules out their legs or sides. A pair is one stop-loss order and one `LIMIT_MAKER` or
+take-profit order
+([REST OCO page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco)),
+and its side decides which goes above:
+
+| Pair side | Leg above | Leg below |
+| --- | --- | --- |
+| `BUY` | `STOP_LOSS`, `STOP_LOSS_LIMIT` | `LIMIT_MAKER`, `TAKE_PROFIT`, `TAKE_PROFIT_LIMIT` |
+| `SELL` | `LIMIT_MAKER`, `TAKE_PROFIT`, `TAKE_PROFIT_LIMIT` | `STOP_LOSS`, `STOP_LOSS_LIMIT` |
+
+Every other pair breaks one of `-1165`, `-1166`, `-1168` and `-1196` to `-1199`. The pair
+of an OTOCO takes its side from `pendingSide`; the working order may be on either side. An
+OPO or OPOCO buys with its working order and sells with its pending orders
+([OPO page](https://developers.binance.com/en/docs/products/spot/faqs/opo), `-1222` and
+`-1223`). The tables mark `pendingBelowType` optional, but the OTOCO page says that two
+pending orders form the pair, so the client requires both.
+
+The documentation contradicts its own error page, which the client follows:
+
+- The [OTOCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade)
+  sells with `LIMIT_MAKER` below and `STOP_LOSS` above, against `-1166` and `-1197`. The
+  client refuses it as printed and accepts it with the two legs exchanged.
+- The catalog pages have other examples. Those of the WebSocket
+  [OCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco),
+  [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco)
+  and [OPOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco)
+  put `STOP_LOSS_LIMIT` above and `STOP_LOSS` below in a pair that buys, against `-1196`.
+  Those of the [OPO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo)
+  and OPOCO have `pendingSide` `BUY`, against `-1223`. The REST catalog pages give the same
+  example values. The client refuses all four lists.
+- The WebSocket OCO page puts the `TAKE_PROFIT` of a `BUY` pair above the last price and its
+  stop-loss below, against `-1198` and `-1196`. The REST page has them the other way round.
+- The OCO and OTOCO tables leave `LIMIT_MAKER` out of the types below. `-1165` puts it
+  there in a `BUY` pair, and the
+  [OCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade)
+  sends it.
+
+Whether the prices lie on the right sides of the last price is the venue's answer. The
+deprecated `orderOco` and `orderListPlace` name no leg types, so there is nothing to
+check. A FIX `NewOrderList` follows the same rules, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
 ## COIN-M change log 2026-10-15 to 2026-10-20
 
 The REST catalog was compared again on **2026-11-20**; the WebSocket API and stream
@@ -266,31 +396,68 @@ longer takes `page`, so the setter is gone and a read is located by `startTime` 
 `endTime`. Since 2026-10-20 transaction-history download jobs share the monthly
 quota described under [product semantics](#product-semantics). The catalog now
 calls the funding information read `getFundingRateInfo`; the binding keeps its name
-`fundingInfo` and its path, shape and probed weight are unchanged. The raised
-USDⓈ-M trailing ceiling does not name COIN-M, whose algo orders keep 0.1 to 10.
+`fundingInfo` and its path, shape and probed weight are unchanged. The
+2026-10-23 entry that raised the USDⓈ-M trailing ceiling does not name COIN-M, but the
+catalog of 2027-01-01 states the same `callbackRate` of 0.1 to 20 for a
+[COIN-M algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order), so `new_algo_order` accepts it. The
+[regular order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order) still documents 0.1 to 10 and keeps it.
 
 The WebSocket API catalog lists `priceMatch` and `selfTradePreventionMode` on the
-order status reply only. The authorized Demo recording of 2026-12-12
+order status reply but not on the place, modify and cancel replies. The authorized
+Demo recording of 2026-12-12
 (`tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`) captured both fields,
-plus `goodTillDate`, on the COIN-M place, modify and cancel results, so all
-three are typed there now. The same run captured `GTE_GTC` on a COIN-M
-close-position algo receipt and echo, so it decodes as `TimeInForce::GteGtc`
-([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The venue also
-sends COIN-M `ALGO_UPDATE` events, which the pinned stream catalog does not yet
-model; they stay retained `Unknown` evidence under
-[#215](https://github.com/SharurTrading/binance-rs/issues/215).
+plus `goodTillDate`, on all three, so they are typed there too. A second recording
+of that day (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on a
+COIN-M close-position algo order, so it decodes as `TimeInForce::GteGtc`; the
+[USDⓈ-M coverage](coverage.md) says what the value means
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
-The 2026-12-12 read-only exchange-information run
-(`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
-listings beside production: Demo carries `CURRENT_WEEK`, `NEXT_WEEK` and the
-spaced `CURRENT_QUARTER DELIVERING` contract types (the last on both markets),
-which now decode to named variants, including
-`CurrentQuarterDeliveringSpaced`. COIN-M `TRADIFI_PERPETUAL` and the
-`SETTLING`/`PRE_SETTLE`/`CLOSE` statuses remain unobserved in their own market
-and stay `Unknown` ([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
+That recording also holds the reply of `GET /dapi/v1/algoOrder`, which the
+[2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+lists. It is bound as `query_algo_order`, which reads one algo order by `algoId` or
+`clientAlgoId` at weight 1. Its
+[page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order)
+says how long an ended order stays readable, and does not list `isActivated`; the
+recorded reply carries that field, so it is typed. The same change log entry lists
+three conditional-order calls that this client does not bind yet:
+`DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
+methods `algoOrder.place` and `algoOrder.cancel`
+([#250](https://github.com/SharurTrading/binance-rs/issues/250)).
+
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,
 so a counted reply no longer retires the socket generation.
+
+## COIN-M user events 2026-11-27
+
+The COIN-M stream catalog read on 2027-01-01 at 05:27 UTC lists two user events that the
+facts pinned before it did not hold. Both arrive as typed `UserPayload` variants
+([#215](https://github.com/SharurTrading/binance-rs/issues/215)).
+
+| Event | Variant | Evidence |
+| --- | --- | --- |
+| `ALGO_UPDATE` | `AlgoUpdate` | [User data streams](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams) and the stream catalog; recorded on Demo on 2026-12-12 for a close-position `STOP_MARKET` placement (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) |
+| `CONDITIONAL_ORDER_TRIGGER_REJECT` | `ConditionalOrderTriggerReject` | The stream catalog; not recorded |
+
+The catalog gives `ALGO_UPDATE` the same fields and types on COIN-M as on USDⓈ-M. The
+client requires the order's ids, symbol, side, position side, type, quantity and status,
+and leaves every other field optional: the recorded placement carries no `ap`, `aq`, `act`
+or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
+the venue's strings.
+
+Both events carry the symbol as a `Symbol`, and `caid` is a `ClientOrderId`, as `c` is on
+`ORDER_TRADE_UPDATE` and `clientAlgoId` is on the REST replies. An event whose symbol is
+empty, or whose `caid` is empty or outside the documented Futures grammar (1 to 36 of
+`A-Z a-z 0-9 . - _ : /`), is therefore a `RecordLoss` that names the field. That includes an
+algo order placed outside this client under such an id.
+
+The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog
+now lists it for COIN-M. The [2026-11-27 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+named both events in the copy read on 2027-01-01 at 05:27 UTC; the copy read at 08:24 UTC
+names only `ALGO_UPDATE`. The user data streams page does not describe the event, and the
+[2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2025-12-10)
+names no product and says the event is deprecated from 2025-12-15 and that `ALGO_UPDATE`
+carries the reject reason. Read `rm` on `ALGO_UPDATE` and do not rely on the separate event arriving.
 
 ## Verification and remaining work
 
@@ -301,8 +468,10 @@ fractional windows, truncated mutations without retry, shared Futures limits,
 Spot success/failure weights, subscriptions, shutdown, late attribution, and joined
 retirement. Private tests exercise full interval allowances, daily counter evidence,
 and refunds across interval boundaries. Existing shared transport tests also cover
-cancellation, ping/pong, unbounded backlog, and reconnect overlap. Fixtures are
-synthetic, local, and credential-free; this change adds no dependency.
+cancellation, ping/pong, unbounded backlog, and reconnect overlap. The fixtures of
+these suites are local and hold no credentials. They are synthetic, except the COIN-M
+conditional-order and funding replies in `tests/product_contract.rs`, which were
+recorded on Demo on 2026-10-03 ([#11](https://github.com/SharurTrading/binance-rs/issues/11)).
 
 Advanced Spot lists, SOR, amend/keep-priority, cancel/replace, and ancillary
 queries now have catalog bindings. List and leg IDs are caller-owned; list
@@ -315,11 +484,15 @@ WebSocket replies retain the original operation, generation, and caller identity
 `tests/advanced_spot_contract.rs` reproduces these outcomes and truncated responses.
 `tests/spot_quote_notional_contract.rs` and `tests/spot_user_data_filter_contract.rs`
 cover quote notional limits, applied prevention modes, subscription filters and
-shutdown times.
+shutdown times. `tests/spot_pegged_orders_contract.rs` checks the peg rules on every
+request and leg, and that neither transport sends a request they refuse.
+`tests/spot_strategy_type_contract.rs` checks the strategy type minimum on every
+request and leg.
 
-COIN-M's post-migration conditional surface is now bound from the integration
-notice plus an operator-authorized demo probe (2026-10-03, tracked by
-[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)): the probe
+COIN-M's post-migration conditional surface is bound from its catalog pages plus an
+operator-authorized demo probe (2026-10-03, tracked by
+[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)), except the three calls
+tracked in [#250](https://github.com/SharurTrading/binance-rs/issues/250). The probe
 placed one never-triggerable conditional order on demo-dapi, listed and
 cancelled it with owned cleanup, and observed the full request/response shapes
 and quotas first-hand. `newAlgoOrder` charges one slot on each documented order
@@ -495,9 +668,10 @@ operator-authorized mutation probes are required before live trading.
 | [exchangeInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information) | GET | `/dapi/v1/exchangeInfo` |
 | [getFundingRateHistoryOfPerpetualFutures](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-history-of-perpetual-futures) | GET | `/dapi/v1/fundingRate` |
 | [fundingInfo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-info) | GET | `/dapi/v1/fundingInfo` |
-| [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | POST | `/dapi/v1/algoOrder` |
-| [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | DELETE | `/dapi/v1/algoOrder` |
-| [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | GET | `/dapi/v1/openAlgoOrders` |
+| [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) | POST | `/dapi/v1/algoOrder` |
+| [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order) | DELETE | `/dapi/v1/algoOrder` |
+| [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order) | GET | `/dapi/v1/algoOrder` |
+| [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders) | GET | `/dapi/v1/openAlgoOrders` |
 | [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | GET | `/dapi/v1/allAlgoOrders` |
 | [indexPriceAndMarkPrice](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-and-mark-price) | GET | `/dapi/v1/premiumIndex` |
 | [indexPriceKlineCandlestickData](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-kline-candlestick-data) | GET | `/dapi/v1/indexPriceKlines` |

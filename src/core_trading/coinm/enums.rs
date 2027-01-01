@@ -98,8 +98,7 @@ impl<'de> serde::Deserialize<'de> for AccountUpdateReason {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice>
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -164,8 +163,7 @@ impl<'de> serde::Deserialize<'de> for AlgoStatus {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice>
-/// - <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -206,9 +204,13 @@ impl<'de> serde::Deserialize<'de> for AlgoType {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition>
 ///
-/// A value the venue sends that is not documented there decodes to `Unknown`
+/// Also named, though not listed there:
+///
+/// - `PRE_SETTLE`, `SETTLING`, `CLOSE`: [USDⓈ-M statuses](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition), for the USDⓈ-M rows (`st` 1) that the [COIN-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream) also sends.
+///
+/// Any other value the venue sends decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -227,7 +229,13 @@ pub enum ContractStatus {
     TradingHalt,
     /// Venue `TRADING_CANCEL_ONLY`.
     TradingCancelOnly,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Venue `PRE_SETTLE`.
+    PreSettle,
+    /// Venue `SETTLING`.
+    Settling,
+    /// Venue `CLOSE`.
+    Close,
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractStatus {
@@ -242,6 +250,9 @@ impl ContractStatus {
             Self::Delivered => "DELIVERED",
             Self::TradingHalt => "TRADING_HALT",
             Self::TradingCancelOnly => "TRADING_CANCEL_ONLY",
+            Self::PreSettle => "PRE_SETTLE",
+            Self::Settling => "SETTLING",
+            Self::Close => "CLOSE",
             Self::Unknown(value) => value,
         }
     }
@@ -262,6 +273,9 @@ impl<'de> serde::Deserialize<'de> for ContractStatus {
             "DELIVERED" => Self::Delivered,
             "TRADING_HALT" => Self::TradingHalt,
             "TRADING_CANCEL_ONLY" => Self::TradingCancelOnly,
+            "PRE_SETTLE" => Self::PreSettle,
+            "SETTLING" => Self::Settling,
+            "CLOSE" => Self::Close,
             _ => Self::Unknown(value),
         })
     }
@@ -271,9 +285,14 @@ impl<'de> serde::Deserialize<'de> for ContractStatus {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition>
 ///
-/// A value the venue sends that is not documented there decodes to `Unknown`
+/// Also named, though not listed there:
+///
+/// - `CURRENT_MONTH`, `NEXT_MONTH`, `TRADIFI_PERPETUAL`: USDⓈ-M types ([definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition), [continuous klines](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data)), for the USDⓈ-M rows (`st` 1) that the [COIN-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream) also sends.
+/// - `CURRENT_QUARTER DELIVERING`: on no page; recorded in COIN-M Demo exchange information (`tests/fixtures/demo-exchange-info-2026-12-12.json` and `tests/fixtures/exchange-info-2027-01-01.json`).
+///
+/// Any other value the venue sends decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -290,9 +309,15 @@ pub enum ContractType {
     NextQuarterDelivering,
     /// Venue `PERPETUAL_DELIVERING`.
     PerpetualDelivering,
+    /// Venue `CURRENT_MONTH`.
+    CurrentMonth,
+    /// Venue `NEXT_MONTH`.
+    NextMonth,
+    /// Venue `TRADIFI_PERPETUAL`.
+    TradifiPerpetual,
     /// Venue `CURRENT_QUARTER DELIVERING`.
     CurrentQuarterDeliveringSpaced,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractType {
@@ -306,6 +331,9 @@ impl ContractType {
             Self::CurrentQuarterDelivering => "CURRENT_QUARTER_DELIVERING",
             Self::NextQuarterDelivering => "NEXT_QUARTER_DELIVERING",
             Self::PerpetualDelivering => "PERPETUAL_DELIVERING",
+            Self::CurrentMonth => "CURRENT_MONTH",
+            Self::NextMonth => "NEXT_MONTH",
+            Self::TradifiPerpetual => "TRADIFI_PERPETUAL",
             Self::CurrentQuarterDeliveringSpaced => "CURRENT_QUARTER DELIVERING",
             Self::Unknown(value) => value,
         }
@@ -326,6 +354,9 @@ impl<'de> serde::Deserialize<'de> for ContractType {
             "CURRENT_QUARTER_DELIVERING" => Self::CurrentQuarterDelivering,
             "NEXT_QUARTER_DELIVERING" => Self::NextQuarterDelivering,
             "PERPETUAL_DELIVERING" => Self::PerpetualDelivering,
+            "CURRENT_MONTH" => Self::CurrentMonth,
+            "NEXT_MONTH" => Self::NextMonth,
+            "TRADIFI_PERPETUAL" => Self::TradifiPerpetual,
             "CURRENT_QUARTER DELIVERING" => Self::CurrentQuarterDeliveringSpaced,
             _ => Self::Unknown(value),
         })
@@ -991,6 +1022,7 @@ impl<'de> serde::Deserialize<'de> for SelfTradePreventionMode {
 /// One variant per value documented at:
 ///
 /// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.

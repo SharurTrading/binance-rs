@@ -19,9 +19,9 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 
 [The generated ledger](../schema/response-shape-coverage.json) maps every method
 to its native Rust response model, official source and independent fixture IDs.
-Its JSON method inventory contains **633 methods**: 543 REST, 80 catalog WebSocket
+Its JSON method inventory contains **648 methods**: 558 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **991 JSON method cases**, **248 stream cases covering 138 routes/event
+There are **1015 JSON method cases**, **251 stream cases covering 140 routes/event
 kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys
 replaced; authentication samples and download URLs are replaced.
@@ -29,15 +29,15 @@ replaced; authentication samples and download URLs are replaced.
 | Product | REST | Catalog WS | Manual WS |
 | --- | ---: | ---: | ---: |
 | USDⓈ-M | 95 | 18 | 3 sessions |
-| COIN-M | 68 | 10 | 3 sessions |
+| COIN-M | 69 | 10 | 3 sessions |
 | Spot | 48 | 52 | 3 sessions |
 | Wallet | 43 | 0 | 0 |
 | Convert | 9 | 0 | 0 |
 | Sub Account | 5 | 0 | 0 |
-| Margin | 69 | 0 | 1 token subscription |
+| Margin | 70 | 0 | 1 token subscription |
 | Options | 44 | 0 | 0 |
-| Portfolio Margin | 102 | 0 | 0 |
-| Portfolio Margin Pro | 24 | 0 | 0 |
+| Portfolio Margin | 114 | 0 | 0 |
+| Portfolio Margin Pro | 25 | 0 | 0 |
 | Algo Trading | 12 | 0 | 0 |
 | Copy Trading | 2 | 0 | 0 |
 | Alpha Trading | 6 | 0 | 0 |
@@ -59,8 +59,9 @@ replaced; authentication samples and download URLs are replaced.
   ASCII FIX definitions, with absent/present optional forms. There are 400 native
   decoding checks across 193 template/model associations and 73 explicit projection
   assertions. Source hashes match the pinned official XML/dictionaries. The SBE bytes are
-  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, and
-  CI fails when they differ.
+  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, once in
+  the pinned version and once in a next version with added fields, and CI fails when they
+  differ.
 
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding
@@ -132,15 +133,20 @@ containing only a price is not a valid price/quantity tuple; whole official exam
 establish both columns. These source artifacts do not justify relaxing native
 financial validation.
 
-Three COIN-M algo methods have integration-notice evidence rather than standalone
-COIN-M response pages; their fixtures retain that limitation. PM declares ACK/RESULT/
-FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
+Three COIN-M algo methods (`newAlgoOrder`, `cancelAlgoOrder` and `openAlgoOrders`) were
+first modelled from the integration notice. The catalog of 2027-01-01 has a
+[page for each](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order),
+and every reply field it states was compared with the models. Each method has one fixture
+built from its page's examples beside the earlier one. The open-order page does not list
+`activatePrice`, `callbackRate`, `actualQty` or `isActivated`, which the model keeps as
+optional fields. PM declares ACK/RESULT/FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
 official Margin sibling. A single-asset asset-index route has the documented array
 payload; an undocumented object form is not inferred. Documentation of a blank
 response is represented by the existing transport-normalized empty receipt, not
 a claim about whether the venue emits zero bytes or `{}`.
 
-Binary template 999 deliberately refuses. Structurally nullable subscription IDs
+Binary template 999 deliberately refuses, except as an item of a filter or execution
+rule list, where it is one `NON_REPRESENTABLE` item. Structurally nullable subscription IDs
 do not establish a valid current subscription: those native checks still refuse.
 Structural cancel/replace smoke cases with null legs retain explicit unknown
 evidence. Legacy listen-key binary templates are structural coverage, not restored

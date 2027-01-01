@@ -3,8 +3,10 @@
 
 //! COIN-M Futures: inverse contract, account, and transport semantics.
 //!
-//! Initial JSON coverage; advanced operations remain tracked in
-//! [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
+//! Conditional orders are bound over REST, except the cancel-all of one symbol. That call
+//! and the WebSocket API methods `algoOrder.place` and `algoOrder.cancel` are tracked in
+//! [issue #250](https://github.com/SharurTrading/binance-rs/issues/250). The repository's
+//! `docs/spot-coinm-coverage.md` lists every bound operation.
 //!
 //! All operations use caller deadlines. The library never retries a mutation.
 //! Construct `Config` with an explicit demo/production environment; it draws on

@@ -5,6 +5,8 @@
 Usage: python3 scripts/codegen/synthesize_binary.py [--check]
 Every SBE case of tests/fixtures/binary-shapes.json gets its bytes from the schema
 snapshots in schema/spot/ alone: no Rust decoder, native model or network is involved.
+`newer_hex` holds the same message in the next version of its schema, with fields the pinned
+version does not know appended to the block of every message and group entry.
 The case list, native associations and expected values stay as authored in the corpus.
 The ASCII FIX cases have no SBE template and are left as they are.
 """
@@ -30,15 +32,18 @@ NESTED = {
     'CancelOpenOrdersResponse.responses.response':305,
     'CancelReplaceOrderResponse.cancelResponse':305, 'CancelReplaceOrderResponse.newOrderResponse':300,
 }
+# Field bytes a later schema version appends to a block: no plausible length or count.
+ADDED = bytes.fromhex('a55a01')
 ASSETS = {'asset','baseAsset','quoteAsset','commissionAsset','discountAsset','Currency','MiscFeeCurr'}
 
 
 class Schema:
-    """One pinned schema snapshot and its message writer."""
-    def __init__(self, snapshot, framed):
+    """One pinned schema snapshot, or its next version, and its message writer."""
+    def __init__(self, snapshot, framed, newer=False):
         root = snapshot['schema']
         self.framed = framed
-        self.id, self.version = int(root['id']), int(root['version'])
+        self.added = ADDED if newer else b''
+        self.id, self.version = int(root['id']), int(root['version'])+newer
         self.types = {t['name']:t for n in root['children'] if n['kind'] == 'types' for t in n['children']}
         self.messages = {int(n['id']):n for n in root['children'] if n['kind'] == 'message'}
 
@@ -105,18 +110,21 @@ class Schema:
         return len(value).to_bytes(length, 'little')+value
 
     def block(self, nodes):
-        return sum(self.encoding(n['type'])[1] for n in nodes
-                   if n['kind'] == 'field' and n.get('presence') != 'constant')
+        return len(self.added)+sum(self.encoding(n['type'])[1] for n in nodes
+                                   if n['kind'] == 'field' and n.get('presence') != 'constant')
 
     def body(self, nodes, path, populated, overrides):
         # Fields, then groups, then variable data, each in schema order.
         wire = b''
         for node in nodes:
+            if node['kind'] == 'field' and node.get('presence') != 'constant':
+                wire += self.scalar(node, populated, overrides)
+        wire += self.added
+        for node in nodes:
             local = f"{path}.{node['name']}"
             if node['kind'] == 'field':
-                if node.get('presence') != 'constant':
-                    wire += self.scalar(node, populated, overrides)
-            elif node['kind'] == 'data':
+                continue
+            if node['kind'] == 'data':
                 wire += self.data(node, local, populated, overrides)
             else:
                 children = node.get('children', [])
@@ -175,11 +183,17 @@ def targeted(api, fix):
     }
 
 
+def writers(snapshots, newer=False):
+    """One message writer for each pinned schema, or for its next version."""
+    return {source:Schema(snapshots[source], source == 'fix-sbe', newer)
+            for source in ('api-sbe','fix-sbe','market-sbe')}
+
+
 def synthesize(corpus, snapshots):
     """Fill every SBE case and the source provenance from the pinned snapshots."""
-    schemas = {source:Schema(snapshots[source], source == 'fix-sbe')
-               for source in ('api-sbe','fix-sbe','market-sbe')}
+    schemas, later = writers(snapshots), writers(snapshots, True)
     named = targeted(schemas['api-sbe'], schemas['fix-sbe'])
+    newer = targeted(later['api-sbe'], later['fix-sbe'])
     for source in corpus['sources']:
         if source['id'] in schemas:
             source['url'] = snapshots[source['id']]['source']
@@ -189,12 +203,14 @@ def synthesize(corpus, snapshots):
         if schema is None:
             continue
         if case['mode'] == 'targeted':
-            wire = named.pop(case['id'])
+            wire, added = named.pop(case['id']), newer[case['id']]
         else:
-            wire = schema.message(case['template_id'], case['mode'] == 'populated')
+            wire, added = (writer.message(case['template_id'], case['mode'] == 'populated')
+                           for writer in (schema, later[case['source']]))
             case['name'] = schema.messages[case['template_id']]['name']
         case['length'] = len(wire)
         case['hex'] = wire.hex()
+        case['newer_hex'] = added.hex()
         case['wire_sha256'] = hashlib.sha256(wire).hexdigest()
     if named:
         raise ValueError(('targeted recipe without a corpus case', sorted(named)))

@@ -8,7 +8,6 @@ use crate::core::{
     Budgets, Clock, Cost, Error, Outcome, PositionModeControl, Request, Response, ResponseMeta,
     TransportFailure, request,
 };
-use http_body_util::BodyExt as _;
 use hyper_util::rt::TokioIo;
 use std::{
     collections::BTreeMap,
@@ -362,26 +361,13 @@ impl HttpClient {
             let body = super::super::time::timeout_at(
                 self.clock.as_ref(),
                 deadline,
-                response.into_body().collect(),
+                super::super::reply_body::read(response.into_body(), status),
             )
             .await
-            .map_err(|_| {
-                transport_after_response(
-                    &meta,
-                    Outcome::Unknown,
-                    TransportFailure::ResponseBodyTimeout,
-                )
-            })?
-            .map_err(|_| {
-                transport_after_response(
-                    &meta,
-                    Outcome::Unknown,
-                    TransportFailure::ResponseBodyFailed,
-                )
-            })?
-            .to_bytes();
+            .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
+            .map_err(|failure| transport_after_response(&meta, Outcome::Unknown, failure))?;
             let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
-            self.decode_response(op, status, value, meta, observed_at)
+            self.decode_response(op, status, &value, meta, observed_at)
         };
         tokio::pin!(exchange, connection);
         tokio::select! {

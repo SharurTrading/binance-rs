@@ -42,16 +42,21 @@ fn limit_order(side: &str, kind: &str) -> spot::rest_requests::NewOrder {
     }
 }
 
-/// A BUY order list the endpoint page accepts: a stop-loss above the last price and
-/// a take-profit below it.
+/// An order list the endpoint page accepts: a BUY pair has its stop-loss above the last
+/// price and its take-profit below it, and a SELL pair the other way round.
 fn oco(side: &str) -> spot::rest_requests::OrderListOco {
+    let (above, below) = if side == "BUY" {
+        ("STOP_LOSS", "TAKE_PROFIT")
+    } else {
+        ("TAKE_PROFIT", "STOP_LOSS")
+    };
     spot::rest_requests::OrderListOco::new()
         .symbol(Symbol::new("BTCUSDT").unwrap())
         .side(side)
         .quantity(Decimal::ONE)
-        .above_type("STOP_LOSS")
+        .above_type(above)
         .above_stop_price(Decimal::from(40))
-        .below_type("TAKE_PROFIT")
+        .below_type(below)
         .below_stop_price(Decimal::from(20))
         .list_client_order_id(spot::ClientOrderId::new("list").unwrap())
         .above_client_order_id(spot::ClientOrderId::new("above").unwrap())

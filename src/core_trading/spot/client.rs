@@ -55,7 +55,8 @@ impl RestClient {
     pub fn pool_key(&self) -> Option<crate::PoolKey> {
         self.inner.pool_key()
     }
-    /// Receive production SBE schema 3:6 into the same native response models.
+    /// Receive production SBE schema 3:6, or the newer version of schema 3 that Binance
+    /// answers with once 3:6 is deprecated, into the same native response models.
     /// SBE timestamps/signing use microseconds; receive windows remain milliseconds.
     /// JSON negotiation errors retain status/rates; successful JSON fallback is refused.
     ///

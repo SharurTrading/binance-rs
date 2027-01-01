@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Decimal, Error};
+use crate::{Decimal, Error, core::ParameterView};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-fn required(p: &BTreeMap<String, Value>, fields: &[&str]) -> Result<(), Error> {
-    if fields.iter().any(|f| !p.contains_key(*f)) {
+pub(super) fn required(p: &impl ParameterView, fields: &[&str]) -> Result<(), Error> {
+    if fields.iter().any(|f| !p.contains_key(f)) {
         return Err(Error::Validation("required Spot parameter"));
     }
     Ok(())
 }
-fn text<'a>(p: &'a BTreeMap<String, Value>, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(p: &'a impl ParameterView, key: &str) -> Option<&'a str> {
     p.get(key).and_then(Value::as_str)
 }
 pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
@@ -109,7 +110,8 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 }
 // A subscription filter names events by their own short fields. The venue's
 // validation table refuses an empty filter, an empty or repeated value list, an
-// unknown key and an unrecognized event type; execution types are the venue's to judge:
+// unknown key and an unrecognized event type. Assets and symbols arrive as typed
+// identities; whether one is listed, and every execution type, is the venue's to judge:
 // https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters
 fn validate_filter<'a>(
     filter: impl IntoIterator<Item = (&'a String, &'a Value)>,
@@ -140,34 +142,42 @@ fn validate_filter<'a>(
             if !seen.insert(value) {
                 return Err(Error::Validation("duplicate user data filter value"));
             }
-            let accepted = match key.as_str() {
-                "a" => crate::Asset::new(value).is_ok(),
-                "e" => EVENT_TYPES.contains(&value),
-                "s" => crate::Symbol::new(value).is_ok(),
-                "x" => true,
+            match key.as_str() {
+                "e" if !EVENT_TYPES.contains(&value) => {
+                    return Err(Error::Validation("user data filter value"));
+                }
+                "a" | "e" | "s" | "x" => (),
                 _ => return Err(Error::Validation("user data filter key")),
-            };
-            if !accepted {
-                return Err(Error::Validation("user data filter value"));
             }
         }
     }
     Ok(())
 }
 
-fn validate_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+/// The rules of one order, whether it is sent alone or is a leg of a list.
+pub(super) fn validate_order(p: &impl ParameterView) -> Result<(), Error> {
     validate_order_terms(p)?;
     validate_iceberg(p)
 }
 
-fn validate_iceberg(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    if p.contains_key("icebergQty") && text(p, "timeInForce") != Some("GTC") {
+// An iceberg has to be GTC. A LIMIT_MAKER is that without naming a time in force. The pages
+// disagree on whether it has to name one beside `icebergQty`, so the client does not ask for
+// it; docs/spot-coinm-coverage.md#spot-iceberg-orders compares them:
+// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order
+// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco
+// https://developers.binance.com/en/docs/products/spot/errors
+fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
+    let time_in_force = match text(p, "type") {
+        Some("LIMIT_MAKER") if !p.contains_key("timeInForce") => Some("GTC"),
+        _ => text(p, "timeInForce"),
+    };
+    if p.contains_key("icebergQty") && time_in_force != Some("GTC") {
         return Err(Error::Validation("iceberg requires GTC"));
     }
     Ok(())
 }
 
-fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     let quantity = p.contains_key("quantity");
     let quote = p.contains_key("quoteOrderQty");
@@ -194,13 +204,8 @@ fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
             ));
         }
     }
+    validate_peg(p)?;
     let pegged = p.contains_key("pegPriceType");
-    if p.contains_key("pegOffsetValue") != p.contains_key("pegOffsetType") {
-        return Err(Error::Validation("peg offset pair"));
-    }
-    if !pegged && (p.contains_key("pegOffsetValue") || p.contains_key("pegOffsetType")) {
-        return Err(Error::Validation("peg offset needs pegPriceType"));
-    }
     let price = || {
         if pegged || p.contains_key("price") {
             Ok(())
@@ -252,7 +257,54 @@ fn validate_order_terms(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     {
         return Err(Error::Validation("positive trailing delta"));
     }
+    validate_strategy_type(p, "strategyType")
+}
+// The order pages reserve every strategy type below 1,000,000, for each order and list leg:
+// https://developers.binance.com/en/docs/products/spot/rest-api
+// https://developers.binance.com/en/docs/products/spot/web-socket-api
+fn validate_strategy_type(p: &impl ParameterView, name: &str) -> Result<(), Error> {
+    if p.get(name)
+        .is_some_and(|v| v.as_i64().is_none_or(|v| v < 1_000_000))
+    {
+        return Err(Error::Validation("strategy type minimum"));
+    }
     Ok(())
+}
+// What the venue documents about pegged orders. A `LIMIT` order pegged to its own side has
+// to be GTC, a `LIMIT_MAKER` cannot peg to the opposite side, and an order that becomes a
+// `MARKET` order has no price to peg. The offset counts price levels deeper into the book,
+// so it is never negative:
+// https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+// It is at most 100, which the WebSocket API page states for every order and list leg:
+// https://developers.binance.com/en/docs/products/spot/web-socket-api
+fn validate_peg(p: &impl ParameterView) -> Result<(), Error> {
+    let offset = p.get("pegOffsetValue");
+    if offset.is_some() != p.contains_key("pegOffsetType") {
+        return Err(Error::Validation("peg offset pair"));
+    }
+    if !p.contains_key("pegPriceType") {
+        return match offset {
+            Some(_) => Err(Error::Validation("peg offset needs pegPriceType")),
+            None => Ok(()),
+        };
+    }
+    if offset.is_some_and(|v| v.as_i64().is_none_or(|v| !(0..=100).contains(&v))) {
+        return Err(Error::Validation("peg offset price levels"));
+    }
+    let primary = text(p, "pegPriceType") == Some("PRIMARY_PEG");
+    match text(p, "type") {
+        Some("STOP_LOSS" | "TAKE_PROFIT") => Err(Error::Validation(
+            "STOP_LOSS and TAKE_PROFIT cannot be pegged",
+        )),
+        Some("LIMIT_MAKER") if !primary => {
+            Err(Error::Validation("LIMIT_MAKER allows only PRIMARY_PEG"))
+        }
+        // A missing time in force is a missing LIMIT parameter, whatever the price.
+        Some("LIMIT") if primary && text(p, "timeInForce").is_some_and(|v| v != "GTC") => {
+            Err(Error::Validation("PRIMARY_PEG on LIMIT requires GTC"))
+        }
+        _ => Ok(()),
+    }
 }
 // Signing uses millisecond timestamps; receive windows preserve three fractional digits.
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
@@ -285,21 +337,19 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
         let order_id = response
             .and_then(|v| v.get("orderId"))
             .and_then(Value::as_i64);
-        let client_order_id = response
+        let sent_id = response
             .and_then(|v| v.get("clientOrderId"))
-            .and_then(Value::as_str)
+            .and_then(Value::as_str);
+        let client_order_id = sent_id
+            .filter(|id| crate::core::fits_in_error(id))
             .map(str::to_owned);
+        let client_order_id_omitted = sent_id.is_some() && client_order_id.is_none();
         let valid_ack = response.is_some_and(|v| {
             if name == "cancel" {
-                serde_json::from_value::<
-                        super::rest_models::OrderCancelReplaceResponseCancelResponse,
-                    >(v.clone())
-                    .is_ok()
+                super::rest_models::OrderCancelReplaceResponseCancelResponse::deserialize(v).is_ok()
             } else {
-                serde_json::from_value::<
-                    super::rest_models::OrderCancelReplaceResponseNewOrderResponseValue,
-                >(v.clone())
-                .is_ok()
+                super::rest_models::OrderCancelReplaceResponseNewOrderResponseValue::deserialize(v)
+                    .is_ok()
             }
         });
         let outcome = match result {
@@ -322,6 +372,7 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
             code,
             order_id,
             client_order_id,
+            client_order_id_omitted,
         })
     };
     let cancel = leg("cancel")?;
@@ -407,12 +458,19 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
                     "stopClientOrderId",
                 ],
             )?;
+            validate_strategy_type(p, "limitStrategyType")?;
+            validate_strategy_type(p, "stopStrategyType")?;
             if p.contains_key("stopLimitPrice") {
                 required(p, &["stopLimitTimeInForce"])?;
             }
+            // The LIMIT_MAKER leg has no time in force to state beside `limitIcebergQty`:
+            // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place
+            if p.contains_key("stopIcebergQty") && text(p, "stopLimitTimeInForce") != Some("GTC") {
+                return Err(Error::Validation("iceberg requires GTC"));
+            }
         }
         name if name.starts_with("orderListO") || name.starts_with("orderListPlaceO") => {
-            validate_list(p)?;
+            super::order_lists::validate(op, p)?;
         }
         "myPreventedMatches"
             if !p.contains_key("orderId") && !p.contains_key("preventedMatchId") =>
@@ -428,127 +486,4 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
         _ => (),
     }
     Ok(())
-}
-
-fn validate_list(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    required(p, &["listClientOrderId"])?;
-    validate_limit_maker_side(p)?;
-    if p.contains_key("workingType") {
-        required(p, &["workingClientOrderId"])?;
-        validate_leg(p, "working", "workingSide", "workingQuantity")?;
-        if p.contains_key("pendingAboveType") {
-            required(
-                p,
-                &[
-                    "pendingAboveClientOrderId",
-                    "pendingBelowClientOrderId",
-                    "pendingBelowType",
-                ],
-            )?;
-            validate_leg(
-                p,
-                "pendingAbove",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-            validate_leg(
-                p,
-                "pendingBelow",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-        } else {
-            required(p, &["pendingClientOrderId"])?;
-            validate_leg(
-                p,
-                "pending",
-                "pendingSide",
-                if p.contains_key("pendingQuantity") {
-                    "pendingQuantity"
-                } else {
-                    "workingQuantity"
-                },
-            )?;
-        }
-    } else {
-        required(p, &["aboveClientOrderId", "belowClientOrderId"])?;
-        validate_leg(p, "above", "side", "quantity")?;
-        validate_leg(p, "below", "side", "quantity")?;
-    }
-    Ok(())
-}
-// A pair's LIMIT_MAKER rests on the far side of the market from its stop. The venue
-// refuses the other arrangements with -1165, -1166 and -1168:
-// https://github.com/binance/binance-spot-api-docs/blob/master/errors.md
-fn validate_limit_maker_side(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    let (side, above, below) = if p.contains_key("workingType") {
-        ("pendingSide", "pendingAboveType", "pendingBelowType")
-    } else {
-        ("side", "aboveType", "belowType")
-    };
-    let limit_maker = |leg| text(p, leg) == Some("LIMIT_MAKER");
-    match (text(p, side), limit_maker(above), limit_maker(below)) {
-        (_, true, true) => Err(Error::Validation("pair legs cannot both be LIMIT_MAKER")),
-        (Some("BUY"), true, false) => {
-            Err(Error::Validation("LIMIT_MAKER in a buy pair must be below"))
-        }
-        (Some("SELL"), false, true) => Err(Error::Validation(
-            "LIMIT_MAKER in a sell pair must be above",
-        )),
-        _ => Ok(()),
-    }
-}
-fn validate_leg(
-    p: &BTreeMap<String, Value>,
-    prefix: &str,
-    side: &str,
-    quantity: &str,
-) -> Result<(), Error> {
-    let mut leg = BTreeMap::new();
-    for key in ["symbol", "quantity", "side"] {
-        let source = match key {
-            "quantity" => quantity,
-            "side" => side,
-            _ => key,
-        };
-        if let Some(v) = p.get(source) {
-            leg.insert(key.into(), v.clone());
-        }
-    }
-    for (key, value) in p {
-        if let Some(suffix) = key.strip_prefix(prefix)
-            && !suffix.is_empty()
-        {
-            let mut chars = suffix.chars();
-            if let Some(first) = chars.next() {
-                let name = format!("{}{}", first.to_ascii_lowercase(), chars.as_str());
-                let name = if name == "clientOrderId" {
-                    "newClientOrderId".into()
-                } else {
-                    name
-                };
-                leg.insert(name, value.clone());
-            }
-        }
-    }
-    validate_order_terms(&leg)?;
-    // Working and pending LIMIT_MAKER legs may leave out the time in force beside a display
-    // quantity; one they state has to be GTC. The legs of a plain OCO always need GTC:
-    // https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade
-    let triggered_list = !matches!(prefix, "above" | "below");
-    if triggered_list
-        && text(&leg, "type") == Some("LIMIT_MAKER")
-        && !leg.contains_key("timeInForce")
-    {
-        return Ok(());
-    }
-    validate_iceberg(&leg)
 }

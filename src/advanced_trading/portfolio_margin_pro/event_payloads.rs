@@ -5,6 +5,7 @@
 
 //! Native stream dispatch with retained future-event evidence.
 pub use crate::core::wire::UnknownMessage;
+use crate::core::zeroized::{Zeroized, zeroized};
 /// A native event, without cross-product account or instrument normalization.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -19,8 +20,12 @@ pub enum Payload {
 /// Decode one named market stream, or a user event when `kind` is absent.
 ///
 /// # Errors
-/// Returns a gap for malformed known evidence, including financial parse failures.
+/// Returns [`crate::Error::MalformedEvent`] for a malformed known event, naming its kind,
+/// the field and the type expected there.
+/// Returns [`crate::Error::Gap`] for a user event that states no kind.
 pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, crate::Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     if kind.is_none() {
         let event = value
             .get("e")
@@ -29,10 +34,10 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
 
         return match event {
             "PM_PRO_ACCOUNT_UPDATE" => {
-                decode_value("PM_PRO_ACCOUNT_UPDATE", value, Payload::PmProAccountUpdate)
+                decode_value("PM_PRO_ACCOUNT_UPDATE", &value, Payload::PmProAccountUpdate)
             }
-            "riskLevelChange" => decode_value("riskLevelChange", value, Payload::Risklevelchange),
-            _ => Ok(Payload::Unknown(value.into())),
+            "riskLevelChange" => decode_value("riskLevelChange", &value, Payload::Risklevelchange),
+            _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
         };
     }
     match kind {
@@ -45,20 +50,20 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
         Some("risklevelchange") => {
             decode_market("risklevelchange", value, None, Payload::Risklevelchange)
         }
-        _ => Ok(Payload::Unknown(value.into())),
+        _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
     }
 }
 
 fn decode_value<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: &Zeroized<serde_json::Value>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
-    crate::core::decode::decode_event(kind, value).map(|value| wrap(Box::new(value)))
+    crate::core::decode::decode_account_event(kind, value).map(|value| wrap(Box::new(value)))
 }
 fn decode_market<T: serde::de::DeserializeOwned>(
     kind: &str,
-    value: serde_json::Value,
+    value: Zeroized<serde_json::Value>,
     event: Option<&str>,
     wrap: fn(Box<T>) -> Payload,
 ) -> Result<Payload, crate::Error> {
@@ -68,7 +73,7 @@ fn decode_market<T: serde::de::DeserializeOwned>(
             .and_then(serde_json::Value::as_str)
             .is_some_and(|actual| actual != expected)
     }) {
-        return Ok(Payload::Unknown(value.into()));
+        return Ok(Payload::Unknown(UnknownMessage::kept(value)));
     }
-    decode_value(kind, value, wrap)
+    decode_value(kind, &value, wrap)
 }

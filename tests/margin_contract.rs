@@ -282,6 +282,65 @@ fn every_placement_leg_requires_its_own_caller_identity() {
             .is_ok()
     );
 }
+#[test]
+fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
+    let identified = || {
+        otoco()
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
+    };
+    for accepted in [
+        identified(),
+        identified()
+            .pending_above_iceberg_qty(Decimal::new(1, 1))
+            .pending_above_time_in_force("GTC"),
+        identified()
+            .pending_below_type("STOP_LOSS_LIMIT")
+            .pending_below_price(Decimal::new(89, 0))
+            .pending_below_time_in_force("GTC"),
+    ] {
+        let error = accepted.build().err();
+        assert!(error.is_none(), "{error:?}");
+    }
+    for (refused, message) in [
+        (
+            identified()
+                .working_time_in_force("IOC")
+                .working_iceberg_qty(Decimal::new(1, 1)),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_above_type("STOP_LOSS"),
+            "Margin stop trigger required",
+        ),
+        (
+            identified().pending_below_type("STOP_LOSS_LIMIT"),
+            "required Margin parameter",
+        ),
+        (
+            identified()
+                .pending_above_iceberg_qty(Decimal::new(1, 1))
+                .pending_above_time_in_force("IOC"),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_below_iceberg_qty(Decimal::new(1, 1)),
+            "Margin iceberg requires GTC",
+        ),
+        (
+            identified().pending_below_trailing_delta(Decimal::ONE),
+            "required Margin parameter",
+        ),
+    ] {
+        let error = refused.build().err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
+}
 #[tokio::test]
 async fn per_ip_leverage_cap_applies_across_accounts_and_clones() {
     let budgets = binance_client::Budgets::new(binance_client::BudgetLimits::spot()).unwrap();
@@ -712,6 +771,92 @@ mod sockets {
         server.await.unwrap();
     }
     #[tokio::test]
+    async fn subscription_answer_with_a_negative_identity_or_expiry_states_its_cause() {
+        for (subscription_id, expiration_time) in [(-1, 2000), (7, -1)] {
+            for late in [false, true] {
+                let request = margin::SubscribeToken::new(&issued_token()).unwrap();
+                let (listener, url) = listener().await;
+                let (sent, received) = oneshot::channel();
+                let (answer, permit) = oneshot::channel();
+                let server = tokio::spawn(async move {
+                    let mut ws = accept(listener).await;
+                    let frame = ws.next().await.unwrap().unwrap();
+                    let frame: Value = serde_json::from_slice(frame.as_payload()).unwrap();
+                    sent.send(()).unwrap();
+                    permit.await.unwrap();
+                    ws.send(Message::text(json!({"id":frame["id"],"status":200,"result":{"subscriptionId":subscription_id,"expirationTime":expiration_time},"rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":6000,"count":2}]}).to_string())).await.unwrap();
+                    finish(ws).await;
+                });
+                let config = margin::WsConfig::with_pools(&binance_client::WeightPools::new())
+                    .unwrap()
+                    .api_url(&url)
+                    .unwrap()
+                    .clock(Arc::new(FixedClock(1000)));
+                let (client, mut events, driver) = margin::WsClient::connect(config).await.unwrap();
+                let driver = tokio::spawn(driver.run());
+                assert!(matches!(
+                    events.recv().await,
+                    Some(margin::ApiEvent::Established(_))
+                ));
+                let sender = client.clone();
+                let call = tokio::spawn(async move {
+                    sender
+                        .subscribe_listen_token(
+                            &request,
+                            RequestId::new("negative-margin").unwrap(),
+                            tokio::time::Instant::now() + Duration::from_secs(5),
+                        )
+                        .await
+                });
+                received.await.unwrap();
+                let result = if late {
+                    tokio::time::pause();
+                    tokio::time::advance(Duration::from_secs(5)).await;
+                    tokio::time::resume();
+                    assert!(matches!(
+                        call.await.unwrap(),
+                        Err(Error::Transport { failure: None, .. })
+                    ));
+                    answer.send(()).unwrap();
+                    let Some(margin::ApiEvent::Late { id, result, .. }) = events.recv().await
+                    else {
+                        panic!("late answer required")
+                    };
+                    assert_eq!(id.as_str(), "negative-margin");
+                    result
+                } else {
+                    answer.send(()).unwrap();
+                    call.await.unwrap()
+                };
+                let Err(Error::Transport {
+                    operation,
+                    outcome,
+                    failure,
+                    meta: Some(meta),
+                    ..
+                }) = result
+                else {
+                    panic!("transport evidence required: {result:?}")
+                };
+                assert_eq!(operation, "userDataStreamSubscribeListenToken");
+                assert_eq!(outcome, Outcome::Unknown);
+                assert_eq!(
+                    failure,
+                    Some(binance_client::TransportFailure::ResponseDecodeFailed)
+                );
+                assert_eq!(meta.status, 200);
+                assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 2);
+                client.close().await.unwrap();
+                assert!(matches!(
+                    events.recv().await,
+                    Some(margin::ApiEvent::Retired(_))
+                ));
+                driver.await.unwrap().unwrap();
+                server.await.unwrap();
+            }
+        }
+    }
+    #[tokio::test]
     async fn risk_socket_preserves_liabilities_after_a_malformed_record() {
         let (listener, url) = listener().await;
         let (continue_tx, continue_rx) = oneshot::channel();
@@ -882,51 +1027,35 @@ async fn upcoming_open_order_list_endpoint_refuses_before_effective_utc_date() {
     assert_eq!(fixture.connections_accepted(), 1);
     fixture.finish().await;
 }
+/// Every code is classified in `tests/error_codes_contract.rs`; these are the ones whose
+/// reading is argued in `schema/margin-error-codes.json`, as an order receives them.
 #[tokio::test]
-async fn definitive_margin_codes_match_independent_product_snapshot() {
-    let snapshot: serde_json::Value =
-        serde_json::from_str(include_str!("../schema/margin-error-codes.json")).unwrap();
-    for (field, outcome) in [
-        ("definitive", Outcome::Rejected),
-        ("never_definitive", Outcome::Unknown),
+async fn an_order_is_refused_only_by_a_code_that_says_it_was_not_placed() {
+    for (code, outcome) in [
+        (-1015, Outcome::Rejected),
+        (-1112, Outcome::Rejected),
+        (-3045, Outcome::Rejected),
+        (-3116, Outcome::Rejected),
+        (-1010, Outcome::Unknown),
+        (-1099, Outcome::Unknown),
+        (-2026, Outcome::Unknown),
+        (-3007, Outcome::Unknown),
+        (-3041, Outcome::Unknown),
+        (-3044, Outcome::Unknown),
     ] {
-        for code in snapshot[field].as_array().unwrap() {
-            let fixture =
-                HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
-            let client = margin::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-            assert_eq!(
-                client
-                    .margin_account_new_order(&order().build().unwrap(), deadline())
-                    .await
-                    .unwrap_err()
-                    .outcome(),
-                Some(outcome),
-                "code {code}"
-            );
-            assert_eq!(fixture.connections_accepted(), 1);
-            fixture.finish().await;
-        }
-    }
-    // Every code read from the current pages carries its wording and sits in the matching set.
-    for (field, evidence) in [
-        ("definitive", "documented_refusals"),
-        ("never_definitive", "documented_unknown"),
-    ] {
-        let codes = snapshot[field].as_array().unwrap();
-        for entry in snapshot["evidence"][evidence].as_array().unwrap() {
-            assert!(codes.contains(&entry["code"]), "{field} omits {entry}");
-            assert!(!entry["message"].as_str().unwrap().is_empty(), "{entry}");
-        }
-    }
-    let codes =
-        |field: &str| -> Vec<i64> { serde_json::from_value(snapshot[field].clone()).unwrap() };
-    for refusal in [
-        -3036, -3038, -3041, -3043, -3045, -3064, -3086, -3111, -3113, -3114, -3116, -3118, -3999,
-    ] {
-        assert!(codes("definitive").contains(&refusal), "{refusal}");
-    }
-    for open in [-3007, -3029, -3037, -3042, -3044] {
-        assert!(codes("never_definitive").contains(&open), "{open}");
+        let fixture = HttpFixture::new(400, "", &format!("{{\"code\":{code}}}"), None, false).await;
+        let client = margin::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        assert_eq!(
+            client
+                .margin_account_new_order(&order().build().unwrap(), deadline())
+                .await
+                .unwrap_err()
+                .outcome(),
+            Some(outcome),
+            "code {code}"
+        );
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
     }
 }
 

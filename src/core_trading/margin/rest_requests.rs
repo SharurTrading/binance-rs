@@ -464,7 +464,8 @@ impl QueryCrossIsolatedMarginCapitalFlow {
         self.end_time = Some(value);
         self
     }
-    /// Set the provider `fromId` parameter (optional).
+    /// Read records with an `id` above this one. This is the opposite of the v2 read, which returns records below `fromId`. The cursor does not extend the queried time range.
+    /// Wire key: `fromId`; optional.
     #[must_use]
     pub fn from_id(mut self, value: crate::margin::RecordId) -> Self {
         self.from_id = Some(value);
@@ -541,6 +542,152 @@ impl Request for QueryCrossIsolatedMarginCapitalFlow {
             ],
         )?;
         super::validation::validate("queryCrossIsolatedMarginCapitalFlow", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`queryCrossIsolatedMarginCapitalFlowV2`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryCrossIsolatedMarginCapitalFlowV2 {
+    #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
+    asset: Option<crate::Asset>,
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    type_value: Option<String>,
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "fromId", skip_serializing_if = "Option::is_none")]
+    from_id: Option<crate::margin::RecordId>,
+    #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
+    limit: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryCrossIsolatedMarginCapitalFlowV2 {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `asset` parameter (optional).
+    #[must_use]
+    pub fn asset(mut self, value: crate::Asset) -> Self {
+        self.asset = Some(value);
+        self
+    }
+    /// The isolated margin pair. Binance requires it to read isolated records.
+    /// Wire key: `symbol`; optional.
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `type` parameter (optional).
+    #[must_use]
+    pub fn type_value(mut self, value: impl Into<String>) -> Self {
+        self.type_value = Some(value.into());
+        self
+    }
+    /// Start of the queried range in milliseconds: within the last 90 days, and at most seven days before `endTime`. When omitted, Binance uses seven days before `endTime`.
+    /// Wire key: `startTime`; optional.
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// End of the queried range in milliseconds. When omitted, Binance uses seven days after `startTime`, or the current time if neither is set.
+    /// Wire key: `endTime`; optional.
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Read records with an `id` below this one, newest first: pass the `nextFromId` of the page before. This is the opposite of the v1 read, which returns records above `fromId`. The cursor does not extend the queried time range.
+    /// Wire key: `fromId`; optional.
+    #[must_use]
+    pub fn from_id(mut self, value: crate::margin::RecordId) -> Self {
+        self.from_id = Some(value);
+        self
+    }
+    /// Set the provider `limit` parameter (optional).
+    #[must_use]
+    pub fn limit(mut self, value: i64) -> Self {
+        self.limit = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for QueryCrossIsolatedMarginCapitalFlowV2 {
+    type Response = super::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response;
+    const OP: Operation = Operation {
+        name: "queryCrossIsolatedMarginCapitalFlowV2",
+        path: "/sapi/v2/margin/capital-flow",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 100,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[(
+                "type",
+                &[
+                    "TRANSFER",
+                    "BORROW",
+                    "REPAY",
+                    "BUY_INCOME",
+                    "BUY_EXPENSE",
+                    "SELL_INCOME",
+                    "SELL_EXPENSE",
+                    "TRADING_COMMISSION",
+                    "BUY_LIQUIDATION",
+                    "SELL_LIQUIDATION",
+                    "REPAY_LIQUIDATION",
+                    "OTHER_LIQUIDATION",
+                    "LIQUIDATION_FEE",
+                    "SMALL_BALANCE_CONVERT",
+                    "COMMISSION_RETURN",
+                    "SMALL_CONVERT",
+                ],
+            )],
+            &[
+                ("limit", -9_223_372_036_854_775_808, 1_000),
+                ("recvWindow", -9_223_372_036_854_775_808, 60_000),
+            ],
+        )?;
+        super::validation::validate("queryCrossIsolatedMarginCapitalFlowV2", p)
     }
     fn cost_with_parameters(
         &self,
@@ -1099,7 +1246,7 @@ impl Request for MarginAccountBorrowRepay {
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
-        definitive: super::validation::definitive,
+        definitive: super::validation::definitive_repayment,
         success_weight: None,
         partial: None,
     };
@@ -5844,7 +5991,7 @@ impl Request for LiquidationLoanRepay {
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
-        definitive: super::validation::definitive,
+        definitive: super::validation::definitive_repayment,
         success_weight: None,
         partial: None,
     };
@@ -6326,6 +6473,21 @@ impl super::RestClient {
         deadline: tokio::time::Instant,
     ) -> Result<
         crate::Response<super::rest_models::QueryCrossIsolatedMarginCapitalFlowResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [queryCrossIsolatedMarginCapitalFlowV2](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_cross_isolated_margin_capital_flow_v2(
+        &self,
+        request: &QueryCrossIsolatedMarginCapitalFlowV2,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response>,
         Error,
     > {
         self.inner.execute(request, deadline).await

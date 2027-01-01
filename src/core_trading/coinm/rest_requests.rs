@@ -6203,7 +6203,7 @@ impl Request for StartUserDataStream {
     }
 }
 
-/// Validated request builder for [`newAlgoOrder`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`newAlgoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct NewAlgoOrder {
     #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
@@ -6466,7 +6466,7 @@ impl Request for NewAlgoOrder {
     }
 }
 
-/// Validated request builder for [`cancelAlgoOrder`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`cancelAlgoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct CancelAlgoOrder {
     #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
@@ -6555,7 +6555,91 @@ impl Request for CancelAlgoOrder {
     }
 }
 
-/// Validated request builder for [`openAlgoOrders`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`queryAlgoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryAlgoOrder {
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
+    client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryAlgoOrder {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `clientAlgoId` parameter (optional).
+    #[must_use]
+    pub fn client_algo_id(mut self, value: ClientOrderId) -> Self {
+        self.client_algo_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+    /// The weight admission charges this request against its pool's minute weight
+    /// window, as the venue documents it for these parameters; read before sending.
+    ///
+    /// # Errors
+    /// Refuses a request dispatch would refuse before admission.
+    pub fn weight(&self) -> Result<u64, Error> {
+        let p = parameters(self)?;
+        self.validate_with_parameters(&p)?;
+        Ok(self.cost_with_parameters(&p)?.request_weight())
+    }
+}
+impl Request for QueryAlgoOrder {
+    type Response = super::rest_models::QueryAlgoOrderResponse;
+    const OP: Operation = Operation {
+        name: "queryAlgoOrder",
+        path: "/dapi/v1/algoOrder",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &[], &[], &[])?;
+        super::validation::validate("queryAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`openAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct OpenAlgoOrders {
     #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
@@ -7466,7 +7550,7 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -7478,7 +7562,7 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -7490,7 +7574,19 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_algo_order(
+        &self,
+        request: &QueryAlgoOrder,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryAlgoOrderResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

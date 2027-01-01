@@ -3,7 +3,7 @@
 
 //! Shared Futures wire shapes with identical provider semantics.
 
-use crate::core::wire::{UnknownMessage, parse_decimal};
+use crate::core::wire::{UnknownMessage, decimal, refused};
 use crate::{Decimal, Error, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
@@ -56,14 +56,24 @@ impl PriceLevel {
         Ok(Self { price, quantity })
     }
 }
+/// A level as sent, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+#[serde(expecting = "a price and quantity pair")]
+struct Row(
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "absolute_quantity")] Decimal,
+);
+fn absolute_quantity<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
+    let quantity = decimal(d)?;
+    if quantity < Decimal::ZERO {
+        return Err(refused("an exact decimal of zero or more"));
+    }
+    Ok(quantity)
+}
 impl<'de> Deserialize<'de> for PriceLevel {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let [price, quantity] = <[Value; 2]>::deserialize(d)?;
-        Self::new(
-            parse_decimal(&price).map_err(serde::de::Error::custom)?,
-            parse_decimal(&quantity).map_err(serde::de::Error::custom)?,
-        )
-        .map_err(serde::de::Error::custom)
+        let Row(price, quantity) = Row::deserialize(d)?;
+        Self::new(price, quantity).map_err(serde::de::Error::custom)
     }
 }
 impl Serialize for PriceLevel {

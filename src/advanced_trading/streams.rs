@@ -309,7 +309,7 @@ impl<P: StreamingProduct> Streams<P> {
                 mut value,
             } => {
                 let (stream, kind, data) = if self.private {
-                    (None, P::PRIVATE_KIND, value)
+                    (None, P::PRIVATE_KIND, value.take())
                 } else if let (Some(stream), Some(_)) = (
                     value.get("stream").and_then(Value::as_str),
                     value.get("data"),
@@ -326,7 +326,7 @@ impl<P: StreamingProduct> Streams<P> {
                         error: Error::Gap("malformed native combined-stream envelope"),
                     });
                 } else {
-                    (None, None, value)
+                    (None, None, value.take())
                 };
                 match P::decode(kind, data) {
                     Ok(payload) => StreamEvent::Data {

@@ -138,6 +138,31 @@ async fn one_parameter_snapshot_survives_signing_and_the_authority_recheck() -> 
     Ok(())
 }
 
+#[tokio::test]
+async fn a_form_body_keeps_the_zeroizing_buffer_of_its_parameters() -> Result<(), Error> {
+    use http_body_util::BodyExt as _;
+    let client = HttpClient::new(
+        super::super::validate_url("http://127.0.0.1:9", false)?,
+        Some(Credentials::hmac("fixture-key", "fixture-secret")?),
+        Arc::new(super::super::SystemClock),
+        Budgets::new(super::super::BudgetLimits::spot())?,
+        Duration::from_secs(1),
+        None,
+    )?;
+    let renewal = crate::margin::rest_requests::KeepaliveUserDataStream::new()
+        .listen_key(crate::SensitiveString::new("synthetic-listen-key"))
+        .build()?;
+    let mut params = request::parameters(&renewal)?;
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let operation = <crate::margin::rest_requests::KeepaliveUserDataStream as Request>::OP;
+    let mut wire = client.prepare(operation, &renewal, &mut params, deadline)?;
+    let frame = wire.body_mut().take().unwrap().frame().await;
+    let body = frame.unwrap().unwrap().into_data().unwrap();
+    assert_eq!(body, "listenKey=synthetic-listen-key");
+    super::super::zeroized::assert_zeroized_bytes(&body);
+    Ok(())
+}
+
 impl RecoveryRead for Attempt {}
 
 #[tokio::test]

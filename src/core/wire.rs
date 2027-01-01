@@ -3,7 +3,10 @@
 
 //! Product-neutral exact JSON values and retained future evidence.
 
-use crate::{Decimal, Symbol};
+use crate::{
+    Decimal, Symbol,
+    core::zeroized::{Zeroized, zeroized},
+};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -84,10 +87,10 @@ pub(crate) fn decimal_empty<'de, D: Deserializer<'de>>(d: D) -> Result<Option<De
     }
 }
 
-/// Unknown future payloads are retained, with redacted Debug output.
-#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct UnknownMessage(Value);
+/// Unknown future payloads are retained, with redacted Debug output. One can name a listen
+/// key, so its text is zeroized on drop.
+#[derive(Clone, PartialEq, Eq)]
+pub struct UnknownMessage(Zeroized<Value>);
 impl UnknownMessage {
     /// Explicit provider payload access; do not log sensitive account data.
     #[must_use]
@@ -102,7 +105,17 @@ impl std::fmt::Debug for UnknownMessage {
 }
 impl From<Value> for UnknownMessage {
     fn from(v: Value) -> Self {
-        Self(v)
+        Self(zeroized(v))
+    }
+}
+impl serde::Serialize for UnknownMessage {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.as_value().serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for UnknownMessage {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Value::deserialize(d).map(Self::from)
     }
 }
 
@@ -164,6 +177,18 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unknown_payload_is_kept_as_received_and_zeroized_on_drop() {
+        use zeroize::Zeroize as _;
+        let text = r#"{"amount":1.50,"e":"futureEvent","listenKey":"synthetic-listen-key"}"#;
+        let mut message: UnknownMessage = serde_json::from_str(text).unwrap();
+        assert_eq!(serde_json::to_string(&message).unwrap(), text);
+        assert_eq!(message, UnknownMessage::from(message.as_value().clone()));
+        crate::core::zeroized::assert_zeroized_on_drop(&message.0);
+        message.0.zeroize();
+        assert_eq!(message.as_value()["listenKey"], "");
+    }
 
     #[derive(Debug, Deserialize)]
     struct Ordinary {

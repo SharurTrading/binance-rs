@@ -123,9 +123,9 @@ immediately before send; nullable fill
 commission/commissionAsset fields retain explicit unavailable evidence. Current
 October 10 availability is not claimed from catalog bindings or synthetic CI.
 API keys, secret keys, listen keys and tokens are redacted and kept in zeroizing
-storage. Sending or receiving one still leaves copies in the HTTP, TLS and WebSocket
-libraries that are not cleared;
-[SECURITY.md](../SECURITY.md#listen-keys-in-memory) lists those of a listen key.
+storage. Sending or receiving one still leaves copies that are not cleared, and
+[SECURITY.md](../SECURITY.md#listen-keys-in-memory) lists those of a listen key or token.
+They are all in the libraries this one uses. An API key also has some in this library.
 Unknown payload diagnostics are redacted. No signed URL or raw body is logged.
 
 ## Capital flow

@@ -13,7 +13,7 @@ use super::websocket::{
 };
 use super::{KeyValidity, ListenKeyRenewal, UserDataListenKey, ValidUntil};
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
-use crate::core::{Cost, Socket, SocketEvent, SocketUri};
+use crate::core::{Cost, Socket, SocketEvent, SocketUri, zeroized::Zeroized};
 use crate::{Clock, Error, SensitiveString};
 use serde_json::Value;
 use std::{sync::Arc, time::Duration};
@@ -464,18 +464,18 @@ impl UserDataEvents {
         })
     }
 
-    fn data(&mut self, generation: u64, mut value: Value) -> UserDataEvent {
+    fn data(&mut self, generation: u64, mut value: Zeroized<Value>) -> UserDataEvent {
         let end = match value.get("e").and_then(Value::as_str) {
             Some("eventStreamTerminated") => KeyEnd::Terminated {
                 event_time: value.get("E").and_then(Value::as_i64),
-                payload: value.into(),
+                payload: value.take().into(),
             },
             Some("listenKeyExpired") => KeyEnd::Expired {
                 listen_key: take_key(&mut value),
-                payload: value.into(),
+                payload: value.take().into(),
             },
             Some(_) => {
-                return match user_payload(value) {
+                return match user_payload(value.take()) {
                     Ok(payload) => UserDataEvent::Data {
                         generation,
                         account: EventAccount::of(&payload),
@@ -489,7 +489,7 @@ impl UserDataEvents {
                 return UserDataEvent::Data {
                     generation,
                     account: EventAccount::Unknown,
-                    payload: UserPayload::Unknown(value.into()),
+                    payload: UserPayload::Unknown(value.take().into()),
                 };
             }
         };

@@ -5,7 +5,7 @@
 pub use crate::core::wire::UnknownMessage;
 use serde_json::Value;
 
-use crate::Error;
+use crate::{Error, core::zeroized::zeroized};
 
 /// Provider-native market evidence, without consumer policy.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,14 +63,16 @@ pub enum UserPayload {
 /// # Errors
 /// Returns a named field diagnostic for malformed known records, or a
 /// continuity gap for a missing event kind.
-pub fn user_payload(mut value: Value) -> Result<UserPayload, Error> {
-    let value = if value.get("stream").is_some() {
-        value
+pub fn user_payload(value: Value) -> Result<UserPayload, Error> {
+    // An envelope names its stream, which can be the listen key, so the rest is zeroized.
+    let mut envelope = zeroized(value);
+    let value = if envelope.get("stream").is_some() {
+        envelope
             .get_mut("data")
             .map(Value::take)
             .ok_or(Error::Gap("Options private stream envelope"))?
     } else {
-        value
+        envelope.take()
     };
     let event = value
         .get("e")

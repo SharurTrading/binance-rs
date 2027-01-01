@@ -3,8 +3,7 @@
 
 //! The address one WebSocket upgrade asks for, cleared from memory with its listen key.
 
-use crate::core::{Error, SensitiveString};
-use hyper::body::Bytes;
+use crate::core::{Error, SensitiveString, zeroized::zeroized_bytes};
 use zeroize::Zeroizing;
 
 /// A socket address whose request text is zeroized on drop.
@@ -57,7 +56,7 @@ impl SocketUri {
     /// Where to dial, and the URI to ask for. The URI is made of slices of this text, which
     /// is cleared when the last of them drops.
     pub(crate) fn into_parts(self) -> Result<(url::Url, hyper::Uri), Error> {
-        let request = hyper::Uri::from_maybe_shared(Bytes::from_owner(self.request))
+        let request = hyper::Uri::from_maybe_shared(zeroized_bytes(self.request))
             .map_err(|_| Error::Configuration("WebSocket URI"))?;
         Ok((self.host, request))
     }

@@ -9,6 +9,7 @@ use super::{
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents, SocketPolicy};
 use crate::core::{
     Cost, Operation, PoolEnvironment, Security, Socket, SocketEvent, SocketUri, VenuePool,
+    zeroized::Zeroized,
 };
 use crate::{
     AccountKey, Budgets, Clock, Error, RequestId, Response, SensitiveString, StreamControl,
@@ -296,7 +297,7 @@ const SUBSCRIBE: Operation = Operation {
     validate_time: super::validation::validate_time,
 };
 fn decode_subscription(
-    value: serde_json::Value,
+    value: Zeroized<serde_json::Value>,
     meta: crate::ResponseMeta,
 ) -> Result<Response<Subscription>, Error> {
     let result: Response<Subscription> =
@@ -564,7 +565,7 @@ impl ApiEvents {
                 } else {
                     ApiEvent::Unknown {
                         generation,
-                        payload: value.into(),
+                        payload: value.take().into(),
                     }
                 }
             }
@@ -630,7 +631,10 @@ impl RiskStream {
                 generation,
                 error: stopped(&self.events, UNEXPECTED_BINARY),
             },
-            SocketEvent::Data { generation, value } => match user_payload(value) {
+            SocketEvent::Data {
+                generation,
+                mut value,
+            } => match user_payload(value.take()) {
                 Ok(payload) => RiskEvent::Data {
                     generation,
                     payload,

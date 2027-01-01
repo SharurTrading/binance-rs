@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use super::{Cost, Error};
+use super::{
+    Cost, Error,
+    zeroized::{Zeroized, zeroized},
+};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     borrow::{Borrow, Cow},
     collections::BTreeMap,
-    ops::{Deref, DerefMut},
 };
-use zeroize::{Zeroize as _, Zeroizing};
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Security {
@@ -119,45 +121,16 @@ impl ParameterView for serde_json::Map<String, Value> {
     }
 }
 
-/// One request's parameters by name.
-///
-/// They can include a listen key, a listen token or an API key, so the text of every value
-/// is zeroized on drop.
-#[derive(Default)]
-pub(crate) struct Parameters(BTreeMap<String, Value>);
+/// One request's parameters by name, zeroized on drop.
+pub(crate) type Parameters = Zeroized<BTreeMap<String, Value>>;
 
-impl Deref for Parameters {
-    type Target = BTreeMap<String, Value>;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-impl DerefMut for Parameters {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
 impl ParameterView for Parameters {
     fn get(&self, name: &str) -> Option<&Value> {
-        self.0.get(name)
+        BTreeMap::get(self, name)
     }
     fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
-        ParameterView::iter(&self.0)
-    }
-}
-impl Drop for Parameters {
-    fn drop(&mut self) {
-        self.0.values_mut().for_each(wipe);
-    }
-}
-
-/// Zeroize every string `value` holds. Object names and numbers are left as they are.
-pub(crate) fn wipe(value: &mut Value) {
-    match value {
-        Value::String(text) => text.zeroize(),
-        Value::Array(entries) => entries.iter_mut().for_each(wipe),
-        Value::Object(entries) => entries.values_mut().for_each(wipe),
-        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        let parameters: &BTreeMap<String, Value> = self;
+        ParameterView::iter(parameters)
     }
 }
 
@@ -166,7 +139,7 @@ pub(crate) fn parameters<T: Serialize + ?Sized>(request: &T) -> Result<Parameter
     let Value::Object(map) = value else {
         return Err(Error::Validation("request must be an object"));
     };
-    Ok(Parameters(
+    Ok(zeroized(
         map.into_iter().filter(|(_, v)| !v.is_null()).collect(),
     ))
 }
@@ -328,21 +301,18 @@ pub(crate) fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::zeroized::assert_zeroized_on_drop;
+    use zeroize::Zeroize as _;
 
     #[test]
-    fn wiping_a_value_clears_every_string_in_it() {
-        let mut value = serde_json::json!({
-            "listenKey": "synthetic-listen-key",
-            "nested": [{"token": "synthetic-token", "count": 7}, "synthetic-text", null, true],
-        });
-        wipe(&mut value);
-        assert_eq!(
-            value,
-            serde_json::json!({
-                "listenKey": "",
-                "nested": [{"token": "", "count": 7}, "", null, true],
-            })
-        );
+    fn request_parameters_are_cleared_on_drop() -> Result<(), Error> {
+        let key = crate::SensitiveString::new("synthetic-listen-key");
+        let mut params = parameters(&BTreeMap::from([("listenKey", key)]))?;
+        assert_eq!(params["listenKey"], "synthetic-listen-key");
+        assert_zeroized_on_drop(&params);
+        params.zeroize();
+        assert_eq!(params["listenKey"], "");
+        Ok(())
     }
 
     /// A reallocation would leave an uncleared copy behind.

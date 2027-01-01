@@ -20,6 +20,7 @@ mod socket_uri;
 mod time;
 mod venue_message;
 pub(crate) mod wire;
+pub(crate) mod zeroized;
 
 pub use control::StreamControl;
 pub use credentials::{Credentials, Signer};

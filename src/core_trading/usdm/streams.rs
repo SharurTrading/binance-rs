@@ -155,7 +155,7 @@ impl Streams {
                 mut value,
             } => {
                 let decoded = if self.inner.private {
-                    user_payload(value)
+                    user_payload(value.take())
                         .map(StreamPayload::User)
                         // User data arrives without a combined-stream envelope.
                         .map_err(|error| (None, error))

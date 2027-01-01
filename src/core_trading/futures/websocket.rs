@@ -278,15 +278,18 @@ impl<P: ApiProduct> ApiEvents<P> {
                     error: Error::Gap("unexpected stream control answer"),
                 }
             }
-            SocketEvent::Data { generation, value } => ApiEvent::Unknown {
+            SocketEvent::Data {
                 generation,
-                payload: value.into(),
+                mut value,
+            } => ApiEvent::Unknown {
+                generation,
+                payload: value.take().into(),
             },
             SocketEvent::Late {
                 generation,
                 id,
                 op,
-                value,
+                mut value,
                 meta,
             } => {
                 let result = if !(200..300).contains(&meta.status)
@@ -300,7 +303,7 @@ impl<P: ApiProduct> ApiEvents<P> {
                             .with_order_ids(meta.client_order_ids),
                     )
                 } else {
-                    match P::api_payload(op.name, value) {
+                    match P::api_payload(op.name, value.take()) {
                         Ok(data) => Ok(Response { data, meta }),
                         Err(_) => Err(Error::Transport {
                             client_order_ids: meta.client_order_ids.clone(),

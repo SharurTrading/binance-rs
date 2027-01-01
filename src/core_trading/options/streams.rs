@@ -185,7 +185,7 @@ impl Streams {
                 mut value,
             } => {
                 let decoded = if self.private {
-                    user_payload(value)
+                    user_payload(value.take())
                         .map(StreamPayload::User)
                         // A user-data envelope's name can carry the listen key,
                         // so it is never surfaced.

@@ -67,8 +67,8 @@ identity!(
 /// A provider secret, such as a listen key or a signed download link: redacted, and
 /// zeroized when its last clone drops.
 ///
-/// Sending or receiving one also leaves copies inside the HTTP, TLS and WebSocket libraries
-/// that are not cleared. `SECURITY.md` lists them.
+/// Sending or receiving one also leaves copies that are not cleared, most of them inside the
+/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of a listen key.
 #[derive(Clone)]
 pub struct SensitiveString(std::sync::Arc<zeroize::Zeroizing<String>>);
 impl SensitiveString {

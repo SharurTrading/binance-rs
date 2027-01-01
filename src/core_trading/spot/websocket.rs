@@ -6,7 +6,7 @@ use super::{
     event_payloads::{ApiPayload, SessionStatus, UnknownMessage, api_payload},
 };
 use crate::core::socket::{QueueStats, SocketDriver, SocketEvents};
-use crate::core::{Request, Socket, SocketEvent};
+use crate::core::{Request, Socket, SocketEvent, zeroized::Zeroized};
 use crate::{Error, RequestId, Response};
 use tokio::time::Instant;
 
@@ -413,7 +413,7 @@ impl ApiEvents {
                 generation,
                 id,
                 op,
-                value,
+                mut value,
                 meta,
             } => {
                 let result = if !(200..300).contains(&meta.status)
@@ -430,7 +430,7 @@ impl ApiEvents {
                     )
                     .with_order_ids(meta.client_order_ids.clone()))
                 } else {
-                    api_payload(op.name, value)
+                    api_payload(op.name, value.take())
                         .map_err(|_| Error::Transport {
                             client_order_ids: meta.client_order_ids.clone(),
                             operation: op.name,
@@ -456,7 +456,7 @@ impl ApiEvents {
 
 // Decode uncorrelated ingress separately from lifecycle and late-answer mapping.
 // Subscription identity is resolved before the owned event leaves its envelope.
-fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent, Error> {
+fn decode_data(generation: u64, mut value: Zeroized<serde_json::Value>) -> Result<ApiEvent, Error> {
     let notice = value.get("event").unwrap_or(&value);
     if notice.get("e").and_then(serde_json::Value::as_str) == Some("serverShutdown") {
         let (_, shutdown_time) = super::streams::shutdown_notice(notice)
@@ -464,7 +464,7 @@ fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent
         return Ok(ApiEvent::ServerShutdown {
             generation,
             shutdown_time,
-            payload: value.into(),
+            payload: value.take().into(),
         });
     }
     if value.get("event").is_some() {
@@ -482,7 +482,7 @@ fn decode_data(generation: u64, mut value: serde_json::Value) -> Result<ApiEvent
     } else {
         Ok(ApiEvent::Unknown {
             generation,
-            payload: value.into(),
+            payload: value.take().into(),
         })
     }
 }

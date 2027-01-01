@@ -139,6 +139,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#portfolio-margin-pro-tiered-collateral-rate"
     },
     {
+      "name": "getPortfolioMarginTieredCollateralRates",
+      "method": "GET",
+      "path": "/sapi/v2/portfolio/retail/collateralRate",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-tiered-collateral-rates"
+    },
+    {
       "name": "queryPortfolioMarginAssetIndexPrice",
       "method": "GET",
       "path": "/sapi/v1/portfolio/asset-index-price",

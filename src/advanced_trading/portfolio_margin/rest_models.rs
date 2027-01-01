@@ -792,6 +792,186 @@ pub struct GetCmIncomeHistoryResponseItem {
 /// Exact response for `getCmIncomeHistory`.
 pub type GetCmIncomeHistoryResponse = Vec<GetCmIncomeHistoryResponseItem>;
 
+/// Provider-native `GetDownloadIdForCmFuturesOrderHistoryResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetDownloadIdForCmFuturesOrderHistoryResponse {
+    /// Exact `avgCostTimestampOfLast30d` wire field.
+    /// Wire key: `avgCostTimestampOfLast30d`; optional.
+    #[serde(
+        rename = "avgCostTimestampOfLast30d",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub avg_cost_timestamp_of_last30d: Option<i64>,
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; required.
+    #[serde(rename = "downloadId")]
+    pub download_id: String,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetCmFuturesOrderDownloadLinkByIdResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetCmFuturesOrderDownloadLinkByIdResponse {
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; optional.
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    pub download_id: Option<String>,
+    /// Exact `status` wire field.
+    /// Wire key: `status`; required.
+    #[serde(rename = "status")]
+    pub status: String,
+    /// Exact `url` wire field.
+    /// Wire key: `url`; optional.
+    #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
+    pub url: Option<crate::SensitiveString>,
+    /// Exact `s3Link` wire field.
+    /// Wire key: `s3Link`; optional.
+    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    pub s3_link: Option<crate::SensitiveString>,
+    /// Exact `notified` wire field.
+    /// Wire key: `notified`; optional.
+    #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
+    pub notified: Option<bool>,
+    /// Exact `expirationTimestamp` wire field.
+    /// Wire key: `expirationTimestamp`; optional.
+    #[serde(
+        rename = "expirationTimestamp",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub expiration_timestamp: Option<i64>,
+    /// Exact `isExpired` wire field.
+    /// Wire key: `isExpired`; optional.
+    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    pub is_expired: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetDownloadIdForCmFuturesTradeHistoryResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetDownloadIdForCmFuturesTradeHistoryResponse {
+    /// Exact `avgCostTimestampOfLast30d` wire field.
+    /// Wire key: `avgCostTimestampOfLast30d`; optional.
+    #[serde(
+        rename = "avgCostTimestampOfLast30d",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub avg_cost_timestamp_of_last30d: Option<i64>,
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; required.
+    #[serde(rename = "downloadId")]
+    pub download_id: String,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetCmFuturesTradeDownloadLinkByIdResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetCmFuturesTradeDownloadLinkByIdResponse {
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; optional.
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    pub download_id: Option<String>,
+    /// Exact `status` wire field.
+    /// Wire key: `status`; required.
+    #[serde(rename = "status")]
+    pub status: String,
+    /// Exact `url` wire field.
+    /// Wire key: `url`; optional.
+    #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
+    pub url: Option<crate::SensitiveString>,
+    /// Exact `s3Link` wire field.
+    /// Wire key: `s3Link`; optional.
+    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    pub s3_link: Option<crate::SensitiveString>,
+    /// Exact `notified` wire field.
+    /// Wire key: `notified`; optional.
+    #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
+    pub notified: Option<bool>,
+    /// Exact `expirationTimestamp` wire field.
+    /// Wire key: `expirationTimestamp`; optional.
+    #[serde(
+        rename = "expirationTimestamp",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub expiration_timestamp: Option<i64>,
+    /// Exact `isExpired` wire field.
+    /// Wire key: `isExpired`; optional.
+    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    pub is_expired: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetDownloadIdForCmFuturesTransactionHistoryResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetDownloadIdForCmFuturesTransactionHistoryResponse {
+    /// Exact `avgCostTimestampOfLast30d` wire field.
+    /// Wire key: `avgCostTimestampOfLast30d`; optional.
+    #[serde(
+        rename = "avgCostTimestampOfLast30d",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub avg_cost_timestamp_of_last30d: Option<i64>,
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; required.
+    #[serde(rename = "downloadId")]
+    pub download_id: String,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetCmFuturesTransactionDownloadLinkByIdResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetCmFuturesTransactionDownloadLinkByIdResponse {
+    /// Exact `downloadId` wire field.
+    /// Wire key: `downloadId`; optional.
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    pub download_id: Option<String>,
+    /// Exact `status` wire field.
+    /// Wire key: `status`; required.
+    #[serde(rename = "status")]
+    pub status: String,
+    /// Exact `url` wire field.
+    /// Wire key: `url`; optional.
+    #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
+    pub url: Option<crate::SensitiveString>,
+    /// Exact `s3Link` wire field.
+    /// Wire key: `s3Link`; optional.
+    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    pub s3_link: Option<crate::SensitiveString>,
+    /// Exact `notified` wire field.
+    /// Wire key: `notified`; optional.
+    #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
+    pub notified: Option<bool>,
+    /// Exact `expirationTimestamp` wire field.
+    /// Wire key: `expirationTimestamp`; optional.
+    #[serde(
+        rename = "expirationTimestamp",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub expiration_timestamp: Option<i64>,
+    /// Exact `isExpired` wire field.
+    /// Wire key: `isExpired`; optional.
+    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    pub is_expired: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
 /// Provider-native `GetDownloadIdForUmFuturesOrderHistoryResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -7119,6 +7299,546 @@ pub struct QueryUmAlgoOrderHistoryResponseItem {
 
 /// Exact response for `queryUmAlgoOrderHistory`.
 pub type QueryUmAlgoOrderHistoryResponse = Vec<QueryUmAlgoOrderHistoryResponseItem>;
+
+/// Provider-native `NewCmAlgoOrderResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NewCmAlgoOrderResponse {
+    /// Exact `algoId` wire field.
+    /// Wire key: `algoId`; required.
+    #[serde(rename = "algoId")]
+    pub algo_id: i64,
+    /// Exact `clientAlgoId` wire field.
+    /// Wire key: `clientAlgoId`; required.
+    #[serde(rename = "clientAlgoId")]
+    pub client_algo_id: ClientOrderId,
+    /// Exact `algoType` wire field.
+    /// Wire key: `algoType`; optional.
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    pub algo_type: Option<String>,
+    /// Exact `orderType` wire field.
+    /// Wire key: `orderType`; optional.
+    #[serde(rename = "orderType", skip_serializing_if = "Option::is_none")]
+    pub order_type: Option<String>,
+    /// Exact `symbol` wire field.
+    /// Wire key: `symbol`; required.
+    #[serde(rename = "symbol")]
+    pub symbol: Symbol,
+    /// Exact `side` wire field.
+    /// Wire key: `side`; optional.
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    pub side: Option<String>,
+    /// Exact `positionSide` wire field.
+    /// Wire key: `positionSide`; optional.
+    #[serde(rename = "positionSide", skip_serializing_if = "Option::is_none")]
+    pub position_side: Option<String>,
+    /// Exact `timeInForce` wire field.
+    /// Wire key: `timeInForce`; optional.
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    pub time_in_force: Option<String>,
+    /// Exact `quantity` wire field.
+    /// Wire key: `quantity`; optional.
+    #[serde(
+        rename = "quantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub quantity: Option<Decimal>,
+    /// Exact `algoStatus` wire field.
+    /// Wire key: `algoStatus`; optional.
+    #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
+    pub algo_status: Option<String>,
+    /// Exact `triggerPrice` wire field.
+    /// Wire key: `triggerPrice`; optional.
+    #[serde(
+        rename = "triggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub trigger_price: Option<Decimal>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `selfTradePreventionMode` wire field.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<String>,
+    /// Exact `workingType` wire field.
+    /// Wire key: `workingType`; optional.
+    #[serde(rename = "workingType", skip_serializing_if = "Option::is_none")]
+    pub working_type: Option<String>,
+    /// Exact `priceMatch` wire field.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<String>,
+    /// Exact `closePosition` wire field.
+    /// Wire key: `closePosition`; optional.
+    #[serde(rename = "closePosition", skip_serializing_if = "Option::is_none")]
+    pub close_position: Option<bool>,
+    /// Exact `priceProtect` wire field.
+    /// Wire key: `priceProtect`; optional.
+    #[serde(rename = "priceProtect", skip_serializing_if = "Option::is_none")]
+    pub price_protect: Option<bool>,
+    /// Exact `reduceOnly` wire field.
+    /// Wire key: `reduceOnly`; optional.
+    #[serde(rename = "reduceOnly", skip_serializing_if = "Option::is_none")]
+    pub reduce_only: Option<bool>,
+    /// Exact `activatePrice` wire field.
+    /// Wire key: `activatePrice`; optional.
+    #[serde(
+        rename = "activatePrice",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "super::wire::decimal_empty_option"
+    )]
+    pub activate_price: Option<Decimal>,
+    /// Exact `callbackRate` wire field.
+    /// Wire key: `callbackRate`; optional.
+    #[serde(
+        rename = "callbackRate",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "super::wire::decimal_empty_option"
+    )]
+    pub callback_rate: Option<Decimal>,
+    /// Exact `createTime` wire field.
+    /// Wire key: `createTime`; optional.
+    #[serde(rename = "createTime", skip_serializing_if = "Option::is_none")]
+    pub create_time: Option<i64>,
+    /// Exact `updateTime` wire field.
+    /// Wire key: `updateTime`; optional.
+    #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
+    pub update_time: Option<i64>,
+    /// Exact `triggerTime` wire field.
+    /// Wire key: `triggerTime`; optional.
+    #[serde(rename = "triggerTime", skip_serializing_if = "Option::is_none")]
+    pub trigger_time: Option<i64>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `CancelCmAlgoOrderResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CancelCmAlgoOrderResponse {
+    /// Exact `complete` wire field.
+    /// Wire key: `complete`; optional.
+    #[serde(rename = "complete", skip_serializing_if = "Option::is_none")]
+    pub complete: Option<bool>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `CancelAllCmAlgoOpenOrdersResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CancelAllCmAlgoOpenOrdersResponse {
+    /// Exact `code` wire field.
+    /// Wire key: `code`; required.
+    #[serde(rename = "code")]
+    pub code: i64,
+    /// Exact `msg` wire field.
+    /// Wire key: `msg`; required.
+    #[serde(rename = "msg")]
+    pub msg: SensitiveString,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `QueryCurrentCmOpenAlgoOrderResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct QueryCurrentCmOpenAlgoOrderResponse {
+    /// Exact `algoId` wire field.
+    /// Wire key: `algoId`; optional.
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    pub algo_id: Option<i64>,
+    /// Exact `clientAlgoId` wire field.
+    /// Wire key: `clientAlgoId`; required.
+    #[serde(rename = "clientAlgoId")]
+    pub client_algo_id: ClientOrderId,
+    /// Exact `algoType` wire field.
+    /// Wire key: `algoType`; optional.
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    pub algo_type: Option<String>,
+    /// Exact `orderType` wire field.
+    /// Wire key: `orderType`; optional.
+    #[serde(rename = "orderType", skip_serializing_if = "Option::is_none")]
+    pub order_type: Option<String>,
+    /// Exact `symbol` wire field.
+    /// Wire key: `symbol`; required.
+    #[serde(rename = "symbol")]
+    pub symbol: Symbol,
+    /// Exact `side` wire field.
+    /// Wire key: `side`; optional.
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    pub side: Option<String>,
+    /// Exact `positionSide` wire field.
+    /// Wire key: `positionSide`; optional.
+    #[serde(rename = "positionSide", skip_serializing_if = "Option::is_none")]
+    pub position_side: Option<String>,
+    /// Exact `timeInForce` wire field.
+    /// Wire key: `timeInForce`; optional.
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    pub time_in_force: Option<String>,
+    /// Exact `quantity` wire field.
+    /// Wire key: `quantity`; optional.
+    #[serde(
+        rename = "quantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub quantity: Option<Decimal>,
+    /// Exact `algoStatus` wire field.
+    /// Wire key: `algoStatus`; optional.
+    #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
+    pub algo_status: Option<String>,
+    /// Exact `actualOrderId` wire field.
+    /// Wire key: `actualOrderId`; optional.
+    #[serde(rename = "actualOrderId", skip_serializing_if = "Option::is_none")]
+    pub actual_order_id: Option<String>,
+    /// Exact `actualPrice` wire field.
+    /// Wire key: `actualPrice`; optional.
+    #[serde(
+        rename = "actualPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub actual_price: Option<Decimal>,
+    /// Exact `triggerPrice` wire field.
+    /// Wire key: `triggerPrice`; optional.
+    #[serde(
+        rename = "triggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub trigger_price: Option<Decimal>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `selfTradePreventionMode` wire field.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<String>,
+    /// Exact `workingType` wire field.
+    /// Wire key: `workingType`; optional.
+    #[serde(rename = "workingType", skip_serializing_if = "Option::is_none")]
+    pub working_type: Option<String>,
+    /// Exact `priceMatch` wire field.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<String>,
+    /// Exact `closePosition` wire field.
+    /// Wire key: `closePosition`; optional.
+    #[serde(rename = "closePosition", skip_serializing_if = "Option::is_none")]
+    pub close_position: Option<bool>,
+    /// Exact `priceProtect` wire field.
+    /// Wire key: `priceProtect`; optional.
+    #[serde(rename = "priceProtect", skip_serializing_if = "Option::is_none")]
+    pub price_protect: Option<bool>,
+    /// Exact `reduceOnly` wire field.
+    /// Wire key: `reduceOnly`; optional.
+    #[serde(rename = "reduceOnly", skip_serializing_if = "Option::is_none")]
+    pub reduce_only: Option<bool>,
+    /// Exact `createTime` wire field.
+    /// Wire key: `createTime`; optional.
+    #[serde(rename = "createTime", skip_serializing_if = "Option::is_none")]
+    pub create_time: Option<i64>,
+    /// Exact `updateTime` wire field.
+    /// Wire key: `updateTime`; optional.
+    #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
+    pub update_time: Option<i64>,
+    /// Exact `triggerTime` wire field.
+    /// Wire key: `triggerTime`; optional.
+    #[serde(rename = "triggerTime", skip_serializing_if = "Option::is_none")]
+    pub trigger_time: Option<i64>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `QueryAllCurrentCmOpenAlgoOrdersResponseItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct QueryAllCurrentCmOpenAlgoOrdersResponseItem {
+    /// Exact `algoId` wire field.
+    /// Wire key: `algoId`; optional.
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    pub algo_id: Option<i64>,
+    /// Exact `clientAlgoId` wire field.
+    /// Wire key: `clientAlgoId`; required.
+    #[serde(rename = "clientAlgoId")]
+    pub client_algo_id: ClientOrderId,
+    /// Exact `algoType` wire field.
+    /// Wire key: `algoType`; optional.
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    pub algo_type: Option<String>,
+    /// Exact `orderType` wire field.
+    /// Wire key: `orderType`; optional.
+    #[serde(rename = "orderType", skip_serializing_if = "Option::is_none")]
+    pub order_type: Option<String>,
+    /// Exact `symbol` wire field.
+    /// Wire key: `symbol`; required.
+    #[serde(rename = "symbol")]
+    pub symbol: Symbol,
+    /// Exact `side` wire field.
+    /// Wire key: `side`; optional.
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    pub side: Option<String>,
+    /// Exact `positionSide` wire field.
+    /// Wire key: `positionSide`; optional.
+    #[serde(rename = "positionSide", skip_serializing_if = "Option::is_none")]
+    pub position_side: Option<String>,
+    /// Exact `timeInForce` wire field.
+    /// Wire key: `timeInForce`; optional.
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    pub time_in_force: Option<String>,
+    /// Exact `quantity` wire field.
+    /// Wire key: `quantity`; optional.
+    #[serde(
+        rename = "quantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub quantity: Option<Decimal>,
+    /// Exact `algoStatus` wire field.
+    /// Wire key: `algoStatus`; optional.
+    #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
+    pub algo_status: Option<String>,
+    /// Exact `triggerPrice` wire field.
+    /// Wire key: `triggerPrice`; optional.
+    #[serde(
+        rename = "triggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub trigger_price: Option<Decimal>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `selfTradePreventionMode` wire field.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<String>,
+    /// Exact `workingType` wire field.
+    /// Wire key: `workingType`; optional.
+    #[serde(rename = "workingType", skip_serializing_if = "Option::is_none")]
+    pub working_type: Option<String>,
+    /// Exact `priceMatch` wire field.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<String>,
+    /// Exact `closePosition` wire field.
+    /// Wire key: `closePosition`; optional.
+    #[serde(rename = "closePosition", skip_serializing_if = "Option::is_none")]
+    pub close_position: Option<bool>,
+    /// Exact `priceProtect` wire field.
+    /// Wire key: `priceProtect`; optional.
+    #[serde(rename = "priceProtect", skip_serializing_if = "Option::is_none")]
+    pub price_protect: Option<bool>,
+    /// Exact `reduceOnly` wire field.
+    /// Wire key: `reduceOnly`; optional.
+    #[serde(rename = "reduceOnly", skip_serializing_if = "Option::is_none")]
+    pub reduce_only: Option<bool>,
+    /// Exact `createTime` wire field.
+    /// Wire key: `createTime`; optional.
+    #[serde(rename = "createTime", skip_serializing_if = "Option::is_none")]
+    pub create_time: Option<i64>,
+    /// Exact `updateTime` wire field.
+    /// Wire key: `updateTime`; optional.
+    #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
+    pub update_time: Option<i64>,
+    /// Exact `triggerTime` wire field.
+    /// Wire key: `triggerTime`; optional.
+    #[serde(rename = "triggerTime", skip_serializing_if = "Option::is_none")]
+    pub trigger_time: Option<i64>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Exact response for `queryAllCurrentCmOpenAlgoOrders`.
+pub type QueryAllCurrentCmOpenAlgoOrdersResponse = Vec<QueryAllCurrentCmOpenAlgoOrdersResponseItem>;
+
+/// Provider-native `QueryCmAlgoOrderHistoryResponseItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct QueryCmAlgoOrderHistoryResponseItem {
+    /// Exact `algoId` wire field.
+    /// Wire key: `algoId`; optional.
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    pub algo_id: Option<i64>,
+    /// Exact `clientAlgoId` wire field.
+    /// Wire key: `clientAlgoId`; required.
+    #[serde(rename = "clientAlgoId")]
+    pub client_algo_id: ClientOrderId,
+    /// Exact `algoType` wire field.
+    /// Wire key: `algoType`; optional.
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    pub algo_type: Option<String>,
+    /// Exact `orderType` wire field.
+    /// Wire key: `orderType`; optional.
+    #[serde(rename = "orderType", skip_serializing_if = "Option::is_none")]
+    pub order_type: Option<String>,
+    /// Exact `symbol` wire field.
+    /// Wire key: `symbol`; required.
+    #[serde(rename = "symbol")]
+    pub symbol: Symbol,
+    /// Exact `side` wire field.
+    /// Wire key: `side`; optional.
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    pub side: Option<String>,
+    /// Exact `positionSide` wire field.
+    /// Wire key: `positionSide`; optional.
+    #[serde(rename = "positionSide", skip_serializing_if = "Option::is_none")]
+    pub position_side: Option<String>,
+    /// Exact `timeInForce` wire field.
+    /// Wire key: `timeInForce`; optional.
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    pub time_in_force: Option<String>,
+    /// Exact `quantity` wire field.
+    /// Wire key: `quantity`; optional.
+    #[serde(
+        rename = "quantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub quantity: Option<Decimal>,
+    /// Exact `algoStatus` wire field.
+    /// Wire key: `algoStatus`; optional.
+    #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
+    pub algo_status: Option<String>,
+    /// Exact `actualOrderId` wire field.
+    /// Wire key: `actualOrderId`; optional.
+    #[serde(rename = "actualOrderId", skip_serializing_if = "Option::is_none")]
+    pub actual_order_id: Option<String>,
+    /// Exact `actualPrice` wire field.
+    /// Wire key: `actualPrice`; optional.
+    #[serde(
+        rename = "actualPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub actual_price: Option<Decimal>,
+    /// Exact `triggerPrice` wire field.
+    /// Wire key: `triggerPrice`; optional.
+    #[serde(
+        rename = "triggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub trigger_price: Option<Decimal>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `selfTradePreventionMode` wire field.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<String>,
+    /// Exact `workingType` wire field.
+    /// Wire key: `workingType`; optional.
+    #[serde(rename = "workingType", skip_serializing_if = "Option::is_none")]
+    pub working_type: Option<String>,
+    /// Exact `priceMatch` wire field.
+    /// Wire key: `priceMatch`; optional.
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    pub price_match: Option<String>,
+    /// Exact `closePosition` wire field.
+    /// Wire key: `closePosition`; optional.
+    #[serde(rename = "closePosition", skip_serializing_if = "Option::is_none")]
+    pub close_position: Option<bool>,
+    /// Exact `priceProtect` wire field.
+    /// Wire key: `priceProtect`; optional.
+    #[serde(rename = "priceProtect", skip_serializing_if = "Option::is_none")]
+    pub price_protect: Option<bool>,
+    /// Exact `reduceOnly` wire field.
+    /// Wire key: `reduceOnly`; optional.
+    #[serde(rename = "reduceOnly", skip_serializing_if = "Option::is_none")]
+    pub reduce_only: Option<bool>,
+    /// Exact `createTime` wire field.
+    /// Wire key: `createTime`; optional.
+    #[serde(rename = "createTime", skip_serializing_if = "Option::is_none")]
+    pub create_time: Option<i64>,
+    /// Exact `updateTime` wire field.
+    /// Wire key: `updateTime`; optional.
+    #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
+    pub update_time: Option<i64>,
+    /// Exact `triggerTime` wire field.
+    /// Wire key: `triggerTime`; optional.
+    #[serde(rename = "triggerTime", skip_serializing_if = "Option::is_none")]
+    pub trigger_time: Option<i64>,
+    /// Exact `goodTillDate` wire field.
+    /// Wire key: `goodTillDate`; optional.
+    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
+    pub good_till_date: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Exact response for `queryCmAlgoOrderHistory`.
+pub type QueryCmAlgoOrderHistoryResponse = Vec<QueryCmAlgoOrderHistoryResponseItem>;
 
 /// Provider-native `FuturesTradfiPerpsContractResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

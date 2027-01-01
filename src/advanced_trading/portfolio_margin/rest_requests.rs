@@ -942,13 +942,15 @@ impl FundCollectionByAsset {
         self.asset = Some(value);
         self
     }
-    /// Set the provider `amount` parameter (optional).
+    /// Amount to collect. Binance requires `futureType` with it.
+    /// Wire key: `amount`; optional.
     #[must_use]
     pub fn amount(mut self, value: Decimal) -> Self {
         self.amount = Some(value);
         self
     }
-    /// Set the provider `futureType` parameter (optional).
+    /// Target wallet of the collection: `UM`, `CM` or `OPTION`. Binance documents `OPTION` for SPAN only and requires `amount` with it. With neither set, the collection covers all wallets.
+    /// Wire key: `futureType`; optional.
     #[must_use]
     pub fn future_type(mut self, value: impl Into<String>) -> Self {
         self.future_type = Some(value.into());
@@ -1080,8 +1082,6 @@ pub struct GetCmIncomeHistory {
     start_time: Option<i64>,
     #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
     end_time: Option<i64>,
-    #[serde(rename = "page", skip_serializing_if = "Option::is_none")]
-    page: Option<i64>,
     #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
     limit: Option<i64>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
@@ -1115,12 +1115,6 @@ impl GetCmIncomeHistory {
     #[must_use]
     pub fn end_time(mut self, value: i64) -> Self {
         self.end_time = Some(value);
-        self
-    }
-    /// Set the provider `page` parameter (optional).
-    #[must_use]
-    pub fn page(mut self, value: i64) -> Self {
-        self.page = Some(value);
         self
     }
     /// Set the provider `limit` parameter (optional).
@@ -1185,6 +1179,444 @@ impl Request for GetCmIncomeHistory {
             &[("limit", -9_223_372_036_854_775_808, 1_000)],
         )?;
         super::validation::validate("getCmIncomeHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getDownloadIdForCmFuturesOrderHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-order-history).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetDownloadIdForCmFuturesOrderHistory {
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetDownloadIdForCmFuturesOrderHistory {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `startTime` parameter (required).
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// Set the provider `endTime` parameter (required).
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetDownloadIdForCmFuturesOrderHistory {
+    type Response = super::rest_models::GetDownloadIdForCmFuturesOrderHistoryResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getDownloadIdForCmFuturesOrderHistory",
+        path: "/papi/v1/cm/order/asyn",
+        method: "GET",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1500,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["endTime", "startTime"], &[], &[])?;
+        super::validation::validate("getDownloadIdForCmFuturesOrderHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getCmFuturesOrderDownloadLinkById`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetCmFuturesOrderDownloadLinkById {
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    download_id: Option<String>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetCmFuturesOrderDownloadLinkById {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `downloadId` parameter (required).
+    #[must_use]
+    pub fn download_id(mut self, value: impl Into<String>) -> Self {
+        self.download_id = Some(value.into());
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetCmFuturesOrderDownloadLinkById {
+    type Response = super::rest_models::GetCmFuturesOrderDownloadLinkByIdResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getCmFuturesOrderDownloadLinkById",
+        path: "/papi/v1/cm/order/asyn/id",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 10,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["downloadId"], &[], &[])?;
+        super::validation::validate("getCmFuturesOrderDownloadLinkById", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getDownloadIdForCmFuturesTradeHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-trade-history).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetDownloadIdForCmFuturesTradeHistory {
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetDownloadIdForCmFuturesTradeHistory {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `startTime` parameter (required).
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// Set the provider `endTime` parameter (required).
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetDownloadIdForCmFuturesTradeHistory {
+    type Response = super::rest_models::GetDownloadIdForCmFuturesTradeHistoryResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getDownloadIdForCmFuturesTradeHistory",
+        path: "/papi/v1/cm/trade/asyn",
+        method: "GET",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1500,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["endTime", "startTime"], &[], &[])?;
+        super::validation::validate("getDownloadIdForCmFuturesTradeHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getCmFuturesTradeDownloadLinkById`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetCmFuturesTradeDownloadLinkById {
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    download_id: Option<String>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetCmFuturesTradeDownloadLinkById {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `downloadId` parameter (required).
+    #[must_use]
+    pub fn download_id(mut self, value: impl Into<String>) -> Self {
+        self.download_id = Some(value.into());
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetCmFuturesTradeDownloadLinkById {
+    type Response = super::rest_models::GetCmFuturesTradeDownloadLinkByIdResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getCmFuturesTradeDownloadLinkById",
+        path: "/papi/v1/cm/trade/asyn/id",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 10,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["downloadId"], &[], &[])?;
+        super::validation::validate("getCmFuturesTradeDownloadLinkById", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getDownloadIdForCmFuturesTransactionHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-transaction-history).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetDownloadIdForCmFuturesTransactionHistory {
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetDownloadIdForCmFuturesTransactionHistory {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `startTime` parameter (required).
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// Set the provider `endTime` parameter (required).
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetDownloadIdForCmFuturesTransactionHistory {
+    type Response = super::rest_models::GetDownloadIdForCmFuturesTransactionHistoryResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getDownloadIdForCmFuturesTransactionHistory",
+        path: "/papi/v1/cm/income/asyn",
+        method: "GET",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1500,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["endTime", "startTime"], &[], &[])?;
+        super::validation::validate("getDownloadIdForCmFuturesTransactionHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`getCmFuturesTransactionDownloadLinkById`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetCmFuturesTransactionDownloadLinkById {
+    #[serde(rename = "downloadId", skip_serializing_if = "Option::is_none")]
+    download_id: Option<String>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl GetCmFuturesTransactionDownloadLinkById {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `downloadId` parameter (required).
+    #[must_use]
+    pub fn download_id(mut self, value: impl Into<String>) -> Self {
+        self.download_id = Some(value.into());
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetCmFuturesTransactionDownloadLinkById {
+    type Response = super::rest_models::GetCmFuturesTransactionDownloadLinkByIdResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getCmFuturesTransactionDownloadLinkById",
+        path: "/papi/v1/cm/income/asyn/id",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 10,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &["downloadId"], &[], &[])?;
+        super::validation::validate("getCmFuturesTransactionDownloadLinkById", p)
     }
     fn cost_with_parameters(
         &self,
@@ -1882,8 +2314,6 @@ pub struct GetUmIncomeHistory {
     start_time: Option<i64>,
     #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
     end_time: Option<i64>,
-    #[serde(rename = "page", skip_serializing_if = "Option::is_none")]
-    page: Option<i64>,
     #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
     limit: Option<i64>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
@@ -1917,12 +2347,6 @@ impl GetUmIncomeHistory {
     #[must_use]
     pub fn end_time(mut self, value: i64) -> Self {
         self.end_time = Some(value);
-        self
-    }
-    /// Set the provider `page` parameter (optional).
-    #[must_use]
-    pub fn page(mut self, value: i64) -> Self {
-        self.page = Some(value);
         self
     }
     /// Set the provider `limit` parameter (optional).
@@ -8926,6 +9350,702 @@ impl Request for QueryUmAlgoOrderHistory {
     }
 }
 
+/// Validated request builder for [`newCmAlgoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct NewCmAlgoOrder {
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    algo_type: Option<String>,
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    side: Option<String>,
+    #[serde(rename = "positionSide", skip_serializing_if = "Option::is_none")]
+    position_side: Option<String>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    type_value: Option<String>,
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    time_in_force: Option<String>,
+    #[serde(rename = "quantity", skip_serializing_if = "Option::is_none")]
+    quantity: Option<Decimal>,
+    #[serde(rename = "price", skip_serializing_if = "Option::is_none")]
+    price: Option<Decimal>,
+    #[serde(rename = "triggerPrice", skip_serializing_if = "Option::is_none")]
+    trigger_price: Option<Decimal>,
+    #[serde(rename = "workingType", skip_serializing_if = "Option::is_none")]
+    working_type: Option<String>,
+    #[serde(rename = "priceMatch", skip_serializing_if = "Option::is_none")]
+    price_match: Option<String>,
+    #[serde(rename = "closePosition", skip_serializing_if = "Option::is_none")]
+    close_position: Option<String>,
+    #[serde(rename = "priceProtect", skip_serializing_if = "Option::is_none")]
+    price_protect: Option<String>,
+    #[serde(rename = "reduceOnly", skip_serializing_if = "Option::is_none")]
+    reduce_only: Option<String>,
+    #[serde(rename = "activatePrice", skip_serializing_if = "Option::is_none")]
+    activate_price: Option<Decimal>,
+    #[serde(rename = "callbackRate", skip_serializing_if = "Option::is_none")]
+    callback_rate: Option<Decimal>,
+    #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
+    client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "newOrderRespType", skip_serializing_if = "Option::is_none")]
+    response_type: Option<String>,
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    self_trade_prevention_mode: Option<String>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl NewCmAlgoOrder {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `algoType` parameter (required).
+    #[must_use]
+    pub fn algo_type(mut self, value: impl Into<String>) -> Self {
+        self.algo_type = Some(value.into());
+        self
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `side` parameter (required).
+    #[must_use]
+    pub fn side(mut self, value: impl Into<String>) -> Self {
+        self.side = Some(value.into());
+        self
+    }
+    /// Set the provider `positionSide` parameter (optional).
+    #[must_use]
+    pub fn position_side(mut self, value: impl Into<String>) -> Self {
+        self.position_side = Some(value.into());
+        self
+    }
+    /// Set the provider `type` parameter (required).
+    #[must_use]
+    pub fn type_value(mut self, value: impl Into<String>) -> Self {
+        self.type_value = Some(value.into());
+        self
+    }
+    /// Set the provider `timeInForce` parameter (optional).
+    #[must_use]
+    pub fn time_in_force(mut self, value: impl Into<String>) -> Self {
+        self.time_in_force = Some(value.into());
+        self
+    }
+    /// Order size in contracts. Not allowed with `closePosition` `true`.
+    /// Wire key: `quantity`; optional.
+    #[must_use]
+    pub fn quantity(mut self, value: Decimal) -> Self {
+        self.quantity = Some(value);
+        self
+    }
+    /// Set the provider `price` parameter (optional).
+    #[must_use]
+    pub fn price(mut self, value: Decimal) -> Self {
+        self.price = Some(value);
+        self
+    }
+    /// Set the provider `triggerPrice` parameter (optional).
+    #[must_use]
+    pub fn trigger_price(mut self, value: Decimal) -> Self {
+        self.trigger_price = Some(value);
+        self
+    }
+    /// Set the provider `workingType` parameter (optional).
+    #[must_use]
+    pub fn working_type(mut self, value: impl Into<String>) -> Self {
+        self.working_type = Some(value.into());
+        self
+    }
+    /// Set the provider `priceMatch` parameter (optional).
+    #[must_use]
+    pub fn price_match(mut self, value: impl Into<String>) -> Self {
+        self.price_match = Some(value.into());
+        self
+    }
+    /// Set the provider `closePosition` parameter (optional).
+    #[must_use]
+    pub fn close_position(mut self, value: impl Into<String>) -> Self {
+        self.close_position = Some(value.into());
+        self
+    }
+    /// Set the provider `priceProtect` parameter (optional).
+    #[must_use]
+    pub fn price_protect(mut self, value: impl Into<String>) -> Self {
+        self.price_protect = Some(value.into());
+        self
+    }
+    /// Set the provider `reduceOnly` parameter (optional).
+    #[must_use]
+    pub fn reduce_only(mut self, value: impl Into<String>) -> Self {
+        self.reduce_only = Some(value.into());
+        self
+    }
+    /// Set the provider `activatePrice` parameter (optional).
+    #[must_use]
+    pub fn activate_price(mut self, value: Decimal) -> Self {
+        self.activate_price = Some(value);
+        self
+    }
+    /// Set the provider `callbackRate` parameter (optional).
+    #[must_use]
+    pub fn callback_rate(mut self, value: Decimal) -> Self {
+        self.callback_rate = Some(value);
+        self
+    }
+    /// Set the provider `clientAlgoId` parameter (required).
+    #[must_use]
+    pub fn client_algo_id(mut self, value: ClientOrderId) -> Self {
+        self.client_algo_id = Some(value);
+        self
+    }
+    /// Set the provider `newOrderRespType` parameter (optional).
+    #[must_use]
+    pub fn response_type(mut self, value: impl Into<String>) -> Self {
+        self.response_type = Some(value.into());
+        self
+    }
+    /// Set the provider `selfTradePreventionMode` parameter (optional).
+    #[must_use]
+    pub fn self_trade_prevention_mode(mut self, value: impl Into<String>) -> Self {
+        self.self_trade_prevention_mode = Some(value.into());
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for NewCmAlgoOrder {
+    type Response = super::rest_models::NewCmAlgoOrderResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "newCmAlgoOrder",
+        path: "/papi/v1/cm/algo/order",
+        method: "POST",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["algoType", "clientAlgoId", "side", "symbol", "type"],
+            &[
+                ("algoType", &["CONDITIONAL"]),
+                ("side", &["BUY", "SELL"]),
+                ("positionSide", &["BOTH", "LONG", "SHORT"]),
+                (
+                    "type",
+                    &[
+                        "STOP",
+                        "TAKE_PROFIT",
+                        "STOP_MARKET",
+                        "TAKE_PROFIT_MARKET",
+                        "TRAILING_STOP_MARKET",
+                    ],
+                ),
+                ("timeInForce", &["IOC", "GTC", "FOK", "GTX"]),
+                ("workingType", &["MARK_PRICE", "CONTRACT_PRICE"]),
+                (
+                    "priceMatch",
+                    &[
+                        "OPPONENT",
+                        "OPPONENT_5",
+                        "OPPONENT_10",
+                        "OPPONENT_20",
+                        "QUEUE",
+                        "QUEUE_5",
+                        "QUEUE_10",
+                        "QUEUE_20",
+                    ],
+                ),
+                ("closePosition", &["true", "false"]),
+                ("priceProtect", &["true", "false"]),
+                ("reduceOnly", &["true", "false"]),
+                ("newOrderRespType", &["ACK", "RESULT"]),
+                (
+                    "selfTradePreventionMode",
+                    &["NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH"],
+                ),
+            ],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("newCmAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`cancelCmAlgoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-algo-order).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CancelCmAlgoOrder {
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
+    client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl CancelCmAlgoOrder {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `clientAlgoId` parameter (optional).
+    #[must_use]
+    pub fn client_algo_id(mut self, value: ClientOrderId) -> Self {
+        self.client_algo_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for CancelCmAlgoOrder {
+    type Response = super::rest_models::CancelCmAlgoOrderResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "cancelCmAlgoOrder",
+        path: "/papi/v1/cm/algo/order",
+        method: "DELETE",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("cancelCmAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`cancelAllCmAlgoOpenOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-algo-open-orders).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CancelAllCmAlgoOpenOrders {
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl CancelAllCmAlgoOpenOrders {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for CancelAllCmAlgoOpenOrders {
+    type Response = super::rest_models::CancelAllCmAlgoOpenOrdersResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "cancelAllCmAlgoOpenOrders",
+        path: "/papi/v1/cm/algo/allOpenOrders",
+        method: "DELETE",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["symbol"],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("cancelAllCmAlgoOpenOrders", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`queryCurrentCmOpenAlgoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryCurrentCmOpenAlgoOrder {
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
+    client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryCurrentCmOpenAlgoOrder {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `clientAlgoId` parameter (optional).
+    #[must_use]
+    pub fn client_algo_id(mut self, value: ClientOrderId) -> Self {
+        self.client_algo_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for QueryCurrentCmOpenAlgoOrder {
+    type Response = super::rest_models::QueryCurrentCmOpenAlgoOrderResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "queryCurrentCmOpenAlgoOrder",
+        path: "/papi/v1/cm/algo/algoOrder",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("queryCurrentCmOpenAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`queryAllCurrentCmOpenAlgoOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-algo-orders).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryAllCurrentCmOpenAlgoOrders {
+    #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
+    algo_type: Option<String>,
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryAllCurrentCmOpenAlgoOrders {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `algoType` parameter (optional).
+    #[must_use]
+    pub fn algo_type(mut self, value: impl Into<String>) -> Self {
+        self.algo_type = Some(value.into());
+        self
+    }
+    /// Set the provider `symbol` parameter (optional).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for QueryAllCurrentCmOpenAlgoOrders {
+    type Response = super::rest_models::QueryAllCurrentCmOpenAlgoOrdersResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "queryAllCurrentCmOpenAlgoOrders",
+        path: "/papi/v1/cm/algo/openAlgoOrders",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("queryAllCurrentCmOpenAlgoOrders", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`queryCmAlgoOrderHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryCmAlgoOrderHistory {
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
+    algo_id: Option<i64>,
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    start_time: Option<i64>,
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    end_time: Option<i64>,
+    #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
+    limit: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl QueryCmAlgoOrderHistory {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `algoId` parameter (optional).
+    #[must_use]
+    pub fn algo_id(mut self, value: i64) -> Self {
+        self.algo_id = Some(value);
+        self
+    }
+    /// Set the provider `startTime` parameter (optional).
+    #[must_use]
+    pub fn start_time(mut self, value: i64) -> Self {
+        self.start_time = Some(value);
+        self
+    }
+    /// Set the provider `endTime` parameter (optional).
+    #[must_use]
+    pub fn end_time(mut self, value: i64) -> Self {
+        self.end_time = Some(value);
+        self
+    }
+    /// Set the provider `limit` parameter (optional).
+    #[must_use]
+    pub fn limit(mut self, value: i64) -> Self {
+        self.limit = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for QueryCmAlgoOrderHistory {
+    type Response = super::rest_models::QueryCmAlgoOrderHistoryResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "queryCmAlgoOrderHistory",
+        path: "/papi/v1/cm/algo/allAlgoOrders",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 5,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["symbol"],
+            &[],
+            &[
+                ("limit", -9_223_372_036_854_775_808, 1_000),
+                ("recvWindow", -9_223_372_036_854_775_808, 60_000),
+            ],
+        )?;
+        super::validation::validate("queryCmAlgoOrderHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
 /// Validated request builder for [`futuresTradfiPerpsContract`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#futures-tradfi-perps-contract).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FuturesTradfiPerpsContract {
@@ -9345,6 +10465,92 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
+    /// [getDownloadIdForCmFuturesOrderHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-order-history).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_download_id_for_cm_futures_order_history(
+        &self,
+        request: &GetDownloadIdForCmFuturesOrderHistory,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::GetDownloadIdForCmFuturesOrderHistoryResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getCmFuturesOrderDownloadLinkById](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_cm_futures_order_download_link_by_id(
+        &self,
+        request: &GetCmFuturesOrderDownloadLinkById,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::GetCmFuturesOrderDownloadLinkByIdResponse>, Error>
+    {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getDownloadIdForCmFuturesTradeHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-trade-history).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_download_id_for_cm_futures_trade_history(
+        &self,
+        request: &GetDownloadIdForCmFuturesTradeHistory,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::GetDownloadIdForCmFuturesTradeHistoryResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getCmFuturesTradeDownloadLinkById](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_cm_futures_trade_download_link_by_id(
+        &self,
+        request: &GetCmFuturesTradeDownloadLinkById,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::GetCmFuturesTradeDownloadLinkByIdResponse>, Error>
+    {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getDownloadIdForCmFuturesTransactionHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-transaction-history).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_download_id_for_cm_futures_transaction_history(
+        &self,
+        request: &GetDownloadIdForCmFuturesTransactionHistory,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::GetDownloadIdForCmFuturesTransactionHistoryResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getCmFuturesTransactionDownloadLinkById](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_cm_futures_transaction_download_link_by_id(
+        &self,
+        request: &GetCmFuturesTransactionDownloadLinkById,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::GetCmFuturesTransactionDownloadLinkByIdResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
     /// [getDownloadIdForUmFuturesOrderHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-um-futures-order-history).
     ///
     /// # Errors
@@ -9708,6 +10914,7 @@ impl super::RestClient {
     }
 
     /// [cancelAllCmOpenConditionalOrders](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-open-conditional-orders).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -9745,6 +10952,7 @@ impl super::RestClient {
     }
 
     /// [cancelCmConditionalOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-conditional-order).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -9757,6 +10965,7 @@ impl super::RestClient {
     }
 
     /// [newCmConditionalOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -10051,6 +11260,7 @@ impl super::RestClient {
     }
 
     /// [queryAllCmConditionalOrders](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -10076,6 +11286,7 @@ impl super::RestClient {
     }
 
     /// [queryAllCurrentCmOpenConditionalOrders](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-conditional-orders).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -10142,6 +11353,7 @@ impl super::RestClient {
     }
 
     /// [queryCmConditionalOrderHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-conditional-order-history).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -10167,6 +11379,7 @@ impl super::RestClient {
     }
 
     /// [queryCurrentCmOpenConditionalOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-conditional-order).
+    /// Binance [deprecates this operation](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) from 2026-12-16.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -10388,6 +11601,80 @@ impl super::RestClient {
         request: &QueryUmAlgoOrderHistory,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::QueryUmAlgoOrderHistoryResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [newCmAlgoOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn new_cm_algo_order(
+        &self,
+        request: &NewCmAlgoOrder,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::NewCmAlgoOrderResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [cancelCmAlgoOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-algo-order).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn cancel_cm_algo_order(
+        &self,
+        request: &CancelCmAlgoOrder,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CancelCmAlgoOrderResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [cancelAllCmAlgoOpenOrders](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-algo-open-orders).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn cancel_all_cm_algo_open_orders(
+        &self,
+        request: &CancelAllCmAlgoOpenOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CancelAllCmAlgoOpenOrdersResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [queryCurrentCmOpenAlgoOrder](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_current_cm_open_algo_order(
+        &self,
+        request: &QueryCurrentCmOpenAlgoOrder,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryCurrentCmOpenAlgoOrderResponse>, Error>
+    {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [queryAllCurrentCmOpenAlgoOrders](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-algo-orders).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_all_current_cm_open_algo_orders(
+        &self,
+        request: &QueryAllCurrentCmOpenAlgoOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryAllCurrentCmOpenAlgoOrdersResponse>, Error>
+    {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [queryCmAlgoOrderHistory](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn query_cm_algo_order_history(
+        &self,
+        request: &QueryCmAlgoOrderHistory,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::QueryCmAlgoOrderHistoryResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 

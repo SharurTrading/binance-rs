@@ -24,6 +24,13 @@ pub(crate) fn either(p: &Parameters, a: &str, b: &str) -> Result<(), Error> {
     }
     Ok(())
 }
+/// Both parameters or neither.
+pub(crate) fn together(p: &Parameters, a: &str, b: &str) -> Result<(), Error> {
+    if p.contains_key(a) != p.contains_key(b) {
+        return Err(Error::Validation("native parameters sent only together"));
+    }
+    Ok(())
+}
 pub(crate) fn forbidden(p: &Parameters, keys: &[&str]) -> Result<(), Error> {
     if keys.iter().any(|k| p.contains_key(*k)) {
         return Err(Error::Validation("conflicting native order parameter"));

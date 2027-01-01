@@ -1,6 +1,6 @@
 {
   "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin-pro/error-code",
-  "checked": "2026-10-17",
+  "checked": "2027-01-01",
   "never_refusal_status": {
     "408": "Not documented on the Portfolio Margin Pro general-info page, so nothing proves the request was refused."
   },

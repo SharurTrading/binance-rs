@@ -9,7 +9,7 @@ use std::{sync::Arc, time::Duration};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Environment {
-    /// Current Binance Options demo environment.
+    /// The test environment Binance documents for Options.
     Demo,
     /// Binance production environment.
     Production,
@@ -85,8 +85,8 @@ impl Config {
     ) -> Result<Self, Error> {
         let (rest, streams, pool) = match environment {
             Environment::Demo => (
-                "https://demo-fapi.binance.com",
-                "wss://demo-fstream.binance.com",
+                "https://testnet.binancefuture.com",
+                "wss://fstream.binancefuture.com",
                 PoolEnvironment::Demo,
             ),
             Environment::Production => (

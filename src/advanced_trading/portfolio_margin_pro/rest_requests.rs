@@ -307,13 +307,15 @@ impl FundCollectionByAsset {
         self.asset = Some(value);
         self
     }
-    /// Set the provider `amount` parameter (optional).
+    /// Amount to collect. Binance requires `futureType` with it.
+    /// Wire key: `amount`; optional.
     #[must_use]
     pub fn amount(mut self, value: Decimal) -> Self {
         self.amount = Some(value);
         self
     }
-    /// Set the provider `futureType` parameter (optional).
+    /// Target wallet of the collection: `UM`, `CM` or `OPTION`. Binance documents `OPTION` for SPAN only and requires `amount` with it. With neither set, the collection covers all wallets.
+    /// Wire key: `futureType`; optional.
     #[must_use]
     pub fn future_type(mut self, value: impl Into<String>) -> Self {
         self.future_type = Some(value.into());
@@ -784,8 +786,6 @@ impl Request for GetTransferableEarnAssetBalanceForPortfolioMargin {
 /// Validated request builder for [`portfolioMarginProBankruptcyLoanRepay`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#portfolio-margin-pro-bankruptcy-loan-repay).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PortfolioMarginProBankruptcyLoanRepay {
-    #[serde(rename = "from", skip_serializing_if = "Option::is_none")]
-    from: Option<String>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -794,12 +794,6 @@ impl PortfolioMarginProBankruptcyLoanRepay {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-    /// Set the provider `from` parameter (optional).
-    #[must_use]
-    pub fn from(mut self, value: impl Into<String>) -> Self {
-        self.from = Some(value.into());
-        self
     }
     /// Set the provider `recvWindow` parameter (optional).
     #[must_use]
@@ -839,7 +833,7 @@ impl Request for PortfolioMarginProBankruptcyLoanRepay {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &[], &[("from", &["SPOT", "MARGIN"])], &[])?;
+        validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("portfolioMarginProBankruptcyLoanRepay", p)
     }
     fn cost_with_parameters(
@@ -1109,8 +1103,6 @@ impl Request for QueryPortfolioMarginProNegativeBalanceInterestHistory {
 /// Validated request builder for [`repayFuturesNegativeBalance`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#repay-futures-negative-balance).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct RepayFuturesNegativeBalance {
-    #[serde(rename = "from", skip_serializing_if = "Option::is_none")]
-    from: Option<String>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -1119,12 +1111,6 @@ impl RepayFuturesNegativeBalance {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-    /// Set the provider `from` parameter (optional).
-    #[must_use]
-    pub fn from(mut self, value: impl Into<String>) -> Self {
-        self.from = Some(value.into());
-        self
     }
     /// Set the provider `recvWindow` parameter (optional).
     #[must_use]
@@ -1164,7 +1150,7 @@ impl Request for RepayFuturesNegativeBalance {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &[], &[("from", &["SPOT", "MARGIN"])], &[])?;
+        validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("repayFuturesNegativeBalance", p)
     }
     fn cost_with_parameters(
@@ -1639,6 +1625,58 @@ impl Request for PortfolioMarginProTieredCollateralRate {
     }
 }
 
+/// Validated request builder for [`getPortfolioMarginTieredCollateralRates`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-tiered-collateral-rates).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct GetPortfolioMarginTieredCollateralRates {}
+impl GetPortfolioMarginTieredCollateralRates {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for GetPortfolioMarginTieredCollateralRates {
+    type Response = super::rest_models::GetPortfolioMarginTieredCollateralRatesResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "getPortfolioMarginTieredCollateralRates",
+        path: "/sapi/v2/portfolio/retail/collateralRate",
+        method: "GET",
+        security: Security::Key,
+        mutation: false,
+        weight: 50,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(p, &[], &[], &[])?;
+        super::validation::validate("getPortfolioMarginTieredCollateralRates", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
 /// Validated request builder for [`queryPortfolioMarginAssetIndexPrice`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#query-portfolio-margin-asset-index-price).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct QueryPortfolioMarginAssetIndexPrice {
@@ -2010,6 +2048,21 @@ impl super::RestClient {
         deadline: tokio::time::Instant,
     ) -> Result<
         crate::Response<super::rest_models::PortfolioMarginProTieredCollateralRateResponse>,
+        Error,
+    > {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [getPortfolioMarginTieredCollateralRates](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-tiered-collateral-rates).
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn get_portfolio_margin_tiered_collateral_rates(
+        &self,
+        request: &GetPortfolioMarginTieredCollateralRates,
+        deadline: tokio::time::Instant,
+    ) -> Result<
+        crate::Response<super::rest_models::GetPortfolioMarginTieredCollateralRatesResponse>,
         Error,
     > {
         self.inner.execute(request, deadline).await

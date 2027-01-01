@@ -1,7 +1,7 @@
 {
-  "checked": "2026-10-10",
+  "checked": "2027-01-01",
   "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "e189e9f0a3556a94dea2e49b83d5e2187d477ff07f0771c5d5df88b638be564e",
+  "sha256": "63f7f42abe5dd98ca14aae882c62439a9068316ed8f8082f21a663148c94a4d3",
   "operations": [
     {
       "tags": [
@@ -1125,7 +1125,7 @@
           }
         }
       },
-      "path": "/{underlying}@openInterest@{expirationDate}",
+      "path": "/{underlying}@optionOpenInterest@{expirationDate}",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/market#open-interest"
     },

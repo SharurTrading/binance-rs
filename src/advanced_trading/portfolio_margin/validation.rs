@@ -4,7 +4,7 @@
 use crate::{
     Error,
     advanced_trading::validation::{
-        Parameters, common, either, forbidden, range, required, text, truth,
+        Parameters, common, either, forbidden, range, required, text, together, truth,
     },
 };
 use serde_json::Value;
@@ -37,7 +37,10 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         either(p, "orderId", "origClientOrderId")?;
     }
-    if matches!(op, "newCmConditionalOrder" | "newUmAlgoOrder") {
+    if matches!(
+        op,
+        "newCmConditionalOrder" | "newCmAlgoOrder" | "newUmAlgoOrder"
+    ) {
         conditional_order(op, p)?;
     }
     if matches!(
@@ -48,7 +51,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         either(p, "strategyId", "newClientStrategyId")?;
     }
-    if matches!(op, "cancelUmAlgoOrder" | "queryCurrentUmOpenAlgoOrder") {
+    if matches!(
+        op,
+        "cancelCmAlgoOrder"
+            | "queryCurrentCmOpenAlgoOrder"
+            | "cancelUmAlgoOrder"
+            | "queryCurrentUmOpenAlgoOrder"
+    ) {
         either(p, "algoId", "clientAlgoId")?;
     }
     if matches!(
@@ -63,10 +72,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     if op == "marginAccountNewOco" && p.contains_key("stopLimitPrice") {
         required(p, &["stopLimitTimeInForce"])?;
     }
-    if op == "fundCollectionByAsset" && text(p, "asset") == Some("BNB") {
-        return Err(Error::Validation(
-            "Portfolio Margin BNB uses its dedicated transfer endpoint",
-        ));
+    if op == "fundCollectionByAsset" {
+        if text(p, "asset") == Some("BNB") {
+            return Err(Error::Validation(
+                "Portfolio Margin BNB uses its dedicated transfer endpoint",
+            ));
+        }
+        together(p, "amount", "futureType")?;
     }
     if matches!(op, "modifyUmOrder" | "modifyCmOrder") {
         either(p, "price", "priceMatch")?;
@@ -77,7 +89,7 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     if let Some(value) = p.get("callbackRate") {
         let rate = super::wire::parse_decimal(value)
             .map_err(|_| Error::Validation("Portfolio Margin callback rate"))?;
-        let maximum = if op == "newCmConditionalOrder" { 5 } else { 10 };
+        let maximum = if op == "newCmConditionalOrder" { 5 } else { 20 };
         if rate < crate::Decimal::new(1, 1) || rate > crate::Decimal::from(maximum) {
             return Err(Error::Validation(
                 "Portfolio Margin native callback rate range",
@@ -110,12 +122,16 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
         | "queryMarginLoanRecord"
         | "queryMarginRepayRecord"
         | "queryPortfolioMarginNegativeBalanceInterestHistory" => Some((30, false)),
-        "queryAllCmConditionalOrders" | "queryAllUmOrders" | "queryUmAlgoOrderHistory" => {
-            Some((7, true))
-        }
+        "queryAllCmConditionalOrders"
+        | "queryAllUmOrders"
+        | "queryCmAlgoOrderHistory"
+        | "queryUmAlgoOrderHistory" => Some((7, true)),
         "umAccountTradeList" => Some((7, false)),
         "marginAccountTradeList" => Some((1, true)),
-        "getDownloadIdForUmFuturesOrderHistory"
+        "getDownloadIdForCmFuturesOrderHistory"
+        | "getDownloadIdForCmFuturesTradeHistory"
+        | "getDownloadIdForCmFuturesTransactionHistory"
+        | "getDownloadIdForUmFuturesOrderHistory"
         | "getDownloadIdForUmFuturesTradeHistory"
         | "getDownloadIdForUmFuturesTransactionHistory" => Some((365, false)),
         _ => None,

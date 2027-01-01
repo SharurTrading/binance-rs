@@ -292,7 +292,7 @@
     },
     {
       "name": "OpenInterest",
-      "path": "/{underlying}@openInterest@{expirationDate}",
+      "path": "/{underlying}@optionOpenInterest@{expirationDate}",
       "route": "market",
       "type": "Vec<OpenInterestEventItem>"
     },

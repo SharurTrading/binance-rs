@@ -13,7 +13,7 @@ permission to trade, availability on every environment, or venue acceptance.
 
 ## Evidence
 
-Protocol facts were checked on 2026-10-10 against the official
+Protocol facts were checked on 2027-01-01 against the official
 [REST catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api),
 [stream catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams),
 [general information](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info),
@@ -24,7 +24,7 @@ Protocol facts were checked on 2026-10-10 against the official
 Pinned source digests and normalized wire facts live in `schema/options-rest.json`,
 `schema/options-streams.json`, `schema/options-error-codes.json`, and
 `schema/options-environments.json`; the latter pins current Options endpoint hosts
-and baseline limits against official HTML, checked 2026-10-11. Generated
+and baseline limits against official HTML, checked 2027-01-01. Generated
 coverage records each operation and route in `schema/options-coverage.json`.
 Generated bindings are reproducible with `python3 scripts/codegen/generate.py`.
 Financial strings and numbers deserialize directly to exact `Decimal`, including
@@ -63,10 +63,13 @@ returned matching and settlement keys remain native evidence, without inventing
 an unsupported idempotency parameter.
 
 `Config::new(environment)` selects explicit production (`eapi.binance.com`) or
-[documented Options demo](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info#testnet-api-information)
-(`demo-fapi.binance.com`) endpoints. The same Options documentation specifies demo
-stream routes on `demo-fstream.binance.com`: `/public/`, `/market/`, and `/private/`.
-These native Options environment facts are pinned in `schema/options-environments.json`.
+the [documented Options testnet](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info#testnet-api-information)
+(`testnet.binancefuture.com`) endpoints. The same Options documentation specifies
+testnet stream routes on `fstream.binancefuture.com`: `/public/`, `/market/`, and
+`/private/`. These native Options environment facts are pinned in
+`schema/options-environments.json`. The documentation checked on 2026-10-11 named
+`demo-fapi.binance.com` and `demo-fstream.binance.com`, which the USDⓈ-M
+documentation still names for USDⓈ-M. No host was probed for Options.
 
 Independent configurations share the process's Options IP pool for their environment.
 `Config::with_pools(environment, &pools)` selects an explicit `WeightPools` registry;
@@ -116,6 +119,24 @@ Native depth payloads retain exact signed price/quantity pairs, snapshot
 `lastUpdateId`, and stream `U`, `u`, and `pu` evidence. Finite snapshot rows remain
 the venue's supplied rows. Consumers own depth bootstrap, continuity checks, and
 any local book construction.
+
+The open-interest stream is `<underlying>@optionOpenInterest@<expirationDate>`; its
+event type is still `openInterest`.
+
+## Change log 2026-09-01 to 2027-01-01
+
+The derivatives change log has one entry in this period that names Options. The other
+entries are covered in [Advanced Trading coverage](advanced-trading-coverage.md#change-log-2026-09-01-to-2027-01-01)
+or name only Futures products.
+
+| Entry | What the venue changed | In this client |
+| --- | --- | --- |
+| [2026-10-08](https://developers.binance.com/en/docs/products/derivatives-trading-options/change-log#2026-10-08) | `GET /eapi/v1/bill` names the option `symbol` on contract-related records, not on other types such as `TRANSFER` and perhaps not on older records | `AccountFundingFlowResponseItem::symbol` is optional: `Some` when the venue names the contract, `None` when it does not |
+
+The documentation checked on 2027-01-01 also differs from the earlier checks where the
+change log is silent. The open-interest stream was `<underlying>@openInterest@<expirationDate>`
+on 2026-10-10, and the test environment moved to the hosts named above. Both follow the
+current pages. Whether Binance still serves the old stream name is not documented.
 
 ## Validation
 

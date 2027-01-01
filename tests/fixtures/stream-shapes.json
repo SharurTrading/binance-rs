@@ -660,7 +660,7 @@
       "product": "portfolio_margin",
       "transport": "streams",
       "operation": "openOrderLoss",
-      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-OpenOrderLoss-Update"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml"
     },
     {
       "product": "portfolio_margin",
@@ -6180,7 +6180,7 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/market#open-interest",
       "variant": "official-combined-stream-envelope",
       "response": {
-        "stream": "btcusdt@openInterest@220930",
+        "stream": "btcusdt@optionOpenInterest@220930",
         "data": [
           {
             "e": "openInterest",
@@ -7579,18 +7579,9 @@
       "response": {
         "e": "openOrderLoss",
         "E": 1678710578788,
-        "O": [
-          {
-            "a": "BUSD",
-            "o": "-0.1232313"
-          },
-          {
-            "a": "BNB",
-            "o": "-12.1232313"
-          }
-        ]
+        "o": "-310.00000000"
       },
-      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-OpenOrderLoss-Update",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
       "dispatch_kind": null,
       "expected_variant": "OpenOrderLoss",
@@ -8738,6 +8729,54 @@
           "r": "Due to the order could not be filled immediately, the FOK order has been rejected. The order will not be recorded in the order history"
         }
       }
+    },
+    {
+      "product": "portfolio_margin",
+      "kind": "algoOrderUpdate",
+      "model": "binance_client::advanced_trading::portfolio_margin::stream_models::AlgoOrderUpdateEvent",
+      "response": {
+        "e": "ALGO_UPDATE",
+        "T": 1750515742297,
+        "E": 1750515742303,
+        "fs": "CM",
+        "ao": {
+          "caid": "Q5xaq5EGKgXXa0fD7fs0Ip",
+          "aid": 2148719,
+          "at": "CONDITIONAL",
+          "o": "TAKE_PROFIT",
+          "s": "BTCUSD_PERP",
+          "S": "SELL",
+          "ps": "BOTH",
+          "f": "GTC",
+          "q": "1",
+          "X": "CANCELED",
+          "ai": "",
+          "ap": "0.00000",
+          "aq": "0.00000",
+          "act": "0",
+          "tp": "90000",
+          "p": "90000",
+          "V": "EXPIRE_MAKER",
+          "wt": "CONTRACT_PRICE",
+          "pm": "NONE",
+          "cp": false,
+          "pP": false,
+          "R": false,
+          "tt": 0,
+          "gtd": 0,
+          "rm": "Reduce Only reject",
+          "ia": false
+        }
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
+      "dispatch_kind": null,
+      "expected_variant": "AlgoOrderUpdate",
+      "route": null,
+      "operation": "algoOrderUpdate",
+      "transport": "streams",
+      "id": "stream-0251",
+      "variant": "official-schema.synthetic.coinm"
     }
   ]
 }

@@ -3036,6 +3036,18 @@
       ]
     },
     {
+      "product": "portfolio_margin_pro",
+      "transport": "rest",
+      "operation": "getPortfolioMarginTieredCollateralRates",
+      "model": "binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginTieredCollateralRatesResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-tiered-collateral-rates",
+      "method": "GET",
+      "path": "/sapi/v2/portfolio/retail/collateralRate",
+      "cases": [
+        "json-1007"
+      ]
+    },
+    {
       "product": "portfolio_margin",
       "transport": "rest",
       "operation": "accountBalance",
@@ -4299,6 +4311,153 @@
       "path": "/papi/v1/listenKey",
       "cases": [
         "json-0668"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getDownloadIdForCmFuturesOrderHistory",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesOrderHistoryResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-order-history",
+      "method": "GET",
+      "path": "/papi/v1/cm/order/asyn",
+      "cases": [
+        "json-0992"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesOrderDownloadLinkById",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesOrderDownloadLinkByIdResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
+      "method": "GET",
+      "path": "/papi/v1/cm/order/asyn/id",
+      "cases": [
+        "json-0993",
+        "json-0994"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getDownloadIdForCmFuturesTradeHistory",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesTradeHistoryResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-trade-history",
+      "method": "GET",
+      "path": "/papi/v1/cm/trade/asyn",
+      "cases": [
+        "json-0995"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTradeDownloadLinkById",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesTradeDownloadLinkByIdResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
+      "method": "GET",
+      "path": "/papi/v1/cm/trade/asyn/id",
+      "cases": [
+        "json-0996",
+        "json-0997"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getDownloadIdForCmFuturesTransactionHistory",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesTransactionHistoryResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-transaction-history",
+      "method": "GET",
+      "path": "/papi/v1/cm/income/asyn",
+      "cases": [
+        "json-0998"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTransactionDownloadLinkById",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesTransactionDownloadLinkByIdResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
+      "method": "GET",
+      "path": "/papi/v1/cm/income/asyn/id",
+      "cases": [
+        "json-0999",
+        "json-1000"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newCmAlgoOrder",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::NewCmAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order",
+      "method": "POST",
+      "path": "/papi/v1/cm/algo/order",
+      "cases": [
+        "json-1001"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "cancelCmAlgoOrder",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::CancelCmAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-algo-order",
+      "method": "DELETE",
+      "path": "/papi/v1/cm/algo/order",
+      "cases": [
+        "json-1002"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "cancelAllCmAlgoOpenOrders",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::CancelAllCmAlgoOpenOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-algo-open-orders",
+      "method": "DELETE",
+      "path": "/papi/v1/cm/algo/allOpenOrders",
+      "cases": [
+        "json-1003"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryCurrentCmOpenAlgoOrder",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::QueryCurrentCmOpenAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/algoOrder",
+      "cases": [
+        "json-1004"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryAllCurrentCmOpenAlgoOrders",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::QueryAllCurrentCmOpenAlgoOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-algo-orders",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/openAlgoOrders",
+      "cases": [
+        "json-1005"
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryCmAlgoOrderHistory",
+      "model": "binance_client::advanced_trading::portfolio_margin::rest_models::QueryCmAlgoOrderHistoryResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/allAlgoOrders",
+      "cases": [
+        "json-1006"
       ]
     },
     {
@@ -7937,8 +8096,8 @@
       ]
     }
   ],
-  "count": 633,
-  "cases": 991,
+  "count": 646,
+  "cases": 1007,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [
@@ -8950,7 +9109,8 @@
         "operation": "algoOrderUpdate",
         "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-Algo-Order-Update",
         "cases": [
-          "stream-0199"
+          "stream-0199",
+          "stream-0251"
         ]
       },
       {
@@ -9029,7 +9189,7 @@
         "product": "portfolio_margin",
         "transport": "streams",
         "operation": "openOrderLoss",
-        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-OpenOrderLoss-Update",
+        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
         "cases": [
           "stream-0208"
         ]
@@ -9313,7 +9473,7 @@
         ]
       }
     ],
-    "cases": 250
+    "cases": 251
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

@@ -1,7 +1,7 @@
 {
   "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "7118468a00acdd02d7cf9de326bd76b65c5fac725e7978cd1696da515d7043cf",
-  "checked": "2026-10-17",
+  "sha256": "d3398909c510c29d66abfcb275f39eb6c61cbb1e479d68efc6c58c2c14bdef19",
+  "checked": "2027-01-01",
   "components": {
     "schemas": {
       "accountConfigUpdate": {
@@ -699,30 +699,16 @@
           "E": {
             "type": "integer"
           },
-          "O": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "a": {
-                  "type": "string"
-                },
-                "o": {
-                  "type": "string",
-                  "x-decimal": true
-                }
-              },
-              "required": [
-                "a",
-                "o"
-              ]
-            }
+          "o": {
+            "type": "string",
+            "x-decimal": true,
+            "description": "Total loss of the account's relevant spot open orders, in USD."
           }
         },
         "required": [
           "E",
-          "O",
-          "e"
+          "e",
+          "o"
         ]
       },
       "orderTradeUpdate": {

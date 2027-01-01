@@ -97,6 +97,42 @@
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-income-history"
     },
     {
+      "name": "getDownloadIdForCmFuturesOrderHistory",
+      "method": "GET",
+      "path": "/papi/v1/cm/order/asyn",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-order-history"
+    },
+    {
+      "name": "getCmFuturesOrderDownloadLinkById",
+      "method": "GET",
+      "path": "/papi/v1/cm/order/asyn/id",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id"
+    },
+    {
+      "name": "getDownloadIdForCmFuturesTradeHistory",
+      "method": "GET",
+      "path": "/papi/v1/cm/trade/asyn",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-trade-history"
+    },
+    {
+      "name": "getCmFuturesTradeDownloadLinkById",
+      "method": "GET",
+      "path": "/papi/v1/cm/trade/asyn/id",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id"
+    },
+    {
+      "name": "getDownloadIdForCmFuturesTransactionHistory",
+      "method": "GET",
+      "path": "/papi/v1/cm/income/asyn",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-transaction-history"
+    },
+    {
+      "name": "getCmFuturesTransactionDownloadLinkById",
+      "method": "GET",
+      "path": "/papi/v1/cm/income/asyn/id",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id"
+    },
+    {
       "name": "getDownloadIdForUmFuturesOrderHistory",
       "method": "GET",
       "path": "/papi/v1/um/order/asyn",
@@ -262,7 +298,8 @@
       "name": "cancelAllCmOpenConditionalOrders",
       "method": "DELETE",
       "path": "/papi/v1/cm/conditional/allOpenOrders",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-open-conditional-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-open-conditional-orders",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "cancelAllCmOpenOrders",
@@ -280,13 +317,15 @@
       "name": "cancelCmConditionalOrder",
       "method": "DELETE",
       "path": "/papi/v1/cm/conditional/order",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-conditional-order"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-conditional-order",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "newCmConditionalOrder",
       "method": "POST",
       "path": "/papi/v1/cm/conditional/order",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "cancelCmOrder",
@@ -430,7 +469,8 @@
       "name": "queryAllCmConditionalOrders",
       "method": "GET",
       "path": "/papi/v1/cm/conditional/allOrders",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "queryAllCmOrders",
@@ -442,7 +482,8 @@
       "name": "queryAllCurrentCmOpenConditionalOrders",
       "method": "GET",
       "path": "/papi/v1/cm/conditional/openOrders",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-conditional-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-conditional-orders",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "queryAllCurrentCmOpenOrders",
@@ -472,7 +513,8 @@
       "name": "queryCmConditionalOrderHistory",
       "method": "GET",
       "path": "/papi/v1/cm/conditional/orderHistory",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-conditional-order-history"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-conditional-order-history",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "queryCmModifyOrderHistory",
@@ -484,7 +526,8 @@
       "name": "queryCurrentCmOpenConditionalOrder",
       "method": "GET",
       "path": "/papi/v1/cm/conditional/openOrder",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-conditional-order"
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-conditional-order",
+      "deprecated_from": "2026-12-16"
     },
     {
       "name": "queryCurrentCmOpenOrder",
@@ -587,6 +630,42 @@
       "method": "GET",
       "path": "/papi/v1/um/algo/allAlgoOrders",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-algo-order-history"
+    },
+    {
+      "name": "newCmAlgoOrder",
+      "method": "POST",
+      "path": "/papi/v1/cm/algo/order",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order"
+    },
+    {
+      "name": "cancelCmAlgoOrder",
+      "method": "DELETE",
+      "path": "/papi/v1/cm/algo/order",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-algo-order"
+    },
+    {
+      "name": "cancelAllCmAlgoOpenOrders",
+      "method": "DELETE",
+      "path": "/papi/v1/cm/algo/allOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-algo-open-orders"
+    },
+    {
+      "name": "queryCurrentCmOpenAlgoOrder",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/algoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order"
+    },
+    {
+      "name": "queryAllCurrentCmOpenAlgoOrders",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-algo-orders"
+    },
+    {
+      "name": "queryCmAlgoOrderHistory",
+      "method": "GET",
+      "path": "/papi/v1/cm/algo/allAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history"
     },
     {
       "name": "futuresTradfiPerpsContract",

@@ -5,15 +5,16 @@ SPDX-License-Identifier: MIT-0
 
 # Advanced Trading coverage
 
-Checked **2026-10-17** against the [official catalog](https://developers.binance.com/en/docs/catalog).
+Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01** and the other
+products on **2026-10-17** against the [official catalog](https://developers.binance.com/en/docs/catalog).
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
 
 | Module under `advanced_trading` | REST | Public stream definitions | Execution event kinds |
 | --- | ---: | ---: | ---: |
-| `portfolio_margin` | 102 | — | 12 |
-| `portfolio_margin_pro` | 24 | — | 2 |
+| `portfolio_margin` | 114 | — | 12 |
+| `portfolio_margin_pro` | 25 | — | 2 |
 | `algo` | 12 | — | — |
 | `copy_trading` | 2 | — | — |
 | `alpha` | 6 | 13 | — |
@@ -84,7 +85,10 @@ PAPI uses its own process IP/account pool. Its general-info page states 6,000
 IP weight/minute and 1,200 orders/minute. Those explicit current limits take
 precedence over the older 2,400-weight common-definition example. Parameter-dependent weights include all-symbol algo reads. OCO charges
 two placements. Download-job creation is a mutation despite using GET and counts
-against the documented calendar-month quota. Account order-limit queries adopt
+against the documented calendar-month quota: ten order-history, five trade-history and
+five transaction-history jobs, counted separately for UM and CM because each operation
+states its own limit. The Futures products state other limits, including one they share
+between markets; none of those applies here. Account order-limit queries adopt
 the native per-minute limit without requiring an undocumented usage count,
 preserve local usage and bind all clients sharing that account. BNB transfers enforce the rolling
 10-per-10-minute ceiling; auto-collection enforces 500/hour. Other interfaces,
@@ -152,6 +156,32 @@ and do not establish a fill or completed conversion.
 Public stocks streams use `wss://nbstream.binance.com/equity/ws`; execution uses
 `/equity/ws/<listenKey>@orderReport`, keeping token-bearing names redacted.
 The dedicated key-creation/renewal operation is explicit and caller-owned.
+
+## Change log 2026-09-01 to 2027-01-01
+
+Binance publishes one derivatives change log for Portfolio Margin, Portfolio Margin
+Pro, Options and the Futures products. Every entry in this period that names
+Portfolio Margin or Portfolio Margin Pro is listed here. The one Options entry is in
+[Options coverage](options-coverage.md#change-log-2026-09-01-to-2027-01-01); the
+other entries name only Futures products.
+
+| Entry | What the venue changed | In this client |
+| --- | --- | --- |
+| [2026-11-28](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28) (effective 2026-12-16) | Portfolio Margin: six `/papi/v1/cm/algo/` operations and `ALGO_UPDATE` for COIN-M; the seven `/papi/v1/cm/conditional/` operations are deprecated | The six operations are bound: `newCmAlgoOrder`, `cancelCmAlgoOrder`, `cancelAllCmAlgoOpenOrders`, `queryCurrentCmOpenAlgoOrder`, `queryAllCurrentCmOpenAlgoOrders` and `queryCmAlgoOrderHistory`. The existing `AlgoOrderUpdate` event carries them with `fs` `CM`. The conditional operations are still in the catalog, so they stay, and their documentation names the deprecation |
+| [2026-11-24](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-24) (effective 2026-11-27) | Portfolio Margin: COIN-M order, trade and transaction history download jobs | The three job and three link operations are bound, with the weights, one-year range and monthly limits the catalog states |
+| [2026-11-17](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-17) (effective 2026-11-23) | `openOrderLoss` states one account total of spot open-order loss in USD, `o`, instead of the per-asset array `O`. Binance checks it every 5 seconds and sends it when its absolute value moves more than 5% | `OpenOrderLossEvent::o` is the exact total. A message without `o` is reported as malformed. The total covers the account's relevant spot open orders, as the [user streams page](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams#event-openorderloss-update) states, so the event names no asset |
+| [2026-11-17](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-17) (effective 2026-11-23) | `GET /sapi/v2/portfolio/retail/collateralRate` states tiered collateral rates for Portfolio Margin; `GET /sapi/v1/portfolio/collateralRate` will be deprecated later, with no date | Bound as `getPortfolioMarginTieredCollateralRates` in `portfolio_margin_pro`, where the catalog lists it. The v1 read stays |
+| [2026-10-23](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-10-23) | `callbackRate` of a `TRAILING_STOP_MARKET` UM algo order may reach 20 | `newUmAlgoOrder` and `newCmAlgoOrder` accept 0.1 to 20. `newCmConditionalOrder` keeps its documented 0.1 to 5 |
+| [2026-10-21](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-10-21) (effective 2026-10-28) | UM and CM income history no longer take `page` | Both setters are gone; a read is located by `startTime` and `endTime` |
+| [2026-10-15](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-10-15) | Portfolio Margin and Portfolio Margin Pro: asset collection takes `amount` with `futureType`, the wallet to target; `OPTION` is for SPAN only | Both operations refuse one without the other before sending. With neither, the collection covers all wallets as before |
+| [2026-10-09](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-10-09) | UM `leverage` has no fixed maximum of 125; the symbol's first bracket states it | `changeUmInitialLeverage` keeps the floor of 1 and leaves the ceiling to the venue. The catalog still states 125 for CM, so `changeCmInitialLeverage` keeps it |
+
+The catalog checked on 2027-01-01 also differs from the one checked on 2026-10-17
+where the change log is silent: Portfolio Margin Pro's `POST /sapi/v1/portfolio/repay`
+and `POST /sapi/v1/portfolio/repay-futures-negative-balance` no longer take `from`.
+Both setters are gone. The catalog's notes now fix the source instead: the bankruptcy
+loan is repaid with USDT moved from the Spot account to the Cross Margin account, and a
+Futures negative balance is repaid from the Cross Margin account.
 
 ## Transport, ownership and verification
 

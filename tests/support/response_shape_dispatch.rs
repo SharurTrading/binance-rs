@@ -648,6 +648,12 @@ fn portfolio_margin_pro_rest_2(operation: &str, value: Value) -> Result<(), Stri
         "portfolioMarginCollateralRate"=>typed::<binance_client::advanced_trading::portfolio_margin_pro::rest_models::PortfolioMarginCollateralRateResponse>(value,|_|false),
         "portfolioMarginProTieredCollateralRate"=>typed::<binance_client::advanced_trading::portfolio_margin_pro::rest_models::PortfolioMarginProTieredCollateralRateResponse>(value,|_|false),
         "queryPortfolioMarginAssetIndexPrice"=>typed::<binance_client::advanced_trading::portfolio_margin_pro::rest_models::QueryPortfolioMarginAssetIndexPriceResponse>(value,|_|false),
+        _=>portfolio_margin_pro_rest_3(operation,value),
+    }
+}
+fn portfolio_margin_pro_rest_3(operation: &str, value: Value) -> Result<(), String> {
+    match operation{
+        "getPortfolioMarginTieredCollateralRates"=>typed::<binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginTieredCollateralRatesResponse>(value,|_|false),
         _=>Err("response fixture dispatch missing operation".into()),
     }
 }
@@ -815,6 +821,28 @@ fn portfolio_margin_rest_12(operation: &str, value: Value) -> Result<(), String>
         "closeUserDataStream"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::CloseUserDataStreamResponse>(value,|_|false),
         "keepaliveUserDataStream"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::KeepaliveUserDataStreamResponse>(value,|_|false),
         "startUserDataStream"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::StartUserDataStreamResponse>(value,|_|false),
+        "getDownloadIdForCmFuturesOrderHistory"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesOrderHistoryResponse>(value,|_|false),
+        "getCmFuturesOrderDownloadLinkById"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesOrderDownloadLinkByIdResponse>(value,|_|false),
+        _=>portfolio_margin_rest_13(operation,value),
+    }
+}
+fn portfolio_margin_rest_13(operation: &str, value: Value) -> Result<(), String> {
+    match operation{
+        "getDownloadIdForCmFuturesTradeHistory"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesTradeHistoryResponse>(value,|_|false),
+        "getCmFuturesTradeDownloadLinkById"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesTradeDownloadLinkByIdResponse>(value,|_|false),
+        "getDownloadIdForCmFuturesTransactionHistory"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetDownloadIdForCmFuturesTransactionHistoryResponse>(value,|_|false),
+        "getCmFuturesTransactionDownloadLinkById"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesTransactionDownloadLinkByIdResponse>(value,|_|false),
+        "newCmAlgoOrder"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::NewCmAlgoOrderResponse>(value,|_|false),
+        "cancelCmAlgoOrder"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::CancelCmAlgoOrderResponse>(value,|_|false),
+        "cancelAllCmAlgoOpenOrders"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::CancelAllCmAlgoOpenOrdersResponse>(value,|_|false),
+        "queryCurrentCmOpenAlgoOrder"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::QueryCurrentCmOpenAlgoOrderResponse>(value,|_|false),
+        _=>portfolio_margin_rest_14(operation,value),
+    }
+}
+fn portfolio_margin_rest_14(operation: &str, value: Value) -> Result<(), String> {
+    match operation{
+        "queryAllCurrentCmOpenAlgoOrders"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::QueryAllCurrentCmOpenAlgoOrdersResponse>(value,|_|false),
+        "queryCmAlgoOrderHistory"=>typed::<binance_client::advanced_trading::portfolio_margin::rest_models::QueryCmAlgoOrderHistoryResponse>(value,|_|false),
         _=>Err("response fixture dispatch missing operation".into()),
     }
 }

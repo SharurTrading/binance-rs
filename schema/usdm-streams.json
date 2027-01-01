@@ -4797,7 +4797,7 @@
                         "source": "https://github.com/SharurTrading/binance-rs/issues/144",
                         "checked": "2026-12-12",
                         "issue": "https://github.com/SharurTrading/binance-rs/issues/144",
-                        "reason": "The pinned stream schema does not list `ma` on ACCOUNT_UPDATE position rows. Recorded Demo captures in this repository carry it on every row: USD-M `ma: USDT` on all 19 position rows recorded 2026-10-13 to 2026-10-16 and in tests/fixtures/usdm-cross-margin-account-update-2026-10-11.json; COIN-M `ma: BTC` on BTCUSD_PERP in tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json. The field stays optional: no official page states it is always sent."
+                        "reason": "The pinned stream schema does not list `ma` on ACCOUNT_UPDATE position rows. Both Demo captures in this repository carry it on every row: USD-M `ma: USDT` in tests/fixtures/usdm-cross-margin-account-update-2026-10-11.json and COIN-M `ma: BTC` on BTCUSD_PERP in tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json. Issue #144 also reports `ma: USDT` on all 19 USD-M Demo position rows recorded 2026-10-13 to 2026-10-16; those frames are not in this repository. The field stays optional: no official page states it is always sent."
                       },
                       "x-rust-type": "super::wire::MarginAsset"
                     }

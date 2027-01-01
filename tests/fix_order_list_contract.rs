@@ -67,6 +67,11 @@ fn plain(side: &str, terms: &[(&str, &str)]) -> Fields {
     sized(unsized_order(side, terms))
 }
 
+/// The same order with `ExecInst (18)` `6`.
+fn post_only(order: &Fields) -> Fields {
+    order.clone().with("ExecInst", code("6")).unwrap()
+}
+
 /// The order waits for the last price to go `U`p or `D`own to its trigger price.
 fn waiting(order: Fields, direction: &str) -> Fields {
     [
@@ -232,6 +237,18 @@ fn a_pair_of_anything_but_one_stop_loss_and_one_profit_is_refused() {
             (
                 &plain(side, MARKET),
                 &stop_loss,
+                "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
+            ),
+            // `LIMIT_MAKER` is a limit order and `ExecInst (18)` `6`, never one of them alone.
+            (
+                &stop_loss,
+                &post_only(&plain(side, MARKET)),
+                "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
+            ),
+            (
+                &stop_loss,
+                // Without its trigger this is a pegged limit order.
+                &plain(side, PEGGED_STOP_LIMIT),
                 "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
             ),
         ] {
@@ -512,6 +529,11 @@ fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
         (plain(SELL, MARKET), NOT_GTC),
         (triggered(SELL, STOP, "U"), NOT_GTC),
         (trailing(SELL, STOP, None), NOT_GTC),
+        // `ExecInst (18)` `6` makes a `LIMIT_MAKER` of a limit order only.
+        (post_only(&plain(SELL, MARKET)), NOT_GTC),
+        (post_only(&triggered(SELL, STOP, "U")), NOT_GTC),
+        (post_only(&trailing(SELL, STOP, None)), NOT_GTC),
+        (post_only(&triggered(SELL, STOP_LIMIT, "U")), MISSING),
         // Its trigger makes a pegged order a stop-limit order, whatever else it says.
         (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), NOT_GTC),
     ] {

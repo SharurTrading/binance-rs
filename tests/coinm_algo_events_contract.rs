@@ -122,9 +122,9 @@ async fn recorded_algo_update_arrives_typed_with_no_field_left_unknown() {
     assert_eq!(update.upper_t, 1_797_024_279_633);
     assert_eq!(update.upper_e, 1_797_024_279_633);
     let order = update.o;
-    assert_eq!(order.caid, "probe209cmgte1");
+    assert_eq!(order.caid.as_str(), "probe209cmgte1");
     assert_eq!(order.aid, 1_000_000_324_576_928);
-    assert_eq!(order.s, "BTCUSD_PERP");
+    assert_eq!(order.s.as_str(), "BTCUSD_PERP");
     assert_eq!(order.upper_s, OrderSide::Sell);
     assert_eq!(order.ps, PositionSide::Both);
     assert_eq!(order.at, Some(AlgoType::Conditional));
@@ -149,11 +149,11 @@ async fn documented_algo_update_arrives_typed_with_fill_and_failure_reason() {
     assert_eq!(update.upper_e, 1_750_515_742_303);
     assert_eq!(update.extra.as_value(), &json!({}));
     let order = update.o;
-    assert_eq!(order.caid, "Q5xaq5EGKgXXa0fD7fs0Ip");
+    assert_eq!(order.caid.as_str(), "Q5xaq5EGKgXXa0fD7fs0Ip");
     assert_eq!(order.aid, 2_148_719);
     assert_eq!(order.at, Some(AlgoType::Conditional));
     assert_eq!(order.o, OrderType::TakeProfit);
-    assert_eq!(order.s, "BTCUSD_PERP");
+    assert_eq!(order.s.as_str(), "BTCUSD_PERP");
     assert_eq!(order.upper_s, OrderSide::Sell);
     assert_eq!(order.ps, PositionSide::Both);
     assert_eq!(order.f, Some(TimeInForce::Gtc));
@@ -208,7 +208,7 @@ async fn documented_trigger_reject_arrives_typed_with_order_and_reason() {
     };
     assert_eq!(reject.upper_e, 1_685_517_224_945);
     assert_eq!(reject.upper_t, 1_685_517_224_955);
-    assert_eq!(reject.or.s, "BTCUSD_PERP");
+    assert_eq!(reject.or.s.as_str(), "BTCUSD_PERP");
     assert_eq!(reject.or.i, 155_618_472_834);
     assert_eq!(reject.or.r, "synthetic reject reason");
 }
@@ -256,6 +256,78 @@ async fn unreadable_algo_update_is_a_named_record_loss_and_the_stream_continues(
         user_payload(events.next().unwrap()),
         UserPayload::Unknown(_)
     ));
+    assert!(matches!(
+        user_payload(events.next().unwrap()),
+        UserPayload::AlgoUpdate(_)
+    ));
+}
+
+/// The symbol and the client ID are validated as on `ORDER_TRADE_UPDATE` and on the REST
+/// algo replies, so an ID outside the documented grammar is a loss that names its field.
+#[tokio::test]
+async fn an_unusable_algo_event_identity_is_a_named_record_loss() {
+    let altered = |mut frame: Value, pointer: &str, value: &str| {
+        *frame.pointer_mut(pointer).unwrap() = json!(value);
+        frame
+    };
+    let (algo, reject) = (recorded_algo_update(), documented_trigger_reject());
+    let symbol = "a nonempty symbol without control characters";
+    let client = "a client order ID in the documented Futures grammar";
+    let losses = [
+        (
+            altered(algo.clone(), "/o/s", ""),
+            "ALGO_UPDATE",
+            "o.s",
+            symbol,
+        ),
+        (
+            altered(algo.clone(), "/o/caid", ""),
+            "ALGO_UPDATE",
+            "o.caid",
+            client,
+        ),
+        (
+            altered(algo.clone(), "/o/caid", "web 1"),
+            "ALGO_UPDATE",
+            "o.caid",
+            client,
+        ),
+        (
+            altered(algo.clone(), "/o/caid", &"a".repeat(37)),
+            "ALGO_UPDATE",
+            "o.caid",
+            client,
+        ),
+        (
+            altered(reject, "/or/s", ""),
+            "CONDITIONAL_ORDER_TRIGGER_REJECT",
+            "or.s",
+            symbol,
+        ),
+    ];
+    let mut frames: Vec<Value> = losses.iter().map(|(frame, ..)| frame.clone()).collect();
+    frames.push(algo);
+    let mut events = delivered(frames).await.into_iter();
+    for (_, expected_kind, expected_field, expected_type) in losses {
+        let event = events.next().unwrap();
+        let coinm::StreamEvent::RecordLoss {
+            error:
+                Error::MalformedEvent {
+                    kind,
+                    field,
+                    expected,
+                    ..
+                },
+            ..
+        } = event
+        else {
+            panic!("named record loss required, got {event:?}");
+        };
+        assert_eq!(
+            (kind.as_str(), field.as_str(), expected.as_str()),
+            (expected_kind, expected_field, expected_type)
+        );
+    }
     assert!(matches!(
         user_payload(events.next().unwrap()),
         UserPayload::AlgoUpdate(_)

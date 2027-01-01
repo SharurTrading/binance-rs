@@ -1830,7 +1830,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `caid` wire field.
     /// Wire key: `caid`; required.
     #[serde(rename = "caid")]
-    pub caid: String,
+    pub caid: ClientOrderId,
     /// Exact `aid` wire field.
     /// Wire key: `aid`; required.
     #[serde(rename = "aid")]
@@ -1846,7 +1846,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -2000,7 +2000,7 @@ pub struct ConditionalOrderTriggerRejectEventOr {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `i` wire field.
     /// Wire key: `i`; required.
     #[serde(rename = "i")]

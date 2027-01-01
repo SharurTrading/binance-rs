@@ -417,9 +417,8 @@ so a counted reply no longer retires the socket generation.
 
 ## COIN-M user events 2026-11-27
 
-The [2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
-adds two events to the COIN-M user stream. They are all the stream catalog of 2027-01-01
-adds to the facts pinned before it, and both arrive as typed `UserPayload` variants
+The COIN-M stream catalog read on 2027-01-01 at 05:27 UTC lists two user events that the
+facts pinned before it did not hold. Both arrive as typed `UserPayload` variants
 ([#215](https://github.com/SharurTrading/binance-rs/issues/215)).
 
 | Event | Variant | Evidence |
@@ -433,8 +432,16 @@ and leaves every other field optional: the recorded placement carries no `ap`, `
 or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
 the venue's strings.
 
-The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`. The 2026-11-27 entry and the
-catalog list it for COIN-M, but the user data streams page does not describe it, and the
+Both events carry the symbol as a `Symbol`, and `caid` is a `ClientOrderId`, as `c` is on
+`ORDER_TRADE_UPDATE` and `clientAlgoId` is on the REST replies. An event whose symbol is
+empty, or whose `caid` is empty or outside the documented Futures grammar (1 to 36 of
+`A-Z a-z 0-9 . - _ : /`), is therefore a `RecordLoss` that names the field. That includes an
+algo order placed outside this client under such an id.
+
+The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog
+now lists it for COIN-M. The [2026-11-27 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+named both events in the copy read on 2027-01-01 at 05:27 UTC; the copy read at 08:24 UTC
+names only `ALGO_UPDATE`. The user data streams page does not describe the event, and the
 [2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2025-12-10)
 names no product and says the event is deprecated from 2025-12-15 and that `ALGO_UPDATE`
 carries the reject reason. Read `rm` on `ALGO_UPDATE` and do not rely on the separate event arriving.

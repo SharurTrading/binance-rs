@@ -258,6 +258,35 @@ the official Markdown pages cited in the table, and each such fact in
 Whether a symbol accepts a quote notional limit is the venue's statement in exchange
 information; the builders do not consult it.
 
+## Pegged Spot orders
+
+Every builder that can peg an order refuses what the
+[pegged orders page](https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders)
+rules out: `newOrder`, `orderTest`, `orderCancelReplace` and each leg of the OCO, OTO,
+OTOCO, OPO and OPOCO lists, over REST and the WebSocket API.
+
+| Order or leg | `PRIMARY_PEG` | `MARKET_PEG` |
+| --- | --- | --- |
+| `LIMIT` | Only with `GTC` | Any time in force |
+| `LIMIT_MAKER` | Allowed | Refused |
+| `STOP_LOSS_LIMIT`, `TAKE_PROFIT_LIMIT` | Any time in force | Any time in force |
+| `MARKET`, `STOP_LOSS`, `TAKE_PROFIT` | Refused | Refused |
+
+`pegOffsetValue` and `pegOffsetType` go together and need `pegPriceType`. The offset is
+refused above 100 or below zero. The
+[WebSocket API page](https://developers.binance.com/en/docs/products/spot/web-socket-api)
+states the maximum for every order and leg; the
+[REST page](https://developers.binance.com/en/docs/products/spot/rest-api) leaves it out
+for most legs and contradicts it for none. No page states a minimum, but the offset
+counts levels "deeper into the order book". Zero is sent as given.
+
+The peg names are `PRIMARY_PEG` and `MARKET_PEG`, as both API pages list them; one table
+of the pegged orders page shortens them to `PRIMARY` and `MARKET`. `price` is optional on
+a pegged order, except `workingPrice`, which the list pages mark mandatory. SOR does not
+support pegged orders, and its requests have no peg setter. Whether a symbol allows pegs
+is the venue's `pegInstructionsAllowed`; the builders do not consult it. FIX order entry
+applies the same table, see [FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
 ## COIN-M change log 2026-10-15 to 2026-10-20
 
 The REST catalog was compared again on **2026-11-20**; the WebSocket API and stream
@@ -338,7 +367,8 @@ WebSocket replies retain the original operation, generation, and caller identity
 `tests/advanced_spot_contract.rs` reproduces these outcomes and truncated responses.
 `tests/spot_quote_notional_contract.rs` and `tests/spot_user_data_filter_contract.rs`
 cover quote notional limits, applied prevention modes, subscription filters and
-shutdown times.
+shutdown times. `tests/spot_pegged_orders_contract.rs` checks the peg rules on every
+request and leg, and that neither transport sends a request they refuse.
 
 COIN-M's post-migration conditional surface is now bound from the integration
 notice plus an operator-authorized demo probe (2026-10-03, tracked by

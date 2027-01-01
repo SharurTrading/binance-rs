@@ -193,13 +193,8 @@ fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
             ));
         }
     }
+    validate_peg(p)?;
     let pegged = p.contains_key("pegPriceType");
-    if p.contains_key("pegOffsetValue") != p.contains_key("pegOffsetType") {
-        return Err(Error::Validation("peg offset pair"));
-    }
-    if !pegged && (p.contains_key("pegOffsetValue") || p.contains_key("pegOffsetType")) {
-        return Err(Error::Validation("peg offset needs pegPriceType"));
-    }
     let price = || {
         if pegged || p.contains_key("price") {
             Ok(())
@@ -252,6 +247,42 @@ fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
         return Err(Error::Validation("positive trailing delta"));
     }
     Ok(())
+}
+// What the venue documents about pegged orders. A `LIMIT` order pegged to its own side has
+// to be GTC, a `LIMIT_MAKER` cannot peg to the opposite side, and an order that becomes a
+// `MARKET` order has no price to peg. The offset counts price levels deeper into the book,
+// so it is never negative:
+// https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+// It is at most 100, which the WebSocket API page states for every order and list leg:
+// https://developers.binance.com/en/docs/products/spot/web-socket-api
+fn validate_peg(p: &impl ParameterView) -> Result<(), Error> {
+    let offset = p.get("pegOffsetValue");
+    if offset.is_some() != p.contains_key("pegOffsetType") {
+        return Err(Error::Validation("peg offset pair"));
+    }
+    if !p.contains_key("pegPriceType") {
+        return match offset {
+            Some(_) => Err(Error::Validation("peg offset needs pegPriceType")),
+            None => Ok(()),
+        };
+    }
+    if offset.is_some_and(|v| v.as_i64().is_none_or(|v| !(0..=100).contains(&v))) {
+        return Err(Error::Validation("peg offset price levels"));
+    }
+    let primary = text(p, "pegPriceType") == Some("PRIMARY_PEG");
+    match text(p, "type") {
+        Some("STOP_LOSS" | "TAKE_PROFIT") => Err(Error::Validation(
+            "STOP_LOSS and TAKE_PROFIT cannot be pegged",
+        )),
+        Some("LIMIT_MAKER") if !primary => {
+            Err(Error::Validation("LIMIT_MAKER allows only PRIMARY_PEG"))
+        }
+        // A missing time in force is a missing LIMIT parameter, whatever the price.
+        Some("LIMIT") if primary && text(p, "timeInForce").is_some_and(|v| v != "GTC") => {
+            Err(Error::Validation("PRIMARY_PEG on LIMIT requires GTC"))
+        }
+        _ => Ok(()),
+    }
 }
 // Signing uses millisecond timestamps; receive windows preserve three fractional digits.
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {

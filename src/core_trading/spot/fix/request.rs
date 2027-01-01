@@ -262,6 +262,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             return Err(Error::Validation("FIX quote notional limit combination"));
         }
     }
+    peg(fields)?;
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
@@ -277,22 +278,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             if !base {
                 return Err(Error::Validation("FIX contingent quantity uses base asset"));
             }
-            if fields.get("TriggerPrice").is_none()
-                && fields.get("TriggerTrailingDeltaBips").is_none()
-            {
-                return Err(Error::Validation(
-                    "FIX trigger price or trailing delta required",
-                ));
-            }
-            if code(fields, "TriggerType") != Some("4")
-                || code(fields, "TriggerAction") != Some("1")
-                || code(fields, "TriggerPriceType") != Some("2")
-            {
-                return Err(Error::Validation("FIX trigger constants required"));
-            }
-            if fields.get("TriggerPrice").is_some() {
-                require(fields, &["TriggerPriceDirection"])?;
-            }
+            trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
@@ -302,6 +288,15 @@ fn order(fields: &Fields) -> Result<(), Error> {
                 return Err(Error::Validation("FIX pegged quantity uses base asset"));
             }
             require(fields, &["PegPriceType", "PegMoveType"])?;
+            // The peg replaces only the price. The FIX page requires the rest of a limit
+            // order, or of a stop-limit order, which only its trigger fields tell apart:
+            // https://developers.binance.com/en/docs/products/spot/fix-api
+            if triggered(fields) {
+                trigger(fields)?;
+            }
+            if code(fields, "ExecInst") != Some("6") {
+                require(fields, &["TimeInForce"])?;
+            }
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
@@ -314,6 +309,70 @@ fn order(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
+    }
+    Ok(())
+}
+// Any one of these fields says that the order waits for a trigger, complete or not.
+fn triggered(fields: &Fields) -> bool {
+    [
+        "TriggerType",
+        "TriggerAction",
+        "TriggerPrice",
+        "TriggerPriceType",
+        "TriggerPriceDirection",
+        "TriggerTrailingDeltaBips",
+    ]
+    .iter()
+    .any(|name| fields.get(name).is_some())
+}
+fn trigger(fields: &Fields) -> Result<(), Error> {
+    if fields.get("TriggerPrice").is_none() && fields.get("TriggerTrailingDeltaBips").is_none() {
+        return Err(Error::Validation(
+            "FIX trigger price or trailing delta required",
+        ));
+    }
+    if code(fields, "TriggerType") != Some("4")
+        || code(fields, "TriggerAction") != Some("1")
+        || code(fields, "TriggerPriceType") != Some("2")
+    {
+        return Err(Error::Validation("FIX trigger constants required"));
+    }
+    if fields.get("TriggerPrice").is_some() {
+        require(fields, &["TriggerPriceDirection"])?;
+    }
+    Ok(())
+}
+// The pegged orders page rules these out for every API. A `LIMIT_MAKER` is the order with
+// `ExecInst (18)` `6`, and a pegged order with a trigger is a stop-limit order, which takes
+// any time in force:
+// https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+fn peg(fields: &Fields) -> Result<(), Error> {
+    let Some(peg) = code(fields, "PegPriceType") else {
+        return Ok(());
+    };
+    if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
+        return Err(Error::Validation("FIX SOR does not support pegged orders"));
+    }
+    if matches!(code(fields, "OrdType"), Some("1" | "3")) {
+        return Err(Error::Validation(
+            "FIX market and stop orders cannot be pegged",
+        ));
+    }
+    let primary = peg == "5";
+    if code(fields, "ExecInst") == Some("6") {
+        return if primary {
+            Ok(())
+        } else {
+            Err(Error::Validation(
+                "FIX post-only order allows only PRIMARY_PEG",
+            ))
+        };
+    }
+    // A missing time in force is a missing field of the order, whatever the price.
+    if primary && !triggered(fields) && code(fields, "TimeInForce").is_some_and(|v| v != "1") {
+        return Err(Error::Validation(
+            "FIX PRIMARY_PEG on a limit order requires GTC",
+        ));
     }
     Ok(())
 }

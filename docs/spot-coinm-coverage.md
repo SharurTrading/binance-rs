@@ -9,6 +9,8 @@ Checked **2026-09-27**; the Spot catalog snapshots were compared again on
 **2026-11-20** for the [2026-11-11 Spot changelog](#spot-changelog-2026-11-11).
 The Spot depth changes were reviewed on **2026-11-27** against the
 [2026-11-24 Spot changelog](#spot-changelog-2026-11-24).
+The COIN-M stream catalog was compared again on **2027-01-01** for the
+[2026-11-27 COIN-M user events](#coin-m-user-events-2026-11-27).
 These are initial JSON implementations, with working
 transport and deterministic fixtures. Catalog bindings do not establish complete
 product coverage or live execution readiness. Separately authorized demo probes on
@@ -24,7 +26,7 @@ advanced order/list families and account-mode changes were not exercised.
 | Product | REST | Catalog WebSocket API | Market definitions | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
 | Spot | 48 | 52 | 15 | 6 |
-| COIN-M | 68 | 10 | 19 | 7 |
+| COIN-M | 68 | 10 | 19 | 9 |
 
 Each WebSocket client additionally exposes session logon/status/logout. Clients
 return a caller-owned driver: run it, close explicitly, drain the accepted prefix
@@ -275,10 +277,7 @@ order status reply only. The authorized Demo recording of 2026-12-12
 plus `goodTillDate`, on the COIN-M place, modify and cancel results, so all
 three are typed there now. The same run captured `GTE_GTC` on a COIN-M
 close-position algo receipt and echo, so it decodes as `TimeInForce::GteGtc`
-([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The venue also
-sends COIN-M `ALGO_UPDATE` events, which the pinned stream catalog does not yet
-model; they stay retained `Unknown` evidence under
-[#215](https://github.com/SharurTrading/binance-rs/issues/215).
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
 The 2026-12-12 read-only exchange-information run
 (`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
@@ -291,6 +290,30 @@ and stay `Unknown` ([#80](https://github.com/SharurTrading/binance-rs/issues/80)
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,
 so a counted reply no longer retires the socket generation.
+
+## COIN-M user events 2026-11-27
+
+The [2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+adds two events to the COIN-M user stream. They are all the stream catalog of 2027-01-01
+adds to the facts pinned before it, and both arrive as typed `UserPayload` variants
+([#215](https://github.com/SharurTrading/binance-rs/issues/215)).
+
+| Event | Variant | Evidence |
+| --- | --- | --- |
+| `ALGO_UPDATE` | `AlgoUpdate` | [User data streams](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams) and the stream catalog; recorded on Demo on 2026-12-12 for a close-position `STOP_MARKET` placement (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) |
+| `CONDITIONAL_ORDER_TRIGGER_REJECT` | `ConditionalOrderTriggerReject` | The stream catalog; not recorded |
+
+The catalog gives `ALGO_UPDATE` the same fields and types on COIN-M as on USDⓈ-M. The
+client requires the order's ids, symbol, side, position side, type, quantity and status,
+and leaves every other field optional: the recorded placement carries no `ap`, `aq`, `act`
+or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
+the venue's strings.
+
+The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`. The 2026-11-27 entry and the
+catalog list it for COIN-M, but the user data streams page does not describe it, and the
+[2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2025-12-10)
+names no product and says the event is deprecated from 2025-12-15 and that `ALGO_UPDATE`
+carries the reject reason. Read `rm` on `ALGO_UPDATE` and do not rely on the separate event arriving.
 
 ## Verification and remaining work
 

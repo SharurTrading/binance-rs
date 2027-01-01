@@ -98,8 +98,7 @@ impl<'de> serde::Deserialize<'de> for AccountUpdateReason {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice>
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -164,8 +163,7 @@ impl<'de> serde::Deserialize<'de> for AlgoStatus {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice>
-/// - <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.

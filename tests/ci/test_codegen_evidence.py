@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: MIT-0
 
 """Structural fixture assertions must retain nested unknown-evidence detection."""
+from contextlib import redirect_stdout
 import importlib.util
+from io import StringIO
 from pathlib import Path
+import shutil
 import tempfile
 import sys
 from types import SimpleNamespace
@@ -13,6 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('response_shapes', ROOT/'scripts/codegen/response_shapes.py')
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+def load_map_response_enums():
+    spec = importlib.util.spec_from_file_location('map_response_enums', ROOT/'scripts/codegen/map_response_enums.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_generate():
@@ -31,6 +41,19 @@ def shared_filter(setter_doc, field_type='string'):
 
 
 class CodegenEvidence(unittest.TestCase):
+    def test_enum_mapping_reproduces_the_committed_facts(self):
+        mapping = load_map_response_enums()
+        with tempfile.TemporaryDirectory() as directory:
+            mapping.ROOT = Path(directory)
+            shutil.copytree(ROOT/'schema', mapping.ROOT/'schema')
+            with redirect_stdout(StringIO()):
+                for product in ['usdm', 'coinm', 'spot', 'wallet', 'convert']:
+                    for kind in ['rest', 'ws', 'streams']:
+                        mapping.apply(product, kind)
+            stale = [path.name for path in sorted((ROOT/'schema').glob('*.json'))
+                     if path.read_bytes() != (mapping.ROOT/'schema'/path.name).read_bytes()]
+        self.assertEqual(stale, [])
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'

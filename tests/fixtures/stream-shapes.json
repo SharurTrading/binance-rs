@@ -311,6 +311,18 @@
     {
       "product": "coinm",
       "transport": "streams",
+      "operation": "algoUpdate",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "operation": "conditionalOrderTriggerReject",
+      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
       "operation": "gridUpdate",
       "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
     },
@@ -8644,6 +8656,83 @@
         "e": "listenKeyExpired",
         "E": "1796525863186",
         "listenKey": "synthetic-listen-key"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "algoUpdate",
+      "model": "binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+      "event": "ALGO_UPDATE",
+      "id": "stream-0249",
+      "provenance": "current-schema-field-examples",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+      ],
+      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "response": {
+        "e": "ALGO_UPDATE",
+        "T": 1750515742297,
+        "E": 1750515742303,
+        "o": {
+          "caid": "Q5xaq5EGKgXXa0fD7fs0Ip",
+          "aid": 2148719,
+          "at": "CONDITIONAL",
+          "o": "TAKE_PROFIT",
+          "s": "BTCUSD_PERP",
+          "S": "SELL",
+          "ps": "BOTH",
+          "f": "GTC",
+          "q": "0.01",
+          "X": "CANCELED",
+          "ai": "",
+          "ap": "0.00000",
+          "aq": "0.00000",
+          "act": "0",
+          "tp": "750",
+          "p": "750",
+          "V": "EXPIRE_MAKER",
+          "wt": "CONTRACT_PRICE",
+          "pm": "NONE",
+          "cp": false,
+          "pP": false,
+          "R": false,
+          "tt": 0,
+          "gtd": 0,
+          "rm": "Reduce Only reject",
+          "ia": false,
+          "spt": "ChaseRatio",
+          "spv": "0.01",
+          "splv": "0.01"
+        }
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "conditionalOrderTriggerReject",
+      "model": "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent",
+      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+      "event": "CONDITIONAL_ORDER_TRIGGER_REJECT",
+      "id": "stream-0250",
+      "provenance": "current-schema-field-examples",
+      "sources": [
+        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+      ],
+      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "response": {
+        "e": "CONDITIONAL_ORDER_TRIGGER_REJECT",
+        "E": 1685517224945,
+        "T": 1685517224955,
+        "or": {
+          "s": "BTCUSD_PERP",
+          "i": 155618472834,
+          "r": "Due to the order could not be filled immediately, the FOK order has been rejected. The order will not be recorded in the order history"
+        }
       }
     }
   ]

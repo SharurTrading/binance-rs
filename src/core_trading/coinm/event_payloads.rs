@@ -218,6 +218,10 @@ pub enum UserPayload {
     AccountConfigUpdate(Box<super::stream_models::AccountConfigUpdateEvent>),
     /// Provider `accountUpdate` event.
     AccountUpdate(Box<super::stream_models::AccountUpdateEvent>),
+    /// Provider `algoUpdate` event.
+    AlgoUpdate(Box<super::stream_models::AlgoUpdateEvent>),
+    /// Provider `conditionalOrderTriggerReject` event.
+    ConditionalOrderTriggerReject(Box<super::stream_models::ConditionalOrderTriggerRejectEvent>),
     /// Provider `gridUpdate` event.
     GridUpdate(Box<super::stream_models::GridUpdateEvent>),
     /// Provider `listenKeyExpired` event.
@@ -254,6 +258,12 @@ pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
         }
         "ACCOUNT_UPDATE" => crate::core::decode::decode_event("ACCOUNT_UPDATE", value)
             .map(|v| UserPayload::AccountUpdate(Box::new(v))),
+        "ALGO_UPDATE" => crate::core::decode::decode_event("ALGO_UPDATE", value)
+            .map(|v| UserPayload::AlgoUpdate(Box::new(v))),
+        "CONDITIONAL_ORDER_TRIGGER_REJECT" => {
+            crate::core::decode::decode_event("CONDITIONAL_ORDER_TRIGGER_REJECT", value)
+                .map(|v| UserPayload::ConditionalOrderTriggerReject(Box::new(v)))
+        }
         "GRID_UPDATE" => crate::core::decode::decode_event("GRID_UPDATE", value)
             .map(|v| UserPayload::GridUpdate(Box::new(v))),
         "listenKeyExpired" => crate::core::decode::decode_event("listenKeyExpired", value)

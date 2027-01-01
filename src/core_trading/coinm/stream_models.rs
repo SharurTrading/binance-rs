@@ -1798,6 +1798,222 @@ pub struct AccountUpdateEventAUpperPItem {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
+/// Provider-native `AlgoUpdateEvent` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AlgoUpdateEvent {
+    /// Exact `e` wire field.
+    /// Wire key: `e`; required.
+    #[serde(rename = "e")]
+    pub e: String,
+    /// Exact `T` wire field.
+    /// Wire key: `T`; required.
+    #[serde(rename = "T")]
+    pub upper_t: i64,
+    /// Exact `E` wire field.
+    /// Wire key: `E`; required.
+    #[serde(rename = "E")]
+    pub upper_e: i64,
+    /// Exact `o` wire field.
+    /// Wire key: `o`; required.
+    #[serde(rename = "o")]
+    pub o: AlgoUpdateEventO,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `AlgoUpdateEventO` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AlgoUpdateEventO {
+    /// Exact `caid` wire field.
+    /// Wire key: `caid`; required.
+    #[serde(rename = "caid")]
+    pub caid: String,
+    /// Exact `aid` wire field.
+    /// Wire key: `aid`; required.
+    #[serde(rename = "aid")]
+    pub aid: i64,
+    /// Native `AlgoType` values documented for this product.
+    /// Wire key: `at`; optional.
+    #[serde(rename = "at", skip_serializing_if = "Option::is_none")]
+    pub at: Option<super::enums::AlgoType>,
+    /// Native `OrderType` values documented for this product.
+    /// Wire key: `o`; required.
+    #[serde(rename = "o")]
+    pub o: super::enums::OrderType,
+    /// Exact `s` wire field.
+    /// Wire key: `s`; required.
+    #[serde(rename = "s")]
+    pub s: String,
+    /// Native `OrderSide` values documented for this product.
+    /// Wire key: `S`; required.
+    #[serde(rename = "S")]
+    pub upper_s: super::enums::OrderSide,
+    /// Native `PositionSide` values documented for this product.
+    /// Wire key: `ps`; required.
+    #[serde(rename = "ps")]
+    pub ps: super::enums::PositionSide,
+    /// Native `TimeInForce` values documented for this product.
+    /// Wire key: `f`; optional.
+    #[serde(rename = "f", skip_serializing_if = "Option::is_none")]
+    pub f: Option<super::enums::TimeInForce>,
+    /// Exact `q` wire field.
+    /// Wire key: `q`; required.
+    #[serde(rename = "q", deserialize_with = "super::wire::decimal")]
+    pub q: Decimal,
+    /// Native `AlgoStatus` values documented for this product.
+    /// Wire key: `X`; required.
+    #[serde(rename = "X")]
+    pub upper_x: super::enums::AlgoStatus,
+    /// Exact `ai` wire field.
+    /// Wire key: `ai`; optional.
+    #[serde(rename = "ai", skip_serializing_if = "Option::is_none")]
+    pub ai: Option<String>,
+    /// Exact `ap` wire field.
+    /// Wire key: `ap`; optional.
+    #[serde(
+        rename = "ap",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ap: Option<Decimal>,
+    /// Exact `aq` wire field.
+    /// Wire key: `aq`; optional.
+    #[serde(
+        rename = "aq",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub aq: Option<Decimal>,
+    /// Native `OrderType` values documented for this product.
+    /// Wire key: `act`; optional.
+    #[serde(rename = "act", skip_serializing_if = "Option::is_none")]
+    pub act: Option<super::enums::OrderType>,
+    /// Exact `tp` wire field.
+    /// Wire key: `tp`; optional.
+    #[serde(
+        rename = "tp",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp: Option<Decimal>,
+    /// Exact `p` wire field.
+    /// Wire key: `p`; optional.
+    #[serde(
+        rename = "p",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub p: Option<Decimal>,
+    /// Native `SelfTradePreventionMode` values documented for this product.
+    /// Wire key: `V`; optional.
+    #[serde(rename = "V", skip_serializing_if = "Option::is_none")]
+    pub upper_v: Option<super::enums::SelfTradePreventionMode>,
+    /// Native `WorkingType` values documented for this product.
+    /// Wire key: `wt`; optional.
+    #[serde(rename = "wt", skip_serializing_if = "Option::is_none")]
+    pub wt: Option<super::enums::WorkingType>,
+    /// Native `PriceMatch` values documented for this product.
+    /// Wire key: `pm`; optional.
+    #[serde(rename = "pm", skip_serializing_if = "Option::is_none")]
+    pub pm: Option<super::enums::PriceMatch>,
+    /// Exact `cp` wire field.
+    /// Wire key: `cp`; optional.
+    #[serde(rename = "cp", skip_serializing_if = "Option::is_none")]
+    pub cp: Option<bool>,
+    /// Exact `pP` wire field.
+    /// Wire key: `pP`; optional.
+    #[serde(rename = "pP", skip_serializing_if = "Option::is_none")]
+    pub p_p: Option<bool>,
+    /// Exact `R` wire field.
+    /// Wire key: `R`; optional.
+    #[serde(rename = "R", skip_serializing_if = "Option::is_none")]
+    pub upper_r: Option<bool>,
+    /// Exact `tt` wire field.
+    /// Wire key: `tt`; optional.
+    #[serde(rename = "tt", skip_serializing_if = "Option::is_none")]
+    pub tt: Option<i64>,
+    /// Exact `gtd` wire field.
+    /// Wire key: `gtd`; optional.
+    #[serde(rename = "gtd", skip_serializing_if = "Option::is_none")]
+    pub gtd: Option<i64>,
+    /// Exact `rm` wire field.
+    /// Wire key: `rm`; optional.
+    #[serde(rename = "rm", skip_serializing_if = "Option::is_none")]
+    pub rm: Option<String>,
+    /// Exact `ia` wire field.
+    /// Wire key: `ia`; optional.
+    #[serde(rename = "ia", skip_serializing_if = "Option::is_none")]
+    pub ia: Option<bool>,
+    /// Sub price type, only meaningful for CHASE order.
+    /// Wire key: `spt`; optional.
+    #[serde(rename = "spt", skip_serializing_if = "Option::is_none")]
+    pub spt: Option<String>,
+    /// Sub price value, only meaningful for CHASE order.
+    /// Wire key: `spv`; optional.
+    #[serde(rename = "spv", skip_serializing_if = "Option::is_none")]
+    pub spv: Option<String>,
+    /// Sub price limit value, only meaningful for CHASE order.
+    /// Wire key: `splv`; optional.
+    #[serde(rename = "splv", skip_serializing_if = "Option::is_none")]
+    pub splv: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `ConditionalOrderTriggerRejectEvent` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ConditionalOrderTriggerRejectEvent {
+    /// Exact `e` wire field.
+    /// Wire key: `e`; required.
+    #[serde(rename = "e")]
+    pub e: String,
+    /// Exact `E` wire field.
+    /// Wire key: `E`; required.
+    #[serde(rename = "E")]
+    pub upper_e: i64,
+    /// Exact `T` wire field.
+    /// Wire key: `T`; required.
+    #[serde(rename = "T")]
+    pub upper_t: i64,
+    /// Exact `or` wire field.
+    /// Wire key: `or`; required.
+    #[serde(rename = "or")]
+    pub or: ConditionalOrderTriggerRejectEventOr,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `ConditionalOrderTriggerRejectEventOr` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ConditionalOrderTriggerRejectEventOr {
+    /// Exact `s` wire field.
+    /// Wire key: `s`; required.
+    #[serde(rename = "s")]
+    pub s: String,
+    /// Exact `i` wire field.
+    /// Wire key: `i`; required.
+    #[serde(rename = "i")]
+    pub i: i64,
+    /// Exact `r` wire field.
+    /// Wire key: `r`; required.
+    #[serde(rename = "r")]
+    pub r: String,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
 /// Provider-native `GridUpdateEvent` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

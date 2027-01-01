@@ -68,6 +68,10 @@ fn recorded_coinm_close_position_echo_decodes_as_gte_gtc() {
             .map(coinm::enums::TimeInForce::as_str),
         Some("GTE_GTC")
     );
+    let update: coinm::stream_models::AlgoUpdateEvent =
+        serde_json::from_value(coinm_fixture["algoUpdate"].clone()).unwrap();
+    assert_eq!(update.o.f, Some(coinm::enums::TimeInForce::GteGtc));
+    assert_eq!(update.o.upper_s.as_str(), "SELL");
 }
 
 #[test]

@@ -6,8 +6,9 @@
 //! Each method sends the same request as its ordinary counterpart and is admitted as
 //! cancellations and reducing orders are: up to the venue's whole limit, the exit
 //! reserve included. Only these explicit calls draw on the reserve; the ordinary
-//! methods never do, whatever the caller intends. COIN-M documents no conditional
-//! cancel-all, so an exit that must reach every conditional order lists them with
+//! methods never do, whatever the caller intends. This client does not bind the COIN-M
+//! [conditional cancel-all](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders)
+//! yet, so an exit that must reach every conditional order lists them with
 //! [`super::RestClient::open_algo_orders_for_exit`] and cancels each one.
 
 use super::rest_models::{

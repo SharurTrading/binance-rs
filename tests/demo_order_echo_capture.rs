@@ -101,22 +101,24 @@ mod tests {
         let mut empty_reads = 0;
         for _ in 0..20 {
             let seen = read().await;
-            if let Ok(holdings) = &seen {
-                empty_reads = if holdings.nothing() {
-                    empty_reads + 1
-                } else {
-                    0
-                };
-                if empty_reads == 2 {
-                    return Ok(());
-                }
-                let held = holdings.positions.iter().flatten().copied();
-                if holdings.orders == 0
-                    && closed.is_none()
-                    && let Some(amount) = held.into_iter().find(|amount| *amount > Decimal::ZERO)
-                {
-                    closed = Some(close(amount).await);
-                }
+            empty_reads = match &seen {
+                Ok(holdings) if holdings.nothing() => empty_reads + 1,
+                _ => 0,
+            };
+            if empty_reads == 2 {
+                return Ok(());
+            }
+            if let Ok(holdings) = &seen
+                && holdings.orders == 0
+                && closed.is_none()
+                && let Some(amount) = holdings
+                    .positions
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .find(|amount| *amount > Decimal::ZERO)
+            {
+                closed = Some(close(amount).await);
             }
             last = Some(seen);
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -603,6 +605,19 @@ mod tests {
         .await;
         assert_eq!(answer, Ok(()));
         assert_eq!(closes, [Decimal::ONE]);
+    }
+
+    /// Neither a position nor a failed read may stand between the two empty reads.
+    #[tokio::test(start_paused = true)]
+    async fn cleanup_needs_two_empty_reads_in_a_row() {
+        let empty = || Ok(holding(0, 0, &[Some(Decimal::ZERO)]));
+        let held = || Ok(holding(0, 0, &[Some(Decimal::ONE)]));
+        for between in [held(), Err(Error::Closed)] {
+            let case = format!("{between:?}");
+            let (answer, closes) = scripted(vec![empty(), between, empty(), held()]).await;
+            assert!(answer.is_err(), "{case}");
+            assert_eq!(closes, [Decimal::ONE], "{case}");
+        }
     }
 
     #[tokio::test(start_paused = true)]

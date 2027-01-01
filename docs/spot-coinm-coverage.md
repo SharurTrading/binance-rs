@@ -287,7 +287,10 @@ lists. It is bound as `query_algo_order`, which reads one algo order by `algoId`
 `clientAlgoId` at weight 1. Its
 [page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order)
 says how long an ended order stays readable, and does not list `isActivated`; the
-recorded reply carries that field, so it is typed.
+recorded reply carries that field, so it is typed. The same change log entry lists
+three conditional-order calls that this client does not bind yet:
+`DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
+methods `algoOrder.place` and `algoOrder.cancel`.
 
 The 2026-12-12 read-only exchange-information run
 (`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo

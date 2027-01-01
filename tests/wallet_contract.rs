@@ -132,9 +132,10 @@ async fn endpoint_weight_headers_survive_truncated_transfer_without_retry() {
 #[tokio::test]
 async fn definitive_codes_match_the_pinned_error_code_snapshot() {
     // Machine-checks schema/wallet-error-codes.json: every pinned definitive
-    // code must classify as a definitive refusal below 500, every pinned
+    // code must classify as a definitive refusal at 400, every pinned
     // never-definitive code (retryable, unknown-execution, rate, and future
-    // codes) must stay ambiguous, and every 5xx stays ambiguous.
+    // codes) must stay ambiguous, and every 5xx stays ambiguous. A 408 is
+    // covered for every product in tests/backend_timeout_contract.rs.
     let snapshot = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/schema/wallet-error-codes.json"

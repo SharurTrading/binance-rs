@@ -56,8 +56,8 @@ Batch cancellation accepts exactly one nonempty identity list. The official
 explicitly forbids sending both lists in its Chinese parameter note; its English
 note only states that at least one is required. Both notes remain in the snapshot.
 
-Every mutation is attempted once. Timeouts, truncated responses, internal errors
-and undocumented error codes remain uncertain. A caller resolves uncertainty with
+Every mutation is attempted once. Timeouts, HTTP 408, truncated responses, internal
+errors and undocumented error codes remain uncertain. A caller resolves uncertainty with
 venue reads. Block-trade creation has no documented client-order-ID input; its
 returned matching and settlement keys remain native evidence, without inventing
 an unsupported idempotency parameter.

@@ -81,10 +81,10 @@ pub(crate) fn string_response_failed(value: &Value, success_code: &str) -> bool 
             .is_some_and(|code| code != success_code)
 }
 
-/// Classification accepts the native catalog explicitly; unknown codes and 5xx
+/// Classification accepts the native catalog explicitly; unknown codes, a 408 and 5xx
 /// responses never inherit another product's refusal semantics.
 pub(crate) fn definitive(status: u16, value: &Value, codes: &[i64]) -> bool {
-    status < 500
+    crate::core::error::refusal_status(status)
         && value
             .get("code")
             .and_then(Value::as_i64)
@@ -160,7 +160,9 @@ mod tests {
             for code in &codes {
                 let reply = serde_json::json!({"code": code});
                 assert!(classify(400, &reply), "{product} {code}");
-                assert!(!classify(500, &reply), "{product} {code}");
+                for status in [408, 500] {
+                    assert!(!classify(status, &reply), "{product} {code} at {status}");
+                }
             }
             assert_eq!(
                 classify(400, &serde_json::json!({"code": -1131})),

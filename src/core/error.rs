@@ -364,12 +364,14 @@ impl Error {
     }
 }
 
-/// Whether an HTTP status can carry a documented refusal of the request.
+/// Whether an HTTP status can carry the venue's verdict on the request, in any product.
 ///
 /// A reply of `500` or above is the venue's own failure and states nothing about the
-/// request. The Futures general-info pages document `408` as a timeout that occurred
-/// while waiting for a response from the venue's backend server, which is no verdict
-/// on the request either.
+/// request. A `408` states nothing either. The
+/// [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
+/// and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)
+/// general-info pages document it as a timeout while waiting for the venue's backend
+/// server. Every other product's page leaves it out, so nothing there proves a refusal.
 pub(crate) fn refusal_status(status: u16) -> bool {
     status < 500 && status != 408
 }

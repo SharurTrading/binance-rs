@@ -68,7 +68,8 @@ or neither is spent. A `Retry-After` on a transfer holds both, because the reply
 say which limit ran out. The transfer and its history share one path and so one IP counter.
 
 Definitive refusals are pinned in `schema/sub-account-error-codes.json` and
-machine-checked. Failed or pending transfers, unknown codes and every 5xx stay `Unknown`.
+machine-checked. Failed or pending transfers, unknown codes, HTTP 408 and every 5xx stay
+`Unknown`.
 
 ## Sources and verification
 

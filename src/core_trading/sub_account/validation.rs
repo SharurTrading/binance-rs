@@ -75,9 +75,9 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<()
 
 // Refusals documented by the product's own error-code page, pinned in
 // schema/sub-account-error-codes.json. Failed and pending transfers, unknown
-// codes and every 5xx stay unknown: none of them says that nothing moved.
+// codes, a 408 and every 5xx stay unknown: none of them says that nothing moved.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    status < 500
+    crate::core::error::refusal_status(status)
         && value
             .get("code")
             .and_then(Value::as_i64)

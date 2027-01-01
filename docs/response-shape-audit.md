@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **648 methods**: 558 REST, 80 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **1012 JSON method cases**, **251 stream cases covering 140 routes/event
+There are **1015 JSON method cases**, **251 stream cases covering 140 routes/event
 kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys
 replaced; authentication samples and download URLs are replaced.
@@ -132,9 +132,13 @@ containing only a price is not a valid price/quantity tuple; whole official exam
 establish both columns. These source artifacts do not justify relaxing native
 financial validation.
 
-Three COIN-M algo methods have integration-notice evidence rather than standalone
-COIN-M response pages; their fixtures retain that limitation. PM declares ACK/RESULT/
-FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
+Three COIN-M algo methods (`newAlgoOrder`, `cancelAlgoOrder` and `openAlgoOrders`) were
+first modelled from the integration notice. The catalog of 2027-01-01 has a
+[page for each](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order),
+and every reply field it states was compared with the models. Each method has one fixture
+built from its page's examples beside the earlier one. The open-order page does not list
+`activatePrice`, `callbackRate`, `actualQty` or `isActivated`, which the model keeps as
+optional fields. PM declares ACK/RESULT/FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
 official Margin sibling. A single-asset asset-index route has the documented array
 payload; an undocumented object form is not inferred. Documentation of a blank
 response is represented by the existing transport-normalized empty receipt, not

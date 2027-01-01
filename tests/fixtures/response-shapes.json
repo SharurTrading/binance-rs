@@ -819,7 +819,7 @@
       "transport": "rest",
       "operation": "newAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::NewAlgoOrderResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
       "method": "POST",
       "path": "/dapi/v1/algoOrder"
     },
@@ -828,7 +828,7 @@
       "transport": "rest",
       "operation": "cancelAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::CancelAlgoOrderResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order",
       "method": "DELETE",
       "path": "/dapi/v1/algoOrder"
     },
@@ -846,7 +846,7 @@
       "transport": "rest",
       "operation": "openAlgoOrders",
       "model": "binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
       "method": "GET",
       "path": "/dapi/v1/openAlgoOrders"
     },
@@ -35705,6 +35705,97 @@
         }
       ],
       "id": "json-1012"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "null",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "",
+        "callbackRate": "",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1013"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "cancelAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "code": "200",
+        "msg": "success"
+      },
+      "id": "json-1014"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "official-schema.synthetic.0",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "null",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1015"
     }
   ]
 }

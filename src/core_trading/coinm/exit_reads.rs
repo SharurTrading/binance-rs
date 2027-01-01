@@ -47,7 +47,7 @@ impl super::RestClient {
         self.inner.execute_exit_read(request, deadline).await
     }
 
-    /// [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice)
+    /// [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders)
     /// for an exit, admitted from the exit reserve.
     ///
     /// The same read as [`Self::open_algo_orders`], for an exit that must name the

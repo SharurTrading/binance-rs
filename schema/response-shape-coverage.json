@@ -1029,11 +1029,12 @@
       "transport": "rest",
       "operation": "newAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::NewAlgoOrderResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
       "method": "POST",
       "path": "/dapi/v1/algoOrder",
       "cases": [
-        "json-0953"
+        "json-0953",
+        "json-1013"
       ]
     },
     {
@@ -1041,11 +1042,12 @@
       "transport": "rest",
       "operation": "cancelAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::CancelAlgoOrderResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order",
       "method": "DELETE",
       "path": "/dapi/v1/algoOrder",
       "cases": [
-        "json-0954"
+        "json-0954",
+        "json-1014"
       ]
     },
     {
@@ -1065,11 +1067,12 @@
       "transport": "rest",
       "operation": "openAlgoOrders",
       "model": "binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
       "method": "GET",
       "path": "/dapi/v1/openAlgoOrders",
       "cases": [
-        "json-0955"
+        "json-0955",
+        "json-1015"
       ]
     },
     {
@@ -8124,7 +8127,7 @@
     }
   ],
   "count": 648,
-  "cases": 1012,
+  "cases": 1015,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

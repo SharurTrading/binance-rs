@@ -7836,7 +7836,7 @@
       "operationId": "newAlgoOrder",
       "x-security-type": "TRADE",
       "x-signed": true,
-      "x-evidence": "Integration notice C.5 names the conditional vocabulary; Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): STOP_MARKET SELL accepted (HTTP 200, full acknowledgment observed); headers report one slot on X-MBX-ORDER-COUNT-10S/-1M and no IP weight (sentinel -1).",
+      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it states every reply field, one slot on each order limit, no IP weight and a callbackRate of 0.1 to 20. It does not list GTD or goodTillDate for the request (issue #250). Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): STOP_MARKET SELL accepted (HTTP 200, full acknowledgment observed); headers report one slot on X-MBX-ORDER-COUNT-10S/-1M and no IP weight (sentinel -1).",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -7960,6 +7960,8 @@
                 "callbackRate": {
                   "type": "number",
                   "format": "float",
+                  "minimum": 0.1,
+                  "maximum": 20,
                   "x-decimal": true
                 },
                 "clientAlgoId": {
@@ -8106,7 +8108,7 @@
       },
       "path": "/dapi/v1/algoOrder",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order"
     },
     {
       "tags": [
@@ -8116,7 +8118,7 @@
       "x-ip-weight": 1,
       "x-security-type": "TRADE",
       "x-signed": true,
-      "x-evidence": "Integration notice C.5 (cancel by algoId or clientAlgoId); Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): DELETE by clientAlgoId without symbol accepted (HTTP 200, {algoId, clientAlgoId, code, msg} observed); X-MBX-USED-WEIGHT-1M increased by exactly 1.",
+      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it states every parameter and reply field and weight 1. Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): DELETE by clientAlgoId without symbol accepted (HTTP 200, {algoId, clientAlgoId, code, msg} observed); X-MBX-USED-WEIGHT-1M increased by exactly 1.",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -8193,7 +8195,7 @@
       },
       "path": "/dapi/v1/algoOrder",
       "method": "DELETE",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order"
     },
     {
       "tags": [
@@ -8381,8 +8383,8 @@
       "operationId": "openAlgoOrders",
       "x-security-type": "USER_DATA",
       "x-signed": true,
-      "x-weight": "1 with a symbol; 40 without (observed 2026-10-03)",
-      "x-evidence": "Integration notice C.5; Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): HTTP 200 with and without symbol; X-MBX-USED-WEIGHT-1M increased by 1 per symbol-scoped call and 40 per unscoped call; item shape observed live.",
+      "x-weight": "1 with a symbol; 40 without",
+      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. The catalog page was read on 2027-01-01 (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809): it names the operation currentAllAlgoOpenOrders and states every parameter, weight 1 with a symbol and 40 without, and every reply field except activatePrice, callbackRate, actualQty and isActivated, which it does not list. Authorized demo probe 2026-10-03 (demo-dapi.binance.com, issue #11): HTTP 200 with and without symbol; X-MBX-USED-WEIGHT-1M increased by 1 per symbol-scoped call and 40 per unscoped call; item shape observed live, with actualQty and isActivated.",
       "parameters": [
         {
           "name": "X-MBX-APIKEY",
@@ -8580,7 +8582,7 @@
       },
       "path": "/dapi/v1/openAlgoOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders"
     }
   ],
   "components": {

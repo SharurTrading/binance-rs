@@ -64,7 +64,30 @@ fn other_trailing_orders_keep_their_own_documented_ceilings() {
     };
     assert!(validation_only("5").is_ok());
     assert!(validation_only("5.1").is_err());
-    let inverse = |callback: &str| {
+    // The COIN-M catalog still documents 10 for the regular order, on both transports.
+    macro_rules! regular {
+        ($requests:ident, $callback:expr) => {
+            coinm::$requests::NewOrder::new()
+                .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .new_client_order_id(id())
+                .callback_rate(rate($callback))
+                .build()
+        };
+    }
+    assert!(regular!(rest_requests, "10").is_ok());
+    assert!(regular!(rest_requests, "10.1").is_err());
+    assert!(regular!(ws_requests, "10").is_ok());
+    assert!(regular!(ws_requests, "10.1").is_err());
+}
+
+/// The [COIN-M catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order)
+/// states the same range as the USDⓈ-M one.
+#[test]
+fn coinm_algo_trailing_stop_trails_by_a_tenth_to_twenty_percent() {
+    let algo = |callback: &str| {
         coinm::rest_requests::NewAlgoOrder::new()
             .symbol(Symbol::new("BTCUSD_PERP").unwrap())
             .side("SELL")
@@ -75,8 +98,12 @@ fn other_trailing_orders_keep_their_own_documented_ceilings() {
             .callback_rate(rate(callback))
             .build()
     };
-    assert!(inverse("10").is_ok());
-    assert!(inverse("10.1").is_err());
+    for accepted in ["0.1", "10.1", "20"] {
+        assert!(algo(accepted).is_ok(), "{accepted}");
+    }
+    for refused in ["0.09", "20.1"] {
+        assert!(algo(refused).is_err(), "{refused}");
+    }
 }
 
 #[test]

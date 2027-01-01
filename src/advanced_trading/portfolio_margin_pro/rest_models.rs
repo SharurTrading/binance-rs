@@ -698,6 +698,73 @@ pub struct PortfolioMarginProTieredCollateralRateResponseItemCollateralInfoItem 
 pub type PortfolioMarginProTieredCollateralRateResponse =
     Vec<PortfolioMarginProTieredCollateralRateResponseItem>;
 
+/// Provider-native `GetPortfolioMarginTieredCollateralRatesResponseItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetPortfolioMarginTieredCollateralRatesResponseItem {
+    /// Exact `asset` wire field.
+    /// Wire key: `asset`; required.
+    #[serde(rename = "asset")]
+    pub asset: crate::Asset,
+    /// Exact `collateralInfo` wire field.
+    /// Wire key: `collateralInfo`; optional.
+    #[serde(rename = "collateralInfo", skip_serializing_if = "Option::is_none")]
+    pub collateral_info:
+        Option<Vec<GetPortfolioMarginTieredCollateralRatesResponseItemCollateralInfoItem>>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `GetPortfolioMarginTieredCollateralRatesResponseItemCollateralInfoItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetPortfolioMarginTieredCollateralRatesResponseItemCollateralInfoItem {
+    /// Exact `tierFloor` wire field.
+    /// Wire key: `tierFloor`; optional.
+    #[serde(
+        rename = "tierFloor",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tier_floor: Option<Decimal>,
+    /// Exact `tierCap` wire field.
+    /// Wire key: `tierCap`; optional.
+    #[serde(
+        rename = "tierCap",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tier_cap: Option<Decimal>,
+    /// Exact `collateralRate` wire field.
+    /// Wire key: `collateralRate`; optional.
+    #[serde(
+        rename = "collateralRate",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub collateral_rate: Option<Decimal>,
+    /// Exact `cum` wire field.
+    /// Wire key: `cum`; optional.
+    #[serde(
+        rename = "cum",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cum: Option<Decimal>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Exact response for `getPortfolioMarginTieredCollateralRates`.
+pub type GetPortfolioMarginTieredCollateralRatesResponse =
+    Vec<GetPortfolioMarginTieredCollateralRatesResponseItem>;
+
 /// Provider-native `QueryPortfolioMarginAssetIndexPriceResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

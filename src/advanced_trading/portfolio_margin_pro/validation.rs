@@ -3,7 +3,7 @@
 
 use crate::{
     Error,
-    advanced_trading::validation::{Parameters, common, range, text},
+    advanced_trading::validation::{Parameters, common, range, text, together},
 };
 pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     common(p)?;
@@ -16,10 +16,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
             ));
         }
     }
-    if op == "fundCollectionByAsset" && text(p, "asset") == Some("BNB") {
-        return Err(Error::Validation(
-            "Portfolio Margin Pro BNB uses its dedicated transfer endpoint",
-        ));
+    if op == "fundCollectionByAsset" {
+        if text(p, "asset") == Some("BNB") {
+            return Err(Error::Validation(
+                "Portfolio Margin Pro BNB uses its dedicated transfer endpoint",
+            ));
+        }
+        together(p, "amount", "futureType")?;
     }
     if op == "queryPortfolioMarginProBankruptcyLoanRepayHistory" {
         range(p, 360 * 86_400_000, false)?;

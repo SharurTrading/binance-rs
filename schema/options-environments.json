@@ -3,36 +3,36 @@
     "general_information": {
       "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/general-info",
       "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info",
-      "sha256": "f8d90cd714b995565673df13ec611193aafd52efd3fcf073ae6c0460a0853642",
+      "sha256": "7042f50cdcaf5e54b9d3b070c78b1b6d7743e66ae79f3f82c0f3d323bcdd9315",
       "encoding": "UTF-8 HTML",
-      "checked": "2026-10-11"
+      "checked": "2027-01-01"
     },
     "stream_connection": {
       "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/websocket-market-streams/Connect",
       "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/websocket-market-streams/Connect",
-      "sha256": "9e887997f0906121b1815f9610bca23a85042872d1ba5413510cee7f2fa97b57",
+      "sha256": "a7708b79680804a305ad873ed66ba969ae55ebfdc188394299c77a4c6840fe2f",
       "encoding": "UTF-8 HTML",
-      "checked": "2026-10-11"
+      "checked": "2027-01-01"
     },
     "rate_definitions": {
       "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/common-definition",
       "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition",
-      "sha256": "8b76373e24d2260874b5044c6becfd638e2c145465ce0d5b9af8bf8c652ac8a3",
+      "sha256": "f12f863026155013c1c71f4a480b44f71f4e1d54f522065bec4b2ddcb4a6e0f6",
       "encoding": "UTF-8 HTML",
-      "checked": "2026-10-11"
+      "checked": "2027-01-01"
     },
     "private_streams": {
       "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/user-data-streams",
       "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/user-data-streams",
-      "sha256": "f211addc1d596a8359e225e68a312cb29886fb5a5a3d0471e43447fc5626d626",
+      "sha256": "589654bc28518819fb8915d6a7462ebada705989e9e0a5758e5b18843d845ece",
       "encoding": "UTF-8 HTML",
-      "checked": "2026-10-11"
+      "checked": "2027-01-01"
     }
   },
   "environments": {
     "Demo": {
-      "rest": "https://demo-fapi.binance.com",
-      "streams": "wss://demo-fstream.binance.com",
+      "rest": "https://testnet.binancefuture.com",
+      "streams": "wss://fstream.binancefuture.com",
       "documented_stream_paths": [
         "/public/",
         "/market/",

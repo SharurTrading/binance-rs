@@ -489,6 +489,9 @@ fn options_stream_underlying_identity_is_distinct_and_case_normalized() {
             .name(),
         "btcusdt@optionMarkPrice"
     );
+    let open_interest = options::Stream::open_interest(&underlying, "221125").unwrap();
+    assert_eq!(open_interest.name(), "btcusdt@optionOpenInterest@221125");
+    assert_eq!(open_interest.route(), options::Route::Market);
     assert!(options::Stream::open_interest(&underlying, "").is_err());
 }
 
@@ -600,6 +603,20 @@ fn options_filters_dispatch_known_types_and_keep_unknown_future_semantics() {
             .is_err()
     );
     assert!(serde_json::from_value::<Filter>(json!({"minPrice":"1","maxPrice":"2","tickSize":"1","minQty":"1","maxQty":"2","stepSize":"1"})).is_err());
+}
+
+#[test]
+fn options_bill_names_the_contract_only_when_the_venue_does() {
+    let bills: options::rest_models::AccountFundingFlowResponse = serde_json::from_value(json!([
+        {"id":1,"asset":"USDT","amount":"-0.552","type":"FEE","symbol":"BTC-261030-90000-C","createDate":1_676_621_042_489_i64},
+        {"id":2,"asset":"USDT","amount":"3","type":"TRANSFER","createDate":1_676_621_042_490_i64}
+    ]))
+    .unwrap();
+    assert_eq!(
+        bills[0].symbol.as_ref().unwrap().as_str(),
+        "BTC-261030-90000-C"
+    );
+    assert_eq!(bills[1].symbol, None);
 }
 
 #[test]

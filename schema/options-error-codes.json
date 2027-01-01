@@ -1,7 +1,7 @@
 {
   "source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/error-code",
-  "checked": "2026-10-10",
-  "sha256": "ad34836c70dabcbe7512249034f2f943b33e05d854c79082e3d0ab9c007a48f2",
+  "checked": "2027-01-01",
+  "sha256": "0b279e4aaa047f6c3b054a59f8b6020375ccac6f85e8f2d46e2c4aa03ebd31d9",
   "codes": {
     "-1000": "UNKNOWN",
     "-1001": "DISCONNECTED",

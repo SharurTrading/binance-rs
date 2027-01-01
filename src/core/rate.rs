@@ -1037,13 +1037,18 @@ fn monthly_download(
         .and_then(|v| v.checked_add(month))
         .ok_or(Error::Configuration("calendar overflow"))?;
     // Transaction-history jobs draw on one monthly quota across both futures
-    // markets; order and trade history jobs keep a quota per market.
+    // markets; order and trade history jobs keep a quota per market. Kinds 7 to
+    // 10 are Portfolio Margin's, which states a limit of its own for each job.
     let (key, limit) = match kind {
         1 => ("downloadOrders", 10),
         2 => ("downloadTrades", 5),
         3 | 6 => ("downloadIncome", 100),
         4 => ("downloadCMOrders", 8),
         5 => ("downloadCMTrades", 8),
+        7 => ("downloadPMUMIncome", 5),
+        8 => ("downloadPMCMOrders", 10),
+        9 => ("downloadPMCMTrades", 5),
+        10 => ("downloadPMCMIncome", 5),
         _ => return Err(Error::Configuration("download quota identity")),
     };
     let current = account.counts.get(key).copied().unwrap_or_default();
@@ -1486,7 +1491,7 @@ mod tests {
             Err(Error::Admission { .. })
         ));
         assert!(matches!(
-            monthly_download(&State::default(), 7, 1_700_000_001_000),
+            monthly_download(&State::default(), 11, 1_700_000_001_000),
             Err(Error::Configuration("download quota identity"))
         ));
     }

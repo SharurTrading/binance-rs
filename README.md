@@ -45,8 +45,8 @@ Advanced Trading clients are available under `binance_client::advanced_trading`:
 
 | Product | REST | Market stream definitions | User event kinds |
 | --- | ---: | ---: | ---: |
-| Portfolio Margin | 102 | — | 12 |
-| Portfolio Margin Pro | 24 | — | 2 |
+| Portfolio Margin | 114 | — | 12 |
+| Portfolio Margin Pro | 25 | — | 2 |
 | Algo Trading (Spot/Futures TWAP and VP) | 12 | — | — |
 | Copy Trading | 2 | — | — |
 | Alpha Trading | 6 | 13 | — |

@@ -635,7 +635,9 @@ def generate(kind):
                 '    /// The stricter account or exchange-information statement binds.']
             limit_errors = ['    /// Unusable limit/count evidence fails with `Outcome::ReadFailed` and retained',
                 '    /// metadata; no limit is changed. WebSocket drivers also emit a gap.']
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *limit_docs,
+        deprecated = op.get('x-deprecated')
+        deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}) from {deprecated["from"]}.'] if deprecated else []
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *limit_docs,
             '    ///', '    /// # Errors', '    /// Returns input/admission errors before sending, or typed venue/transport evidence.',
             *limit_errors,
             f'    pub async fn {method}({args}) -> Result<crate::Response<{return_type}>, Error> {{ {call} }}']))
@@ -646,6 +648,8 @@ def generate(kind):
             coverage_entry['requests_per_minute']=rpm
         if op.get('x-effective-from') is not None:
             coverage_entry['effective_from']=op['x-effective-from']
+        if deprecated:
+            coverage_entry['deprecated_from']=deprecated['from']
         coverage.append(coverage_entry)
     common='use std::collections::BTreeMap;\nuse serde::{Serialize, Deserialize};\nuse crate::{Decimal, Symbol, ClientOrderId, SensitiveString};\nuse super::wire::{PriceLevel, Kline};\n'
     # Output only necessary imports to keep strict lint gates unchanged.

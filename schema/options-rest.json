@@ -1,7 +1,7 @@
 {
-  "checked": "2026-10-10",
+  "checked": "2027-01-01",
   "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "dc134d75a8c2a66198beb3d51bda06bee50e41f8445a2d3eedce3f96fb80a5e6",
+  "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5",
   "operations": [
     {
       "tags": [

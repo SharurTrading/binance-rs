@@ -1,7 +1,7 @@
 {
   "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "5c07da042ed719183461f773b2b64a58b9486199898001e8eafd1ecff756bd75",
-  "checked": "2026-10-17",
+  "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1",
+  "checked": "2027-01-01",
   "components": {
     "schemas": {}
   },
@@ -807,13 +807,6 @@
                 "timestamp"
               ],
               "properties": {
-                "from": {
-                  "type": "string",
-                  "enum": [
-                    "SPOT",
-                    "MARGIN"
-                  ]
-                },
                 "recvWindow": {
                   "type": "integer"
                 },
@@ -1125,13 +1118,6 @@
                 "timestamp"
               ],
               "properties": {
-                "from": {
-                  "type": "string",
-                  "enum": [
-                    "SPOT",
-                    "MARGIN"
-                  ]
-                },
                 "recvWindow": {
                   "type": "integer"
                 },
@@ -1509,6 +1495,65 @@
           }
         }
       ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
+                    },
+                    "collateralInfo": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tierFloor": {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          "tierCap": {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          "collateralRate": {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          "cum": {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "asset"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getPortfolioMarginTieredCollateralRates",
+      "x-ip-weight": 50,
+      "x-security-type": "MARKET_DATA",
+      "path": "/sapi/v2/portfolio/retail/collateralRate",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-tiered-collateral-rates",
+      "tags": [
+        "market-data"
+      ],
+      "parameters": [],
       "responses": {
         "200": {
           "content": {

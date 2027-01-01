@@ -5,8 +5,14 @@ SPDX-License-Identifier: MIT-0
 
 # Wallet REST coverage and protocol evidence
 
-Checked **2026-10-10** against the official catalog: 50 REST operations, of which
-43 are executable bindings and 7 are explicitly excluded by crate scope.
+Checked **2027-01-01** against the official catalog, which lists 52 REST operations: 43
+are executable bindings, 7 are explicitly excluded by crate scope and 2 are newer than
+this client. Those two are `GET /sapi/v1/asset/get-p2p-asset` and
+`POST /sapi/v1/capital/withdraw/cancel`. `userUniversalTransfer` also refuses the four
+P2P transfer types in force since 2026-12-31: `MAIN_P2P`, `P2P_MAIN`, `FUNDING_P2P` and
+`P2P_FUNDING`. [#251](https://github.com/SharurTrading/binance-rs/issues/251) tracks these gaps and the scope decision on the cancellation.
+That check compared the operation list; request and reply fields are those of the catalog
+of **2026-10-10**, which `schema/wallet-rest.json` pins with 50 operations.
 Bindings and synthetic transport tests establish the described JSON contracts;
 no credentialed or live mutation probe was run.
 
@@ -85,6 +91,22 @@ credentials and runtime. It starts no background tasks. HTTPS is required except
 exact loopback fixture hosts; ambient proxies and dependency retries are disabled.
 A canceled future does not establish venue cancellation. Caller deadlines are
 rechecked immediately before sending.
+
+## Dust conversion removal
+
+Binance's pages disagree on `dustConvert`, `POST /sapi/v1/asset/dust-convert/convert`.
+Checked 2027-01-01:
+
+- The [Margin change log](https://developers.binance.com/en/docs/products/margin-trading/change-log)
+  entry of 2026-10-26 removes it from 2026-10-30. Requests then return an error, and
+  `POST /sapi/v1/asset/dust` replaces it.
+- The Wallet catalog still lists it with no deprecation mark, and the
+  [Wallet change log](https://developers.binance.com/en/docs/products/wallet/change-log)
+  does not mention the removal.
+
+The binding stays until the removal is confirmed. The replacement is bound as
+`dustTransfer`. It is not equivalent: it converts to BNB only and takes neither
+`targetAsset` nor `clientId`, so the choice of target asset is lost.
 
 ## Travel Rule V2 withdrawal history weight
 
@@ -174,12 +196,14 @@ The [Wallet change log](https://developers.binance.com/en/docs/products/wallet/c
 adds Brazil questionnaire support on 2026-09-30 and clarifies purpose/relationship
 codes on 2026-10-01. Deposit questionnaire answers remain explicit caller-supplied
 sensitive JSON, so jurisdictional selection and requirements are never fabricated
-by this client. The refreshed schema contains the same 50 catalog operations;
+by this client. The pinned schema contains 50 catalog operations;
 7 are deliberately excluded. Catalog sample
 asset keys and the misplaced transfer-type enums on `fromSymbol`/`toSymbol` are
 normalized into native asset maps and symbol identities, as before.
 
 ## REST operations
+
+`dustConvert` is [announced for removal](#dust-conversion-removal).
 
 | Operation | Method | Path | Weight scope | Weight |
 | --- | --- | --- | --- | ---: |

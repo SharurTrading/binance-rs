@@ -1093,6 +1093,13 @@
         "asset"
       ],
       "operationId": "dustConvert",
+      "x-removal": {
+        "effective": "2026-10-30",
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log",
+        "checked": "2027-01-01",
+        "replacement": "dustTransfer",
+        "note": "The Wallet catalog still lists it and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost."
+      },
       "x-security-type": "USER_DATA",
       "x-signed": true,
       "x-uid-weight": 10,

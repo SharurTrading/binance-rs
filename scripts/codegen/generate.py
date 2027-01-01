@@ -654,6 +654,11 @@ def generate(kind):
                 '    /// metadata; no limit is changed. WebSocket drivers also emit a gap.']
         deprecated = op.get('x-deprecated')
         deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}) from {deprecated["from"]}.'] if deprecated else []
+        removal = op.get('x-removal')
+        if removal:
+            # Announced, not confirmed: the binding stays until the venue is known to refuse it.
+            deprecation_docs += ['    ///', f'    /// Binance [announced that this operation is removed]({removal["source"]}) from {removal["effective"]},',
+                f'    /// naming [`{snake(removal["replacement"])}`](Self::{snake(removal["replacement"])}) as its replacement. {removal["note"]}']
         methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *limit_docs,
             '    ///', '    /// # Errors', '    /// Returns input/admission errors before sending, or typed venue/transport evidence.',
             *limit_errors,

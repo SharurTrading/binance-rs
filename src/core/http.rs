@@ -347,19 +347,11 @@ impl HttpClient {
             outcome,
             crate::core::response_rates::Transport::Http(cost),
         )?;
-        let body = super::time::timeout_at(clock, attempt_deadline, response.bytes())
+        let body = super::reply_body::read(reqwest::Body::from(response), status);
+        let body = super::time::timeout_at(clock, attempt_deadline, body)
             .await
-            .map_err(|_| {
-                transport_after_response(&meta, outcome, TransportFailure::ResponseBodyTimeout)
-            })?
-            .map_err(|error| {
-                let failure = if error.is_timeout() {
-                    TransportFailure::ResponseBodyTimeout
-                } else {
-                    TransportFailure::ResponseBodyFailed
-                };
-                transport_after_response(&meta, outcome, failure)
-            })?;
+            .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
+            .map_err(|failure| transport_after_response(&meta, outcome, failure))?;
         let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
         if (200..300).contains(&status)
             && value

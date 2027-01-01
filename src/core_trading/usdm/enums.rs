@@ -220,7 +220,7 @@ impl<'de> serde::Deserialize<'de> for AlgoType {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -297,10 +297,15 @@ impl<'de> serde::Deserialize<'de> for ContractStatus {
 ///
 /// One variant per value documented at:
 ///
-/// - <https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition>
-/// - <https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data>
 ///
-/// A value the venue sends that is not documented there decodes to `Unknown`
+/// Also named, though not listed there:
+///
+/// - `CURRENT_QUARTER_DELIVERING`, `NEXT_QUARTER_DELIVERING`: [COIN-M types](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition), for the COIN-M rows (`st` 2) that the [USDⓈ-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream) also sends.
+/// - `CURRENT_WEEK`, `NEXT_WEEK`, `CURRENT_QUARTER DELIVERING`: on no page; recorded in USDⓈ-M Demo exchange information (`tests/fixtures/demo-exchange-info-2026-12-12.json` and `tests/fixtures/exchange-info-2027-01-01.json`).
+///
+/// Any other value the venue sends decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -319,13 +324,17 @@ pub enum ContractType {
     PerpetualDelivering,
     /// Venue `TRADIFI_PERPETUAL`.
     TradifiPerpetual,
+    /// Venue `CURRENT_QUARTER_DELIVERING`.
+    CurrentQuarterDelivering,
+    /// Venue `NEXT_QUARTER_DELIVERING`.
+    NextQuarterDelivering,
     /// Venue `CURRENT_WEEK`.
     CurrentWeek,
     /// Venue `NEXT_WEEK`.
     NextWeek,
     /// Venue `CURRENT_QUARTER DELIVERING`.
     CurrentQuarterDeliveringSpaced,
-    /// A value the source documentation does not list, kept exactly as the venue sent it.
+    /// Any other value, kept exactly as the venue sent it.
     Unknown(String),
 }
 impl ContractType {
@@ -340,6 +349,8 @@ impl ContractType {
             Self::NextQuarter => "NEXT_QUARTER",
             Self::PerpetualDelivering => "PERPETUAL_DELIVERING",
             Self::TradifiPerpetual => "TRADIFI_PERPETUAL",
+            Self::CurrentQuarterDelivering => "CURRENT_QUARTER_DELIVERING",
+            Self::NextQuarterDelivering => "NEXT_QUARTER_DELIVERING",
             Self::CurrentWeek => "CURRENT_WEEK",
             Self::NextWeek => "NEXT_WEEK",
             Self::CurrentQuarterDeliveringSpaced => "CURRENT_QUARTER DELIVERING",
@@ -363,6 +374,8 @@ impl<'de> serde::Deserialize<'de> for ContractType {
             "NEXT_QUARTER" => Self::NextQuarter,
             "PERPETUAL_DELIVERING" => Self::PerpetualDelivering,
             "TRADIFI_PERPETUAL" => Self::TradifiPerpetual,
+            "CURRENT_QUARTER_DELIVERING" => Self::CurrentQuarterDelivering,
+            "NEXT_QUARTER_DELIVERING" => Self::NextQuarterDelivering,
             "CURRENT_WEEK" => Self::CurrentWeek,
             "NEXT_WEEK" => Self::NextWeek,
             "CURRENT_QUARTER DELIVERING" => Self::CurrentQuarterDeliveringSpaced,

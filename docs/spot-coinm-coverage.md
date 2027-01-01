@@ -105,17 +105,18 @@ schemas list no values for these response fields, so each list was added from th
 cited page. `generate.py` emits each component once per product into `enums.rs` as an
 open enum (one variant per listed value, exact spelling on encode, `Unknown(String)`
 for anything else) and refuses a component defined two ways within a product. Inline
-`enum` lists stay strings that request builders check before sending. Values seen in
-replies but listed on no page decode to `Unknown` until evidence is recorded
-([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
+`enum` lists stay strings that request builders check before sending. A value listed on
+no page decodes to `Unknown` until a recording of that market carries it. The futures
+contract enums also name recorded values and the other futures market's values; the
+[evidence](enumeration-coverage.md#futures-contract-types-and-statuses) is listed by value.
 
 | Market | Enum | Fields | Source |
 | --- | --- | --- | --- |
-| USDⓈ-M | `ContractStatus` | exchange information `status`, `!contractInfo` `cs` | [common definitions](https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition) |
-| USDⓈ-M | `ContractType` | exchange information and basis `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition); `TRADIFI_PERPETUAL` from [continuous klines](https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data) |
+| USDⓈ-M | `ContractStatus` | exchange information `status`, `!contractInfo` `cs` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition) |
+| USDⓈ-M | `ContractType` | exchange information and basis `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition); `TRADIFI_PERPETUAL` from [continuous klines](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
 | USDⓈ-M | `FundingRateType` | funding rate history `rateType` | [funding rate history](https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Get-Funding-Rate-History) |
-| COIN-M | `ContractStatus` | exchange information `contractStatus`, `!contractInfo` `cs` | [common definitions](https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition) |
-| COIN-M | `ContractType` | exchange information, basis, open interest, open interest statistics and taker volume `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.info/docs/derivatives/coin-margined-futures/common-definition) |
+| COIN-M | `ContractStatus` | exchange information `contractStatus`, `!contractInfo` `cs` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
+| COIN-M | `ContractType` | exchange information, basis, open interest, open interest statistics and taker volume `contractType`, `!contractInfo` and continuous kline `ct` | [common definitions](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition); [further values](enumeration-coverage.md#futures-contract-types-and-statuses) |
 | Spot | `SymbolStatus` | REST and WebSocket API exchange information `status` | [Spot enums](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#symbol-status-status) |
 
 Authoritative behavior references:
@@ -367,14 +368,6 @@ three conditional-order calls that this client does not bind yet:
 `DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
 methods `algoOrder.place` and `algoOrder.cancel`.
 
-The 2026-12-12 read-only exchange-information run
-(`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
-listings beside production: Demo carries `CURRENT_WEEK`, `NEXT_WEEK` and the
-spaced `CURRENT_QUARTER DELIVERING` contract types (the last on both markets),
-which now decode to named variants, including
-`CurrentQuarterDeliveringSpaced`. COIN-M `TRADIFI_PERPETUAL` and the
-`SETTLING`/`PRE_SETTLE`/`CLOSE` statuses remain unobserved in their own market
-and stay `Unknown` ([#80](https://github.com/SharurTrading/binance-rs/issues/80)).
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,
 so a counted reply no longer retires the socket generation.

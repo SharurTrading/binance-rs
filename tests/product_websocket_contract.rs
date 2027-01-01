@@ -352,7 +352,7 @@ async fn coinm_contract_info_without_brackets_is_delivered_without_a_gap() {
     let server = tokio::spawn(async move {
         let (stream, _) = l.accept().await.unwrap();
         let (_, mut peer) = ServerBuilder::new().accept(stream).await.unwrap();
-        peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":1,"s":"BTCUSD_261225","ps":"BTCUSD","ct":"CURRENT_QUARTER","dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"SETTLING","st":2}}).to_string())).await.unwrap();
+        peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":1,"s":"BTCUSDT_261225","ct":"CURRENT_QUARTER","dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"SETTLING","st":1}}).to_string())).await.unwrap();
         peer.send(Message::text(json!({"stream":"!contractInfo","data":{"e":"contractInfo","E":2,"s":"BTCUSD_PERP","ps":"BTCUSD","ct":"PERPETUAL","dt":4_133_404_800_000_i64,"ot":1_597_042_800_000_i64,"cs":"TRADING","bks":[{"bs":1,"bnf":0,"bnc":5,"mmr":0.004,"cf":0,"mi":101,"ma":125}],"st":2}}).to_string())).await.unwrap();
         finish(peer).await;
     });
@@ -380,11 +380,8 @@ async fn coinm_contract_info_without_brackets_is_delivered_without_a_gap() {
     assert_eq!(
         delivered,
         [
-            // COIN-M does not document `SETTLING`; it is kept, not refused.
-            (
-                coinm::enums::ContractStatus::Unknown("SETTLING".to_owned()),
-                None
-            ),
+            // A USDⓈ-M row: the COIN-M stream carries both markets.
+            (coinm::enums::ContractStatus::Settling, None),
             (coinm::enums::ContractStatus::Trading, Some(1))
         ]
     );

@@ -223,20 +223,12 @@ fn futures_order_models_type_known_and_future_order_evidence() {
 }
 
 #[test]
-fn unknown_contract_spellings_without_evidence_stay_unknown() {
-    // Spellings the 2026-12-12 Demo run proved now decode to named variants;
-    // their disposition is asserted against the recording itself in
-    // `dated_demo_exchange_information_dispositions_hold_in_their_own_market`.
-    let value: coinm::enums::ContractType =
-        serde_json::from_value(json!("TRADIFI_PERPETUAL")).unwrap();
-    assert!(matches!(&value, coinm::enums::ContractType::Unknown(v) if v == "TRADIFI_PERPETUAL"));
-    assert_eq!(
-        serde_json::to_value(value).unwrap(),
-        json!("TRADIFI_PERPETUAL")
-    );
-    for spelling in ["SETTLING", "PRE_SETTLE", "CLOSE"] {
-        let value: coinm::enums::ContractStatus = serde_json::from_value(json!(spelling)).unwrap();
-        assert!(matches!(&value, coinm::enums::ContractStatus::Unknown(v) if v == spelling));
+fn contract_spellings_without_evidence_for_their_market_stay_unknown() {
+    // Weekly types are recorded for USDⓈ-M listings only. `PERPETUAL DELIVERING`
+    // is on COIN-M's Chinese page; the English page spells it with an underscore.
+    for spelling in ["CURRENT_WEEK", "NEXT_WEEK", "PERPETUAL DELIVERING"] {
+        let value: coinm::enums::ContractType = serde_json::from_value(json!(spelling)).unwrap();
+        assert!(matches!(&value, coinm::enums::ContractType::Unknown(v) if v == spelling));
         assert_eq!(serde_json::to_value(value).unwrap(), json!(spelling));
     }
 }
@@ -601,137 +593,63 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
     );
 }
 
-/// Explicitly invoked, public production GETs only; no credentials or mutations.
-/// Writes only dated public contract facts and safe transport evidence, never an
-/// account payload. Lack of an observed spelling does not prove it impossible.
-#[tokio::test]
-#[ignore = "explicit operator invocation required: public production exchangeInfo GETs"]
-async fn record_public_exchange_information_enum_evidence() -> Result<(), Box<dyn std::error::Error>>
-{
-    capture_public_contract_facts(
-        "nonrate-contract-issues-exchange-info-2026-10-11",
-        "public-exchange-info-2026-10-11.json",
-    )
-    .await
-}
-
-/// A separate capture for the explicit #80 follow-up; preserves the earlier run.
-#[tokio::test]
-#[ignore = "explicit operator invocation required: public production exchangeInfo GETs"]
-async fn record_public_exchange_information_followup_evidence()
--> Result<(), Box<dyn std::error::Error>> {
-    capture_public_contract_facts(
-        "account-order-evidence-issue-80-followup-2026-10-11",
-        "public-exchange-info-followup-2026-10-11.json",
-    )
-    .await
-}
-
-async fn capture_public_contract_facts(
-    run: &str,
-    filename: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
-    let run_time = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let um = usdm::RestClient::new(usdm::Config::new(usdm::Environment::Production)?)?;
-    let cm = coinm::RestClient::new(coinm::Config::new(coinm::Environment::Production)?)?;
-    let um_result = um
-        .exchange_information(
-            &usdm::rest_requests::ExchangeInformation::new().build()?,
-            tokio::time::Instant::now() + Duration::from_secs(10),
-        )
-        .await;
-    let cm_result = cm
-        .exchange_information(
-            &coinm::rest_requests::ExchangeInformation::new().build()?,
-            tokio::time::Instant::now() + Duration::from_secs(10),
-        )
-        .await;
-    let um_evidence = match um_result {
-        Ok(response) => {
-            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.status})).collect::<Vec<_>>())})
-        }
-        Err(error) => json!({"safeFailure":error.to_string()}),
-    };
-    let cm_evidence = match cm_result {
-        Ok(response) => {
-            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.contract_status})).collect::<Vec<_>>())})
-        }
-        Err(error) => json!({"safeFailure":error.to_string()}),
-    };
-    let evidence = json!({"run":run,"observedAtUnixSeconds":run_time,"credentialed":false,"usdm":{"endpoint":"https://fapi.binance.com/fapi/v1/exchangeInfo","evidence":um_evidence},"coinm":{"endpoint":"https://dapi.binance.com/dapi/v1/exchangeInfo","evidence":cm_evidence}});
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(filename);
-    std::fs::create_dir_all(path.parent().ok_or("fixture path has no parent")?)?;
-    std::fs::write(&path, serde_json::to_vec_pretty(&evidence)?)?;
-    println!("Public enum evidence written to {}", path.display());
-    Ok(())
-}
-
-/// The #80 follow-up run of 2026-12-12: public production and Demo
-/// exchange-information GETs, no credentials or mutations. Writes dated
-/// minimal contract facts beside the October runs, never an account payload.
-/// Demo listings carry weekly and delivering spellings production does not.
+/// Explicitly invoked, unsigned exchange-information GETs on public production
+/// and Demo (#80). Writes the minimal contract facts of one run to a file dated
+/// by that run, never an account payload, and refuses to replace an earlier one.
+/// A spelling that a run does not carry is not proven impossible.
 #[tokio::test]
 #[ignore = "explicit operator invocation required: public production and Demo exchangeInfo GETs"]
-async fn record_exchange_information_enum_evidence_2026_12_12()
--> Result<(), Box<dyn std::error::Error>> {
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
-    let run_time = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Write;
+    use std::time::Duration;
+    let observed = jiff::Timestamp::now();
+    let date = observed.to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
     let deadline = || tokio::time::Instant::now() + Duration::from_secs(15);
-    let um_prod = usdm::RestClient::new(usdm::Config::new(usdm::Environment::Production)?)?;
-    let um_demo = usdm::RestClient::new(usdm::Config::new(usdm::Environment::Demo)?)?;
-    let cm_prod = coinm::RestClient::new(coinm::Config::new(coinm::Environment::Production)?)?;
-    let cm_demo = coinm::RestClient::new(coinm::Config::new(coinm::Environment::Demo)?)?;
-    let um_prod_result = um_prod
-        .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
-        .await;
-    let um_demo_result = um_demo
-        .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
-        .await;
-    let cm_prod_result = cm_prod
-        .exchange_information(
-            &coinm::rest_requests::ExchangeInformation::new(),
-            deadline(),
-        )
-        .await;
-    let cm_demo_result = cm_demo
-        .exchange_information(
-            &coinm::rest_requests::ExchangeInformation::new(),
-            deadline(),
-        )
-        .await;
-    let um = |result: Result<
-        binance_client::Response<usdm::rest_models::ExchangeInformationResponse>,
-        binance_client::Error,
-    >| match result {
-        Ok(response) => {
-            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.status})).collect::<Vec<_>>())})
-        }
-        Err(error) => json!({"safeFailure":error.to_string()}),
-    };
-    let cm = |result: Result<
-        binance_client::Response<coinm::rest_models::ExchangeInformationResponse>,
-        binance_client::Error,
-    >| match result {
-        Ok(response) => {
-            json!({"httpStatus":response.meta.status,"symbols":response.data.symbols.map(|symbols|symbols.into_iter().map(|symbol|json!({"symbol":symbol.symbol,"contractType":symbol.contract_type,"status":symbol.contract_status})).collect::<Vec<_>>())})
-        }
-        Err(error) => json!({"safeFailure":error.to_string()}),
-    };
-    let evidence = json!({"run":"futures-followups-exchange-info-2026-12-12","observedAtUnixSeconds":run_time,"credentialed":false,
-        "usdm":{"production":{"endpoint":"https://fapi.binance.com/fapi/v1/exchangeInfo","evidence":um(um_prod_result)},"demo":{"endpoint":"https://demo-fapi.binance.com/fapi/v1/exchangeInfo","evidence":um(um_demo_result)}},
-        "coinm":{"production":{"endpoint":"https://dapi.binance.com/dapi/v1/exchangeInfo","evidence":cm(cm_prod_result)},"demo":{"endpoint":"https://demo-dapi.binance.com/dapi/v1/exchangeInfo","evidence":cm(cm_demo_result)}}});
+    let mut evidence = json!({"run":format!("exchange-info-enum-evidence-{date}"),
+        "observedAtUnixSeconds":observed.as_second(),"credentialed":false,"usdm":{},"coinm":{}});
+    for (venue, environment, host) in [
+        ("production", usdm::Environment::Production, "fapi"),
+        ("demo", usdm::Environment::Demo, "demo-fapi"),
+    ] {
+        let listing = usdm::RestClient::new(usdm::Config::new(environment)?)?
+            .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
+            .await?;
+        let symbols = listing
+            .data
+            .symbols
+            .ok_or("USD-M listing without symbols")?;
+        let rows: Vec<_> = symbols.into_iter().map(|row| json!({"symbol":row.symbol,"contractType":row.contract_type,"status":row.status})).collect();
+        evidence["usdm"][venue] = json!({"endpoint":format!("https://{host}.binance.com/fapi/v1/exchangeInfo"),
+            "evidence":{"httpStatus":listing.meta.status,"symbols":rows}});
+    }
+    for (venue, environment, host) in [
+        ("production", coinm::Environment::Production, "dapi"),
+        ("demo", coinm::Environment::Demo, "demo-dapi"),
+    ] {
+        let listing = coinm::RestClient::new(coinm::Config::new(environment)?)?
+            .exchange_information(
+                &coinm::rest_requests::ExchangeInformation::new(),
+                deadline(),
+            )
+            .await?;
+        let symbols = listing
+            .data
+            .symbols
+            .ok_or("COIN-M listing without symbols")?;
+        let rows: Vec<_> = symbols.into_iter().map(|row| json!({"symbol":row.symbol,"contractType":row.contract_type,"status":row.contract_status})).collect();
+        evidence["coinm"][venue] = json!({"endpoint":format!("https://{host}.binance.com/dapi/v1/exchangeInfo"),
+            "evidence":{"httpStatus":listing.meta.status,"symbols":rows}});
+    }
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/demo-exchange-info-2026-12-12.json");
-    std::fs::create_dir_all(path.parent().ok_or("fixture path has no parent")?)?;
-    std::fs::write(&path, serde_json::to_vec_pretty(&evidence)?)?;
+        .join(format!("tests/fixtures/exchange-info-{date}.json"));
+    let mut text = serde_json::to_vec_pretty(&evidence)?;
+    text.push(b'\n');
+    std::fs::File::create_new(&path)?.write_all(&text)?;
     println!("Exchange-info enum evidence written to {}", path.display());
     Ok(())
 }
 
-fn assert_demo_listing(evidence: &serde_json::Value, market: &str, venue: &str) {
+fn assert_listing_decodes_by_name(evidence: &serde_json::Value, market: &str, venue: &str) {
     let listing = &evidence[market][venue]["evidence"];
     assert_eq!(listing["httpStatus"], 200, "{market}/{venue}");
     let symbols = listing["symbols"].as_array().unwrap();
@@ -775,70 +693,61 @@ fn assert_demo_listing(evidence: &serde_json::Value, market: &str, venue: &str) 
 }
 
 #[test]
-fn dated_demo_exchange_information_dispositions_hold_in_their_own_market() {
-    let evidence: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/demo-exchange-info-2026-12-12.json")).unwrap();
-    assert_eq!(
-        evidence["run"],
-        "futures-followups-exchange-info-2026-12-12"
-    );
-    assert!(evidence["observedAtUnixSeconds"].as_u64().is_some());
-    assert_eq!(evidence["credentialed"], false);
-    for (market, venue) in [
-        ("usdm", "production"),
-        ("usdm", "demo"),
-        ("coinm", "production"),
-        ("coinm", "demo"),
-    ] {
-        assert_demo_listing(&evidence, market, venue);
-    }
-    // The spellings this run proves, in the market that carried them.
-    let usdm_demo = &evidence["usdm"]["demo"]["evidence"]["symbols"];
-    let demo_types: Vec<&str> = usdm_demo
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s["contractType"].as_str().unwrap())
-        .collect();
-    for (spelling, variant) in [
-        ("CURRENT_WEEK", usdm::enums::ContractType::CurrentWeek),
-        ("NEXT_WEEK", usdm::enums::ContractType::NextWeek),
+fn dated_exchange_information_runs_hold_the_evidence_for_their_own_market() {
+    for (source, run) in [
         (
-            "CURRENT_QUARTER DELIVERING",
-            usdm::enums::ContractType::CurrentQuarterDeliveringSpaced,
+            include_str!("fixtures/demo-exchange-info-2026-12-12.json"),
+            "futures-followups-exchange-info-2026-12-12",
+        ),
+        (
+            include_str!("fixtures/exchange-info-2027-01-01.json"),
+            "exchange-info-enum-evidence-2027-01-01",
         ),
     ] {
-        assert!(demo_types.contains(&spelling), "usdm demo {spelling}");
-        assert_eq!(
-            serde_json::from_value::<usdm::enums::ContractType>(json!(spelling)).unwrap(),
-            variant
-        );
-        assert_eq!(variant.as_str(), spelling);
-    }
-    let coinm_demo = &evidence["coinm"]["demo"]["evidence"]["symbols"];
-    let coinm_demo_types: Vec<&str> = coinm_demo
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s["contractType"].as_str().unwrap())
-        .collect();
-    assert!(coinm_demo_types.contains(&"CURRENT_QUARTER DELIVERING"));
-    assert_eq!(
-        serde_json::from_value::<coinm::enums::ContractType>(json!("CURRENT_QUARTER DELIVERING"))
-            .unwrap(),
-        coinm::enums::ContractType::CurrentQuarterDeliveringSpaced
-    );
-    // Still unobserved in their own market on this run: exact Unknown retention.
-    assert_eq!(
-        serde_json::from_value::<coinm::enums::ContractType>(json!("TRADIFI_PERPETUAL")).unwrap(),
-        coinm::enums::ContractType::Unknown("TRADIFI_PERPETUAL".to_owned())
-    );
-    for spelling in ["SETTLING", "PRE_SETTLE", "CLOSE"] {
-        assert_eq!(
-            serde_json::from_value::<coinm::enums::ContractStatus>(json!(spelling)).unwrap(),
-            coinm::enums::ContractStatus::Unknown(spelling.to_owned()),
-            "coinm status {spelling}"
-        );
+        let evidence: serde_json::Value = serde_json::from_str(source).unwrap();
+        assert_eq!(evidence["run"], run);
+        assert!(evidence["observedAtUnixSeconds"].as_u64().is_some());
+        assert_eq!(evidence["credentialed"], false);
+        for market in ["usdm", "coinm"] {
+            for venue in ["production", "demo"] {
+                assert_listing_decodes_by_name(&evidence, market, venue);
+            }
+        }
+        let carries = |market: &str, venue: &str, field: &str, spelling: &str| {
+            let symbols = evidence[market][venue]["evidence"]["symbols"].as_array();
+            symbols.unwrap().iter().any(|row| row[field] == spelling)
+        };
+        // On no page: these Demo listings are the evidence for the named variants.
+        for (market, spelling) in [
+            ("usdm", "CURRENT_WEEK"),
+            ("usdm", "NEXT_WEEK"),
+            ("usdm", "CURRENT_QUARTER DELIVERING"),
+            ("coinm", "CURRENT_QUARTER DELIVERING"),
+        ] {
+            assert!(
+                carries(market, "demo", "contractType", spelling),
+                "{run}: {market} {spelling}"
+            );
+        }
+        // No COIN-M listing carries a USDⓈ-M value. COIN-M names the documented
+        // ones because its contract info stream also sends USDⓈ-M rows.
+        for (field, spelling) in [
+            ("contractType", "TRADIFI_PERPETUAL"),
+            ("contractType", "CURRENT_MONTH"),
+            ("contractType", "NEXT_MONTH"),
+            ("contractType", "CURRENT_WEEK"),
+            ("contractType", "NEXT_WEEK"),
+            ("status", "PRE_SETTLE"),
+            ("status", "SETTLING"),
+            ("status", "CLOSE"),
+        ] {
+            for venue in ["production", "demo"] {
+                assert!(
+                    !carries("coinm", venue, field, spelling),
+                    "{run}: coinm {venue} {spelling}"
+                );
+            }
+        }
     }
 }
 

@@ -5588,7 +5588,7 @@
           "TRADING_CANCEL_ONLY"
         ],
         "x-sources": [
-          "https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition"
         ]
       },
       "ContractType": {
@@ -5602,23 +5602,42 @@
           "NEXT_QUARTER",
           "PERPETUAL_DELIVERING",
           "TRADIFI_PERPETUAL",
+          "CURRENT_QUARTER_DELIVERING",
+          "NEXT_QUARTER_DELIVERING",
           "CURRENT_WEEK",
           "NEXT_WEEK",
           "CURRENT_QUARTER DELIVERING"
         ],
         "x-sources": [
-          "https://developers.binance.info/docs/derivatives/usds-margined-futures/common-definition",
-          "https://developers.binance.info/docs/derivatives/usds-margined-futures/market-data/rest-api/Continuous-Contract-Kline-Candlestick-Data"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition",
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data"
         ],
         "x-rust-variants": {
           "CURRENT_QUARTER DELIVERING": "CurrentQuarterDeliveringSpaced"
         },
-        "x-evidence": {
-          "source": "https://github.com/SharurTrading/binance-rs/issues/80",
-          "checked": "2026-12-12",
-          "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
-          "reason": "No official page lists CURRENT_WEEK, NEXT_WEEK or CURRENT_QUARTER DELIVERING for this market. The dated read-only Demo exchange-information capture in tests/fixtures/demo-exchange-info-2026-12-12.json (run futures-followups-exchange-info-2026-12-12) carries all three spellings on USD-M symbols; production listings of the same date do not."
-        }
+        "x-evidence": [
+          {
+            "values": [
+              "CURRENT_QUARTER_DELIVERING",
+              "NEXT_QUARTER_DELIVERING"
+            ],
+            "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream",
+            "checked": "2027-01-01",
+            "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "reason": "[COIN-M types](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition), for the COIN-M rows (`st` 2) that the [USDⓈ-M contract info stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream) also sends."
+          },
+          {
+            "values": [
+              "CURRENT_WEEK",
+              "NEXT_WEEK",
+              "CURRENT_QUARTER DELIVERING"
+            ],
+            "source": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "checked": "2027-01-01",
+            "issue": "https://github.com/SharurTrading/binance-rs/issues/80",
+            "reason": "on no page; recorded in USDⓈ-M Demo exchange information (`tests/fixtures/demo-exchange-info-2026-12-12.json` and `tests/fixtures/exchange-info-2027-01-01.json`)."
+          }
+        ]
       },
       "PriceMatch": {
         "type": "string",

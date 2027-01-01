@@ -13,3 +13,11 @@ description = "Public Kache cache namespace, not an authentication credential"
 ruleIDs = ["generic-api-key"]
 regexTarget = "secret"
 regexes = ['''^sharurtrading-kache-prepass-2026-10-11$''']
+
+[[allowlists]]
+description = "Made-up listen key in a unit test of parameter encoding, not a credential"
+ruleIDs = ["generic-api-key"]
+condition = "AND"
+paths = ['''^src/core/request\.rs$''']
+regexTarget = "secret"
+regexes = ['''^synthetic-Key_0$''']

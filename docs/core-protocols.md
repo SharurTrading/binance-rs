@@ -195,6 +195,13 @@ fields, enum values, quantities, trigger constants, original identities and grou
 relationships are validated before send; symbol filters and current order state
 remain venue evidence, not inferred consumer policy.
 
+A market-data request takes `MarketDepth (264)` `1` for the book ticker, or `2` to
+`7500` for diff depth, where it sets how many levels a side the first
+`MarketDataSnapshot <W>` holds
+([FIX market data](https://developers.binance.com/en/docs/products/spot/fix-api#marketdatarequest)).
+A text snapshot names its `MDReqID` and lists both sides in `NoMDEntries`. A binary one
+names only its symbol, and lists them in `MDEntriesBids` and `MDEntriesAsks`.
+
 `Session::send` completes after a socket write. It does not wait for acceptance or
 claim that a mutation succeeded. `SendFailure` distinguishes pre-send refusal from
 uncertain writes and retains identities and typed causes. Queued cancellation or

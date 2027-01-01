@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT-0
 
 Checked **2026-09-27**; the Spot catalog snapshots were compared again on
 **2026-11-20** for the [2026-11-11 Spot changelog](#spot-changelog-2026-11-11).
-The Spot depth changes were reviewed on **2026-11-27** against the
+The Spot depth changes were reviewed on **2027-01-01** against the
 [2026-11-24 Spot changelog](#spot-changelog-2026-11-24).
 The COIN-M stream catalog was compared again on **2027-01-01** for the
 [2026-11-27 COIN-M user events](#coin-m-user-events-2026-11-27).
@@ -225,10 +225,19 @@ and FIX Market Data.
 
 | Surface | Venue contract | In this client |
 | --- | --- | --- |
-| REST `GET /api/v3/depth` and WebSocket API `depth` | Up to 7,500 levels per side, with request weight 500 for 5,001–7,500. Defaults to 100 and truncates requests above 7,500 to 7,500 levels per side | Both request builders cap depth at 5,000. The shared admission weight table ends at 250 for 1,001–5,000 |
-| FIX Market Data `MarketDataRequest <V>` | `MarketDepth (264)` accepts 2–7,500 for the initial diff-depth snapshot and 1 for book ticker | The existing integer field can encode 7,500. The request builder leaves the depth range unvalidated, and fixtures do not cover the expanded snapshot |
+| REST `GET /api/v3/depth` and WebSocket API `depth` | Up to 7,500 levels a side, at request weight 500 from 5,001. The default stays 100. A larger `limit` is answered with 7,500 levels | Both request builders accept 1 to 7,500, and admission charges the documented weight of the `limit` |
+| FIX Market Data `MarketDataRequest <V>` | `MarketDepth (264)` is `1` for the book ticker, or `2` to `7500` levels a side in the first diff-depth snapshot | The request builder refuses any other depth with `Error::Validation`. Text and binary snapshots of 7,500 levels a side decode whole, and a session delivers each snapshot before its updates |
 
-SDK adoption is tracked in [#192](https://github.com/SharurTrading/binance-rs/issues/192).
+Both REST and WebSocket builders refuse a `limit` above 7,500 before sending. The
+venue would cut the reply to 7,500 levels without saying so, and its weight table ends
+at 7,500. The FIX page documents no outcome for a larger depth.
+`tests/spot_depth_levels_contract.rs` covers all three APIs.
+
+The weight the venue reports differs from its pages. Three public REST requests to
+`api.binance.com` on 2027-01-01, for `limit` 5,001, 7,500 and 10,000, returned 5,001,
+7,500 and 7,500 levels a side, and `X-MBX-USED-WEIGHT-1M` read 250, 500 and 750: 250
+each, not 500. Admission charges the documented 500, so this client counts more than
+the venue did that day, never less. The WebSocket API and FIX were not checked live.
 
 ## Spot changelog 2026-11-11
 

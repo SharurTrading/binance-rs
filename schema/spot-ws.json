@@ -2063,7 +2063,13 @@
                     },
                     "limit": {
                       "type": "integer",
-                      "maximum": 5000
+                      "maximum": 7500,
+                      "x-setter-doc": "Levels wanted on each side, from 1 to 7,500; Binance sends 100 when it is left out. More levels cost more weight: 250 from 1,001 and 500 from 5,001. A larger `limit` is refused here, because Binance would answer it with 7,500 levels and documents no weight for it.",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/products/spot/web-socket-api#order-book",
+                        "checked": "2027-01-01",
+                        "reason": "The pinned catalog snapshot predates the 2026-11-24 change from 5,000 to 7,500. The current catalog states the same maximum."
+                      }
                     },
                     "symbolStatus": {
                       "type": "string",

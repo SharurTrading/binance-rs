@@ -100,7 +100,7 @@ pub enum Payload {
         let event=value.get("e").and_then(serde_json::Value::as_str).ok_or(crate::Error::Gap("native user event type required"))?;
 '''
         if product=='portfolio_margin':
-            event_text+='''        if event=="ACCOUNT_UPDATE" && value.get("a").is_some_and(|a|a.is_object()&&a.get("B").is_none_or(serde_json::Value::is_null)&&a.get("P").is_none_or(serde_json::Value::is_null)) {return Err(crate::core::decode::malformed("ACCOUNT_UPDATE","a","an object stating balances (B) or positions (P)"));}
+            event_text+='''        account_update_evidence(event,&value)?;
         commission_evidence(event,&value)?;
 '''
         event_text+='''
@@ -138,6 +138,11 @@ fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:{json_type},even
 '''
     if product=='portfolio_margin':
         event_text+='''
+// A null member states nothing, as an absent one does.
+fn account_update_evidence(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
+    if event=="ACCOUNT_UPDATE" && value.get("a").is_some_and(|a|a.is_object()&&a.get("B").is_none_or(serde_json::Value::is_null)&&a.get("P").is_none_or(serde_json::Value::is_null)) {return Err(crate::core::decode::malformed("ACCOUNT_UPDATE","a","an object stating balances (B) or positions (P)"));}
+    Ok(())
+}
 fn commission_evidence(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
     let (commission,amount_field,asset_field)=match event {"ORDER_TRADE_UPDATE"=>(value.get("o"),"o.n","o.N"),"executionReport"=>(Some(value),"n","N"),_=>return Ok(())};
     let malformed=|field,expected|crate::core::decode::malformed(event,field,expected);

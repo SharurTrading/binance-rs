@@ -51,19 +51,7 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
             .get("e")
             .and_then(serde_json::Value::as_str)
             .ok_or(crate::Error::Gap("native user event type required"))?;
-        if event == "ACCOUNT_UPDATE"
-            && value.get("a").is_some_and(|a| {
-                a.is_object()
-                    && a.get("B").is_none_or(serde_json::Value::is_null)
-                    && a.get("P").is_none_or(serde_json::Value::is_null)
-            })
-        {
-            return Err(crate::core::decode::malformed(
-                "ACCOUNT_UPDATE",
-                "a",
-                "an object stating balances (B) or positions (P)",
-            ));
-        }
+        account_update_evidence(event, &value)?;
         commission_evidence(event, &value)?;
 
         return match event {
@@ -174,6 +162,23 @@ fn decode_market<T: serde::de::DeserializeOwned>(
     decode_value(kind, &value, wrap)
 }
 
+// A null member states nothing, as an absent one does.
+fn account_update_evidence(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
+    if event == "ACCOUNT_UPDATE"
+        && value.get("a").is_some_and(|a| {
+            a.is_object()
+                && a.get("B").is_none_or(serde_json::Value::is_null)
+                && a.get("P").is_none_or(serde_json::Value::is_null)
+        })
+    {
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_UPDATE",
+            "a",
+            "an object stating balances (B) or positions (P)",
+        ));
+    }
+    Ok(())
+}
 fn commission_evidence(event: &str, value: &serde_json::Value) -> Result<(), crate::Error> {
     let (commission, amount_field, asset_field) = match event {
         "ORDER_TRADE_UPDATE" => (value.get("o"), "o.n", "o.N"),

@@ -248,7 +248,8 @@ impl Reader<'_> {
 
 /// Decode exactly one market message of schema 1:0 or of a newer version of schema 1.
 /// Header lengths, groups and UTF-8 are checked before access/allocation; there is no
-/// client capacity cutoff. What a newer version adds to a message is skipped.
+/// client capacity cutoff. What a newer version appends to a block or a message is skipped;
+/// `docs/core-protocols.md` lists the changes that cannot be detected.
 ///
 /// # Errors
 /// Refuses truncation, another schema, an unknown template, malformed booleans,

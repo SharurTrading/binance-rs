@@ -174,8 +174,8 @@ struct Reader<'a> {
     /// The schema version the message states, once its header is read.
     stated: u16,
     version: Version,
-    /// A required text of a newer message is empty. Either the venue sent it so, or an
-    /// element this schema does not know stands before it.
+    /// The first variable data of a block is empty. Either the venue sent it so, or it was
+    /// read from the header of a group that this schema does not know.
     displaced: bool,
     template: Option<u16>,
     ancestors: Vec<u16>,
@@ -361,6 +361,7 @@ impl<'a> Reader<'a> {
         nodes: &'a [Node],
         block: usize,
         scope: &mut Vec<(&'a str, Option<i8>)>,
+        entry: bool,
     ) -> Result<Value, Error> {
         let start = self.offset;
         let inherited = scope.len();
@@ -388,10 +389,19 @@ impl<'a> Reader<'a> {
             .surplus(self.offset - start, block)
             .ok_or_else(|| self.error("unexpected fixed block length"))?;
         self.take(surplus)?;
+        // Groups stand before all variable data, so the message does not say that one was
+        // added, and its header is read as the first data. An empty optional element of a
+        // group entry is common, and does not count as a sign of it.
+        let mut first = true;
         for field in nodes.iter().filter(|n| n.kind != "field") {
             let value = match field.kind.as_str() {
                 "group" => self.group(field, scope)?,
-                "data" => self.data(field)?,
+                "data" => {
+                    let value = self.data(field)?;
+                    let empty = value.as_str() == Some("") || (value.is_null() && !entry);
+                    self.displaced |= std::mem::take(&mut first) && empty;
+                    value
+                }
                 _ => return Err(self.error("unknown schema field kind")),
             };
             insert(self.schema, &mut output, field, value)?;
@@ -468,7 +478,7 @@ impl<'a> Reader<'a> {
             return Err(self.error("truncated group entries"));
         }
         (0..count)
-            .map(|_| self.body(&field.children, block, scope))
+            .map(|_| self.body(&field.children, block, scope, true))
             .collect::<Result<Vec<_>, _>>()
             .map(Value::Array)
     }
@@ -496,15 +506,11 @@ impl<'a> Reader<'a> {
             };
         }
         let text = std::str::from_utf8(bytes).map_err(|_| self.error("data UTF-8"))?;
-        if self.version == Version::Newer {
-            // The message does not count its groups, so one added before this text is read
-            // as the text. The zero bytes of its block length and count then make the text
-            // empty or put a NUL in it. A NUL is never venue text. An empty text can be, and
-            // is refused only when bytes are left over at the end.
-            if text.contains('\0') {
-                return Err(self.error("unknown element before known text"));
-            }
-            self.displaced |= text.is_empty();
+        // A NUL is never venue text. It is a zero byte in the header of an unknown group that
+        // was read as this text. A header without one, such as FIX's one-byte block length
+        // and count, is not told from a text here.
+        if self.version == Version::Newer && text.contains('\0') {
+            return Err(self.error("unknown element before known data"));
         }
         Ok(Value::String(text.into()))
     }
@@ -690,14 +696,14 @@ fn decode_nested(
     } else {
         (None, None)
     };
-    let mut value = r.body(&node.children, block, &mut Vec::new())?;
+    let mut value = r.body(&node.children, block, &mut Vec::new(), false)?;
     // What a newer version appends after the known elements stays unread.
     if r.offset != bytes.len() {
         if r.version == Version::Pinned {
             return Err(r.error("trailing binary bytes"));
         }
         if r.displaced {
-            return Err(r.error("unknown element before known text"));
+            return Err(r.error("unknown element before known data"));
         }
     }
     if fix {
@@ -851,13 +857,16 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
 /// response model. All wire decimals are projected as exact decimal strings before model
 /// deserialization; timestamps retain the SBE schema's microseconds. No float is used.
 ///
-/// What a newer version adds to a message is skipped. An enumerated value or set bit that
-/// 3:6 does not list arrives as its number in decimal text, such as
-/// `OrderStatus::Unknown("12")`, and a filter of a new kind as the filter's `Unknown`.
+/// What a newer version appends to a block or a message is skipped; `docs/core-protocols.md`
+/// lists the changes that cannot be detected. An enumerated value or set bit that 3:6 does
+/// not list arrives as its number in decimal text, such as `OrderStatus::Unknown("12")`, and
+/// a filter of a new kind as the filter's `Unknown`.
 ///
 /// # Errors
 /// Refuses malformed/truncated records, another schema, an older version, unknown
-/// templates, non-representable responses, numeric overflow, and native model mismatch.
+/// templates, a newer message whose first variable data is empty while unread bytes remain,
+/// because an unknown group may have been read as that data, non-representable responses,
+/// numeric overflow, and native model mismatch.
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
     serde_json::from_value(decode_api_value(bytes)?)
         .map_err(|_| Error::Gap("SBE native API model mismatch"))

@@ -24,7 +24,9 @@ No live FIX connection, private read, or mutation probe was run.
 Behavior comes from the [FIX API contract](https://developers.binance.com/en/docs/products/spot/fix-api),
 [SBE API FAQ](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md),
 and [SBE market-stream contract](https://developers.binance.com/en/docs/products/spot/sbe-market-data-streams).
-A request always names the pinned version, whatever newer schema file exists.
+A REST request, a WebSocket API connection and a FIX message name the pinned version,
+whatever newer schema file exists. An SBE market stream has no version parameter: Binance
+alone chooses the version it sends.
 
 Binance's production lifecycle files list both pins as the latest:
 [API 3:6](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/sbe_schema_lifecycle_prod.json) since 2026-11-12, with 3:5
@@ -39,9 +41,12 @@ follows the lifecycle file and the
 
 Once a schema is deprecated, Binance
 [answers requests for it in the highest compatible schema](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support),
-and a FIX session likewise. On 2026-12-24 an unsigned `GET /api/v3/time` naming 3:4, 3:5
-or 3:6 was answered in 3:6. All three decoders therefore read the pinned version and any
-newer version of the same schema ID. Another ID, or an older version, is refused.
+on REST, the WebSocket API and FIX. On 2026-12-24 an unsigned `GET /api/v3/time` naming
+3:4, 3:5 or 3:6 was answered in 3:6. Binance documents nothing of the kind for the market
+streams; reading a newer version of their schema rests on the
+[SBE extension rules](https://github.com/FIXTradingCommunity/fix-simple-binary-encoding/blob/master/v1-0-STANDARD/doc/05SchemaExtensionMechanism.md#constraints)
+alone. All three decoders read the pinned version and any newer version of the same schema
+ID. Another ID, or an older version, is refused.
 
 In a newer version:
 
@@ -50,17 +55,40 @@ In a newer version:
 | More fields in a block than the pinned schema lists | Skips them, by the block length that the message or the group states |
 | A block shorter than the known fields | Refuses it |
 | Groups or variable data after the last known element | Leaves them unread. In the pinned version, leftover bytes are refused |
-| A group before a required text | Refuses it. Binance's header does not count groups, so the group would be read as the text |
+| A group before the known variable data of the message | Refuses it in most cases. Binance's header does not count groups, so the group's own header is read as the data. The client refuses the message when that puts a zero byte in a text, or makes the first data empty and leaves bytes unread at the end |
 | A filter or execution rule of a new kind | Keeps the rest of the list. The filter is `Unknown`, with `NON_REPRESENTABLE` as its type and the `templateId` |
 | Any other message that the pinned schema does not list, such as a new user event | Refuses it, with the template |
 
-Binance gives a change that an older decoder cannot read a new schema ID. The client relies
-on that for an element added inside a group entry: nothing in the message tells it from
-the next known element.
+Refusing an empty first element has a cost. A message whose first variable data is really
+empty looks the same, so it is refused if the newer version also appended data to it. Examples are the
+session status of a connection without a logon, an order test without a discount asset, and
+a FIX `Heartbeat` without `TestReqID`. An empty element after the first one, such as a
+client order ID after the symbol, costs nothing.
+
+Nothing in a message tells the client of these changes, and it can then return wrong or
+missing values without an error:
+
+- Fields removed from or moved in a block that did not get shorter.
+- A group or variable data added inside a group entry.
+- A group before the known variable data whose header has no zero byte where the client
+  reads the text. One case is a FIX group with a one-byte block length and a one-byte count.
+  Another is a group of one-byte entries before a text with a two-byte length, such as an
+  error message. A FIX symbol or ID also refuses control characters, so such a FIX group
+  passes as one only with 32 entries or more.
+
+Binance's policy is to give a change that an older decoder cannot read
+[a new schema ID](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support).
+It is not a guarantee. Version 3:1 removed the first two fields, `priceExponent` and
+`qtyExponent`, from a `relatedOrders` entry of the amend reply (template 317) of
+[3:0](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_0.xml)
+and appended four others, so the entry grew from 118 to 127 bytes and a 3:0 decoder reads
+every fixed field in it from the wrong place
+([3:1](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_1.xml)).
+Compare a new version with the pinned one when Binance releases it, and move the pin.
 
 An enumerated value that the pinned schema does not list is reported as the venue's own
 number or character, in any version: `OrderStatus::Unknown("12")`, `"11"` in
-`expiry_reason`, or `Value::Code` in a FIX message. An unlisted bit of a set, such as a
+`expiry_reason`, or `Value::Code` in a FIX SBE message. An unlisted bit of a set, such as a
 symbol's order types, is reported as its bit number. It is never mapped to a known value.
 A boolean other than 0 or 1 is refused.
 

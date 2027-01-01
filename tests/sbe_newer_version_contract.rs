@@ -67,6 +67,9 @@ fn bytes(hex: &Value) -> Vec<u8> {
         .collect()
 }
 
+/// The refusal of a message whose known data may be an unknown group read as data.
+const DISPLACED: &str = "unknown element before known data";
+
 /// Every SBE case of the corpus.
 fn cases() -> Vec<Case> {
     let corpus: Value = serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();
@@ -127,18 +130,65 @@ fn a_cut_message_of_the_next_version_is_refused_at_every_length() {
     }
 }
 
+/// Messages that may begin their variable data with an empty element: no API key on the
+/// session, no discount asset, no `TestReqID`, and so on.
+const EMPTY_FIRST_DATA: [&str; 11] = [
+    "api_52_empty",
+    "api_53_empty",
+    "api_307_empty",
+    "api_315_empty",
+    "fix_20001_empty",
+    "fix_20003_empty",
+    "fix_20004_empty",
+    "fix_97_empty",
+    "fix_98_empty",
+    "fix_102_empty",
+    "fix_198_empty",
+];
+
 /// A later version may append variable data after the known elements. The pinned version
-/// has nothing to append.
+/// has nothing to append. When the first known element is empty, the same bytes could be
+/// the header of an unknown group, so the message is refused.
 #[test]
 fn data_appended_after_the_known_elements_is_skipped_in_a_newer_version_only() {
     for case in cases().iter().filter(|case| case.readable) {
         let append = |wire: &mut Vec<u8>| wire.extend_from_slice(b"\x05extra\x00\x02\x00no");
         let newer = case.decode(&case.with(&case.newer, append));
-        let known = case.decode(&case.pinned).unwrap();
-        assert_eq!(newer.unwrap(), known, "{}", case.id);
+        if EMPTY_FIRST_DATA.contains(&case.id.as_str()) {
+            assert_eq!(refusal(newer), DISPLACED, "{}", case.id);
+        } else {
+            let known = case.decode(&case.pinned).unwrap();
+            assert_eq!(newer.unwrap(), known, "{}", case.id);
+        }
         let pinned = refusal(case.decode(&case.with(&case.pinned, append)));
         assert!(pinned.starts_with("trailing"), "{}: {pinned}", case.id);
     }
+}
+
+/// A group stands before all variable data, so an empty element after the first one, or an
+/// empty optional one in a group entry, says nothing about an unknown group.
+#[test]
+fn an_empty_element_that_is_not_the_first_does_not_cost_a_message_with_added_data() {
+    let order = case("api_304_populated");
+    let wire = order.with(&order.newer, |wire| {
+        wire.truncate(wire.len() - b"audit-1".len());
+        *wire.last_mut().unwrap() = 0;
+    });
+    let known: Value = sbe::decode_api(&wire).unwrap();
+    assert_eq!(known["symbol"], "BTCUSDT");
+    assert_eq!(known["clientOrderId"], "");
+    let added = [&wire[..], b"\x05extra"].concat();
+    assert_eq!(sbe::decode_api::<Value>(&added).unwrap(), known);
+
+    // A prevented match that names no maker symbol.
+    let order = case("api_302_populated");
+    let wire = order.with(&order.newer, |wire| {
+        let maker = wire.len() - b"\x07BTCUSDT\x07BTCUSDT\x07audit-1".len();
+        wire.splice(maker..=maker + 7, [0]);
+        wire.extend_from_slice(b"\x05extra");
+    });
+    let reply: rest::NewOrderResponse = sbe::decode_api(&wire).unwrap();
+    assert_eq!(reply.client_order_id.as_str(), "audit-1");
 }
 
 #[test]
@@ -157,7 +207,7 @@ fn another_schema_and_an_older_version_are_refused() {
     }
 }
 
-/// A newer version never shortens a block, and the pinned version has one length.
+/// A shorter block cannot hold the known fields, and the pinned version has one length.
 #[test]
 fn a_block_shorter_than_the_known_fields_is_refused() {
     for case in cases().iter().filter(|case| case.readable) {
@@ -203,25 +253,67 @@ fn group_sizes_beyond_the_message_are_refused() {
     }
 }
 
-/// Binance's header does not count groups, so one added before the known texts would be
-/// read as a text. That is refused, never delivered as a symbol or an order ID.
+/// `case` with a group of `count` entries of `block` bytes inserted before `tail`, the
+/// variable data that ends its message.
+fn with_group(case: &Case, tail: &[u8], header: &[u8], entries: usize) -> Vec<u8> {
+    assert!(case.newer.ends_with(tail), "{}", case.id);
+    let at = case.newer.len() - tail.len();
+    case.with(&case.newer, |wire| {
+        let group = [header, &vec![7; entries]].concat();
+        wire.splice(at..at, group);
+    })
+}
+
+/// Binance's header does not count groups, so one added before the known variable data is
+/// read as that data. It is never delivered as a symbol, an order ID or an API key.
 #[test]
-fn a_group_added_before_known_text_is_refused() {
-    // An order acknowledgment, then a best bid and ask.
-    let order = case("api_300_populated");
-    let quote = case("market_10001_populated");
-    for case in [order, quote] {
-        let text = 8 + usize::from(u16::from_le_bytes([case.newer[0], case.newer[1]]));
-        assert_eq!(&case.newer[text..text + 8], b"\x07BTCUSDT");
-        for (block, count) in [(0_u16, 0_u32), (0, 3), (1, 0), (4, 0), (4, 2)] {
-            let wire = case.with(&case.newer, |wire| {
-                let mut group = block.to_le_bytes().to_vec();
-                group.extend(count.to_le_bytes());
-                group.extend(vec![7; usize::from(block) * count as usize]);
-                wire.splice(text..text, group);
-            });
-            assert!(case.decode(&wire).is_err(), "{} {block}x{count}", case.id);
+fn a_group_added_before_known_data_is_refused() {
+    for (id, tail, reason) in [
+        (
+            "api_300_populated",
+            &b"\x07BTCUSDT\x07audit-1"[..],
+            DISPLACED,
+        ),
+        ("api_209_populated", b"\x07BTCUSDT", DISPLACED),
+        ("market_10001_populated", b"\x07BTCUSDT", "invalid symbol"),
+    ] {
+        let case = case(id);
+        for (block, count) in [
+            (0_u16, 0_u32),
+            (0, 3),
+            (1, 0),
+            (1, 1),
+            (4, 0),
+            (4, 2),
+            (6, 1),
+            (8, 3),
+        ] {
+            let header = [&block.to_le_bytes()[..], &count.to_le_bytes()].concat();
+            let wire = with_group(&case, tail, &header, usize::from(block) * count as usize);
+            let refused = refusal(case.decode(&wire));
+            assert_eq!(refused, reason, "{id} {block}x{count}");
         }
+    }
+}
+
+/// Optional data that a group without entries displaces is not reported as absent: a
+/// cancel-replace reply would lose both legs and still say `SUCCESS`.
+#[test]
+fn a_group_added_before_optional_data_is_refused() {
+    let replaced = case("api_307_populated");
+    // The header and the block, then a cancel leg with its two-byte length.
+    let legs = replaced.newer[8 + 5..].to_vec();
+    let empty = with_group(&replaced, &legs, &[0; 6], 0);
+    assert_eq!(refusal(replaced.decode(&empty)), DISPLACED);
+    for (id, tail, header) in [
+        ("api_52_populated", &b"\x07\x00audit-1"[..], &[0; 6][..]),
+        ("api_315_populated", b"\x03BTC", &[0; 6]),
+        ("fix_20001_populated", b"\x07audit-1", &[0; 2]),
+        ("fix_102_populated", b"\x07audit-1\x07audit-1", &[0; 2]),
+    ] {
+        let case = case(id);
+        let wire = with_group(&case, tail, header, 0);
+        assert_eq!(refusal(case.decode(&wire)), DISPLACED, "{id}");
     }
 }
 
@@ -250,10 +342,27 @@ fn an_order_reply_keeps_an_enumerated_value_it_does_not_know() {
     );
 }
 
-/// Filters of new kinds came with version 3:1. One that the client does not know must not
-/// cost the rest of the exchange information; an order reply it does not know is refused.
+/// The FIX dictionaries do not define `OrderCapacity (528)`, which the binary schema lists
+/// as an enumeration.
 #[test]
-fn an_unknown_filter_is_kept_as_unknown_and_an_unknown_reply_is_refused() {
+fn a_fix_enumeration_outside_the_dictionary_is_a_code() {
+    let report = case("fix_98_populated");
+    let capacity = 26 + 122;
+    assert_eq!(report.newer[capacity], b'A');
+    for code in ["A", "Z"] {
+        let wire = report.with(&report.newer, |wire| wire[capacity] = code.as_bytes()[0]);
+        let message = fix::decode_sbe(fix::Role::OrderEntry, &wire).unwrap();
+        assert_eq!(
+            message.field("OrderCapacity"),
+            Some(&fix::Value::Code(code.into()))
+        );
+    }
+}
+
+/// Filters of new kinds came with version 3:1. A filter or execution rule that the client
+/// does not know must not cost the rest of its list; an order reply it does not know is refused.
+#[test]
+fn an_unknown_filter_or_rule_is_kept_as_unknown_and_an_unknown_reply_is_refused() {
     let mut filter = [2_u16, 23, 3, 7].map(u16::to_le_bytes).concat();
     filter.extend([1, 2]);
     let message = |version: u16, filter: &[u8]| {
@@ -282,6 +391,18 @@ fn an_unknown_filter_is_kept_as_unknown_and_an_unknown_reply_is_refused() {
     assert!(sbe::decode_api::<Value>(&message(7, &filter[..9])).is_err());
     filter[6] = 6;
     assert!(sbe::decode_api::<Value>(&message(6, &filter)).is_err());
+
+    // An execution rule of a new kind, for one symbol.
+    filter[6] = 7;
+    let one = [0, 0, 1, 0, 0, 0];
+    let header = [0_u16, 104, 3, 7].map(u16::to_le_bytes).concat();
+    let rule = [&[10][..], &filter, b"\x07BTCUSDT"].concat();
+    let wire = [&header[..], &one, &one, &rule].concat();
+    let rules: rest::ExecutionRulesResponse = sbe::decode_api(&wire).unwrap();
+    let symbol = &rules.symbol_rules.unwrap()[0];
+    assert_eq!(symbol.symbol.as_ref().unwrap().as_str(), "BTCUSDT");
+    let rule = &symbol.rules.as_ref().unwrap()[0];
+    assert_eq!(rule.rule_type.as_deref(), Some("NON_REPRESENTABLE"));
 
     let order = case("api_300_populated");
     let wire = order.with(&order.newer, |wire| wire[2..4].copy_from_slice(&[0x3e, 1]));

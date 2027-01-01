@@ -16,7 +16,8 @@
 mod support;
 use binance_client::WeightPools;
 use binance_client::{
-    BudgetLimits, Budgets, Credentials, Decimal, Error, Outcome, Symbol, coinm, spot, usdm,
+    BudgetLimits, Budgets, ClientOrderId, Credentials, Decimal, Error, Outcome, Symbol, coinm,
+    spot, usdm,
 };
 use std::sync::Arc;
 use support::{FixedClock, HttpFixture, deadline};
@@ -299,6 +300,66 @@ async fn coinm_algo_history_validates_and_sends_a_signed_symbol_scoped_read() {
         wire.lines()
             .any(|line| line.eq_ignore_ascii_case("x-mbx-apikey: synthetic-api-key"))
     );
+    assert_eq!(f.connections_accepted(), 1);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn coinm_algo_query_needs_an_identity_and_sends_one_signed_read() {
+    use coinm::rest_requests::QueryAlgoOrder;
+
+    // A triggered order: only then does the page say `actualType` and `actualQty` arrive.
+    let mut f = HttpFixture::new(
+        200,
+        "",
+        r#"{"algoId":42,"clientAlgoId":"synthetic-algo","algoStatus":"FINISHED","actualOrderId":"77","actualType":"LIMIT","actualQty":"0.01","tpOrderType":""}"#,
+        None,
+        false,
+    )
+    .await;
+    let config = coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .rest_url(&f.url)
+        .unwrap()
+        .clock(Arc::new(FixedClock(1_700_000_001_000)))
+        .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+    let client = coinm::RestClient::new(config).unwrap();
+    let unnamed = QueryAlgoOrder::new();
+    assert!(matches!(unnamed.weight(), Err(Error::Validation(_))));
+    assert!(matches!(
+        client.query_algo_order(&unnamed, deadline()).await,
+        Err(Error::Validation(_))
+    ));
+    assert_eq!(f.connections_accepted(), 0);
+
+    let request = QueryAlgoOrder::new()
+        .client_algo_id(ClientOrderId::new("synthetic-algo").unwrap())
+        .build()
+        .unwrap();
+    assert_eq!(request.weight().unwrap(), 1);
+    let order = client
+        .query_algo_order(&request, deadline())
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(order.algo_id, 42);
+    assert_eq!(order.algo_status, Some(coinm::enums::AlgoStatus::Finished));
+    assert_eq!(order.actual_order_id.as_deref(), Some("77"));
+    assert_eq!(order.actual_type, Some(coinm::enums::OrderType::Limit));
+    assert_eq!(order.actual_qty, Some(Decimal::new(1, 2)));
+
+    let wire = f.requests.recv().await.unwrap();
+    let query = wire
+        .strip_prefix("GET /dapi/v1/algoOrder?")
+        .and_then(|rest| rest.split_once(" HTTP/1.1"))
+        .unwrap()
+        .0;
+    let (payload, signature) = query.rsplit_once("&signature=").unwrap();
+    let params: std::collections::BTreeMap<_, _> =
+        url::form_urlencoded::parse(payload.as_bytes()).collect();
+    assert_eq!(params["clientAlgoId"], "synthetic-algo");
+    assert_eq!(params["timestamp"], "1700000001000");
+    assert_eq!(signature.len(), 64);
     assert_eq!(f.connections_accepted(), 1);
     f.finish().await;
 }

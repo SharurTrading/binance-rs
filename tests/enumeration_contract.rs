@@ -83,9 +83,12 @@ fn futures_documented_order_values_round_trip_without_borrowing_other_markets() 
     strings!(coinm::enums::PositionSide, ["BOTH", "LONG", "SHORT"]);
     strings!(
         usdm::enums::TimeInForce,
-        ["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"]
+        ["GTC", "IOC", "FOK", "GTX", "GTD", "RPI", "OTC", "GTE_GTC"]
     );
-    strings!(coinm::enums::TimeInForce, ["GTC", "IOC", "FOK", "GTX"]);
+    strings!(
+        coinm::enums::TimeInForce,
+        ["GTC", "IOC", "FOK", "GTX", "GTE_GTC"]
+    );
     strings!(usdm::enums::WorkingType, ["MARK_PRICE", "CONTRACT_PRICE"]);
     strings!(coinm::enums::WorkingType, ["MARK_PRICE", "CONTRACT_PRICE"]);
     strings!(

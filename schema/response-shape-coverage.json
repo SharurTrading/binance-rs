@@ -1051,6 +1051,18 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
+      "method": "GET",
+      "path": "/dapi/v1/algoOrder",
+      "cases": [
+        "json-1008"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "openAlgoOrders",
       "model": "binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse",
       "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
@@ -8096,8 +8108,8 @@
       ]
     }
   ],
-  "count": 646,
-  "cases": 1007,
+  "count": 647,
+  "cases": 1008,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

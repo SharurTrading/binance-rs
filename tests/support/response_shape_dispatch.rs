@@ -280,6 +280,9 @@ fn coinm_rest_8(operation: &str, value: Value) -> Result<(), String> {
         "cancelAlgoOrder" => typed::<
             binance_client::core_trading::coinm::rest_models::CancelAlgoOrderResponse,
         >(value, |_| false),
+        "queryAlgoOrder" => typed::<
+            binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse,
+        >(value, |_| false),
         "openAlgoOrders" => typed::<
             binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse,
         >(value, |_| false),

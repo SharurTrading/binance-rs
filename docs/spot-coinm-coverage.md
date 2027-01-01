@@ -26,7 +26,7 @@ advanced order/list families and account-mode changes were not exercised.
 | Product | REST | Catalog WebSocket API | Market definitions | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
 | Spot | 48 | 52 | 15 | 6 |
-| COIN-M | 68 | 10 | 19 | 9 |
+| COIN-M | 69 | 10 | 19 | 9 |
 
 Each WebSocket client additionally exposes session logon/status/logout. Clients
 return a caller-owned driver: run it, close explicitly, drain the accepted prefix
@@ -301,12 +301,25 @@ calls the funding information read `getFundingRateInfo`; the binding keeps its n
 USDⓈ-M trailing ceiling does not name COIN-M, whose algo orders keep 0.1 to 10.
 
 The WebSocket API catalog lists `priceMatch` and `selfTradePreventionMode` on the
-order status reply only. The authorized Demo recording of 2026-12-12
+order status reply but not on the place, modify and cancel replies. The authorized
+Demo recording of 2026-12-12
 (`tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`) captured both fields,
-plus `goodTillDate`, on the COIN-M place, modify and cancel results, so all
-three are typed there now. The same run captured `GTE_GTC` on a COIN-M
-close-position algo receipt and echo, so it decodes as `TimeInForce::GteGtc`
+plus `goodTillDate`, on all three, so they are typed there too. A second recording
+of that day (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on a
+COIN-M close-position algo order, so it decodes as `TimeInForce::GteGtc`; the
+[USDⓈ-M coverage](coverage.md) says what the value means
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
+
+That recording also holds the reply of `GET /dapi/v1/algoOrder`, which the
+[2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+lists. It is bound as `query_algo_order`, which reads one algo order by `algoId` or
+`clientAlgoId` at weight 1. Its
+[page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order)
+says how long an ended order stays readable, and does not list `isActivated`; the
+recorded reply carries that field, so it is typed. The same change log entry lists
+three conditional-order calls that this client does not bind yet:
+`DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
+methods `algoOrder.place` and `algoOrder.cancel`.
 
 The 2026-12-12 read-only exchange-information run
 (`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
@@ -550,6 +563,7 @@ operator-authorized mutation probes are required before live trading.
 | [fundingInfo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-info) | GET | `/dapi/v1/fundingInfo` |
 | [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | POST | `/dapi/v1/algoOrder` |
 | [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | DELETE | `/dapi/v1/algoOrder` |
+| [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order) | GET | `/dapi/v1/algoOrder` |
 | [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | GET | `/dapi/v1/openAlgoOrders` |
 | [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | GET | `/dapi/v1/allAlgoOrders` |
 | [indexPriceAndMarkPrice](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-and-mark-price) | GET | `/dapi/v1/premiumIndex` |

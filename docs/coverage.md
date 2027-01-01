@@ -188,13 +188,16 @@ numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
 exactly as sent, and no builder places a CHASE order, since no request page
 documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
 
-The [2025-11-06 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06) mentions `GTE_GTC` orders, a time in
-force that neither the common definitions nor the catalog list. The authorized
-Demo recording of 2026-12-12
-(`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on the
-close-position algo receipt, its query reply, and the `ALGO_UPDATE` echo on
-both futures markets, so it now decodes as `TimeInForce::GteGtc`; no builder
-sends it ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
+`GTE_GTC` is a time in force that the common definitions and the catalog do not
+list. The [user data stream page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
+names it on a conditional order that the venue expires once every position on the
+symbol is closed, and the [2025-11-06 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06)
+says such orders depend on positions only. The authorized Demo recording of
+2026-12-12 (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured it on a
+close-position order in the placement reply, the query reply and the
+`ALGO_UPDATE` event of both futures markets. It decodes as `TimeInForce::GteGtc`;
+no builder accepts it, since no request page lists it
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
 Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
 and returns the last seven days when no time is given; older rows come from a

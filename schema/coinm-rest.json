@@ -8199,6 +8199,185 @@
       "tags": [
         "trade"
       ],
+      "operationId": "queryAlgoOrder",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-evidence": "The 2026-11-27 change log adds this endpoint, so the catalog pinned above does not hold it. Parameters, weight and reply fields were read on 2027-01-01 from the catalog page (schema YAML SHA-256 12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809).",
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "clientAlgoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "crate::ClientOrderId"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "algoId": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "clientAlgoId": {
+                    "type": "string",
+                    "x-rust-type": "crate::ClientOrderId"
+                  },
+                  "algoType": {
+                    "$ref": "#/components/schemas/AlgoType"
+                  },
+                  "orderType": {
+                    "$ref": "#/components/schemas/OrderType"
+                  },
+                  "symbol": {
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
+                  },
+                  "side": {
+                    "$ref": "#/components/schemas/OrderSide"
+                  },
+                  "positionSide": {
+                    "$ref": "#/components/schemas/PositionSide"
+                  },
+                  "timeInForce": {
+                    "$ref": "#/components/schemas/TimeInForce"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "algoStatus": {
+                    "$ref": "#/components/schemas/AlgoStatus"
+                  },
+                  "actualOrderId": {
+                    "type": "string"
+                  },
+                  "actualPrice": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "actualType": {
+                    "$ref": "#/components/schemas/OrderType"
+                  },
+                  "actualQty": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "triggerPrice": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "price": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "icebergQuantity": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-decimal-unavailable": "null"
+                  },
+                  "tpOrderType": {
+                    "$ref": "#/components/schemas/OrderType"
+                  },
+                  "selfTradePreventionMode": {
+                    "$ref": "#/components/schemas/SelfTradePreventionMode"
+                  },
+                  "workingType": {
+                    "$ref": "#/components/schemas/WorkingType"
+                  },
+                  "priceMatch": {
+                    "$ref": "#/components/schemas/PriceMatch"
+                  },
+                  "closePosition": {
+                    "type": "boolean"
+                  },
+                  "priceProtect": {
+                    "type": "boolean"
+                  },
+                  "reduceOnly": {
+                    "type": "boolean"
+                  },
+                  "createTime": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "updateTime": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "triggerTime": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "goodTillDate": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "isActivated": {
+                    "type": "boolean",
+                    "x-evidence": {
+                      "source": "https://github.com/SharurTrading/binance-rs/issues/181",
+                      "checked": "2027-01-01",
+                      "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
+                      "reason": "The query-algo-order page does not list isActivated. The authorized Demo recording of 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) carries it on the COIN-M query reply, and the open-order and history rows of this market already type it."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/dapi/v1/algoOrder",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order"
+    },
+    {
+      "tags": [
+        "trade"
+      ],
       "operationId": "openAlgoOrders",
       "x-security-type": "USER_DATA",
       "x-signed": true,
@@ -8572,13 +8751,14 @@
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
-          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition",
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
         ],
         "x-evidence": {
-          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06",
-          "checked": "2026-12-12",
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+          "checked": "2027-01-01",
           "issue": "https://github.com/SharurTrading/binance-rs/issues/181",
-          "reason": "The 2025-11-06 change log names GTE_GTC as the duration of close-position conditional orders. Authorized Demo captures on 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) recorded timeInForce GTE_GTC on the newAlgoOrder receipt, the queryAlgoOrder reply and the ALGO_UPDATE o.f field on both futures markets."
+          "reason": "The common definitions and the catalog do not list GTE_GTC. The user-data page names it as the time in force of a conditional order that the venue expires once the positions on its symbol are closed. The authorized Demo recording of 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) carries it on a close-position order in the placement reply, the query reply and the ALGO_UPDATE event."
         }
       },
       "AlgoType": {

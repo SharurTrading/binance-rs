@@ -37,7 +37,7 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 68 | 10 + 3 session methods | 19 | 9 |
+| COIN-M (initial coverage) | 69 | 10 + 3 session methods | 19 | 9 |
 | Margin | 69 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 

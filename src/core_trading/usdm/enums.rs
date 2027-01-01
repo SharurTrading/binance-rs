@@ -1096,6 +1096,7 @@ impl<'de> serde::Deserialize<'de> for SelfTradePreventionMode {
 /// One variant per value documented at:
 ///
 /// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.
@@ -1114,6 +1115,8 @@ pub enum TimeInForce {
     Gtd,
     /// Venue `RPI`.
     Rpi,
+    /// Venue `OTC`.
+    Otc,
     /// Venue `GTE_GTC`.
     GteGtc,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
@@ -1130,6 +1133,7 @@ impl TimeInForce {
             Self::Gtx => "GTX",
             Self::Gtd => "GTD",
             Self::Rpi => "RPI",
+            Self::Otc => "OTC",
             Self::GteGtc => "GTE_GTC",
             Self::Unknown(value) => value,
         }
@@ -1150,6 +1154,7 @@ impl<'de> serde::Deserialize<'de> for TimeInForce {
             "GTX" => Self::Gtx,
             "GTD" => Self::Gtd,
             "RPI" => Self::Rpi,
+            "OTC" => Self::Otc,
             "GTE_GTC" => Self::GteGtc,
             _ => Self::Unknown(value),
         })

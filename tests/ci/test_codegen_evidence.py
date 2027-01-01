@@ -54,6 +54,21 @@ class CodegenEvidence(unittest.TestCase):
                      if path.read_bytes() != (mapping.ROOT/'schema'/path.name).read_bytes()]
         self.assertEqual(stale, [])
 
+    def test_futures_enum_facts_cite_only_their_own_market(self):
+        mapping = load_map_response_enums()
+        for product, other_market in {'usdm': 'derivatives-trading-coin', 'coinm': 'derivatives-trading-usd'}.items():
+            for name, fact in mapping.facts(product).items():
+                cited = [*fact['x-sources'], fact.get('x-evidence', {}).get('source', '')]
+                self.assertEqual([page for page in cited if other_market in page], [], f'{product} {name}')
+
+    def test_generated_enum_docs_list_the_page_behind_extra_evidence(self):
+        # The generated docs say every variant is documented at an `x-sources` page.
+        mapping = load_map_response_enums()
+        for product in ['usdm', 'coinm']:
+            fact = mapping.facts(product)['TimeInForce']
+            self.assertIn('GTE_GTC', fact['enum'])
+            self.assertIn(fact['x-evidence']['source'], fact['x-sources'], product)
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'

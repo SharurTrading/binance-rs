@@ -35,9 +35,15 @@ REST, WebSocket API and stream fields use the same product enum where their nati
 field has the same contract. Liquidation orders and continuous/index/mark-price
 kline events retain their native surrounding payloads. COIN-M `EXPIRED_IN_MATCH`
 and `LIQUIDATION` are documented by its own execution-event page. Its common
-definitions omit USD-M-only `GTD`, `RPI`, and the `1s` interval, so these decode as
-unknown in COIN-M. Wallet withdrawal status `5` has no listed meaning in the cited
-current/legacy history contract and remains `Unknown(5)`.
+definitions omit USD-M-only `GTD`, `RPI`, `OTC` and the `1s` interval, so these
+decode as unknown in COIN-M.
+
+Neither futures market's common definitions list `GTE_GTC`. Each market's user-data
+page names it and a [Demo recording](../tests/fixtures/demo-gte-gtc-2026-12-12.json)
+carries it, so both decode it as `GteGtc`.
+
+Wallet withdrawal status `5` has no listed meaning in the cited current/legacy
+history contract and remains `Unknown(5)`.
 
 USD-M and COIN-M account-update reasons use their own 17-value and 13-value
 lists. USD-M-only reasons remain exact unknown values in COIN-M.

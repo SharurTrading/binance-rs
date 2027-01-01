@@ -133,7 +133,7 @@ What the pinned schemas add to API 3:4 and FIX SBE 1:1, and where it goes:
 | Schema | Added | In this client |
 | --- | --- | --- |
 | API 3:5 | `symbolStatus` value `CANCEL_ONLY` | `SymbolStatus::CancelOnly` on exchange information |
-| API 3:6 | `quoteNotionalLimit` on order placement, status, open and all orders, cancel, order-list and amend replies, and `Qq` on `executionReport` | `quote_notional_limit` and `qq`, exact `Decimal`. An amend reply's `relatedOrders` stay untyped evidence, exact decimal text included |
+| API 3:6 | `quoteNotionalLimit` on order placement, status, open and all orders, cancel, order-list and amend replies, and `Qq` on `executionReport` | `quote_notional_limit` and `qq`, exact `Decimal`, also on each of an amend reply's `related_orders` |
 | API 3:6 | `effectiveSelfTradePreventionMode` on `preventedMatches[]`, and `eV` on `executionReport` | `effective_self_trade_prevention_mode` and `e_v` as `SelfTradePreventionMode` |
 | API 3:6 | `expiryReason` values `EXHAUSTED` and `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` | The exact text of `expiry_reason` and `e_r` |
 | API 3:6 | `opoAllowed`, `marketQuoteNotionalLimitAllowed`, `limitQuoteNotionalLimitAllowed` on each symbol | The three optional booleans of the exchange information symbol |

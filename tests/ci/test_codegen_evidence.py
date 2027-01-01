@@ -136,8 +136,9 @@ class CodegenEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'row of decimals without its columns'):
             models.type(rows, 'Bids')
 
-    def test_no_generated_field_exposes_a_documented_value_as_raw_json(self):
-        # `extra` holds the members no page documents.
+    def test_no_declared_field_is_raw_json(self):
+        # Declared fields only. `extra` holds every member the schema does not declare, documented
+        # or not; test_reply_amounts.py checks that no documented reply amount is one of them.
         field = re.compile(r'^    pub (?!extra:)(\w+):(.*?),$', re.MULTILINE | re.DOTALL)
         raw = [f'{path.relative_to(ROOT)} {name}'
                for path in sorted((ROOT/'src').glob('**/*_models.rs'))

@@ -3332,6 +3332,15 @@ pub struct CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderListOrderRe
         skip_serializing_if = "Option::is_none"
     )]
     pub stop_price: Option<Decimal>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6827,6 +6836,15 @@ pub struct NewUmAlgoOrderResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7003,6 +7021,55 @@ pub struct QueryCurrentUmOpenAlgoOrderResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7100,6 +7167,19 @@ pub struct QueryAllCurrentUmOpenAlgoOrdersResponseItem {
     /// Wire key: `algoStatus`; optional.
     #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
     pub algo_status: Option<String>,
+    /// Exact `actualOrderId` wire field.
+    /// Wire key: `actualOrderId`; optional.
+    #[serde(rename = "actualOrderId", skip_serializing_if = "Option::is_none")]
+    pub actual_order_id: Option<String>,
+    /// Exact `actualPrice` wire field.
+    /// Wire key: `actualPrice`; optional.
+    #[serde(
+        rename = "actualPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub actual_price: Option<Decimal>,
     /// Exact `triggerPrice` wire field.
     /// Wire key: `triggerPrice`; optional.
     #[serde(
@@ -7118,6 +7198,55 @@ pub struct QueryAllCurrentUmOpenAlgoOrdersResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7249,6 +7378,55 @@ pub struct QueryUmAlgoOrderHistoryResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(

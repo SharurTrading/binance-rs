@@ -66,6 +66,8 @@ replaced; authentication samples and download URLs are replaced.
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding
 a method, route, private DTO or binary definition without evidence fails CI.
+`tests/ci/test_reply_amounts.py` fails when a price, quantity or rate in a JSON reply
+fixture is not a field of its schema, where it would reach the caller only in `extra`.
 `scripts/codegen/generate.py --check` checks the dispatchers and ledger offline.
 The wire fixtures are independent of the generated DTO definitions, so a schema
 mistake cannot silently change the test input at regeneration time.
@@ -102,6 +104,15 @@ Additional corrections from the all-product audit:
 - Spot, USDⓈ-M and COIN-M partial depth events carry the same exact typed levels as the
   diff depth events and order books. A level that is not one price and one quantity
   fails the event.
+- Spot `newOrder`, `sorOrder`, `deleteOpenOrders` and both OCO replies type the conditional
+  order fields that only the other order replies had, among them `stopPrice`, `icebergQty`,
+  `preventedQuantity` and `peggedPrice`. Order-list reports type their `fills`, SOR replies
+  their `preventedMatches`, prevented-match rows `takerPreventedQuantity`, and the SBE amend
+  reply its `relatedOrders`. The SOR test reply states its commission rates as exact decimals,
+  the special rates included.
+- PM margin cancel-all types the `icebergQty` of a cancelled list's reports. Its UM algo
+  orders type `icebergQuantity` and the attached take-profit and stop-loss prices, which the
+  earlier official pages show and the catalog omits.
 - COIN-M income transaction identity accepts the documented string and, as tolerance,
   the integer USDⓈ-M sends. Both decode to the same exact text. No COIN-M row has been
   observed: Demo served the USDⓈ-M rows on the COIN-M route on 2026-12-23.

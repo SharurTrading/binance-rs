@@ -5432,6 +5432,15 @@
                               "stopPrice": {
                                 "type": "string",
                                 "x-decimal": true
+                              },
+                              "icebergQty": {
+                                "type": "string",
+                                "x-decimal": true,
+                                "x-evidence": {
+                                  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-margin-account-all-open-orders-on-asymbol",
+                                  "checked": "2027-01-02",
+                                  "reason": "The catalog schema documents the iceberg quantity on the order reports of a cancelled list."
+                                }
                               }
                             },
                             "required": [
@@ -10933,6 +10942,15 @@
                     "type": "string",
                     "x-decimal": true
                   },
+                  "icebergQuantity": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/New-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
                   "selfTradePreventionMode": {
                     "type": "string"
                   },
@@ -11211,6 +11229,59 @@
                     "type": "string",
                     "x-decimal": true
                   },
+                  "icebergQuantity": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "tpTriggerPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "tpPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "slTriggerPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "slPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "tpOrderType": {
+                    "type": "string",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
                   "selfTradePreventionMode": {
                     "type": "string"
                   },
@@ -11346,6 +11417,23 @@
                     "algoStatus": {
                       "type": "string"
                     },
+                    "actualOrderId": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "actualPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
                     "triggerPrice": {
                       "type": "string",
                       "x-decimal": true
@@ -11353,6 +11441,59 @@
                     "price": {
                       "type": "string",
                       "x-decimal": true
+                    },
+                    "icebergQuantity": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpOrderType": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
                     },
                     "selfTradePreventionMode": {
                       "type": "string"
@@ -11521,6 +11662,59 @@
                     "price": {
                       "type": "string",
                       "x-decimal": true
+                    },
+                    "icebergQuantity": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpOrderType": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
                     },
                     "selfTradePreventionMode": {
                       "type": "string"

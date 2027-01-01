@@ -3,8 +3,9 @@
 
 //! The COIN-M user stream delivers `ALGO_UPDATE` and
 //! `CONDITIONAL_ORDER_TRIGGER_REJECT` as typed payloads, as the official
-//! ws-streams schema documents them. The `ALGO_UPDATE` frame is the one recorded
-//! on Demo on 2026-12-12. See issue #215:
+//! ws-streams schema documents them. `ALGO_UPDATE` is read from the placement
+//! recorded on Demo on 2026-12-12 and from the schema's examples of every field.
+//! See issue #215:
 //! <https://github.com/SharurTrading/binance-rs/issues/215>
 //! <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 
@@ -16,7 +17,10 @@
 
 use binance_client::{
     Decimal, Error, SensitiveString, WeightPools, coinm,
-    coinm::enums::{AlgoStatus, AlgoType, OrderSide, OrderType, PositionSide, TimeInForce},
+    coinm::enums::{
+        AlgoStatus, AlgoType, OrderSide, OrderType, PositionSide, PriceMatch,
+        SelfTradePreventionMode, TimeInForce, WorkingType,
+    },
     coinm::event_payloads::UserPayload,
     coinm::streams::StreamPayload,
 };
@@ -29,6 +33,18 @@ fn recorded_algo_update() -> Value {
     let fixture: Value =
         serde_json::from_str(include_str!("fixtures/demo-gte-gtc-2026-12-12.json")).unwrap();
     fixture["coinm"]["algoUpdate"].clone()
+}
+
+// Every field of the official schema's `algoUpdate`, carrying the schema's own examples.
+fn documented_algo_update() -> Value {
+    let corpus: Value = serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["product"] == "coinm" && case["operation"] == "algoUpdate")
+        .unwrap()["response"]
+        .clone()
 }
 
 // The venue's field examples, with a synthetic reason text.
@@ -98,7 +114,7 @@ fn user_payload(event: coinm::StreamEvent) -> UserPayload {
 }
 
 #[tokio::test]
-async fn recorded_algo_update_arrives_typed_with_every_field_named() {
+async fn recorded_algo_update_arrives_typed_with_no_field_left_unknown() {
     let mut events = delivered(vec![recorded_algo_update()]).await;
     let UserPayload::AlgoUpdate(update) = user_payload(events.remove(0)) else {
         panic!("typed algo update required");
@@ -124,6 +140,67 @@ async fn recorded_algo_update_arrives_typed_with_every_field_named() {
 }
 
 #[tokio::test]
+async fn documented_algo_update_arrives_typed_with_fill_and_failure_reason() {
+    let mut events = delivered(vec![documented_algo_update()]).await;
+    let UserPayload::AlgoUpdate(update) = user_payload(events.remove(0)) else {
+        panic!("typed algo update required");
+    };
+    assert_eq!(update.upper_t, 1_750_515_742_297);
+    assert_eq!(update.upper_e, 1_750_515_742_303);
+    assert_eq!(update.extra.as_value(), &json!({}));
+    let order = update.o;
+    assert_eq!(order.caid, "Q5xaq5EGKgXXa0fD7fs0Ip");
+    assert_eq!(order.aid, 2_148_719);
+    assert_eq!(order.at, Some(AlgoType::Conditional));
+    assert_eq!(order.o, OrderType::TakeProfit);
+    assert_eq!(order.s, "BTCUSD_PERP");
+    assert_eq!(order.upper_s, OrderSide::Sell);
+    assert_eq!(order.ps, PositionSide::Both);
+    assert_eq!(order.f, Some(TimeInForce::Gtc));
+    assert_eq!(order.q, Decimal::new(1, 2));
+    assert_eq!(order.upper_x, AlgoStatus::Canceled);
+    assert_eq!(order.ai.as_deref(), Some(""));
+    assert_eq!(order.ap, Some(Decimal::ZERO));
+    assert_eq!(order.aq, Some(Decimal::ZERO));
+    // The schema's example is "0", which is not an order type the venue defines.
+    assert_eq!(order.act, Some(OrderType::Unknown("0".into())));
+    assert_eq!(order.tp, Some(Decimal::from(750)));
+    assert_eq!(order.p, Some(Decimal::from(750)));
+    assert_eq!(order.upper_v, Some(SelfTradePreventionMode::ExpireMaker));
+    assert_eq!(order.wt, Some(WorkingType::ContractPrice));
+    assert_eq!(order.pm, Some(PriceMatch::None));
+    assert_eq!(order.cp, Some(false));
+    assert_eq!(order.p_p, Some(false));
+    assert_eq!(order.upper_r, Some(false));
+    assert_eq!((order.tt, order.gtd), (Some(0), Some(0)));
+    assert_eq!(order.rm.as_deref(), Some("Reduce Only reject"));
+    assert_eq!(order.ia, Some(false));
+    assert_eq!(order.spt.as_deref(), Some("ChaseRatio"));
+    assert_eq!(order.spv.as_deref(), Some("0.01"));
+    assert_eq!(order.splv.as_deref(), Some("0.01"));
+    assert_eq!(order.extra.as_value(), &json!({}));
+}
+
+#[tokio::test]
+async fn triggered_algo_update_keeps_fill_price_and_quantity_apart_and_exact() {
+    let mut frame = documented_algo_update();
+    frame["o"]["X"] = json!("FINISHED");
+    frame["o"]["ai"] = json!("155618472834");
+    frame["o"]["ap"] = json!("41973.10000001");
+    frame["o"]["aq"] = json!("3");
+    frame["o"]["act"] = json!("MARKET");
+    let mut events = delivered(vec![frame]).await;
+    let UserPayload::AlgoUpdate(update) = user_payload(events.remove(0)) else {
+        panic!("typed algo update required");
+    };
+    assert_eq!(update.o.upper_x, AlgoStatus::Finished);
+    assert_eq!(update.o.ai.as_deref(), Some("155618472834"));
+    assert_eq!(update.o.ap, Some(Decimal::new(4_197_310_000_001, 8)));
+    assert_eq!(update.o.aq, Some(Decimal::from(3)));
+    assert_eq!(update.o.act, Some(OrderType::Market));
+}
+
+#[tokio::test]
 async fn documented_trigger_reject_arrives_typed_with_order_and_reason() {
     let mut events = delivered(vec![documented_trigger_reject()]).await;
     let UserPayload::ConditionalOrderTriggerReject(reject) = user_payload(events.remove(0)) else {
@@ -140,12 +217,15 @@ async fn documented_trigger_reject_arrives_typed_with_order_and_reason() {
 async fn unreadable_algo_update_is_a_named_record_loss_and_the_stream_continues() {
     let mut unreadable_quantity = recorded_algo_update();
     unreadable_quantity["o"]["q"] = json!("not-a-quantity");
+    let mut unreadable_fill_price = documented_algo_update();
+    unreadable_fill_price["o"]["ap"] = json!("not-a-price");
     let mut missing_status = recorded_algo_update();
     missing_status["o"].as_object_mut().unwrap().remove("X");
     let mut missing_order = documented_trigger_reject();
     missing_order["or"].as_object_mut().unwrap().remove("i");
     let mut events = delivered(vec![
         unreadable_quantity,
+        unreadable_fill_price,
         missing_status,
         missing_order,
         json!({"e":"futureCoinmEvent","E":2}),
@@ -155,6 +235,7 @@ async fn unreadable_algo_update_is_a_named_record_loss_and_the_stream_continues(
     .into_iter();
     for (expected_kind, expected_field) in [
         ("ALGO_UPDATE", "o.q"),
+        ("ALGO_UPDATE", "o.ap"),
         ("ALGO_UPDATE", "o.X"),
         ("CONDITIONAL_ORDER_TRIGGER_REJECT", "or.i"),
     ] {

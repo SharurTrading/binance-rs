@@ -7,6 +7,13 @@
 use binance_client::{coinm, convert, spot, sub_account, usdm, wallet};
 use serde_json::json;
 
+#[allow(
+    dead_code,
+    reason = "shared recorder; the listings need only the file writer"
+)]
+#[path = "support/recording.rs"]
+mod recording;
+
 macro_rules! strings {
     ($ty:path, $values:expr) => {{
         use $ty as Enum;
@@ -600,8 +607,8 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
 #[tokio::test]
 #[ignore = "explicit operator invocation required: public production and Demo exchangeInfo GETs"]
 async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::error::Error>> {
-    use std::io::Write;
     use std::time::Duration;
+    let target = recording::Target::today("exchange-info")?;
     let observed = jiff::Timestamp::now();
     let date = observed.to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
     let deadline = || tokio::time::Instant::now() + Duration::from_secs(15);
@@ -640,12 +647,7 @@ async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::
         evidence["coinm"][venue] = json!({"endpoint":format!("https://{host}.binance.com/dapi/v1/exchangeInfo"),
             "evidence":{"httpStatus":listing.meta.status,"symbols":rows}});
     }
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("tests/fixtures/exchange-info-{date}.json"));
-    let mut text = serde_json::to_vec_pretty(&evidence)?;
-    text.push(b'\n');
-    std::fs::File::create_new(&path)?.write_all(&text)?;
-    println!("Exchange-info enum evidence written to {}", path.display());
+    target.save(&evidence)?;
     Ok(())
 }
 

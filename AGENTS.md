@@ -113,6 +113,9 @@ Spot and COIN-M are later products; never claim coverage from scaffold CI alone.
   delayed replies, rate admission, cancellation, and reconnect overlap. Use controlled
   time for timer behavior. Live probes are ignored, read-only, and explicitly invoked;
   any mutation test needs separate operator authorization and owned cleanup.
+  Besides synthetic fixtures, public recordings and scrubbed recordings of Demo sessions
+  the operator authorized may be committed once `scripts/ci/check_recordings.py` passes.
+  Recordings from a production account never are.
 - **BN-FOLLOWUP-01:** Complete a discovered follow-up in the same change or track it
   in a repository issue and cite that issue wherever the work is deferred. A deferred
   blocker remains a blocker. Product scope declarations do not claim implementation.
@@ -223,8 +226,9 @@ FINDING in the Rust idioms guide as MAJOR and NIT as MINOR.
 ## Release gate
 
 `publish = false` remains until an explicitly authorized release PR. Confirm the
-package name, public API, dependency licenses, provider terms/branding, synthetic
-fixtures, and public-safe Git history before publication. Classify the SemVer impact;
+package name, public API, dependency licenses, provider terms/branding, fixtures
+that pass the recording check, and public-safe Git history before publication.
+Classify the SemVer impact;
 update version, lockfile, and documentation together. Create `CHANGELOG.md` for the
 first crates.io release and maintain it for releases; pre-release development changes
 are recorded in PR descriptions. Require reviewed PR and post-merge main CI success.

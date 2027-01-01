@@ -69,8 +69,8 @@ absence stays `None`, reported zero stays `Some(0)`, and malformed money fails
 explicitly. Synthetic loopback fixtures check delivery and joined retirement.
 The authorized 2026-10-11 demo capture for [#69](https://github.com/SharurTrading/binance-rs/issues/69)
 recorded both legs of a one-way COIN-M cross-margin round trip: the venue supplied
-`iw` `0` — present with reported zero, not absent — and the exact `bep` break-even
-price; the frames are recorded with the venue's account-alias field redacted and
+`iw` `0` — present with reported zero, not absent — and a `bep` break-even
+price. The frames lack the account alias, hold stand-ins for the account's amounts, and
 replay through the user-data socket in tests
 (`tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json`). A COIN-M `!contractInfo` push carries `bks` only on a bracket
 update, so a listing or settlement push decodes with `bks: None`, while an empty
@@ -85,7 +85,8 @@ An `executionReport` may name no client order ID: `c` is JSON `null` when the ve
 itself ends one side of an OCO because the other side filled. The order's own ID is then
 in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; an empty string is still
 refused. The official pages do not document the `null`. It was recorded on Spot Demo on
-2026-12-26 for a filled stop and a filled target, and replays in
+2026-12-26 for a filled stop and a filled target
+(`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and replays in
 `tests/spot_order_list_wire_contract.rs`. Margin documents the same report, so its model
 follows without a recording of its own.
 
@@ -470,7 +471,9 @@ retirement. Private tests exercise full interval allowances, daily counter evide
 and refunds across interval boundaries. Existing shared transport tests also cover
 cancellation, ping/pong, unbounded backlog, and reconnect overlap. The fixtures of
 these suites are local and hold no credentials. They are synthetic, except the COIN-M
-conditional-order and funding replies in `tests/product_contract.rs`, which were
+conditional-order and funding replies that `tests/product_contract.rs` reads from
+`tests/fixtures/demo-coinm-algo-lifecycle-2026-10-03.json` and
+`tests/fixtures/demo-coinm-funding-info-2026-10-03.json`, which were
 recorded on Demo on 2026-10-03 ([#11](https://github.com/SharurTrading/binance-rs/issues/11)).
 
 Advanced Spot lists, SOR, amend/keep-priority, cancel/replace, and ancillary

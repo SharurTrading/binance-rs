@@ -1,0 +1,13 @@
+{
+  "run": "demo-coinm-post-only-refusal",
+  "observedAt": "2026-12-24",
+  "credentialed": true,
+  "endpoint": "https://demo-dapi.binance.com",
+  "scrub": "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.",
+  "events": [
+    {
+      "reply": "POST order",
+      "raw": "{\"code\":-5022,\"msg\":\"Due to the order could not be executed as maker, the Post Only order will be rejected. The order will not be recorded in the order history\"}"
+    }
+  ]
+}

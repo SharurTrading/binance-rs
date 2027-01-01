@@ -177,14 +177,12 @@ mod tests {
         // response zeroes every field the venue does not echo. Identity
         // strings stay plain evidence and empty amounts stay absent rather
         // than failing the whole acknowledgment.
+        let recording: serde_json::Value = serde_json::from_str(include_str!(
+            "fixtures/demo-usdm-test-order-2026-10-03.json"
+        ))
+        .unwrap();
         let ack: binance_client::usdm::rest_models::TestOrderResponse =
-            serde_json::from_value(json!({
-                "orderId":0,"symbol":"","status":"","clientOrderId":"","price":"","origQty":"",
-                "executedQty":"","timeInForce":"","type":"","reduceOnly":false,
-                "closePosition":false,"side":"","stopPrice":"","priceProtect":false,
-                "origType":"","updateTime":0
-            }))
-            .unwrap();
+            serde_json::from_str(recording["events"][0]["raw"].as_str().unwrap()).unwrap();
         assert_eq!(ack.order_id, Some(0));
         assert_eq!(ack.symbol.as_deref(), Some(""));
         assert_eq!(ack.client_order_id.as_deref(), Some(""));

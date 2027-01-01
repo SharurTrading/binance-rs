@@ -34,18 +34,26 @@ use support::FixedClock;
 use tokio::net::TcpListener;
 use tokio_websockets::{Limits, Message, ServerBuilder};
 
-// Demo frames recorded on 2026-12-06 on the private routes this client opens:
-// USDⓈ-M on `wss://demo-fstream.binance.com/private/ws/<listenKey>` after the
-// `DELETE /fapi/v1/listenKey` reply, COIN-M on `wss://demo-dstream.binance.com/ws/<listenKey>`
-// after the `DELETE /dapi/v1/listenKey` reply. Each venue sent its own event
-// time as a JSON string. The listen keys are synthetic; the recorded ones are
-// never reproduced.
+/// A frame recorded on Demo on 2026-12-06, after the listen key was deleted. Each market sent
+/// its own event time as a JSON string. The listen key is a stand-in.
+fn recorded_frame(product: &str) -> Value {
+    let corpus: Value = serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    let cases = corpus["cases"].as_array().unwrap();
+    cases
+        .iter()
+        .find(|case| {
+            case["product"] == product && case["provenance"] == "recorded-demo-websocket-probe"
+        })
+        .unwrap()["response"]
+        .clone()
+}
+
 fn demo_usdm_frame() -> Value {
-    json!({"e":"listenKeyExpired","E":"1796528057821","listenKey":"synthetic-listen-key"})
+    recorded_frame("usdm")
 }
 
 fn demo_coinm_frame() -> Value {
-    json!({"e":"listenKeyExpired","E":"1796525863186","listenKey":"synthetic-listen-key"})
+    recorded_frame("coinm")
 }
 
 // The documented number shape, from each product page's field example.

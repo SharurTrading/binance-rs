@@ -23,8 +23,8 @@ Its JSON method inventory contains **648 methods**: 558 REST, 80 catalog WebSock
 methods, nine manual session methods and Margin's manual listen-token subscription.
 There are **1015 JSON method cases**, **251 stream cases covering 140 routes/event
 kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
-documentation, or recorded from the venue's Demo environments with listen keys
-replaced; authentication samples and download URLs are replaced.
+documentation, or recorded from the venue's Demo environments with listen keys,
+account identifiers and amounts replaced; authentication samples and download URLs are replaced.
 
 | Product | REST | Catalog WS | Manual WS |
 | --- | ---: | ---: | ---: |

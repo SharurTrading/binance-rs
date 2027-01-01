@@ -1,0 +1,124 @@
+{
+  "SPDX-FileCopyrightText": "2026 Kevin Monaghan",
+  "SPDX-License-Identifier": "MIT-0",
+  "fixtures": {
+    "synthetic": [
+      "advanced-native-events.json",
+      "binary-shapes.json",
+      "response-shapes.json",
+      "stream-shapes.json"
+    ],
+    "public": [
+      "demo-coinm-funding-info-<date>.json",
+      "demo-exchange-info-<date>.json",
+      "exchange-info-<date>.json",
+      "public-exchange-info-<date>.json",
+      "public-exchange-info-followup-<date>.json"
+    ],
+    "account": [
+      "coinm-cross-margin-account-update-<date>.json",
+      "demo-coinm-algo-lifecycle-<date>.json",
+      "demo-coinm-post-only-refusal-<date>.json",
+      "demo-coinm-ws-order-echo-<date>.json",
+      "demo-gte-gtc-<date>.json",
+      "demo-gte-gtc-coinm-<date>.json",
+      "demo-gte-gtc-usdm-<date>.json",
+      "demo-spot-execution-reports-<date>.json",
+      "demo-usdm-test-order-<date>.json",
+      "usdm-cross-margin-account-update-<date>.json"
+    ]
+  },
+  "recording": {
+    "public": [
+      "run", "observedAt", "observedAtUnixSeconds", "credentialed", "authorization", "note", "scrub",
+      "phaseAttribution", "environment", "rest", "streams", "streamPath", "endpoint", "streamEndpoint",
+      "market", "positionMode", "restMarginType", "tradedQuantity", "usdm", "coinm", "production", "demo",
+      "evidence", "httpStatus", "symbols", "events", "phase", "reply", "raw",
+      "place", "modify", "cancel", "algoPlaceResponse", "algoUpdate", "algoQueryResponse",
+      "finalOpenOrders", "finalOpenAlgoOrders"
+    ],
+    "amount": ["finalPositionAmt"]
+  },
+  "reply": {
+    "public": [
+      "symbol", "pair", "msg", "code", "error", "result", "rateLimits", "intervalNum", "limit", "count",
+      "price", "stopPrice", "triggerPrice", "activatePrice", "priceRate", "callbackRate",
+      "origQty", "executedQty", "cumQty", "quantity", "actualQty", "icebergQuantity",
+      "reduceOnly", "closePosition", "priceProtect", "isActivated", "goodTillDate",
+      "createTime", "updateTime", "triggerTime", "disclaimer", "fundingIntervalHours",
+      "adjustedFundingRateCap", "adjustedFundingRateFloor", "lastFundingRate", "nextFundingTime"
+    ],
+    "enumeration": [
+      "status", "contractType", "rateLimitType", "interval", "side", "positionSide", "timeInForce",
+      "type", "origType", "orderType", "algoType", "algoStatus", "actualType", "tpOrderType",
+      "workingType", "priceMatch", "selfTradePreventionMode"
+    ],
+    "identifier": ["id", "orderId", "clientOrderId", "modifyId", "algoId", "clientAlgoId", "actualOrderId"],
+    "amount": ["avgPrice", "actualPrice", "cumQuote", "cumBase"],
+    "secret": ["listenKey"]
+  },
+  "events": {
+    "ACCOUNT_UPDATE": {
+      "public": ["E", "T", "a", "a.B", "a.B.a", "a.P", "a.P.s", "a.P.ma", "a.S"],
+      "enumeration": ["e", "a.m", "a.P.mt", "a.P.ps"],
+      "identifier": ["i"],
+      "amount": [
+        "a.B.wb", "a.B.cw", "a.B.bc", "a.P.pa", "a.P.ep", "a.P.bep", "a.P.cr", "a.P.up", "a.P.iw"
+      ]
+    },
+    "ORDER_TRADE_UPDATE": {
+      "public": [
+        "E", "T", "o", "o.s", "o.q", "o.p", "o.sp", "o.l", "o.z", "o.N", "o.ma", "o.T", "o.m", "o.R",
+        "o.cp", "o.AP", "o.cr", "o.pP", "o.gtd", "o.er"
+      ],
+      "enumeration": ["e", "o.S", "o.o", "o.f", "o.x", "o.X", "o.wt", "o.ot", "o.ps", "o.V", "o.pm"],
+      "identifier": ["i", "o.c", "o.i", "o.t", "o.si", "o.ss", "o.M"],
+      "amount": ["o.ap", "o.L", "o.n", "o.b", "o.a", "o.rp"]
+    },
+    "TRADE_LITE": {
+      "public": ["E", "T", "s", "q", "p", "m", "l"],
+      "enumeration": ["e", "S"],
+      "identifier": ["c", "t", "i"],
+      "amount": ["L"]
+    },
+    "ALGO_UPDATE": {
+      "public": [
+        "E", "T", "o", "o.s", "o.q", "o.aq", "o.tp", "o.p", "o.cp", "o.pP", "o.R", "o.tt", "o.gtd",
+        "o.rm", "o.ia", "o.spv", "o.splv"
+      ],
+      "enumeration": [
+        "e", "o.at", "o.o", "o.S", "o.ps", "o.f", "o.X", "o.act", "o.V", "o.wt", "o.pm", "o.spt"
+      ],
+      "identifier": ["i", "o.caid", "o.aid", "o.ai"],
+      "amount": ["o.ap"]
+    },
+    "CONDITIONAL_ORDER_TRIGGER_REJECT": {
+      "public": ["E", "T", "or", "or.s", "or.r"],
+      "enumeration": ["e"],
+      "identifier": ["or.i"]
+    },
+    "ACCOUNT_CONFIG_UPDATE": {
+      "public": ["E", "T", "ac", "ac.s", "ac.l", "ai", "ai.j"],
+      "enumeration": ["e"]
+    },
+    "MARGIN_CALL": {
+      "public": ["E", "p", "p.s", "p.mp"],
+      "enumeration": ["e", "p.ps", "p.mt"],
+      "identifier": ["i"],
+      "amount": ["cw", "p.pa", "p.iw", "p.up", "p.mm"]
+    },
+    "listenKeyExpired": {
+      "public": ["E"],
+      "enumeration": ["e"],
+      "secret": ["listenKey"]
+    },
+    "executionReport": {
+      "public": [
+        "E", "s", "q", "p", "P", "F", "l", "z", "N", "T", "w", "m", "M", "O", "Q"
+      ],
+      "enumeration": ["e", "S", "o", "f", "x", "X", "r", "V", "eR"],
+      "identifier": ["c", "C", "g", "i", "t", "I"],
+      "amount": ["L", "n", "Z", "Y"]
+    }
+  }
+}

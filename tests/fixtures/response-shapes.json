@@ -35139,7 +35139,7 @@
         "subAccounts": [
           {
             "subUserId": 123456,
-            "email": "testsub@gmail.com",
+            "email": "testsub@test.com",
             "remark": "remark",
             "isFreeze": false,
             "createTime": 1544433328000,
@@ -35172,8 +35172,8 @@
         "result": [
           {
             "tranId": 92275823339,
-            "fromEmail": "abctest@gmail.com",
-            "toEmail": "deftest@gmail.com",
+            "fromEmail": "abctest@test.com",
+            "toEmail": "deftest@test.com",
             "asset": "BNB",
             "amount": "0.01",
             "createTimeStamp": 1640317374000,

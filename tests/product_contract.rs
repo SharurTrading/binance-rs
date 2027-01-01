@@ -124,23 +124,27 @@ fn coinm_depth_events_and_snapshots_keep_their_update_ids() {
 
 #[test]
 fn coinm_conditional_algo_and_funding_evidence_decode_from_observed_wire() {
-    // Wire payloads observed live on demo-dapi 2026-10-03 during the
-    // authorized probe for issue #11 (place, list, cancel lifecycle).
     use binance_client::Decimal as D;
     use coinm::rest_models::{
         CancelAlgoOrderResponse, FundingInfoResponse, NewAlgoOrderResponse, OpenAlgoOrdersResponse,
     };
-    let ack: NewAlgoOrderResponse = serde_json::from_value(json!({
-        "algoId":1_000_000_226_909_486_i64,"clientAlgoId":"cmquota1","algoType":"CONDITIONAL",
-        "orderType":"STOP_MARKET","symbol":"BTCUSD_PERP","side":"SELL","positionSide":"BOTH",
-        "timeInForce":"GTC","quantity":"1","algoStatus":"NEW","triggerPrice":"10000.0",
-        "price":"0.0","icebergQuantity":null,"selfTradePreventionMode":"EXPIRE_MAKER",
-        "workingType":"CONTRACT_PRICE","priceMatch":"NONE","closePosition":false,
-        "priceProtect":false,"reduceOnly":false,"createTime":1_790_996_069_407_i64,
-        "updateTime":1_790_996_069_407_i64,"triggerTime":0,"goodTillDate":0
-    }))
-    .unwrap();
-    assert_eq!(ack.algo_id, 1_000_000_226_909_486);
+    fn replies(recording: &str) -> Vec<String> {
+        let recording: serde_json::Value = serde_json::from_str(recording).unwrap();
+        let events = recording["events"].as_array().unwrap();
+        events
+            .iter()
+            .map(|event| event["raw"].as_str().unwrap().to_owned())
+            .collect()
+    }
+    // Demo replies to an authorized probe that placed, listed and cancelled one order.
+    let algo = replies(include_str!(
+        "fixtures/demo-coinm-algo-lifecycle-2026-10-03.json"
+    ));
+    let funding = replies(include_str!(
+        "fixtures/demo-coinm-funding-info-2026-10-03.json"
+    ));
+    let ack: NewAlgoOrderResponse = serde_json::from_str(&algo[0]).unwrap();
+    assert_eq!(ack.algo_id, 1_000_000_000_000_001);
     assert_eq!(
         ack.algo_status
             .as_ref()
@@ -156,34 +160,16 @@ fn coinm_conditional_algo_and_funding_evidence_decode_from_observed_wire() {
     assert_eq!(ack.trigger_price, Some(D::from(10_000)));
     assert_eq!(ack.iceberg_quantity, None);
 
-    let open: OpenAlgoOrdersResponse = serde_json::from_value(json!([{
-        "algoId":1_000_000_226_909_486_i64,"clientAlgoId":"cmquota1","algoType":"CONDITIONAL",
-        "orderType":"STOP_MARKET","symbol":"BTCUSD_PERP","side":"SELL","positionSide":"BOTH",
-        "timeInForce":"GTC","quantity":"1.0","algoStatus":"NEW","actualOrderId":"",
-        "actualQty":"0.0","triggerPrice":"10000.0","price":"0.0","icebergQuantity":null,
-        "selfTradePreventionMode":"EXPIRE_MAKER","workingType":"CONTRACT_PRICE",
-        "priceMatch":"NONE","closePosition":false,"priceProtect":false,"reduceOnly":false,
-        "createTime":1_790_996_069_407_i64,"updateTime":1_790_996_069_407_i64,"triggerTime":0,
-        "goodTillDate":0,"isActivated":false
-    }]))
-    .unwrap();
+    let open: OpenAlgoOrdersResponse = serde_json::from_str(&algo[1]).unwrap();
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].actual_qty, Some(D::ZERO));
     assert!(!open[0].is_activated.unwrap_or(true));
 
-    let cancel: CancelAlgoOrderResponse = serde_json::from_value(
-        json!({"algoId":1_000_000_226_909_486_i64,"clientAlgoId":"cmquota1","code":"200","msg":"success"}),
-    )
-    .unwrap();
-    assert_eq!(cancel.algo_id, 1_000_000_226_909_486);
+    let cancel: CancelAlgoOrderResponse = serde_json::from_str(&algo[2]).unwrap();
+    assert_eq!(cancel.algo_id, 1_000_000_000_000_001);
     assert_eq!(cancel.code, "200");
 
-    let funding: FundingInfoResponse = serde_json::from_value(json!([{
-        "symbol":"SUSHIUSDT","adjustedFundingRateCap":"0.0075",
-        "adjustedFundingRateFloor":"-0.0075","fundingIntervalHours":8,
-        "disclaimer":true,"updateTime":null
-    }]))
-    .unwrap();
+    let funding: FundingInfoResponse = serde_json::from_str(&funding[0]).unwrap();
     assert_eq!(funding.len(), 1);
     assert_eq!(
         funding[0].adjusted_funding_rate_cap,

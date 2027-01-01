@@ -65,6 +65,16 @@ fn amounts_are_mutually_exclusive_and_assets_are_distinct() {
             .is_err()
     );
 }
+/// Binance stopped accepting `1m` on 2026-12-23:
+/// <https://developers.binance.com/en/docs/products/convert/change-log>.
+#[test]
+fn a_quote_is_valid_for_ten_or_thirty_seconds_only() {
+    for supported in ["10s", "30s"] {
+        assert!(quote_request().valid_time(supported).build().is_ok());
+    }
+    assert!(quote_request().valid_time("1m").build().is_err());
+}
+
 #[tokio::test]
 async fn quote_keeps_asset_provenance_and_exact_amounts() {
     let quote = quote().await;

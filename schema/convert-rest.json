@@ -871,9 +871,13 @@
                   "type": "string",
                   "enum": [
                     "10s",
-                    "30s",
-                    "1m"
-                  ]
+                    "30s"
+                  ],
+                  "x-evidence": {
+                    "source": "https://developers.binance.com/en/docs/products/convert/change-log",
+                    "checked": "2027-01-01",
+                    "reason": "The entry of 2026-12-23 withdraws 1m, which the catalog pinned above still listed."
+                  }
                 },
                 "recvWindow": {
                   "type": "integer",

@@ -74,6 +74,7 @@ messages from Binance whose first variable data may be empty are:
 | FIX | `Heartbeat` without `TestReqID`, `Reject` without `RefMsgType`, `Logout` without `Text` |
 | API | Session status or logout of a connection without an API key, and an order test without a discount asset |
 | API | Cancel-replace without `cancelResponse`. The schema allows it; every documented reply has one |
+| API | A WebSocket API reply without a request ID, such as the 401 for a revoked API key. Binance does not document how SBE sends the null ID; the schema leaves only an empty text. Its status and code are then lost |
 
 So if Binance appends variable data to the FIX `ExecutionReport`, one report without a
 `ClOrdID` ends the order session. The `Gap` lists the requests that this session sent. Read
@@ -89,6 +90,9 @@ Nothing in a message tells the client of these changes, and it can then return w
 missing values without an error:
 
 - Fields removed from or moved in a block that did not get shorter.
+- Variable data reordered, replaced or inserted before the known elements, when the bytes
+  still read as the known ones. In an order reply this can exchange the symbol,
+  `origClientOrderId` and `clientOrderId`.
 - A group or variable data added inside a group entry.
 - A group before the known variable data whose header has no zero byte where the client
   reads the text. One case is a FIX group with a one-byte block length and a one-byte count.
@@ -164,7 +168,8 @@ order has any trigger field. A complete trigger has `TriggerPrice (1102)` or
 
 `PegOffsetValue (211)` and `PegOffsetType (836)` go together and need
 `PegPriceType (1094)`, as on REST and the WebSocket API. The FIX page states no limit for
-`PegOffsetValue (211)`, so its value is sent as given.
+`PegOffsetValue (211)`, so its value is sent as given. `PegMoveType (835)` also needs
+`PegPriceType (1094)`: an order with only the move type has lost its peg.
 
 An order with `MaxFloor (111)` is an
 [iceberg](spot-coinm-coverage.md#spot-iceberg-orders), alone, in a cancel-replace and in a
@@ -345,8 +350,10 @@ ping servicing and ordered retirement. `tests/sbe_newer_version_contract.rs` rea
 message of the binary corpus in a synthesized next version of its schema, with fields
 added to every block. `tests/spot_sbe_json_parity_contract.rs` shows
 one message decoding to equal native values from JSON and from SBE, and the fields the
-pinned schema added on every order reply. No live SBE message has been decoded with the
-current pins. `tests/fix_contract.rs` exercises framing,
+pinned schema added on every order reply. On 2027-01-01 two unsigned production
+replies, `GET /api/v3/time` and a 7,500-level `GET /api/v3/depth`, were decoded from SBE
+with the current pin. No live SBE order reply, WebSocket API reply or market-stream frame
+has been, which [#263](https://github.com/SharurTrading/binance-rs/issues/263) tracks. `tests/fix_contract.rs` exercises framing,
 required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_account_key_contract.rs` shows a keyed

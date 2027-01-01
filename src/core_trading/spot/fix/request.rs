@@ -390,8 +390,12 @@ fn peg(fields: &Fields) -> Result<(), Error> {
         return Err(Error::Validation("FIX peg offset pair"));
     }
     let Some(peg) = code(fields, "PegPriceType") else {
-        return if offset {
-            Err(Error::Validation("FIX peg offset needs PegPriceType"))
+        if offset {
+            return Err(Error::Validation("FIX peg offset needs PegPriceType"));
+        }
+        // On `OrdType` `P` the price type is a missing field, which the caller reports.
+        return if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
+            Err(Error::Validation("FIX PegMoveType needs PegPriceType"))
         } else {
             Ok(())
         };

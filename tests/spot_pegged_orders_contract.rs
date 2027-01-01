@@ -746,6 +746,7 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
     const PAIR: &str = "FIX peg offset pair";
     const UNPEGGED: &str = "FIX peg offset needs PegPriceType";
     const NOT_PEGGED_TYPE: &str = "FIX PegPriceType needs the pegged order type";
+    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType";
     let pegged = || fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
     let limit = || fix_order(&[LIMIT, GTC]);
     let market = || fix_order(&[("OrdType", "1")]);
@@ -792,7 +793,16 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
             NOT_PEGGED_TYPE,
         ),
         (
+            fix_priced(fix_order(&[LIMIT, GTC, FIXED]), Some(50), None, None),
+            MOVE_ONLY,
+        ),
+        (fix_order(&[("OrdType", "1"), FIXED]), MOVE_ONLY),
+        (
             fix_order(&[PEGGED, PRIMARY_PEG, GTC]),
+            "missing conditional FIX field",
+        ),
+        (
+            fix_order(&[PEGGED, FIXED, GTC]),
             "missing conditional FIX field",
         ),
     ] {

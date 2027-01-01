@@ -190,8 +190,10 @@ rate/status and caller identity evidence retained after failure. Unknown errors,
 HTTP 408, ambiguous 5xx, truncated replies and undecodable receipts remain uncertain.
 Portfolio Margin's exact documented HTTP 503 refusal messages and code -1008
 remain definitive rejections, without automatic replay. Each product's
-error-code snapshot independently sources its validation/authentication refusal
-classification; no product borrows another product's error list.
+`*-error-codes.json` sorts every code of its own error-code page into refusals and codes
+that leave the outcome open. Binance serves Algo, Alpha and Copy Trading the same page as
+Wallet, Convert and Sub Account, so those share one list. On Portfolio Margin the
+repayment codes `51017` and `51018` refuse a repayment only, never an order or a cancel.
 
 `Streams::connect(config)` opens a public socket without subscriptions. Run the
 returned driver on the caller's runtime, then call `subscribe` with native typed

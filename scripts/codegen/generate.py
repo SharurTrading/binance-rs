@@ -563,7 +563,9 @@ def generate(kind):
         rpm = op.get('x-requests-per-minute')
         requests_per_minute = f'Some({rpm})' if rpm is not None else 'None'
         time_validator = op.get('x-time-validator','super::validation::validate_time')
-        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: super::validation::definitive, success_weight: {success_weight}, partial: {partial} }}'
+        # An operation that is itself a repayment is refused by a repayment code as well.
+        definitive = 'super::validation::definitive' + ('_repayment' if op.get('x-repayment') else '')
+        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
         required_rust='&['+', '.join(lit(v) for v in sorted(required))+']'
         validation=f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
         # The weight admission charges, reported before sending; the venue's pools only.

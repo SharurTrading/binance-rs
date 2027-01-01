@@ -257,16 +257,8 @@ pub(crate) fn validate_time(p: &Parameters, now: u64) -> Result<(), Error> {
     Ok(())
 }
 
-/// Native refusal codes pinned in `schema/portfolio-margin-error-codes.json`, which
-/// deliberately omits `-1131`: its pinned catalog does not identify that code as a
-/// definitive refusal.
-pub(crate) const DEFINITIVE: [i64; 18] = [
-    -2015, -2014, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103, -1102, -1101,
-    -1100, -1022, -1021, -1020, -1002,
-];
-
-// Product-local validation/authentication and documented server refusals.
-pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
+/// Whether an answer refuses an operation that is itself a repayment.
+pub(crate) fn definitive_repayment(status: u16, value: &serde_json::Value) -> bool {
     // General Info explicitly identifies these 503 variants as failures.
     (status == 503
         && (matches!(
@@ -276,7 +268,14 @@ pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
                     | "Internal error; unable to process your request. Please try again."
             )
         ) || value.get("code").and_then(Value::as_i64) == Some(-1008)))
-        || crate::advanced_trading::validation::definitive(status, value, &DEFINITIVE)
+        || crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
+}
+
+/// Whether an answer refuses any other operation. A repayment code does not: the operation
+/// can be done already, with only the repayment that follows it refused.
+pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
+    definitive_repayment(status, value)
+        && !crate::core::error::documented_refusal(status, value, &super::error_codes::REPAYMENT)
 }
 
 pub(crate) fn response_failed(_op: &str, value: &serde_json::Value) -> bool {

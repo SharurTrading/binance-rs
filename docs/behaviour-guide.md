@@ -546,18 +546,32 @@ account as well as by id.
 | --- | --- |
 | `NotSent` | Refused before sending: validation, credentials, budget or an expired deadline |
 | Definitive rejection | A documented error code that proves the venue did not act |
+| `Partial` | The venue did part of the request: a Spot cancel-replace with one leg done, or a Stocks cancel-all that cancelled only some orders |
 | `Unknown` | Timeout, disconnect, truncated or undecodable reply, or an unknown code. The order may exist |
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
   an order. Resolve `Unknown` by querying with your client order id.
-- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500, except `408`, from the
-  codes their own error-code page documents as refusals, pinned in
-  `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
-  unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
-  batch failure, and on Spot also the FIX session and SBE encoding layer and the partial
-  cancel-replace `-2021`. COIN-M also refuses with `-5022`, a post-only order that would
-  take, which its page leaves out and its Demo venue states. A Futures batch member is
+- Every product has an official error-code page and classifies a reply below HTTP 500,
+  except `408`, from the codes that page documents as refusals. They are pinned in
+  `schema/*-error-codes.json` beside the codes that stay unknown, each with the reason:
+  an unknown execution, an internal error or a timeout, a request rate limit or a ban, a
+  busy or unavailable system, a failure with no stated cause, a partial, pending or
+  aggregate batch result, and on Spot also the FIX session and SBE encoding layer.
+  COIN-M also refuses with `-5022`, a post-only order that would take, which its page
+  leaves out and its Demo venue states. Margin also refuses with `-1209`, `-3086`,
+  `-3116` and `-3118`, which only its other pages document. A Futures batch member is
   refused only on a code both Futures pages document.
+- Two operations can report more than their code says. A Spot cancel-replace that reports
+  a result for both legs is settled by the legs, not by its own `-2021` or `-2022`, under
+  the `400`, `409` and `429` its
+  [page](https://developers.binance.com/en/docs/products/spot/rest-api) documents. Code
+  `486447` is `Partial` on a Stocks cancel-all and `Unknown` on any other operation.
+- On Margin and Portfolio Margin a code that refuses a repayment, such as `-3041` or
+  `51017`, is a rejection only for an operation that is itself a repayment. An order can
+  repay after it is cancelled or executes, so on a cancel or an order the code leaves the
+  outcome `Unknown`.
+- A rejection is about the request it answers. One for a duplicate client id says this
+  request placed nothing; an earlier order with that id can exist.
 - In every product an HTTP `408` leaves a mutation `Unknown`, whatever code the body
   carries, and a read `ReadFailed`. The [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
   and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)
@@ -581,8 +595,9 @@ account as well as by id.
 - On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not
-  accepted. Other `503` and `5xx` texts are documented as unknown. Spot `5xx` replies
-  are always unknown.
+  accepted. [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info#http-503-status-message-variants--handling)
+  documents the same, and there any `503` with code `-1008` is a rejection. Every other
+  `503` and `5xx` reply, and every `5xx` reply of another product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and

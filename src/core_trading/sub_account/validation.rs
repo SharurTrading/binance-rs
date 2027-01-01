@@ -73,52 +73,11 @@ pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<()
     crate::core::validate_parameters(p, &[], &[], &[])
 }
 
-// Refusals documented by the product's own error-code page, pinned in
-// schema/sub-account-error-codes.json. Failed and pending transfers, unknown
-// codes, a 408 and every 5xx stay unknown: none of them says that nothing moved.
+/// Whether an answer carries a code the product's error-code page documents as a refusal.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::refusal_status(status)
-        && value
-            .get("code")
-            .and_then(Value::as_i64)
-            .is_some_and(|code| {
-                matches!(
-                    code,
-                    -1002
-                        | -1020
-                        | -1021
-                        | -1022
-                        | -1100
-                        | -1101
-                        | -1102
-                        | -1103
-                        | -1104
-                        | -1105
-                        | -1106
-                        | -1111
-                        | -1121
-                        | -1127
-                        | -1128
-                        | -1130
-                        | -1131
-                        | -2014
-                        | -2015
-                        | -3001
-                        | -3002
-                        | -3004
-                        | -3005
-                        | -3011
-                        | -3018
-                        | -3019
-                        | -3020
-                        | -3026
-                        | -3041
-                        | -3043
-                        | -5002
-                        | -5003
-                        | -5007
-                        | -5011
-                        | -5021
-                )
-            })
+    crate::core::error::documented_refusal(
+        status,
+        value,
+        &crate::core::sapi_error_codes::DEFINITIVE,
+    )
 }

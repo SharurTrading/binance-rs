@@ -11,6 +11,7 @@
 
 mod client;
 mod config;
+mod error_codes;
 pub mod event_payloads;
 mod identity;
 mod rate;

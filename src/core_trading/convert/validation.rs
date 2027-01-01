@@ -58,51 +58,11 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-// Convert's own error-code page documents these definitive request refusals;
-// its general-info keeps all 5xx outcomes unknown, regardless of a familiar
-// code, and leaves out 408, which stays unknown too. Pinned in
-// schema/convert-error-codes.json against the product's documented error-code
-// page (verified 2026-10-10), which explicitly documents -1002 UNAUTHORIZED. The
-// matching-engine rejection codes -2010/-2011 are Convert's only divergence from
-// Wallet.
+/// Whether an answer carries a code the product's error-code page documents as a refusal.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::refusal_status(status)
-        && value
-            .get("code")
-            .and_then(Value::as_i64)
-            .is_some_and(|code| {
-                matches!(
-                    code,
-                    -1002
-                        | -1020
-                        | -1021
-                        | -1022
-                        | -1100
-                        | -1101
-                        | -1102
-                        | -1103
-                        | -1104
-                        | -1105
-                        | -1106
-                        | -1111
-                        | -1121
-                        | -1127
-                        | -1128
-                        | -1130
-                        | -1131
-                        | -2010
-                        | -2011
-                        | -2014
-                        | -2015
-                        | -3001
-                        | -3002
-                        | -3004
-                        | -3005
-                        | -3011
-                        | -3018
-                        | -3019
-                        | -3020
-                        | -3026
-                )
-            })
+    crate::core::error::documented_refusal(
+        status,
+        value,
+        &crate::core::sapi_error_codes::DEFINITIVE,
+    )
 }

@@ -88,15 +88,6 @@ pub(crate) fn string_response_failed(value: &Value, success_code: &str) -> bool 
             .is_some_and(|code| code != success_code)
 }
 
-/// Classification accepts the native catalog explicitly; unknown codes, a 408 and 5xx
-/// responses never inherit another product's refusal semantics.
-pub(crate) fn definitive(status: u16, value: &Value, codes: &[i64]) -> bool {
-    crate::core::error::refusal_status(status)
-        && value
-            .get("code")
-            .and_then(Value::as_i64)
-            .is_some_and(|code| codes.contains(&code))
-}
 pub(crate) fn validate_time(p: &Parameters, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
@@ -107,69 +98,55 @@ mod tests {
     use crate::advanced_trading::{
         algo, alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks,
     };
-    use std::collections::BTreeSet;
 
+    /// Alpha and Copy Trading have no mutation, so only their classifiers show what they pin.
     #[test]
     fn classification_uses_each_pinned_native_catalog() -> Result<(), serde_json::Error> {
         type Classifier = fn(u16, &Value) -> bool;
-        let products: &[(&str, &str, &[i64], Classifier)] = &[
+        let products: &[(&str, &str, Classifier)] = &[
             (
                 "algo",
                 include_str!("../../schema/algo-error-codes.json"),
-                &algo::validation::DEFINITIVE,
                 algo::validation::definitive,
             ),
             (
                 "alpha",
                 include_str!("../../schema/alpha-error-codes.json"),
-                &alpha::validation::DEFINITIVE,
                 alpha::validation::definitive,
             ),
             (
                 "copy_trading",
                 include_str!("../../schema/copy-trading-error-codes.json"),
-                &copy_trading::validation::DEFINITIVE,
                 copy_trading::validation::definitive,
             ),
             (
                 "portfolio_margin",
                 include_str!("../../schema/portfolio-margin-error-codes.json"),
-                &portfolio_margin::validation::DEFINITIVE,
-                portfolio_margin::validation::definitive,
+                portfolio_margin::validation::definitive_repayment,
             ),
             (
                 "portfolio_margin_pro",
                 include_str!("../../schema/portfolio-margin-pro-error-codes.json"),
-                &portfolio_margin_pro::validation::DEFINITIVE,
                 portfolio_margin_pro::validation::definitive,
             ),
             (
                 "stocks",
                 include_str!("../../schema/stocks-error-codes.json"),
-                &stocks::validation::DEFINITIVE,
                 stocks::validation::definitive,
             ),
         ];
-        for (product, catalog, shipped, classify) in products {
+        for (product, catalog, classify) in products {
             let catalog: Value = serde_json::from_str(catalog)?;
-            let codes: BTreeSet<i64> = serde_json::from_value(catalog["definitive"].clone())?;
-            let shipped: BTreeSet<i64> = shipped.iter().copied().collect();
-            let unpinned: Vec<_> = shipped.difference(&codes).collect();
-            assert!(
-                unpinned.is_empty(),
-                "{product} refuses on {unpinned:?}, which its file does not list"
-            );
-            let omitted: Vec<_> = codes.difference(&shipped).collect();
-            assert!(
-                omitted.is_empty(),
-                "{product} omits {omitted:?}, which its file lists"
-            );
+            let codes: Vec<i64> = serde_json::from_value(catalog["definitive"].clone())?;
             for code in &codes {
                 let reply = serde_json::json!({"code": code});
                 assert!(classify(400, &reply), "{product} {code}");
                 for status in [408, 500] {
                     assert!(!classify(status, &reply), "{product} {code} at {status}");
                 }
+            }
+            for entry in catalog["never_definitive"].as_array().into_iter().flatten() {
+                assert!(!classify(400, entry), "{product} {entry}");
             }
             assert_eq!(
                 classify(400, &serde_json::json!({"code": -1131})),

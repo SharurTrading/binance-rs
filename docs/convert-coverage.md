@@ -45,7 +45,7 @@ exact native string. Known request refusals use Convert's own error-code
 documentation, machine-checked against the same snapshot; unknown codes,
 HTTP 408 and every 5xx remain ambiguous. The current error page
 explicitly documents `-1002 UNAUTHORIZED`, classified as a definitive refusal
-below 500.
+below 500, except at 408.
 
 SAPI admission shares the endpoint IP/UID owners described in
 [Wallet coverage](wallet-coverage.md). Each endpoint independently charges its

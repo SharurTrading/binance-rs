@@ -547,8 +547,8 @@ account as well as by id.
 
 - The client sends each mutation once and never retries it. A timeout does not cancel
   an order. Resolve `Unknown` by querying with your client order id.
-- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500 from the codes their own
-  error-code page documents as refusals, pinned in
+- USDⓈ-M, COIN-M and Spot each classify a reply below HTTP 500, except `408`, from the
+  codes their own error-code page documents as refusals, pinned in
   `schema/{usdm,coinm,spot}-error-codes.json` beside the codes that stay unknown: an
   unknown execution, an internal error or a timeout, a rate limit or a ban, an aggregate
   batch failure, and on Spot also the FIX session and SBE encoding layer and the partial

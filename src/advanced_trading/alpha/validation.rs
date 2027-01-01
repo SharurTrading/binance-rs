@@ -9,7 +9,7 @@ pub(crate) const DEFINITIVE: [i64; 19] = [
     -1101, -1100, -1022, -1021, -1020, -1002,
 ];
 
-// Product-local validation/authentication refusals; unknown and 5xx remain ambiguous.
+// Product-local validation/authentication refusals; unknown, 408 and 5xx remain ambiguous.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
     crate::advanced_trading::validation::definitive(status, value, &DEFINITIVE)
 }

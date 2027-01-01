@@ -74,13 +74,13 @@ fn recorded_coinm_close_position_echo_decodes_as_gte_gtc() {
         Some("GTE_GTC")
     );
     assert_eq!(placed.extra.as_value(), &json!({}));
-    // `GET /dapi/v1/algoOrder` has no binding here; an open-order row has the same fields.
-    let queried: coinm::rest_models::OpenAlgoOrdersResponseItem =
+    let queried: coinm::rest_models::QueryAlgoOrderResponse =
         serde_json::from_value(coinm_fixture["algoQueryResponse"].clone()).unwrap();
     assert_eq!(
         queried.time_in_force,
         Some(coinm::enums::TimeInForce::GteGtc)
     );
+    assert_eq!(queried.is_activated, Some(false));
     assert_eq!(queried.extra.as_value(), &json!({}));
     let update: coinm::stream_models::AlgoUpdateEvent =
         serde_json::from_value(coinm_fixture["algoUpdate"].clone()).unwrap();

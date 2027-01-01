@@ -835,6 +835,15 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
+      "method": "GET",
+      "path": "/dapi/v1/algoOrder"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "openAlgoOrders",
       "model": "binance_client::core_trading::coinm::rest_models::OpenAlgoOrdersResponse",
       "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice",
@@ -35130,6 +35139,44 @@
         }
       },
       "id": "json-0991"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "CANCELED",
+        "actualOrderId": "",
+        "actualPrice": "0.00000",
+        "actualType": "LIMIT",
+        "actualQty": "0.01",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "null",
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1750485492076,
+        "updateTime": 1750514545091,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-0992"
     }
   ]
 }

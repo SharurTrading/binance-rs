@@ -26,7 +26,7 @@ advanced order/list families and account-mode changes were not exercised.
 | Product | REST | Catalog WebSocket API | Market definitions | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
 | Spot | 48 | 52 | 15 | 6 |
-| COIN-M | 68 | 10 | 19 | 9 |
+| COIN-M | 69 | 10 | 19 | 9 |
 
 Each WebSocket client additionally exposes session logon/status/logout. Clients
 return a caller-owned driver: run it, close explicitly, drain the accepted prefix
@@ -281,6 +281,14 @@ COIN-M close-position algo order, so it decodes as `TimeInForce::GteGtc`; the
 [USDⓈ-M coverage](coverage.md) says what the value means
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
+That recording also holds the reply of `GET /dapi/v1/algoOrder`, which the
+[2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+lists. It is bound as `query_algo_order`, which reads one algo order by `algoId` or
+`clientAlgoId` at weight 1. Its
+[page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order)
+says how long an ended order stays readable, and does not list `isActivated`; the
+recorded reply carries that field, so it is typed.
+
 The 2026-12-12 read-only exchange-information run
 (`tests/fixtures/demo-exchange-info-2026-12-12.json`) recorded the Demo
 listings beside production: Demo carries `CURRENT_WEEK`, `NEXT_WEEK` and the
@@ -522,6 +530,7 @@ operator-authorized mutation probes are required before live trading.
 | [fundingInfo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-info) | GET | `/dapi/v1/fundingInfo` |
 | [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | POST | `/dapi/v1/algoOrder` |
 | [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | DELETE | `/dapi/v1/algoOrder` |
+| [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order) | GET | `/dapi/v1/algoOrder` |
 | [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | GET | `/dapi/v1/openAlgoOrders` |
 | [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | GET | `/dapi/v1/allAlgoOrders` |
 | [indexPriceAndMarkPrice](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-and-mark-price) | GET | `/dapi/v1/premiumIndex` |

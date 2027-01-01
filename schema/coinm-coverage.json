@@ -403,6 +403,12 @@
       "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
     },
     {
+      "name": "queryAlgoOrder",
+      "method": "GET",
+      "path": "/dapi/v1/algoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order"
+    },
+    {
       "name": "openAlgoOrders",
       "method": "GET",
       "path": "/dapi/v1/openAlgoOrders",

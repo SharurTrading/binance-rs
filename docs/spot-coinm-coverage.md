@@ -308,20 +308,30 @@ OPO or OPOCO buys with its working order and sells with its pending orders
 `-1223`). The tables mark `pendingBelowType` optional, but the OTOCO page says that two
 pending orders form the pair, so the client requires both.
 
-The pages contradict themselves in three places, and the client follows the error page:
+The documentation contradicts its own error page, which the client follows:
 
-- The [WebSocket OTOCO example](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco)
+- The [OTOCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade)
   sells with `LIMIT_MAKER` below and `STOP_LOSS` above, against `-1166` and `-1197`. The
   client refuses it as printed and accepts it with the two legs exchanged.
-- The [WebSocket OCO page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco)
-  puts the `TAKE_PROFIT` of a `BUY` pair above the last price and its stop-loss below,
-  against `-1198` and `-1196`. The REST page has them the other way round.
+- The catalog pages have other examples. Those of the WebSocket
+  [OCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco),
+  [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco)
+  and [OPOCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco)
+  put `STOP_LOSS_LIMIT` above and `STOP_LOSS` below in a pair that buys, against `-1196`.
+  Those of the [OPO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo)
+  and OPOCO have `pendingSide` `BUY`, against `-1223`. The REST catalog pages give the same
+  example values. The client refuses all four lists.
+- The WebSocket OCO page puts the `TAKE_PROFIT` of a `BUY` pair above the last price and its
+  stop-loss below, against `-1198` and `-1196`. The REST page has them the other way round.
 - The OCO and OTOCO tables leave `LIMIT_MAKER` out of the types below. `-1165` puts it
-  there in a `BUY` pair, and the WebSocket OCO example sends it.
+  there in a `BUY` pair, and the
+  [OCO example of the WebSocket API document](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade)
+  sends it.
 
 Whether the prices lie on the right sides of the last price is the venue's answer. The
 deprecated `orderOco` and `orderListPlace` name no leg types, so there is nothing to
-check. The FIX `NewOrderList` builder does not apply these rules.
+check. A FIX `NewOrderList` follows the same rules, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
 
 ## COIN-M change log 2026-10-15 to 2026-10-20
 

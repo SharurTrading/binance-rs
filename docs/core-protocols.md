@@ -82,6 +82,33 @@ requires of a limit or stop-limit order stay required: `TimeInForce (59)` unless
 complete trigger has `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`. The FIX
 page states no limit for `PegOffsetValue (211)`, so its value is sent as given.
 
+A `NewOrderList <E>` follows the pair and side rules of the
+[other Spot order lists](spot-coinm-coverage.md#spot-order-lists) and the table "Supported
+Order List Types" of the [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api).
+It is refused before sending unless its orders are one of these, in this sequence:
+
+| List | `ContingencyType (1385)` | Orders |
+| --- | --- | --- |
+| OCO | `1` | The pair: the order below, then the order above, both on one side |
+| OTO, OPO | `2` | The working order, then the pending order |
+| OTOCO, OPOCO | `2` | The working order, then the pair |
+
+The working order is `LIMIT` or `LIMIT_MAKER`, pegged or not. With `OPO (25046)` set, it
+buys and the pending orders sell. Those state neither `OrderQty (38)` nor
+`CashOrderQty (152)`, because the
+[OPO page](https://developers.binance.com/en/docs/products/spot/faqs/opo) takes their
+quantity from the fill of the working order; every other order states one. In a pair,
+`TriggerPriceDirection (1109)` tells a stop-loss (`U` when it buys, `D` when it sells)
+from a take-profit. A trigger without it, possible only when the order trails without a
+trigger price, is a take-profit.
+
+The table leaves `TAKE_PROFIT_LIMIT` out of an OCO and an OTOCO, but the
+[2024-12-09 change log entry](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-12-09)
+adds it to both for `NewOrderList <E>`, so the client accepts it. The table also cancels
+the pending orders of an OTOCO or OPOCO when the working order fills, with
+`ListTriggerAction (25013)` `2`, where its OTO row releases them with `1`. The client
+checks only that each instruction names another order of the list and sends it as given.
+
 `schema/spot/*.json` retains normalized protocol facts, original XML SHA-256 and
 source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML
 and performs no network access; `scripts/codegen/synthesize_binary.py` then builds the

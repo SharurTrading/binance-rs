@@ -203,8 +203,8 @@ async fn documented_buy_pair_sends_its_limit_maker_leg_below_on_both_transports(
     }
 }
 
-/// The request example of the WebSocket OTOCO page, with the given legs above and below:
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco>.
+/// The OTOCO request example of the WebSocket API document, without its pair:
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade>.
 macro_rules! documented_otoco {
     ($request:ty) => {
         <$request>::new()
@@ -261,9 +261,9 @@ fn the_websocket_otoco_example_is_accepted_only_with_its_legs_exchanged() {
     }
 }
 
-/// The working order of the WebSocket OPO and OPOCO examples:
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo>,
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco>.
+/// The working order of the OPO and OPOCO request examples of the WebSocket API document:
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opo-trade>,
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opoco-trade>.
 macro_rules! documented_opo {
     ($request:ty, $price:expr, $quantity:expr) => {
         <$request>::new()
@@ -313,6 +313,89 @@ fn the_documented_opo_and_opoco_examples_are_accepted() {
         documented_opoco!(socket::OrderListPlaceOpoco).build().err(),
     ] {
         assert!(error.is_none(), "{error:?}");
+    }
+}
+
+/// The catalog pages give other examples than the WebSocket API document. Their pairs are a
+/// `STOP_LOSS_LIMIT` above a `STOP_LOSS`, and their OPO and OPOCO buy twice:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco>.
+/// The REST catalog pages give the same types and sides.
+#[test]
+fn the_types_and_sides_of_the_catalog_examples_are_refused() {
+    const TWO_STOPS: &str = "a pair needs a LIMIT_MAKER or take-profit leg";
+    const BUYS_TWICE: &str = "the pending side of an OPO or OPOCO must be SELL";
+    macro_rules! answers {
+        ($requests:ident, $oco:ident, $otoco:ident, $opo:ident, $opoco:ident) => {{
+            use spot::$requests::{$oco, $opo, $opoco, $otoco};
+            let two_stops = documented_otoco!($otoco)
+                .pending_side("BUY")
+                .pending_above_type("STOP_LOSS_LIMIT")
+                .pending_above_price(Decimal::ONE)
+                .pending_above_stop_price(Decimal::ONE)
+                .pending_above_time_in_force("GTC")
+                .pending_below_type("STOP_LOSS")
+                .pending_below_stop_price(Decimal::ONE);
+            let oco = $oco::new()
+                .symbol(Symbol::new("BNBUSDT").unwrap())
+                .side("BUY")
+                .quantity(Decimal::ONE)
+                .above_type("STOP_LOSS_LIMIT")
+                .above_price(decimal("1.5"))
+                .above_stop_price(decimal("1.50000001"))
+                .above_time_in_force("GTC")
+                .below_type("STOP_LOSS")
+                .below_stop_price(decimal("1.50000001"))
+                .list_client_order_id(id("list"))
+                .above_client_order_id(id("above"))
+                .below_client_order_id(id("below"));
+            [
+                (oco.build().err(), TWO_STOPS),
+                (two_stops.build().err(), TWO_STOPS),
+                (
+                    documented_opo_order!($opo)
+                        .pending_side("BUY")
+                        .build()
+                        .err(),
+                    BUYS_TWICE,
+                ),
+                (
+                    documented_opoco!($opoco)
+                        .pending_side("BUY")
+                        .pending_above_type("STOP_LOSS_LIMIT")
+                        .pending_below_type("STOP_LOSS")
+                        .build()
+                        .err(),
+                    BUYS_TWICE,
+                ),
+            ]
+        }};
+    }
+    for (error, refusal) in [
+        answers!(
+            rest_requests,
+            OrderListOco,
+            OrderListOtoco,
+            OrderListOpo,
+            OrderListOpoco
+        ),
+        answers!(
+            ws_requests,
+            OrderListPlaceOco,
+            OrderListPlaceOtoco,
+            OrderListPlaceOpo,
+            OrderListPlaceOpoco
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == refusal),
+            "{refusal}: {error:?}"
+        );
     }
 }
 

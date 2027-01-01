@@ -583,7 +583,7 @@ fn fix_refusal(kind: fix::RequestKind, fields: FixFields) -> Option<Error> {
 }
 
 /// What each FIX order message refuses about the order: alone, as a replacement, and as
-/// the first and the second leg of a list.
+/// the pending and the working order of a list.
 fn fix_refusals(order: &FixFields) -> [Option<Error>; 4] {
     use fix::{Fields, RequestKind, Role, Value};
     let replacement = [
@@ -605,8 +605,9 @@ fn fix_refusals(order: &FixFields) -> [Option<Error>; 4] {
             ("NoOrders", Value::Group(legs.map(leg).into())),
         ]
     };
-    let mut market = fix_order(&[("OrdType", "1")]);
-    market[0].1 = fix_id("other");
+    let mut limit = fix_order(&[("OrdType", "2"), GTC]);
+    limit[0].1 = fix_id("other");
+    limit.push(("Price", fix::Value::Price(Decimal::from(40))));
     [
         fix_refusal(RequestKind::NewOrderSingle, order.clone()),
         fix_refusal(
@@ -615,9 +616,9 @@ fn fix_refusals(order: &FixFields) -> [Option<Error>; 4] {
         ),
         fix_refusal(
             RequestKind::NewOrderList,
-            list([order.clone(), market.clone()]),
+            list([limit.clone(), order.clone()]),
         ),
-        fix_refusal(RequestKind::NewOrderList, list([market, order.clone()])),
+        fix_refusal(RequestKind::NewOrderList, list([order.clone(), limit])),
     ]
 }
 
@@ -656,12 +657,26 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
         fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]),
         fix_order(&[PEGGED, FIXED, MARKET_PEG, IOC]),
         fix_order(&[PEGGED, FIXED, PRIMARY_PEG, POST_ONLY]),
-        stop_limit.clone(),
-        trailing_stop_limit,
     ] {
         for error in fix_refusals(&allowed) {
             assert!(error.is_none(), "{allowed:?}: {error:?}");
         }
+    }
+    // Only a limit order can be the working order of a list.
+    for allowed in [stop_limit.clone(), trailing_stop_limit] {
+        let [alone, replacement, pending, working] = fix_refusals(&allowed);
+        for error in [alone, replacement, pending] {
+            assert!(error.is_none(), "{allowed:?}: {error:?}");
+        }
+        assert!(
+            matches!(
+                working,
+                Some(Error::Validation(
+                    "the working order of a FIX list is LIMIT or LIMIT_MAKER"
+                ))
+            ),
+            "{allowed:?}: {working:?}"
+        );
     }
     for (refused, reason) in [
         (

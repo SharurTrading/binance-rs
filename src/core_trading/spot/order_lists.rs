@@ -21,7 +21,7 @@ pub(super) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
         op,
         "orderListOpo" | "orderListOpoco" | "orderListPlaceOpo" | "orderListPlaceOpoco"
     ) {
-        validate_opo_sides(p)?;
+        check_opo_sides(side(p, "workingSide")?, side(p, "pendingSide")?)?;
     }
     validate_leg(p, "working", "workingSide", "workingQuantity")?;
     let quantity = if p.contains_key("pendingQuantity") {
@@ -46,38 +46,41 @@ pub(super) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     validate_leg(p, "pendingBelow", "pendingSide", quantity)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Side {
+    Buy,
+    Sell,
+}
+
+/// The two kinds of order that form a pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PairLeg {
+    StopLoss,
+    /// A `LIMIT_MAKER`, `TAKE_PROFIT` or `TAKE_PROFIT_LIMIT` order.
+    Profit,
+}
+
 // A pair is one stop-loss order and one order that takes the profit, and its side decides
 // which of them goes above. The venue refuses every other pair with one of -1165, -1166,
 // -1168 and -1196 to -1199:
 // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco
 // https://developers.binance.com/en/docs/products/spot/errors
-fn validate_pair(
-    p: &impl ParameterView,
-    side: &str,
-    above: &str,
-    below: &str,
-) -> Result<(), Error> {
-    match (text(p, side), stop_loss(p, above)?, stop_loss(p, below)?) {
-        (Some("BUY"), true, false) | (Some("SELL"), false, true) => Ok(()),
-        (_, true, true) => Err(Error::Validation(
+pub(super) fn check_pair(side: Side, above: PairLeg, below: PairLeg) -> Result<(), Error> {
+    match (side, above, below) {
+        (Side::Buy, PairLeg::StopLoss, PairLeg::Profit)
+        | (Side::Sell, PairLeg::Profit, PairLeg::StopLoss) => Ok(()),
+        (_, PairLeg::StopLoss, PairLeg::StopLoss) => Err(Error::Validation(
             "a pair needs a LIMIT_MAKER or take-profit leg",
         )),
-        (_, false, false) => Err(Error::Validation("a pair needs a stop-loss leg")),
-        (Some("BUY"), false, true) => Err(Error::Validation(
+        (_, PairLeg::Profit, PairLeg::Profit) => {
+            Err(Error::Validation("a pair needs a stop-loss leg"))
+        }
+        (Side::Buy, PairLeg::Profit, PairLeg::StopLoss) => Err(Error::Validation(
             "the stop-loss leg of a buy pair must be above",
         )),
-        (Some("SELL"), true, false) => Err(Error::Validation(
+        (Side::Sell, PairLeg::StopLoss, PairLeg::Profit) => Err(Error::Validation(
             "the stop-loss leg of a sell pair must be below",
         )),
-        _ => Err(Error::Validation("Spot order side")),
-    }
-}
-
-fn stop_loss(p: &impl ParameterView, leg: &str) -> Result<bool, Error> {
-    match text(p, leg) {
-        Some("STOP_LOSS" | "STOP_LOSS_LIMIT") => Ok(true),
-        Some("LIMIT_MAKER" | "TAKE_PROFIT" | "TAKE_PROFIT_LIMIT") => Ok(false),
-        _ => Err(Error::Validation("Spot order type")),
     }
 }
 
@@ -85,18 +88,45 @@ fn stop_loss(p: &impl ParameterView, leg: &str) -> Result<bool, Error> {
 // refuses other sides with -1222 and -1223:
 // https://developers.binance.com/en/docs/products/spot/faqs/opo
 // https://developers.binance.com/en/docs/products/spot/errors
-fn validate_opo_sides(p: &impl ParameterView) -> Result<(), Error> {
-    if text(p, "workingSide") != Some("BUY") {
-        return Err(Error::Validation(
+pub(super) fn check_opo_sides(working: Side, pending: Side) -> Result<(), Error> {
+    match (working, pending) {
+        (Side::Buy, Side::Sell) => Ok(()),
+        (Side::Sell, _) => Err(Error::Validation(
             "the working side of an OPO or OPOCO must be BUY",
-        ));
-    }
-    if text(p, "pendingSide") != Some("SELL") {
-        return Err(Error::Validation(
+        )),
+        (Side::Buy, Side::Buy) => Err(Error::Validation(
             "the pending side of an OPO or OPOCO must be SELL",
-        ));
+        )),
     }
-    Ok(())
+}
+
+fn validate_pair(
+    p: &impl ParameterView,
+    pair_side: &str,
+    above: &str,
+    below: &str,
+) -> Result<(), Error> {
+    check_pair(
+        side(p, pair_side)?,
+        pair_leg(p, above)?,
+        pair_leg(p, below)?,
+    )
+}
+
+fn side(p: &impl ParameterView, name: &str) -> Result<Side, Error> {
+    match text(p, name) {
+        Some("BUY") => Ok(Side::Buy),
+        Some("SELL") => Ok(Side::Sell),
+        _ => Err(Error::Validation("Spot order side")),
+    }
+}
+
+fn pair_leg(p: &impl ParameterView, leg: &str) -> Result<PairLeg, Error> {
+    match text(p, leg) {
+        Some("STOP_LOSS" | "STOP_LOSS_LIMIT") => Ok(PairLeg::StopLoss),
+        Some("LIMIT_MAKER" | "TAKE_PROFIT" | "TAKE_PROFIT_LIMIT") => Ok(PairLeg::Profit),
+        _ => Err(Error::Validation("Spot order type")),
+    }
 }
 
 fn validate_leg(

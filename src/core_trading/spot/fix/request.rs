@@ -4,6 +4,7 @@
 use super::{
     Fields, Header, Role, Value,
     codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
+    order_lists,
 };
 use crate::{Decimal, Error};
 use std::{
@@ -19,7 +20,10 @@ use zeroize::Zeroizing;
 pub enum RequestKind {
     /// Place one native Spot order.
     NewOrderSingle,
-    /// Place OCO/OTO/OTOCO/OPO/OPOCO with caller-owned leg/list IDs.
+    /// Place OCO/OTO/OTOCO/OPO/OPOCO with caller-owned leg/list IDs. The orders follow the
+    /// sequence the venue documents: the working order first, and the order below before
+    /// the order above. The pending orders of an OPO or OPOCO state no quantity, because
+    /// it comes from the fill of the working order.
     NewOrderList,
     /// Cancel an order/list by native identity.
     CancelOrder,
@@ -151,7 +155,8 @@ impl RequestBuilder {
     ///
     /// # Errors
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
-    /// unsupported enum values, malformed list/trigger relationships and invalid money.
+    /// unsupported enum values, malformed list/trigger relationships, order lists whose
+    /// orders or sides the venue does not document, and invalid money.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -216,7 +221,7 @@ pub(super) fn validate_fields(
     }
     Ok(())
 }
-fn code<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
+pub(super) fn code<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
     match fields.get(name) {
         Some(Value::Code(c)) => Some(c),
         _ => None,
@@ -238,15 +243,19 @@ fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn order(fields: &Fields) -> Result<(), Error> {
-    let base = fields.get("OrderQty").is_some();
+pub(super) fn order(fields: &Fields) -> Result<(), Error> {
     let quote = fields.get("CashOrderQty").is_some();
-    if base == quote {
+    if fields.get("OrderQty").is_some() == quote {
         return Err(Error::Validation(
             "FIX base quantity xor quote spend required",
         ));
     }
-    positive(fields, if base { "OrderQty" } else { "CashOrderQty" })?;
+    positive(fields, if quote { "CashOrderQty" } else { "OrderQty" })?;
+    order_terms(fields)
+}
+/// Everything an order has to satisfy besides stating its quantity.
+pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
+    let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
     }
@@ -266,7 +275,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX limit quantity uses base asset"));
             }
             require(fields, &["Price"])?;
@@ -275,7 +284,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             }
         }
         Some("3" | "4") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX contingent quantity uses base asset"));
             }
             trigger(fields)?;
@@ -284,7 +293,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             }
         }
         Some("P") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX pegged quantity uses base asset"));
             }
             require(fields, &["PegPriceType", "PegMoveType"])?;
@@ -313,7 +322,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
     Ok(())
 }
 // Any one of these fields says that the order waits for a trigger, complete or not.
-fn triggered(fields: &Fields) -> bool {
+pub(super) fn triggered(fields: &Fields) -> bool {
     [
         "TriggerType",
         "TriggerAction",
@@ -402,20 +411,7 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
                 return Err(Error::Validation("FIX amend original identity required"));
             }
         }
-        RequestKind::NewOrderList => {
-            let Some(Value::Group(entries)) = f.get("NoOrders") else {
-                return Err(Error::Validation("FIX list orders required"));
-            };
-            if !matches!(entries.len(), 2 | 3)
-                || (code(f, "ContingencyType") == Some("1") && entries.len() != 2)
-            {
-                return Err(Error::Validation("documented FIX list size"));
-            }
-            for e in entries {
-                order(e)?;
-            }
-            validate_list(entries)?;
-        }
+        RequestKind::NewOrderList => order_lists::validate(f)?,
         RequestKind::MarketData => {
             if code(f, "SubscriptionRequestType") == Some("1") {
                 require(f, &["NoRelatedSym", "NoMDEntryTypes"])?;
@@ -429,23 +425,6 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
             }
         }
         RequestKind::CancelAll | RequestKind::Limits | RequestKind::Instruments => (),
-    }
-    Ok(())
-}
-fn validate_list(entries: &[Fields]) -> Result<(), Error> {
-    for (index, e) in entries.iter().enumerate() {
-        if let Some(Value::Group(triggers)) = e.get("NoListTriggeringInstructions") {
-            for t in triggers {
-                let Some(Value::Integer(other)) = t.get("ListTriggerTriggerIndex") else {
-                    return Err(Error::Validation("FIX list trigger index"));
-                };
-                let other = usize::try_from(*other)
-                    .map_err(|_| Error::Validation("FIX list trigger index"))?;
-                if other >= entries.len() || other == index {
-                    return Err(Error::Validation("FIX list trigger references another leg"));
-                }
-            }
-        }
     }
     Ok(())
 }

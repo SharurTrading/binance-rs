@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-// Spot endpoint weights: pinned catalog and the March 2026 success-weight change.
+// Spot endpoint weights: pinned catalog and the March 2026 success-weight change, except
+// order-book depth, which cites its own source because it changed after the catalog was pinned.
 use crate::{
     Error,
     core::{Cost, Operation},
@@ -19,6 +20,11 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
     };
     let count = u64::try_from(count).map_err(|_| Error::Validation("symbol count"))?;
     let weight = match op.name {
+        // REST and the WebSocket API share this table, last changed on 2026-11-24:
+        // https://developers.binance.com/en/docs/products/spot/rest-api#order-book
+        // https://developers.binance.com/en/docs/products/spot/web-socket-api#order-book
+        // On 2027-01-01 the venue's REST counter rose by 250, not 500, per request in the
+        // last band; see "Spot changelog 2026-11-24" in docs/spot-coinm-coverage.md.
         "depth" => match p.get("limit").and_then(Value::as_u64).unwrap_or(100) {
             1..=100 => 5,
             101..=500 => 25,

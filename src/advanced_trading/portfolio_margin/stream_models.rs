@@ -812,7 +812,7 @@ pub struct OpenOrderLossEvent {
     /// Wire key: `E`; required.
     #[serde(rename = "E")]
     pub upper_e: i64,
-    /// Open-order loss of the whole account, in USD.
+    /// Total loss of the account's relevant spot open orders, in USD.
     /// Wire key: `o`; required.
     #[serde(rename = "o", deserialize_with = "super::wire::decimal")]
     pub o: Decimal,

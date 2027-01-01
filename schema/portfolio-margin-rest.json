@@ -984,7 +984,8 @@
                 },
                 "amount": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "Amount to collect. Binance requires `futureType` with it."
                 },
                 "futureType": {
                   "type": "string",
@@ -992,7 +993,8 @@
                     "UM",
                     "CM",
                     "OPTION"
-                  ]
+                  ],
+                  "x-setter-doc": "Target wallet of the collection: `UM`, `CM` or `OPTION`. Binance documents `OPTION` for SPAN only and requires `amount` with it. With neither set, the collection covers all wallets."
                 },
                 "recvWindow": {
                   "type": "integer"

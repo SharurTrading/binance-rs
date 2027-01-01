@@ -307,13 +307,15 @@ impl FundCollectionByAsset {
         self.asset = Some(value);
         self
     }
-    /// Set the provider `amount` parameter (optional).
+    /// Amount to collect. Binance requires `futureType` with it.
+    /// Wire key: `amount`; optional.
     #[must_use]
     pub fn amount(mut self, value: Decimal) -> Self {
         self.amount = Some(value);
         self
     }
-    /// Set the provider `futureType` parameter (optional).
+    /// Target wallet of the collection: `UM`, `CM` or `OPTION`. Binance documents `OPTION` for SPAN only and requires `amount` with it. With neither set, the collection covers all wallets.
+    /// Wire key: `futureType`; optional.
     #[must_use]
     pub fn future_type(mut self, value: impl Into<String>) -> Self {
         self.future_type = Some(value.into());

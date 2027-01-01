@@ -423,6 +423,65 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
     }
 }
 
+/// An order with `MaxFloor (111)` is an iceberg, and error -1160 asks GTC of it:
+/// <https://developers.binance.com/en/docs/products/spot/errors>. With `ExecInst (18)` `6` it
+/// is a `LIMIT_MAKER`, which needs no `TimeInForce (59)` on the FIX page, in a pair too.
+#[test]
+fn an_iceberg_that_names_a_time_in_force_names_gtc_alone_and_in_a_list() {
+    const NOT_GTC: Option<&str> = Some("FIX iceberg requires GTC");
+    let single = |order: &Fields| {
+        order
+            .fields()
+            .iter()
+            .fold(
+                Request::builder(Role::OrderEntry, RequestKind::NewOrderSingle),
+                |request, field| {
+                    let name = field.name.as_deref().unwrap();
+                    request.field(name, field.value.clone()).unwrap()
+                },
+            )
+            .field("ClOrdID", Value::ClientId(ClientId::new("new").unwrap()))
+            .unwrap()
+            .build()
+    };
+    for maker in [true, false] {
+        for (time_in_force, refusal) in [
+            (None, None),
+            (Some("1"), None),
+            (Some("3"), NOT_GTC),
+            (Some("4"), NOT_GTC),
+        ] {
+            let refusal = match time_in_force {
+                None if !maker => Some("missing conditional FIX field"),
+                _ => refusal,
+            };
+            let mut order = without(
+                &plain(SELL, if maker { LIMIT_MAKER } else { LIMIT }),
+                "TimeInForce",
+            )
+            .with("MaxFloor", Value::Quantity("0.0125".parse().unwrap()))
+            .unwrap();
+            if let Some(value) = time_in_force {
+                order = order.with("TimeInForce", code(value)).unwrap();
+            }
+            let mut answers = vec![
+                single(&order),
+                list(TRIGGERS, false, &[order.clone(), plain(BUY, MARKET)]),
+                list(TRIGGERS, false, &[plain(BUY, LIMIT), order.clone()]),
+            ];
+            if maker {
+                answers.push(list(OCO, false, &[triggered(SELL, STOP, "D"), order]));
+            }
+            for answer in answers {
+                match refusal {
+                    None => assert!(answer.is_ok(), "{time_in_force:?}: {answer:?}"),
+                    Some(reason) => assert_refused(&answer, reason),
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn a_list_has_the_documented_number_of_orders_and_points_only_at_them() {
     let working = plain(BUY, LIMIT);

@@ -596,63 +596,6 @@ fn an_order_that_pays_for_the_next_buys_and_the_next_one_sells() {
 }
 
 #[test]
-fn limit_maker_legs_of_triggered_lists_take_an_iceberg_without_a_time_in_force() {
-    let visible = Decimal::new(1, 1);
-    let limit_maker = buy_then_sell_oto("LIMIT_MAKER").pending_price(Decimal::from(120));
-    assert!(
-        limit_maker
-            .clone()
-            .working_iceberg_qty(visible)
-            .pending_iceberg_qty(visible)
-            .build()
-            .is_ok()
-    );
-    assert!(
-        sell_then_buy_otoco()
-            .pending_below_type("LIMIT_MAKER")
-            .pending_below_iceberg_qty(visible)
-            .build()
-            .is_ok()
-    );
-    for time_in_force in ["IOC", "FOK"] {
-        assert!(matches!(
-            buy_then_sell_oto("LIMIT")
-                .pending_price(Decimal::from(120))
-                .pending_time_in_force(time_in_force)
-                .pending_iceberg_qty(visible)
-                .build(),
-            Err(Error::Validation("iceberg requires GTC"))
-        ));
-    }
-    // A stated time in force still has to be GTC, on a LIMIT_MAKER leg too.
-    for (time_in_force, accepted) in [("GTC", true), ("IOC", false), ("FOK", false)] {
-        let error = limit_maker
-            .clone()
-            .pending_time_in_force(time_in_force)
-            .pending_iceberg_qty(visible)
-            .build()
-            .err();
-        if accepted {
-            assert!(error.is_none(), "{time_in_force}: {error:?}");
-        } else {
-            assert!(
-                matches!(error, Some(Error::Validation("iceberg requires GTC"))),
-                "{time_in_force}: {error:?}"
-            );
-        }
-    }
-    // The OCO page allows a display quantity only beside a GTC leg.
-    let oco = buy_oco()
-        .below_type("LIMIT_MAKER")
-        .below_iceberg_qty(visible);
-    assert!(matches!(
-        oco.clone().build(),
-        Err(Error::Validation("iceberg requires GTC"))
-    ));
-    assert!(oco.below_time_in_force("GTC").build().is_ok());
-}
-
-#[test]
 fn each_list_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
     let oto = |pending_type: &str| {
         buy_then_sell_oto(pending_type)

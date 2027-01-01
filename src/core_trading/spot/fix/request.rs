@@ -258,6 +258,11 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
+        // Error -1160 asks GTC of an iceberg. A LIMIT_MAKER is that without the field:
+        // https://developers.binance.com/en/docs/products/spot/errors
+        if code(fields, "TimeInForce").is_some_and(|v| v != "1") {
+            return Err(Error::Validation("FIX iceberg requires GTC"));
+        }
     }
     // A quote notional limit caps what a BUY order may spend. The venue refuses it
     // beside a quote spend, on a post-only order, and with smart order routing.

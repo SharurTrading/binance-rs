@@ -75,9 +75,8 @@ cancel/replace partial evidence, and explicit microsecond units.
 Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
-A `LIMIT_MAKER` leg goes below in a buy pair and above in a sell pair, and only one leg
-may be one. An OTOCO's pending side decides; an OPOCO pair only sells, so its
-`LIMIT_MAKER` is always above.
+An order list whose legs or sides the venue's documentation rules out is refused before
+sending; see [Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists).
 The evidence for COIN-M conditional orders and their user events is in
 [Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,

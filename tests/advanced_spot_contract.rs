@@ -336,7 +336,7 @@ async fn otoco_sends_a_pending_limit_maker_leg_below_its_stop_and_takes_three_or
     fixture.finish().await;
 }
 
-/// An OCO of the given side and leg types, with every price a leg might need.
+/// An OCO of the given side and leg types, with every field a leg might need.
 macro_rules! oco {
     ($request:ty, $side:expr, $above:expr, $below:expr) => {
         <$request>::new()
@@ -346,9 +346,11 @@ macro_rules! oco {
             .above_type($above)
             .above_price(Decimal::from(110))
             .above_stop_price(Decimal::from(110))
+            .above_time_in_force("GTC")
             .below_type($below)
             .below_price(Decimal::from(90))
             .below_stop_price(Decimal::from(90))
+            .below_time_in_force("GTC")
             .list_client_order_id(id("list"))
             .above_client_order_id(id("above"))
             .below_client_order_id(id("below"))
@@ -370,9 +372,11 @@ macro_rules! triggered_pair {
             .pending_above_type($above)
             .pending_above_price(Decimal::from(110))
             .pending_above_stop_price(Decimal::from(110))
+            .pending_above_time_in_force("GTC")
             .pending_below_type($below)
             .pending_below_price(Decimal::from(90))
             .pending_below_stop_price(Decimal::from(90))
+            .pending_below_time_in_force("GTC")
             .list_client_order_id(id("list"))
             .working_client_order_id(id("working"))
             .pending_above_client_order_id(id("above"))
@@ -380,68 +384,106 @@ macro_rules! triggered_pair {
     };
 }
 
-/// What building the pair refuses, for OCO and then OTOCO, over REST and then WebSocket.
-fn pair_refusals(side: &str, above: &str, below: &str) -> [Option<Error>; 4] {
+/// What building the pair refuses, for OCO and then OTOCO after each working side, over
+/// REST and then WebSocket.
+fn pair_refusals(side: &str, above: &str, below: &str) -> [Option<Error>; 6] {
     use spot::{rest_requests as rest, ws_requests as socket};
-    // The working side is the pending side's opposite, so only the pending side decides.
-    let working = if side == "BUY" { "SELL" } else { "BUY" };
+    macro_rules! otoco {
+        ($request:ty, $working:expr) => {
+            triggered_pair!($request, $working, side, above, below)
+                .pending_quantity(Decimal::ONE)
+                .build()
+                .err()
+        };
+    }
     [
         oco!(rest::OrderListOco, side, above, below),
         oco!(socket::OrderListPlaceOco, side, above, below),
-        triggered_pair!(rest::OrderListOtoco, working, side, above, below)
-            .pending_quantity(Decimal::ONE)
+        otoco!(rest::OrderListOtoco, "BUY"),
+        otoco!(rest::OrderListOtoco, "SELL"),
+        otoco!(socket::OrderListPlaceOtoco, "BUY"),
+        otoco!(socket::OrderListPlaceOtoco, "SELL"),
+    ]
+}
+
+/// What building the OPOCO refuses, over REST and then WebSocket.
+fn opoco_refusals(working: &str, pending: &str, above: &str, below: &str) -> [Option<Error>; 2] {
+    use spot::{rest_requests as rest, ws_requests as socket};
+    [
+        triggered_pair!(rest::OrderListOpoco, working, pending, above, below)
             .build()
             .err(),
-        triggered_pair!(socket::OrderListPlaceOtoco, working, side, above, below)
-            .pending_quantity(Decimal::ONE)
+        triggered_pair!(socket::OrderListPlaceOpoco, working, pending, above, below)
             .build()
             .err(),
     ]
 }
 
+const STOP_LOSSES: [&str; 2] = ["STOP_LOSS", "STOP_LOSS_LIMIT"];
+const PROFITS: [&str; 3] = ["LIMIT_MAKER", "TAKE_PROFIT", "TAKE_PROFIT_LIMIT"];
+
+fn assert_answers(
+    answers: impl IntoIterator<Item = Option<Error>>,
+    refusal: Option<&str>,
+    case: &str,
+) {
+    for (index, error) in answers.into_iter().enumerate() {
+        let matched = match (&error, refusal) {
+            (None, None) => true,
+            (Some(Error::Validation(found)), Some(expected)) => *found == expected,
+            _ => false,
+        };
+        assert!(
+            matched,
+            "{case} request {index}: {error:?}, not {refusal:?}"
+        );
+    }
+}
+
+/// "One of the orders must be a `LIMIT_MAKER/TAKE_PROFIT/TAKE_PROFIT_LIMIT` order and the
+/// other must be `STOP_LOSS` or `STOP_LOSS_LIMIT` order":
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco>.
+/// Errors -1165, -1166 and -1196 to -1199 say which one goes above:
+/// <https://developers.binance.com/en/docs/products/spot/errors>.
 #[test]
-fn a_limit_maker_leg_sits_below_a_buy_pair_and_above_a_sell_pair() {
-    for (side, above, below) in [
-        ("BUY", "STOP_LOSS", "LIMIT_MAKER"),
-        ("SELL", "LIMIT_MAKER", "STOP_LOSS"),
-    ] {
-        for (index, error) in pair_refusals(side, above, below).into_iter().enumerate() {
-            assert!(error.is_none(), "{side} request {index}: {error:?}");
+fn a_pair_holds_its_stop_loss_above_when_it_buys_and_below_when_it_sells() {
+    for stop_loss in STOP_LOSSES {
+        for profit in PROFITS {
+            let case = format!("{stop_loss} with {profit}");
+            assert_answers(pair_refusals("BUY", stop_loss, profit), None, &case);
+            assert_answers(pair_refusals("SELL", profit, stop_loss), None, &case);
+            assert_answers(
+                pair_refusals("BUY", profit, stop_loss),
+                Some("the stop-loss leg of a buy pair must be above"),
+                &case,
+            );
+            assert_answers(
+                pair_refusals("SELL", stop_loss, profit),
+                Some("the stop-loss leg of a sell pair must be below"),
+                &case,
+            );
         }
     }
-    // Venue errors -1165, -1166 and -1168:
-    // https://github.com/binance/binance-spot-api-docs/blob/master/errors.md
-    for (side, above, below, refusal) in [
-        (
-            "BUY",
-            "LIMIT_MAKER",
-            "STOP_LOSS",
-            "LIMIT_MAKER in a buy pair must be below",
-        ),
-        (
-            "SELL",
-            "STOP_LOSS",
-            "LIMIT_MAKER",
-            "LIMIT_MAKER in a sell pair must be above",
-        ),
-        (
-            "BUY",
-            "LIMIT_MAKER",
-            "LIMIT_MAKER",
-            "pair legs cannot both be LIMIT_MAKER",
-        ),
-        (
-            "SELL",
-            "LIMIT_MAKER",
-            "LIMIT_MAKER",
-            "pair legs cannot both be LIMIT_MAKER",
-        ),
-    ] {
-        for (index, error) in pair_refusals(side, above, below).into_iter().enumerate() {
-            assert!(
-                matches!(error, Some(Error::Validation(reason)) if reason == refusal),
-                "{side} {above}/{below} request {index}: {error:?}"
-            );
+}
+
+/// Two legs of one kind leave one of them on the wrong side of the price, and two
+/// `LIMIT_MAKER` legs are error -1168.
+#[test]
+fn a_pair_of_two_stop_losses_or_of_none_is_refused_on_either_side() {
+    for side in ["BUY", "SELL"] {
+        for (kinds, refusal) in [
+            (
+                &STOP_LOSSES[..],
+                "a pair needs a LIMIT_MAKER or take-profit leg",
+            ),
+            (&PROFITS[..], "a pair needs a stop-loss leg"),
+        ] {
+            for above in kinds {
+                for below in kinds {
+                    let case = format!("{side} {above} above {below}");
+                    assert_answers(pair_refusals(side, above, below), Some(refusal), &case);
+                }
+            }
         }
     }
 }
@@ -449,39 +491,107 @@ fn a_limit_maker_leg_sits_below_a_buy_pair_and_above_a_sell_pair() {
 #[test]
 fn an_unknown_type_below_is_refused_by_every_pair() {
     for unknown in ["LIMIT", "MARKET", "LIMIT_TAKER"] {
-        for error in pair_refusals("BUY", "STOP_LOSS", unknown) {
-            assert!(
-                matches!(error, Some(Error::Validation("request enum"))),
-                "{unknown}: {error:?}"
-            );
+        assert_answers(
+            pair_refusals("BUY", "STOP_LOSS", unknown),
+            Some("request enum"),
+            unknown,
+        );
+    }
+}
+
+/// An OPOCO pair only sells, so its stop-loss is always below and a `LIMIT_MAKER` never:
+/// <https://developers.binance.com/en/docs/products/spot/faqs/opo>.
+#[test]
+fn an_opoco_pair_takes_its_profit_above_and_its_stop_loss_below() {
+    for above in [&STOP_LOSSES[..], &PROFITS[..]].concat() {
+        for below in [&STOP_LOSSES[..], &PROFITS[..]].concat() {
+            let refusal = if below == "LIMIT_MAKER" {
+                Some("request enum")
+            } else {
+                match (STOP_LOSSES.contains(&above), STOP_LOSSES.contains(&below)) {
+                    (false, true) => None,
+                    (true, false) => Some("the stop-loss leg of a sell pair must be below"),
+                    (true, true) => Some("a pair needs a LIMIT_MAKER or take-profit leg"),
+                    (false, false) => Some("a pair needs a stop-loss leg"),
+                }
+            };
+            let case = format!("{above} above {below}");
+            assert_answers(opoco_refusals("BUY", "SELL", above, below), refusal, &case);
         }
     }
 }
 
-/// The venue accepts only a BUY working order with SELL pending orders here, so the leg
-/// below can never be a `LIMIT_MAKER`:
-/// <https://github.com/binance/binance-spot-api-docs/blob/master/faqs/opo.md>.
+/// "Only working orders on the `BUY` side and pending order(s) on the `SELL` side are
+/// accepted": <https://developers.binance.com/en/docs/products/spot/faqs/opo>. Errors -1222
+/// and -1223 say the same. An OTO takes either side for each of its orders.
 #[test]
-fn opoco_takes_its_limit_maker_above_and_never_below_on_either_transport() {
+fn an_order_that_pays_for_the_next_buys_and_the_next_one_sells() {
     use spot::{rest_requests as rest, ws_requests as socket};
-    let refusals = |above: &str, below: &str| {
-        [
-            triggered_pair!(rest::OrderListOpoco, "BUY", "SELL", above, below)
-                .build()
-                .err(),
-            triggered_pair!(socket::OrderListPlaceOpoco, "BUY", "SELL", above, below)
-                .build()
-                .err(),
-        ]
-    };
-    for error in refusals("LIMIT_MAKER", "STOP_LOSS") {
-        assert!(error.is_none(), "{error:?}");
+    macro_rules! one_pending {
+        ($request:ty, $working:expr, $pending:expr) => {
+            <$request>::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap())
+                .working_type("LIMIT_MAKER")
+                .working_side($working)
+                .working_price(Decimal::from(100))
+                .working_quantity(Decimal::ONE)
+                .pending_type("MARKET")
+                .pending_side($pending)
+                .list_client_order_id(id("list"))
+                .working_client_order_id(id("working"))
+                .pending_client_order_id(id("pending"))
+        };
     }
-    for error in refusals("STOP_LOSS", "LIMIT_MAKER") {
-        assert!(
-            matches!(error, Some(Error::Validation("request enum"))),
-            "{error:?}"
+    for (working, pending, refusal) in [
+        ("BUY", "SELL", None),
+        (
+            "BUY",
+            "BUY",
+            Some("the pending side of an OPO or OPOCO must be SELL"),
+        ),
+        (
+            "SELL",
+            "SELL",
+            Some("the working side of an OPO or OPOCO must be BUY"),
+        ),
+        (
+            "SELL",
+            "BUY",
+            Some("the working side of an OPO or OPOCO must be BUY"),
+        ),
+    ] {
+        let case = format!("{working} then {pending}");
+        let opo = [
+            one_pending!(rest::OrderListOpo, working, pending)
+                .build()
+                .err(),
+            one_pending!(socket::OrderListPlaceOpo, working, pending)
+                .build()
+                .err(),
+        ];
+        assert_answers(opo, refusal, &case);
+        // The pair itself is right for its side, so only the sides can be refused.
+        let (above, below) = if pending == "BUY" {
+            ("STOP_LOSS", "TAKE_PROFIT")
+        } else {
+            ("TAKE_PROFIT", "STOP_LOSS")
+        };
+        assert_answers(
+            opoco_refusals(working, pending, above, below),
+            refusal,
+            &case,
         );
+        let oto = [
+            one_pending!(rest::OrderListOto, working, pending)
+                .pending_quantity(Decimal::ONE)
+                .build()
+                .err(),
+            one_pending!(socket::OrderListPlaceOto, working, pending)
+                .pending_quantity(Decimal::ONE)
+                .build()
+                .err(),
+        ];
+        assert_answers(oto, None, &case);
     }
 }
 
@@ -587,7 +697,7 @@ fn each_list_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
         ),
         (
             buy_oco()
-                .below_type("STOP_LOSS_LIMIT")
+                .below_type("TAKE_PROFIT_LIMIT")
                 .below_stop_price(Decimal::from(90)),
             "required Spot parameter",
         ),

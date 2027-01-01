@@ -27,6 +27,9 @@ use tokio_websockets::{
 pub const SCRUB_NOTE: &str =
     "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.";
 
+/// Says so in the recording of a run that did not end as it should.
+pub const INCOMPLETE_NOTE: &str = "This run failed, so replies or events may be missing.";
+
 /// How long a user stream must stay silent before its recording counts as complete.
 pub const QUIET: Duration = Duration::from_secs(5);
 
@@ -84,8 +87,22 @@ impl Target {
         String::from_utf8(output.stdout).map_err(|error| error.utf8_error().to_string())
     }
 
-    /// Scrubs and writes what a credentialed run recorded from one Demo market.
-    pub fn save_run(self, recorder: &Recorder, market: &str, endpoint: &str) -> Result<(), String> {
+    /// Ends a run on one Demo market whose orders are already cleaned up, and only then says
+    /// how it went.
+    ///
+    /// The recording is written whatever the outcome: a reply that the client could not read
+    /// is the kind of change that recordings are meant to show.
+    pub async fn end_run<T>(
+        self,
+        recorder: &Recorder,
+        relays: impl IntoIterator<Item = Relay>,
+        market: &str,
+        endpoint: &str,
+        outcome: Result<T, String>,
+    ) -> Result<T, String> {
+        for relay in relays {
+            relay.finish().await;
+        }
         let name = self.path.file_stem().unwrap_or_default().to_string_lossy();
         let recording = json!({
             "run": name,
@@ -96,11 +113,32 @@ impl Target {
             "endpoint": endpoint,
             "events": recorder.events()
         });
-        self.save(&recording)
+        self.save_with(recording, outcome)
+    }
+
+    /// Writes the recording of a run, marked if the run failed, and passes its outcome on.
+    pub fn save_with<T>(
+        self,
+        mut recording: Value,
+        outcome: Result<T, String>,
+    ) -> Result<T, String> {
+        if outcome.is_err() {
+            recording["note"] = INCOMPLETE_NOTE.into();
+        }
+        match (outcome, self.save(&recording)) {
+            (outcome, Ok(())) => outcome,
+            (Ok(_), Err(unwritten)) => Err(unwritten),
+            (Err(failure), Err(unwritten)) => {
+                Err(format!("{failure}; nothing was written: {unwritten}"))
+            }
+        }
     }
 
     /// Scrubs the recording and writes it, never over an earlier one.
     pub fn save(self, recording: &Value) -> Result<(), String> {
+        if recording["events"].as_array().is_some_and(Vec::is_empty) {
+            return Err("nothing was recorded".to_owned());
+        }
         let text = self.scrubbed(recording)?;
         std::fs::File::create_new(&self.path)
             .and_then(|mut file| file.write_all(text.as_bytes()))
@@ -125,8 +163,8 @@ impl Recorder {
     }
 
     /// A loopback REST endpoint that passes each request on to `upstream` once and records the
-    /// replies about orders. The reads a probe polls for its cleanup are left out, because
-    /// their number differs from run to run.
+    /// replies about orders and funding information. The reads a probe polls for its cleanup
+    /// are left out, because their number differs from run to run.
     pub async fn rest(&self, upstream: &str) -> Relay {
         let (recorder, upstream) = (self.clone(), upstream.to_owned());
         let client = reqwest::Client::builder()
@@ -230,6 +268,11 @@ impl Recorder {
 async fn silence(finishing: &CancellationToken, quiet: Duration) {
     finishing.cancelled().await;
     tokio::time::sleep(quiet).await;
+}
+
+/// The result of one step of a run, with its failure as text.
+pub fn told<T>(result: Result<T, impl std::fmt::Debug>) -> Result<T, String> {
+    result.map_err(|error| format!("{error:?}"))
 }
 
 /// A user stream that is being recorded.
@@ -394,7 +437,7 @@ async fn forward(
     let body = reply.bytes().await.ok()?;
     // The path without its query, which carries the signature: `/fapi/v1/algoOrder` is `algoOrder`.
     let call = target.split('?').next()?.splitn(4, '/').nth(3)?;
-    if matches!(call, "order" | "algoOrder") {
+    if matches!(call, "order" | "order/test" | "algoOrder" | "fundingInfo") {
         recorder.push(json!({
             "reply": format!("{method} {call}"),
             "httpStatus": status.as_u16(),

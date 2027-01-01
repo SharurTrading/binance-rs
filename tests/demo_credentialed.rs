@@ -6,11 +6,18 @@
 //! These probes never run in normal CI (`--ignored` only) and require the
 //! operator's explicit authorization (BN-VALIDATE-01). Credentials are read
 //! from the environment (`TEST_KEY`, `TEST_SECRET`); they are never logged,
-//! and neither are signed URLs or authentication payloads. Only response
-//! status and rate-counter evidence is reported.
+//! and neither are signed URLs or authentication payloads. Response status and
+//! rate-counter evidence is reported, and the test order's reply is written to
+//! `tests/fixtures` as a scrubbed recording dated by its run.
+
+#[cfg(test)]
+#[allow(dead_code, reason = "shared recorder; this probe opens no user stream")]
+#[path = "support/recording.rs"]
+mod recording;
 
 #[cfg(test)]
 mod tests {
+    use super::recording::{Recorder, Target};
     use binance_client::usdm::{
         Config, Environment, RestClient,
         rest_requests::{CheckServerTime, TestOrder},
@@ -33,8 +40,13 @@ mod tests {
     #[tokio::test]
     #[ignore = "authorized credentialed Demo probe that sends one validation-only test order; never runs in normal CI"]
     async fn demo_test_order_reports_actual_quota_counters() {
+        let target = Target::today("demo-usdm-test-order").unwrap();
+        let recorder = Recorder::default();
+        let relay = recorder.rest("https://demo-fapi.binance.com").await;
         let client = RestClient::new(
             Config::new(Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
                 .unwrap()
                 .credentials(credentials()),
         )
@@ -51,6 +63,14 @@ mod tests {
             .unwrap();
         println!("before: {:?}", before.meta.rates);
         let result = client.test_order(&probe, deadline()).await;
+        let after = client
+            .check_server_time(&CheckServerTime::new(), deadline())
+            .await;
+        let endpoint = "https://demo-fapi.binance.com";
+        target
+            .end_run(&recorder, [relay], "usdm", endpoint, Ok(()))
+            .await
+            .unwrap();
         let evidence = match &result {
             Ok(response) => {
                 // The zeroed validation-only acknowledgment decodes with every
@@ -73,11 +93,7 @@ mod tests {
             }
         };
         assert!(result.is_ok());
-        let after = client
-            .check_server_time(&CheckServerTime::new(), deadline())
-            .await
-            .unwrap();
-        println!("after: {:?}", after.meta.rates);
+        println!("after: {:?}", after.unwrap().meta.rates);
         // The venue reports the order-limit counters on the accepted
         // validation-only acknowledgment.
         assert!(evidence.is_some_and(|rates| {

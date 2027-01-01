@@ -7,9 +7,13 @@
 only on the shape of the real value and on the order in which distinct values first
 appear, so scrubbing a scrubbed recording changes nothing. That is the check: a value
 that scrubbing would change is not a stand-in. Problems name a place, never a value.
+
+Every other string must look like what its field holds: a number, an enumeration spelling, a
+symbol, or text without anything that could be an identifier.
 """
 
 from dataclasses import dataclass
+from datetime import date
 import ipaddress
 import json
 from json.decoder import JSONDecodeError, scanstring
@@ -17,15 +21,26 @@ from pathlib import Path
 import re
 
 RULES = json.loads(Path(__file__).with_name("recording_fields.json").read_text(encoding="utf-8"))
-PUBLIC = ("public", "enumeration")
+PUBLIC = ("public", "enumeration", "symbol", "text")
 PLACEHOLDER = "synthetic-listen-key"
 
 NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 PLAIN_DECIMAL = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-# Longer than any quantity or price part, and not an epoch time: an identifier gone astray.
+# Longer than any quantity or price part: unless it is a time, an identifier gone astray.
 LONG_DIGITS = re.compile(r"[0-9]{9,}")
-EPOCH = re.compile(r"1(?:[0-9]{9}|[0-9]{12}|[0-9]{15})")
+# Binance spells its constants in capitals. `spellings` in recording_fields.json lists the others.
+SPELLING = re.compile(r"[A-Z]+(?:[_ ][A-Z]+)*(?:_[0-9]{1,2})?|[0-9]{1,3}")
+# An asset or a market, such as 1000SHIBUSDT or BTCUSD_261225. Some are not spelled in ASCII.
+SYMBOL = re.compile(r"(?:[A-Z0-9]|[^\x00-\x7f]){1,24}(?:_[A-Z0-9]{1,8})?")
+# A word of letters and digits together, such as a client order ID.
+MIXED_WORD = re.compile(r"(?=\w*[0-9])(?=\w*[A-Za-z])\w{8,}", re.ASCII)
+# Shorter values cannot tell an account from any other, and turn up everywhere by chance.
+TELLING = 4
+DAY_MS = 86_400_000
+# The first recording in this repository is younger than this.
+FIRST_RECORDING_MS = 1_790_812_800_000
+RECORDING_YEARS = (FIRST_RECORDING_MS, FIRST_RECORDING_MS + 3650 * DAY_MS)
 FIELD_NAME = re.compile(r"[A-Za-z_]{1,32}")
 # The note that says who authorized a session shares its name with the HTTP header.
 PROSE = re.compile(r"(?i)(?!basic |bearer |digest |hmac )[a-z-]+(?: [a-z0-9;:,.-]{1,20}){3,}")
@@ -43,6 +58,19 @@ class Node:
     start: int
     end: int
     value: object
+
+
+def times_around(day: str) -> tuple:
+    """The times, in milliseconds, that a recording of this day may hold: those of the run
+    itself, of orders some weeks older, and of an order's expiry up to a year later."""
+    start = (date.fromisoformat(day) - date(1970, 1, 1)).days * DAY_MS
+    return start - 31 * DAY_MS, start + 400 * DAY_MS
+
+
+def is_time(digits: str, window: tuple = RECORDING_YEARS) -> bool:
+    """Whether digits are an epoch time, in seconds, milliseconds or microseconds, in `window`."""
+    scale = {10: 1000, 13: 1, 16: 0.001}.get(len(digits))
+    return scale is not None and digits.isdecimal() and window[0] <= int(digits) * scale <= window[1]
 
 
 def parse(text: str) -> Node:
@@ -127,6 +155,7 @@ def _table(*groups: dict) -> dict:
 
 FIELDS = _table(RULES["recording"], RULES["reply"])
 EVENTS = {kind: _table(groups) for kind, groups in RULES["events"].items()}
+SPELLINGS = {"", *EVENTS, *RULES["spellings"]}
 
 
 class StandIns:
@@ -184,13 +213,29 @@ class StandIns:
 class Scrubber:
     """Scrubs one recording, and collects the places that no rule covers."""
 
-    def __init__(self, allowed=(*PUBLIC, "identifier", "amount", "secret")):
-        self.allowed, self.stand_ins = allowed, StandIns()
+    def __init__(self, allowed=(*PUBLIC, "identifier", "amount", "secret"), window=RECORDING_YEARS):
+        self.allowed, self.window, self.stand_ins = allowed, window, StandIns()
         self.problems, self.changed = [], []
+        self._kept, self._replaced = [], {}
 
     def scrub(self, text: str, path: str = "$") -> str:
         """The recording with stand-ins; everything that is not account data stays as written."""
-        return self._edit(text, parse(text), path, None, "")
+        result = self._edit(text, parse(text), path, None, "")
+        for place, kept in self._kept:
+            if any(self._repeats(kind, value, kept) for value, kind in self._replaced.items()):
+                self.problems.append(f"{place} repeats a value that a stand-in replaced elsewhere")
+        return result
+
+    @staticmethod
+    def _repeats(kind: str, value: str, kept: str) -> bool:
+        """Whether a public field still shows an account value.
+
+        A price or size that the order asked for may equal the one it got, so an amount counts
+        only when text quotes it.
+        """
+        if len(value) < TELLING or (kind == "amount" and PLAIN_DECIMAL.fullmatch(kept)):
+            return False
+        return re.search(rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])", kept) is not None
 
     def _edit(self, text, node, path, event, prefix):
         edits = []
@@ -202,7 +247,10 @@ class Scrubber:
     def _container(self, node, path, event, prefix, edits):
         if node.kind == "array":
             for index, child in enumerate(node.value):
-                self._classified(child, f"{path}[{index}]", "public", event, prefix, edits)
+                if child.kind in ("object", "array"):
+                    self._container(child, f"{path}[{index}]", event, prefix, edits)
+                else:
+                    self.problems.append(f"{path}[{index}] is a bare value in a list that is not classified")
             return
         if event is None:
             kinds = [child.value for name, child in node.value if name == "e" and child.kind == "string"]
@@ -226,29 +274,39 @@ class Scrubber:
             seen.add(name)
 
     def _classified(self, node, path, kind, event, prefix, edits):
-        if kind in PUBLIC:
-            self._public(node, path, event, prefix, edits)
-        elif node.kind == "array":
-            for index, child in enumerate(node.value):
-                self._classified(child, f"{path}[{index}]", kind, event, prefix, edits)
-        elif node.kind in ("string", "number"):
-            self._replace(node, path, kind, edits)
-        elif node.kind != "null":
-            self.problems.append(f"{path} is not a value that a stand-in can replace")
-
-    def _public(self, node, path, event, prefix, edits):
-        if node.kind in ("object", "array"):
+        if kind == "public" and node.kind in ("object", "array"):
             self._container(node, path, event, prefix, edits)
-        elif node.kind == "string" and (inner := embedded(node)) is not None:
+        elif kind == "public" and (inner := embedded(node)) is not None:
             # A frame kept as text starts afresh: its own kind says how to read it.
             text = self._edit(node.value, inner, path, None, "")
             if text != node.value:
                 edits.append((node.start, node.end, json.dumps(text, ensure_ascii=False)))
+        elif node.kind == "array":
+            for index, child in enumerate(node.value):
+                self._classified(child, f"{path}[{index}]", kind, event, prefix, edits)
         elif node.kind in ("string", "number"):
-            if path.endswith(".raw") or (node.kind == "string" and node.value.lstrip().startswith(("{", "["))):
-                self.problems.append(f"{path} holds a frame that is not readable JSON")
-            if any(not EPOCH.fullmatch(digits) for digits in LONG_DIGITS.findall(node.value)):
-                self.problems.append(f"{path} is public but holds digits that could be an identifier")
+            if kind in PUBLIC:
+                self._public(node, path, kind)
+            else:
+                self._replace(node, path, kind, edits)
+        elif node.kind == "object" or (node.kind == "boolean" and kind != "public"):
+            self.problems.append(f"{path} holds no value of the kind that it is classified as")
+
+    def _public(self, node, path, kind):
+        value = node.value
+        self._kept.append((path, value))
+        if path.endswith(".raw"):
+            self.problems.append(f"{path} holds a frame that is not readable JSON")
+        elif kind == "enumeration" and value not in SPELLINGS and not SPELLING.fullmatch(value):
+            self.problems.append(f"{path} does not look like an enumeration value")
+        elif kind == "symbol" and value != "" and not SYMBOL.fullmatch(value):
+            self.problems.append(f"{path} does not look like a symbol")
+        elif kind == "public" and value not in ("", "true", "false") and not NUMBER.fullmatch(value):
+            self.problems.append(f"{path} holds text, and is classified as a number or a boolean")
+        elif kind == "text" and (re.search(r'[{}"]', value) or MIXED_WORD.search(value)):
+            self.problems.append(f"{path} holds JSON or a word that could be an identifier")
+        if any(not is_time(digits, self.window) for digits in LONG_DIGITS.findall(value)):
+            self.problems.append(f"{path} is public but holds digits that could be an identifier")
 
     def _replace(self, node, path, kind, edits):
         try:
@@ -261,6 +319,7 @@ class Scrubber:
             return
         if value != node.value:
             self.changed.append(path)
+            self._replaced[node.value.lstrip("-") if kind == "amount" else node.value] = kind
             edits.append((node.start, node.end, value if node.kind == "number" else json.dumps(value)))
 
 
@@ -288,29 +347,42 @@ IP_V4 = re.compile(r"(?<![\w.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?!\w|\.[0-9])")
 IP_V6 = re.compile(r"(?<![\w:.])(?=[0-9a-fA-F:]*:[0-9a-fA-F:]*:)[0-9a-fA-F:]{6,}(?![\w:])")
 
 
-def credentials(text: str) -> list:
-    """What `text` seems to hold that must never be committed."""
-    found = [name for name, pattern in CREDENTIALS.items() if pattern.search(text)]
-    if any(not SAFE_DOMAIN.fullmatch(mail.group(1)) for mail in EMAIL.finditer(text)):
-        found.append("an email address")
+# A recording holds no hashes, and an order ID is shorter, so there any run this long is a key
+# or a signature.
+LONG_RUN = re.compile(r"[A-Za-z0-9]{48,}")
+
+
+def credential_matches(text: str):
+    """Where `text` seems to hold something that must never be committed, and what."""
+    for name, pattern in CREDENTIALS.items():
+        yield from ((match.start(), name) for match in pattern.finditer(text))
+    for mail in EMAIL.finditer(text):
+        if not SAFE_DOMAIN.fullmatch(mail.group(1)):
+            yield mail.start(), "an email address"
     for match in [*IP_V4.finditer(text), *IP_V6.finditer(text)]:
         try:
             if ipaddress.ip_address(match.group()).is_global:
-                found.append("an IP address")
-                break
+                yield match.start(), "an IP address"
         except ValueError:
             continue
+
+
+def credentials(text: str, recorded: bool = False) -> list:
+    """What `text` seems to hold that must never be committed."""
+    found = list(dict.fromkeys(name for _, name in credential_matches(text)))
+    if recorded and not found and LONG_RUN.search(text):
+        found.append("text as long as a key or a signature")
     return found
 
 
-def credential_places(node: Node, path: str = "$"):
+def credential_places(node: Node, path: str = "$", recorded: bool = False):
     """Every place in a JSON value, or in JSON it holds as text, that could hold a credential."""
     members = []
     if node.kind == "object":
         for name, child in node.value:
             place = step(path, name)
             members.append((place, child))
-            yield from ((f"{place} (the name)", found) for found in credentials(name))
+            yield from ((f"{place} (the name)", found) for found in credentials(name, recorded))
             bare = re.sub(r"[^a-z]", "", name.lower())
             if bare in SECRET_NAMES and child.kind in ("string", "number") and not (
                     is_placeholder(child.value) or (bare == "authorization" and PROSE.fullmatch(child.value))):
@@ -318,8 +390,10 @@ def credential_places(node: Node, path: str = "$"):
     elif node.kind == "array":
         members = [(f"{path}[{index}]", child) for index, child in enumerate(node.value)]
     elif node.kind == "string":
-        yield from ((path, found) for found in credentials(node.value))
         if (inner := embedded(node)) is not None:
-            yield from credential_places(inner, path)
+            yield from ((path, found) for found in credentials(node.value))
+            yield from credential_places(inner, path, recorded)
+        else:
+            yield from ((path, found) for found in credentials(node.value, recorded))
     for place, child in members:
-        yield from credential_places(child, place)
+        yield from credential_places(child, place, recorded)

@@ -651,6 +651,29 @@ async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::
     Ok(())
 }
 
+/// Explicitly invoked, unsigned read of the COIN-M Demo funding information. Records the whole
+/// reply as Binance sent it, also when this crate cannot read it; the recording of 2026-10-03
+/// holds one of its rows.
+#[tokio::test]
+#[ignore = "explicit operator invocation required: public Demo fundingInfo GET"]
+async fn record_coinm_demo_funding_information() -> Result<(), Box<dyn std::error::Error>> {
+    let target = recording::Target::today("demo-coinm-funding-info")?;
+    let recorder = recording::Recorder::default();
+    let endpoint = "https://demo-dapi.binance.com";
+    let relay = recorder.rest(endpoint).await;
+    let config = coinm::Config::new(coinm::Environment::Demo)?.rest_url(&relay.url)?;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
+    let reply = coinm::RestClient::new(config)?
+        .funding_info(&coinm::rest_requests::FundingInfo::new(), deadline)
+        .await;
+    relay.finish().await;
+    target.save(&json!({"run":"demo-coinm-funding-info",
+        "observedAtUnixSeconds":jiff::Timestamp::now().as_second(),"credentialed":false,
+        "endpoint":endpoint,"events":recorder.events()}))?;
+    reply?;
+    Ok(())
+}
+
 fn assert_listing_decodes_by_name(evidence: &serde_json::Value, market: &str, venue: &str) {
     let listing = &evidence[market][venue]["evidence"];
     assert_eq!(listing["httpStatus"], 200, "{market}/{venue}");

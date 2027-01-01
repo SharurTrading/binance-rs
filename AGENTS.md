@@ -108,7 +108,7 @@ Spot and COIN-M are later products; never claim coverage from scaffold CI alone.
   is the consumer's. Preserve `U`, `u`, and Futures `pu` on diff-depth events and
   `lastUpdateId` on depth replies, with exact decimal levels. Do not build, bridge,
   or claim a local order book.
-- **BN-VALIDATE-01:** Normal CI is deterministic, synthetic, and credential-free.
+- **BN-VALIDATE-01:** Normal CI is deterministic, offline, and credential-free.
   Test network failures locally, including truncated responses, partial outcomes,
   delayed replies, rate admission, cancellation, and reconnect overlap. Use controlled
   time for timer behavior. Live probes are ignored, read-only, and explicitly invoked;

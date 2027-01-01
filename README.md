@@ -956,15 +956,15 @@ cargo test --test demo_read_only -- --ignored
 The credentialed tests use Demo only and need the operator's authorization.
 `demo_credentialed` sends a validation-only test order, two tests in
 `advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
-`demo_order_echo_capture` place Demo orders, then cancel or close them, and write a
-scrubbed recording. The
-three `demo_` files read `TEST_KEY` and `TEST_SECRET`. A test in the last two also
-refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+`demo_order_echo_capture` place Demo orders, then cancel or close them. These three `demo_`
+files write scrubbed recordings and read `TEST_KEY` and `TEST_SECRET`. A test in the last
+two also refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
 
-Two other ignored tests read public data from production without credentials:
-`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
-`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
-Demo.
+Three other ignored tests read public data without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only` reads
+production, and in `enumeration_contract` `record_exchange_information_enum_evidence`
+records listings from production and Demo, and `record_coinm_demo_funding_information`
+records funding information from Demo.
 
 None of this evidence proves that authenticated execution, account modes or every
 long-tail endpoint works on Demo or production. Human review and separately authorized

@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import random
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -24,16 +25,20 @@ ALIAS = "TmXqRsAuVz"
 CLIENT = "web_K7pQ2mXv9"
 UUID = "0199c0de-4a5b-7c6d-8e9f-a0b1c2d3e4f5"
 WALLET, PROFIT, ENTRY = "18273.64550912", "-3.0718", "63402.7"
+# A time on the day in NAME, and identifiers that only look like a time.
+NOW = "1801612800001"
+ALGO, SHORT_ORDER = "1000000324500001", "1740100001"
+RECENT = checker.recordings.FIRST_RECORDING_MS + 1
 ACCOUNT_VALUES = (ORDER, ALIAS, CLIENT, UUID, WALLET, PROFIT.lstrip("-"), ENTRY)
 
 FRAMES = [
-    '{"e":"ORDER_TRADE_UPDATE","T":1700000000001,"E":1700000000002,"i":"' + ALIAS + '","o":{"s":"BTCUSDT",'
+    '{"e":"ORDER_TRADE_UPDATE","T":' + NOW + ',"E":' + NOW + ',"i":"' + ALIAS + '","o":{"s":"BTCUSDT",'
     '"c":"' + CLIENT + '","S":"BUY","q":"0.001","ap":"' + ENTRY + '","x":"TRADE","X":"FILLED","i":' + ORDER +
     ',"t":0,"n":"0.02536108","N":"USDT","rp":"0","ps":"BOTH","ma":null}}',
-    '{"e":"ACCOUNT_UPDATE","T":1700000000001,"E":1700000000002,"a":{"B":[{"a":"USDT","wb":"' + WALLET +
+    '{"e":"ACCOUNT_UPDATE","T":' + NOW + ',"E":' + NOW + ',"a":{"B":[{"a":"USDT","wb":"' + WALLET +
     '","cw":"' + WALLET + '","bc":"0"}],"P":[{"s":"BTCUSDT","pa":"0.001","ep":"' + ENTRY + '","cr":"' + PROFIT +
     '","iw":"0.00"}],"m":"ORDER"}}',
-    '{"e":"ALGO_UPDATE","T":1700000000003,"E":1700000000004,"o":{"caid":"' + UUID + '","aid":7,"ai":"' + ORDER + '"}}',
+    '{"e":"ALGO_UPDATE","T":' + NOW + ',"E":' + NOW + ',"o":{"caid":"' + UUID + '","aid":7,"ai":"' + ORDER + '"}}',
 ]
 
 
@@ -96,7 +101,7 @@ class ScrubTests(unittest.TestCase):
         self.assertTrue(position["cr"].startswith("-"))
         self.assertEqual((position["iw"], account["a"]["B"][0]["bc"], order["o"]["rp"]), ("0.00", "0", "0"))
         self.assertEqual((order["o"]["t"], order["o"]["ma"]), (0, None))
-        self.assertEqual((order["o"]["s"], order["o"]["x"], order["E"]), ("BTCUSDT", "TRADE", 1700000000002))
+        self.assertEqual((order["o"]["s"], order["o"]["x"], order["E"]), ("BTCUSDT", "TRADE", int(NOW)))
 
     def test_a_listen_key_becomes_the_placeholder(self):
         code, text, _ = scrub(recording([json.dumps({"e": "listenKeyExpired", "E": "1", "listenKey": KEY})]))
@@ -118,6 +123,46 @@ class ScrubTests(unittest.TestCase):
                 self.assertIn(NAME, messages)
                 for value in ACCOUNT_VALUES:
                     self.assertNotIn(value, messages)
+
+    def test_a_replaced_value_repeated_in_a_public_field_stops_the_recording(self):
+        placed = {"algoId": int(ALGO), "clientAlgoId": "echo/algo", "orderId": int(SHORT_ORDER), "avgPrice": ENTRY}
+        for value, field in ((ALGO, "msg"), ("echo/algo", "msg"), (SHORT_ORDER, "msg"), (ENTRY, "msg"),
+                             (SHORT_ORDER, "updateTime")):
+            quoted = f"order {value} does not exist" if field == "msg" else int(value)
+            for frames in ([placed, {field: quoted}], [{field: quoted}, placed]):
+                with self.subTest(value=value, field=field):
+                    code, text, messages = scrub(recording([json.dumps(frame) for frame in frames]))
+                    self.assertEqual((code, text), (1, ""))
+                    self.assertIn(f".raw.{field} repeats a value", messages)
+                    self.assertNotIn(value, messages)
+        # The price an order asked for is public, also when it is the price it got.
+        self.assertEqual(scrub(recording([json.dumps({"avgPrice": ENTRY, "price": ENTRY})]))[0], 0)
+
+    def test_a_credential_in_a_public_field_is_not_written_and_not_quoted(self):
+        secrets = {
+            "a mixed key": KEY, "a signature": "0a1b2c3d" * 8, "a key with few digits": "aBcDeFgH" * 8,
+            "a stream address": "wss://demo-fstream.binance.com/ws/" + "aBcDeFgH" * 3,
+            "an email address": "someone@" + "mail.binance.com",
+            "a signed query": "timestamp=1&signature" + "=" + "0a1b2c3d" * 8,
+        }
+        for kind, secret in secrets.items():
+            for text in (recording([json.dumps({"msg": secret})]), recording([], note=secret),
+                         recording([json.dumps({"symbol": secret.upper()})])):
+                with self.subTest(kind=kind):
+                    code, written, messages = scrub(text)
+                    self.assertEqual((code, written), (1, ""))
+                    self.assertIn(NAME, messages)
+                    self.assertNotIn(secret, messages)
+                    self.assertNotIn(secret.upper(), messages)
+
+    def test_the_credential_check_runs_on_what_the_scrubber_lets_through(self):
+        # Nothing else objects to an address in a note, so only the credential check can.
+        for secret, rule in (("someone@" + "mail.binance.com", "an email address"), ("8.8." + "4.4", "an IP address"),
+                             ("-----BEGIN " + "EC PRIVATE KEY-----", "a private key")):
+            code, text, messages = scrub(recording([], note=secret))
+            self.assertEqual((code, text), (1, ""))
+            self.assertIn(rule, messages)
+            self.assertNotIn(secret, messages)
 
     def test_unreadable_input_is_not_quoted(self):
         code, text, messages = scrub('{"orderId": %s' % ORDER)
@@ -196,7 +241,35 @@ class CheckTests(unittest.TestCase):
 
     def test_an_identifier_in_a_public_field_is_refused(self):
         self.assertTrue(problems(recording([], note=f"order {ORDER} filled")))
-        self.assertEqual(problems(recording([], note="order filled at 1700000000001")), [])
+        self.assertEqual(problems(recording([], note=f"order filled at {NOW}")), [])
+
+    def test_only_a_time_near_the_recording_is_taken_for_one(self):
+        for digits in (ALGO, SHORT_ORDER, "1" + ORDER[:12], "1700000000001"):
+            with self.subTest(digits=digits):
+                self.assertTrue(problems(recording([], note=f"order {digits}")))
+                self.assertTrue(problems(recording(['{"updateTime":%s}' % digits])))
+        for digits in (NOW, NOW[:10], NOW + "000"):
+            self.assertEqual(problems(recording(['{"updateTime":%s}' % digits])), [])
+
+    def test_a_value_sits_only_where_its_kind_belongs(self):
+        nested = json.dumps({"orderId": ORDER[:8]})
+        for frame, place in [
+            ({"side": CLIENT}, "side"), ({"type": UUID}, "type"), ({"symbol": CLIENT}, "symbol"),
+            ({"price": ALIAS}, "price"), ({"msg": f"rejected {CLIENT}"}, "msg"),
+            ({"msg": f"got {nested}"}, "msg"), ({"msg": nested}, "msg"), ({"result": [ALIAS]}, "result[0]"),
+            ({"result": [[48213]]}, "result[0][0]"), ({"orderId": {"a": 1}}, "orderId"),
+        ]:
+            with self.subTest(place=place):
+                found = problems(recording([json.dumps(frame)]))
+                self.assertTrue(any(one.startswith(f"$.events[0].raw.{place} ") for one in found), found)
+                self.assertNotIn(ALIAS, "".join(found))
+        self.assertTrue(problems(recording([json.dumps([CLIENT, 48213])])))
+        self.assertTrue(problems(json.dumps({**json.loads(recording([])), "events": [ALIAS]})))
+        for frame in ({"side": "BUY"}, {"status": 200}, {"priceMatch": "OPPONENT_5"}, {"reduceOnly": "true"},
+                      {"symbol": "BTCUSD_270326"}, {"symbol": "\u5e01\u5b89USDT"}, {"side": ""},
+                      {"contractType": "CURRENT_QUARTER DELIVERING"}, {"price": "-0.5"}, {"error": {"msg": "no."}}):
+            with self.subTest(frame=frame):
+                self.assertEqual(problems(recording([json.dumps(frame)])), [])
 
     def test_a_repeated_field_cannot_hide_a_value(self):
         text = recording(['{"orderId":1,"orderId":2}'])
@@ -205,7 +278,8 @@ class CheckTests(unittest.TestCase):
     def test_files_must_be_declared_readable_json(self):
         good = recording([])
         self.assertEqual(problems(good), [])
-        for name in ("new.json", "usdm-cross-margin-account-update.json", "sub/" + NAME, NAME + ".bak"):
+        for name in ("new.json", "usdm-cross-margin-account-update.json",
+                     NAME.replace("02-03", "02-30"), "sub/" + NAME, NAME + ".bak"):
             with self.subTest(name=name):
                 self.assertTrue(any("not declared" in found for found in problems(good, name)))
         self.assertTrue(problems(b"\xff\xfe"))
@@ -263,50 +337,86 @@ class CheckTests(unittest.TestCase):
                 self.assertTrue(problems(json.dumps({field: "abc1"}), "stream-shapes.json"))
                 self.assertEqual(problems(json.dumps({field: "<" + "value>"}), "stream-shapes.json"), [])
 
+    def test_a_recording_holds_no_long_run_of_letters_and_digits(self):
+        for run in ("0a1b2c3d" * 8, "aBcDeFgH" * 8, "ABCDEFGH" * 6):
+            for name in (NAME, "exchange-info-2027-02-03.json"):
+                with self.subTest(run=run[:8], name=name):
+                    self.assertTrue(any("as long as a key" in one for one in problems(json.dumps({"note": run}), name)))
+            self.assertEqual(problems(json.dumps({"note": run}), "stream-shapes.json"), [])
+
+    def test_a_credential_is_found_when_its_name_and_value_are_on_two_lines(self):
+        for text in ('let signature =\n    "%s";' % ("0a1b2c3d" * 8), '"X-MBX-APIKEY":\n  "%s"' % KEY[:20],
+                     '"listenKey":\n  "%s"' % KEY[:20]):
+            with self.subTest(text=text[:12]):
+                found = list(checker.text_problems("first line\n" + text))
+                self.assertTrue(found)
+                self.assertTrue(all(one.startswith("line 2: ") for one in found))
+
     def test_hashes_documentation_addresses_and_loopback_are_not_credentials(self):
         text = f"{'0a1b2c3d' * 8} 0x{'aB12' * 10} 127.0.0.1 192.0.2.17 [::1] sub@test.com tool@0.23.3 1.2.3"
         self.assertEqual(recordings.credentials(text), [])
 
     def test_a_recorded_event_in_a_synthetic_file_follows_the_recording_rules(self):
-        event = {"e": "ORDER_TRADE_UPDATE", "E": checker.FIRST_RECORDING_MS, "o": {"i": int(ORDER)}}
+        event = {"e": "ORDER_TRADE_UPDATE", "E": RECENT, "o": {"i": int(ORDER)}}
         self.assertEqual(problems(json.dumps({"cases": [event]}), "stream-shapes.json"),
                          ["$.cases[0].o.i is not a stand-in"])
         event["E"] = 1_700_000_000_000
         self.assertEqual(problems(json.dumps({"cases": [event]}), "stream-shapes.json"), [])
 
     def test_a_recorded_reply_in_a_synthetic_file_follows_them_too_but_a_documented_one_does_not(self):
-        case = {"response": {"orderId": int(ORDER), "updateTime": checker.FIRST_RECORDING_MS}}
-        self.assertEqual(problems(json.dumps({"cases": [case]}), "response-shapes.json"),
-                         ["$.cases[0].response.orderId is not a stand-in"])
-        case["source"] = "https://developers.binance.com/en/docs/example"
-        self.assertEqual(problems(json.dumps({"cases": [case]}), "response-shapes.json"), [])
+        source = "https://developers.binance.com/en/docs/example"
+        documented = int(next(iter(recordings.RULES["documentedTimes"])))
+
+        def found(**case):
+            return problems(json.dumps({"cases": [{"source": source, **case}]}), "response-shapes.json")
+
+        refused = ["$.cases[0].response.orderId is not a stand-in"]
+        for name in ("updateTime", "time", "timestamp", "createdAt"):
+            reply = {"orderId": int(ORDER), name: RECENT}
+            self.assertIn(refused[0], found(response=reply))
+        self.assertEqual(found(provenance="recorded-demo-rest-probe", response={"orderId": int(ORDER)}), refused)
+        self.assertTrue(found(provenance="recorded-demo-rest-probe", reply={"orderId": int(ORDER)}))
+        self.assertEqual(found(response={"orderId": int(ORDER), "updateTime": documented}), [])
+        self.assertEqual(found(response={"orderId": int(ORDER), "updateTime": 1_700_000_000_000}), [])
 
     def test_recordings_and_credentials_quoted_outside_the_fixtures_are_refused(self):
-        young = str(checker.FIRST_RECORDING_MS + 1)
+        young = str(RECENT)
         quoted = {
             "tests/quoted.rs": 'json!({"e":"ALGO_UPDATE","E":%s_i64})' % f"{int(young):_}",
             "tests/raw.rs": '"{\\"E\\":%s}"' % young,
             "docs/quoted.md": '{"updateTime": %s}' % young,
+            "docs/broken.md": '{"timestamp":\n  %s}' % young,
             "README.md": '{"E": "%s"}' % young,
             "src/lib.rs": "// " + KEY,
             "schema/facts.json": '{"listenKey": "%s"}' % KEY[:20],
+            **{name: "X-MBX-APIKEY" + ": abcdef123" for name in
+               (".github/workflows/ci.yml", "hooks/pre-commit", "Cargo.toml", "notes.txt", "benches/b.rs")},
         }
+        passing = {"tests/old.rs": 'json!({"E":1_700_000_000_000_i64})', "schema/times.json": '{"E": %s}' % young,
+                   ".gitignore": ".env\n", ".env": KEY}
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name, text in {**quoted, "tests/old.rs": 'json!({"E":1_700_000_000_000_i64})',
-                               "schema/times.json": '{"E": %s}' % young}.items():
+            subprocess.run(["git", "init", "--quiet", folder], check=True)
+            for name, text in {**quoted, **passing}.items():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text)
+            subprocess.run(["git", "-C", folder, "add", "Cargo.toml"], check=True)
             (root / "tests/fixtures").mkdir()
             (root / "tests/fixtures/extra.bin").write_bytes(b"\x00")
             found = checker.check(root)
         self.assertEqual({one.split(":")[0] for one in found}, {*quoted, "tests/fixtures/extra.bin"})
         self.assertNotIn(young, "".join(found))
 
+    def test_a_folder_that_git_cannot_list_is_an_error_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", GIT_CEILING_DIRECTORIES=folder):
+            with self.assertRaises(subprocess.CalledProcessError):
+                checker.check(Path(folder))
+
 
 def recordings_rule(problem: str) -> bool:
     """Whether a problem is about a credential, not about the made-up file around it."""
-    rules = (*recordings.CREDENTIALS, "an email address", "an IP address", "a credential field")
+    rules = (*recordings.CREDENTIALS, "an email address", "an IP address", "a credential field",
+             "text as long as a key")
     return any(rule in problem for rule in rules)
 
 

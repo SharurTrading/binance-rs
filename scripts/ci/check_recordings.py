@@ -9,9 +9,11 @@ Both work offline and never print a value they refuse.
 """
 
 import argparse
+from datetime import date
 from json.decoder import JSONDecodeError
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,14 +21,10 @@ import recordings  # noqa: E402  (found beside this file, however it is started)
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = "tests/fixtures"
-TEXT_ROOTS = ("*.md", "docs", "examples", "schema", "scripts", "src", "tests")
 DATE = r"\d{4}-\d{2}-\d{2}"
-# The first recording in this repository is younger than this. A test clock is older, or a
-# plain number: only a named time in quoted JSON is taken for a recorded one.
-FIRST_RECORDING_MS = 1_790_812_800_000
-TIMES = ("E", "T", "O", "W", "time", "createTime", "updateTime", "transactTime", "workingTime", "serverTime")
-QUOTED_TIME = re.compile(
-    rf"\"(?:{'|'.join(TIMES)})\\?\"\s*:\s*\\?\"?([0-9][0-9_]{{12,}})")
+# Fields that say when something happened. A delivery or listing date is in no recorded event.
+TIME_NAME = r"[ETOW]|[A-Za-z]*[Tt]ime(?:stamp)?|[A-Za-z]+(?:At|UnixSeconds)"
+QUOTED_TIME = re.compile(rf"\"(?:{TIME_NAME})\\?\"\s*:\s*\\?\"?([0-9][0-9_]{{9,}})")
 QUOTED_SECRET = re.compile(
     r"(?i)\"(?:listenKey|listenToken|apiKey|secretKey|token|signature)\\?\"\s*:\s*\\?\""
     r"(?!synthetic|[a-z]+(?:-[a-z]+)+\\?\")[^\"\\<{]{16,}")
@@ -38,59 +36,72 @@ def declared(name: str):
     for kind, patterns in recordings.RULES["fixtures"].items():
         for pattern in patterns:
             if re.fullmatch(re.escape(pattern).replace("<date>", DATE), name):
-                return kind
+                return kind if kind == "synthetic" or is_date(re.search(DATE, name).group()) else None
     return None
 
 
+def is_date(text: str) -> bool:
+    """Whether the calendar has this day."""
+    try:
+        return bool(date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
 def is_recorded_time(digits: str) -> bool:
-    """Whether epoch digits, in milliseconds or microseconds, are as young as the recordings."""
+    """Whether epoch digits are as young as the recordings, and not from a documented example.
+
+    A test clock is older, or a plain number.
+    """
     digits = digits.replace("_", "")
-    return len(digits) in (13, 16) and int(digits[:13]) >= FIRST_RECORDING_MS
+    return recordings.is_time(digits) and digits not in recordings.RULES["documentedTimes"]
+
+
+def line(text: str, offset: int) -> str:
+    """Name the line at `offset`."""
+    return f"line {text.count(chr(10), 0, offset) + 1}"
 
 
 def text_problems(text: str):
-    """Credentials in any text, by line."""
-    if not recordings.credentials(text) and not QUOTED_SECRET.search(text):
-        return
-    for number, line in enumerate(text.splitlines(), 1):
-        for found in recordings.credentials(line):
-            yield f"line {number}: {found}"
-        if QUOTED_SECRET.search(line):
-            yield f"line {number}: a credential field that is not a placeholder"
+    """Credentials in any text. A name and its value may stand on different lines."""
+    for offset, found in recordings.credential_matches(text):
+        yield f"{line(text, offset)}: {found}"
+    for match in QUOTED_SECRET.finditer(text):
+        yield f"{line(text, match.start())}: a credential field that is not a placeholder"
 
 
 def quoted_problems(text: str):
     """Recordings quoted outside tests/fixtures, where no rule can vouch for their fields."""
-    for number, line in enumerate(text.splitlines(), 1):
-        if any(is_recorded_time(digits) for digits in QUOTED_TIME.findall(line)):
-            yield f"line {number}: quotes a recorded event; keep the recording in {FIXTURES}"
+    for match in QUOTED_TIME.finditer(text):
+        if is_recorded_time(match.group(1)):
+            yield f"{line(text, match.start())}: quotes a recorded event; keep the recording in {FIXTURES}"
 
 
-def recorded_events(node, path="$", documented=False):
-    """Events and replies in a synthetic file whose time says that they were recorded.
-
-    Binance's own examples may be as young: a reply below a `source` address is one of them.
-    """
+def recorded_events(node, path="$"):
+    """Recorded events and replies in a synthetic file: a case that says so, and any object with
+    a time as young as the recordings."""
     if node.kind == "object":
         members = dict(node.value)
-        source = members.get("source")
-        documented |= source is not None and source.kind == "string" and source.value.startswith("https://")
-        if (not documented or "e" in members) and any(
-                name in TIMES and child.kind in ("string", "number") and is_recorded_time(child.value)
-                for name, child in node.value):
+        provenance = members.get("provenance")
+        if provenance is not None and str(provenance.value).startswith("recorded"):
+            yield (f"{path}.response", members["response"]) if "response" in members else (path, node)
+            return
+        if any(re.fullmatch(TIME_NAME, name) and child.kind in ("string", "number") and is_recorded_time(child.value)
+               for name, child in node.value):
             yield path, node
             return
         for name, child in node.value:
-            yield from recorded_events(child, recordings.step(path, name), documented)
+            yield from recorded_events(child, recordings.step(path, name))
     elif node.kind == "array":
         for index, child in enumerate(node.value):
-            yield from recorded_events(child, f"{path}[{index}]", documented)
+            yield from recorded_events(child, f"{path}[{index}]")
 
 
-def scrubbed(kind: str, text: str):
-    """The text as it may be committed, and every reason why it may not be."""
+def scrubbed(name: str, text: str):
+    """The text as it may be committed as tests/fixtures/`name`, and every reason why it may not be."""
+    kind = declared(name)
     allowed = recordings.PUBLIC if kind == "public" else (*recordings.PUBLIC, "identifier", "amount", "secret")
-    scrubber = recordings.Scrubber(allowed)
+    scrubber = recordings.Scrubber(allowed, recordings.times_around(re.search(DATE, name).group()))
     result = scrubber.scrub(text)
     problems, root = scrubber.problems, recordings.parse(text)
     members = dict(root.value) if root.kind == "object" else {}
@@ -120,12 +131,13 @@ def fixture_problems(name: str, data: bytes):
     except JSONDecodeError:
         yield "is not readable JSON"
         return
-    yield from (f"{place}: {found}" for place, found in recordings.credential_places(root))
+    yield from (f"{place}: {found}" for place, found in recordings.credential_places(
+        root, recorded=kind != "synthetic"))
     if kind == "synthetic":
         for path, node in recorded_events(root):
             yield from account_problems(text[node.start:node.end], path)
     elif kind is not None:
-        _, problems, changed = scrubbed(kind, text)
+        _, problems, changed = scrubbed(name, text)
         yield from problems
         yield from (f"{place} is not a stand-in" for place in changed)
 
@@ -145,27 +157,32 @@ def check(root: Path) -> list:
     for path in sorted(path for path in fixtures.rglob("*") if path.is_file() or path.is_symlink()):
         name = path.relative_to(fixtures).as_posix()
         problems += (f"{FIXTURES}/{name}: {found}" for found in dict.fromkeys(fixture_problems(name, path.read_bytes())))
-    for pattern in TEXT_ROOTS:
-        for top in sorted(root.glob(pattern)):
-            for path in sorted(top.rglob("*")) if top.is_dir() else [top]:
-                if not path.is_file() or fixtures in path.parents or "__pycache__" in path.parts:
-                    continue
-                text, name = path.read_text(encoding="utf-8", errors="replace"), path.relative_to(root)
-                problems += (f"{name}: {found}" for found in text_problems(text))
-                if name.parts[0] != "schema":
-                    problems += (f"{name}: {found}" for found in quoted_problems(text))
+    for name in committable(root):
+        path = root / name
+        if path.is_symlink() or not path.is_file() or fixtures in path.parents:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        found = [*text_problems(text), *([] if name.startswith("schema/") else quoted_problems(text))]
+        problems += (f"{name}: {one}" for one in dict.fromkeys(found))
     return problems
+
+
+def committable(root: Path) -> list:
+    """Every file that is or could be committed. What Git ignores, such as `.env`, is not read."""
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        check=True, capture_output=True, text=True).stdout
+    return sorted(filter(None, listed.split("\0")))
 
 
 def scrub_stream(name: str) -> int:
     """Scrub standard input for tests/fixtures/`name`, or write nothing and say why."""
-    kind = declared(name)
-    if kind not in ("public", "account"):
+    if declared(name) not in ("public", "account"):
         print(f"{name} is not declared as a recording", file=sys.stderr)
         return 1
     try:
-        result, problems, _ = scrubbed(kind, sys.stdin.buffer.read().decode("utf-8"))
-        problems = problems or list(fixture_problems(name, result.encode("utf-8")))
+        result, problems, _ = scrubbed(name, sys.stdin.buffer.read().decode("utf-8"))
+        problems = dict.fromkeys([*problems, *fixture_problems(name, result.encode("utf-8"))])
     except ValueError as error:  # Name the kind of failure only: some messages quote the input.
         result, problems = "", [f"cannot be read ({type(error).__name__})"]
     for problem in problems:

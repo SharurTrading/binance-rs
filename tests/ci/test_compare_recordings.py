@@ -13,15 +13,17 @@ import unittest
 from scripts.ci import compare_recordings as comparer
 
 PLACED = ("POST algoOrder", '{"algoId":1,"algoStatus":"NEW","price":"0.00","updateTime":1}')
-ORDER = '{"e":"ORDER_TRADE_UPDATE","E":1,"o":{"s":"BTCUSDT","x":"NEW","i":7,"ap":"0"}}'
+ORDER = '{"e":"ORDER_TRADE_UPDATE","E":1,"o":{"s":"BTCUSDT","x":"NEW","X":"NEW","i":7,"ap":"0"}}'
+FILLED = ORDER.replace('"x":"NEW","X":"NEW"', '"x":"TRADE","X":"FILLED"')
 ACCOUNT = '{"e":"ACCOUNT_UPDATE","E":2,"a":{"B":[{"a":"USDT","wb":"5"},{"a":"BNB","wb":"6"}],"m":"ORDER"}}'
 RUN = [PLACED, ORDER, ACCOUNT]
 
 
 def recording(events) -> str:
-    """A recording whose replies are (name, text) and whose events are text."""
+    """A recording whose replies are (name, text) or (name, text, status) and whose events are text."""
     return json.dumps({"run": "made-up", "events": [
-        {"raw": event} if isinstance(event, str) else {"reply": event[0], "raw": event[1]} for event in events]})
+        {"raw": event} if isinstance(event, str) else dict(zip(("reply", "raw", "httpStatus"), event))
+        for event in events]})
 
 
 def compare(old, new, *options):
@@ -51,41 +53,94 @@ class CompareTests(unittest.TestCase):
 
     def test_added_and_removed_fields(self):
         self.assert_reports([PLACED, ORDER.replace('"ap"', '"sp"'), ACCOUNT],
-                            "ORDER_TRADE_UPDATE: added field o.sp", "ORDER_TRADE_UPDATE: removed field o.ap")
+                            "ORDER_TRADE_UPDATE NEW/NEW: added field o.sp", "ORDER_TRADE_UPDATE NEW/NEW: removed field o.ap")
 
     def test_changed_type(self):
         self.assert_reports([PLACED, ORDER.replace('"E":1', '"E":"1"'), ACCOUNT],
-                            "ORDER_TRADE_UPDATE: E changed type from number to string")
+                            "ORDER_TRADE_UPDATE NEW/NEW: E changed type from number to string")
 
     def test_changed_field_order(self):
         self.assert_reports([PLACED, ORDER.replace('"i":7,"ap":"0"', '"ap":"0","i":7'), ACCOUNT],
-                            "ORDER_TRADE_UPDATE: the fields of o changed order")
+                            "ORDER_TRADE_UPDATE NEW/NEW: the fields of o changed order")
 
     def test_an_added_field_alone_does_not_change_the_order(self):
         self.assert_reports([PLACED, ORDER.replace('"i":7', '"new":1,"i":7'), ACCOUNT],
-                            "ORDER_TRADE_UPDATE: added field o.new")
+                            "ORDER_TRADE_UPDATE NEW/NEW: added field o.new")
 
     def test_added_and_removed_events(self):
-        self.assert_reports([*RUN, ORDER], "added event ORDER_TRADE_UPDATE #2")
+        self.assert_reports([*RUN, ORDER], "added event ORDER_TRADE_UPDATE NEW/NEW #2")
         self.assert_reports([ORDER, ACCOUNT], "removed event POST algoOrder")
 
     def test_reordered_events(self):
         self.assert_reports([PLACED, ACCOUNT, ORDER],
-                            "events changed order from ORDER_TRADE_UPDATE, ACCOUNT_UPDATE "
-                            "to ACCOUNT_UPDATE, ORDER_TRADE_UPDATE")
+                            "events changed order from ORDER_TRADE_UPDATE NEW/NEW, ACCOUNT_UPDATE ORDER "
+                            "to ACCOUNT_UPDATE ORDER, ORDER_TRADE_UPDATE NEW/NEW")
 
     def test_a_reply_and_an_event_have_no_common_order(self):
         self.assertEqual(compare(RUN, [ORDER, PLACED, ACCOUNT])[0], 0)
 
-    def test_new_enumeration_spellings(self):
-        self.assert_reports([PLACED, ORDER.replace('"NEW"', '"AMENDMENT"'), ACCOUNT],
-                            "ORDER_TRADE_UPDATE: new spelling 'AMENDMENT' in o.x")
-        self.assert_reports([(PLACED[0], PLACED[1].replace("NEW", "HELD")), ORDER, ACCOUNT],
-                            "POST algoOrder: new spelling 'HELD' in algoStatus")
+    def test_two_states_of_an_order_in_the_opposite_order(self):
+        self.assert_reports([FILLED, ORDER], "events changed order from ORDER_TRADE_UPDATE NEW/NEW, "
+                            "ORDER_TRADE_UPDATE TRADE/FILLED to ORDER_TRADE_UPDATE TRADE/FILLED, "
+                            "ORDER_TRADE_UPDATE NEW/NEW", old=[ORDER, FILLED])
+        for event in ('{"e":"ALGO_UPDATE","o":{"X":"%s"}}', '{"e":"executionReport","x":"NEW","X":"%s"}',
+                      '{"e":"ACCOUNT_UPDATE","a":{"m":"%s"}}'):
+            old = [event % state for state in ("FIRST", "SECOND", "THIRD")]
+            with self.subTest(event=event):
+                code, lines, _ = compare(old, [old[0], old[2], old[1]])
+                self.assertEqual((code, len(lines)), (1, 2))
+                self.assertIn("events changed order", lines[0])
 
-    def test_a_spelling_seen_earlier_in_the_run_is_not_new(self):
-        old = [ORDER, ORDER.replace('"NEW"', '"TRADE"')]
-        self.assertEqual(compare(old, [old[1], old[0]])[0], 0)
+    def test_a_state_that_stops_arriving(self):
+        self.assert_reports([ORDER], "removed event ORDER_TRADE_UPDATE TRADE/FILLED", old=[ORDER, FILLED])
+        self.assert_reports([ORDER, ORDER], "added event ORDER_TRADE_UPDATE NEW/NEW #2",
+                            "removed event ORDER_TRADE_UPDATE TRADE/FILLED", old=[ORDER, FILLED])
+
+    def test_a_renamed_state_does_not_hide_other_changes(self):
+        renamed = ORDER.replace('"x":"NEW"', '"x":"AMENDMENT"').replace('"ap"', '"sp"')
+        self.assert_reports([PLACED, renamed, ACCOUNT], "added event ORDER_TRADE_UPDATE AMENDMENT/NEW",
+                            "removed event ORDER_TRADE_UPDATE NEW/NEW", "ORDER_TRADE_UPDATE: added field o.sp",
+                            "ORDER_TRADE_UPDATE: removed field o.ap")
+
+    def assert_reply_change(self, before, after, *expected):
+        """Two replies to one call that differ in `expected` only."""
+        sides = [[("POST order", *reply)] for reply in (before, after)]
+        self.assert_reports(sides[1], *(f"POST order: {one}" for one in expected), old=sides[0])
+
+    def test_changed_values_that_binance_chose(self):
+        for before, after, expected in [
+            ('{"status":"NEW"}', '{"status":"HELD"}', "status changed from 'NEW' to 'HELD'"),
+            ('{"code":-5022}', '{"code":-2021}', "code changed from '-5022' to '-2021'"),
+            ('{"code":"200"}', '{"code":"400"}', "code changed from '200' to '400'"),
+            ('{"error":{"code":-1}}', '{"error":{"code":-2}}', "error.code changed from '-1' to '-2'"),
+            ('{"msg":"success"}', '{"msg":"fail"}', "msg changed from 'success' to 'fail'"),
+            ('{"reduceOnly":false}', '{"reduceOnly":true}', "reduceOnly changed from 'false' to 'true'"),
+            ('{"actualOrderId":""}', '{"actualOrderId":"123"}',
+             "actualOrderId changed type from empty string to string"),
+            ('{"quantity":"1"}', '{"quantity":"1.0"}', "quantity writes 1 as 1.0"),
+            ('{"price":"0.00"}', '{"price":"0"}', "price writes 0.00 as 0"),
+        ]:
+            with self.subTest(expected=expected):
+                self.assert_reply_change((before,), (after,), expected)
+
+    def test_changed_http_status(self):
+        self.assert_reply_change(("{}", 400), ("{}", 200), "HTTP status changed from 400 to 200")
+        self.assertEqual(compare([("POST order", "{}")], [("POST order", "{}", 200)])[0], 0)
+
+    def test_a_field_that_changes_in_only_some_rows(self):
+        def rows(*texts):
+            return [("GET openAlgoOrders", "[%s]" % ",".join(texts))]
+
+        full, short, swapped = '{"side":"BUY","price":"1"}', '{"side":"BUY"}', '{"price":"1","side":"BUY"}'
+        for old, new, expected in [
+            ((full, full), (full, short), "field [].price is missing from some rows"),
+            ((full, short), (full, full), "field [].price is now in every row"),
+            ((full, full), (full, swapped), "the fields of [] changed order"),
+            ((full, short), (swapped, short), "the fields of [] changed order"),
+        ]:
+            with self.subTest(expected=expected):
+                self.assert_reports(rows(*new), f"GET openAlgoOrders: {expected}", old=rows(*old))
+        self.assertEqual(compare(rows(full, short), rows(short, full, full))[0], 0)
 
     def test_listings_are_compared_by_market(self):
         def listing(*rows):
@@ -94,7 +149,7 @@ class CompareTests(unittest.TestCase):
 
         old = listing(("AAA", "TRADING"), ("BBB", "SETTLING"))
         self.assertEqual(compare(old, listing(("CCC", "TRADING")))[0], 0)
-        self.assert_reports(listing(("AAA", "PAUSED")), "listing usdm demo: new spelling 'PAUSED' in symbols[].status",
+        self.assert_reports(listing(("AAA", "PAUSED")), "listing usdm demo: new value 'PAUSED' in symbols[].status",
                             old=old)
 
     def test_a_committed_recording_equals_itself_and_can_be_narrowed_to_a_market(self):

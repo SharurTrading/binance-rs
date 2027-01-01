@@ -535,7 +535,7 @@ fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
         (post_only(&trailing(SELL, STOP, None)), NOT_GTC),
         (post_only(&triggered(SELL, STOP_LIMIT, "U")), MISSING),
         // Its trigger makes a pegged order a stop-limit order, whatever else it says.
-        (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), NOT_GTC),
+        (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), MISSING),
     ] {
         let order = iceberg(&without(&order, "TimeInForce"));
         let answers = placed_outside_a_pair(&order)

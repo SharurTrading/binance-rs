@@ -296,7 +296,19 @@ of the pegged orders page shortens them to `PRIMARY` and `MARKET`. `price` is op
 a pegged order, except `workingPrice`, which the list pages mark mandatory. SOR does not
 support pegged orders, and its requests have no peg setter. Whether a symbol allows pegs
 is the venue's `pegInstructionsAllowed`; the builders do not consult it. FIX order entry
-applies the same table, see [FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+applies the same table and pairs the offset fields the same way, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+
+## Spot strategy types
+
+Binance reserves strategy types below 1,000,000. The
+[REST](https://developers.binance.com/en/docs/products/spot/rest-api) and
+[WebSocket API](https://developers.binance.com/en/docs/products/spot/web-socket-api) pages
+say so for `strategyType` and for its name on every list leg, `limitStrategyType` and
+`stopStrategyType` of the deprecated OCO included. The
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) says it for
+`TargetStrategy (847)`. Every builder that takes one refuses a lower value before sending.
+No page limits `strategyId`.
 
 ## Spot iceberg orders
 
@@ -463,6 +475,8 @@ WebSocket replies retain the original operation, generation, and caller identity
 cover quote notional limits, applied prevention modes, subscription filters and
 shutdown times. `tests/spot_pegged_orders_contract.rs` checks the peg rules on every
 request and leg, and that neither transport sends a request they refuse.
+`tests/spot_strategy_type_contract.rs` checks the strategy type minimum on every
+request and leg.
 
 COIN-M's post-migration conditional surface is now bound from the integration
 notice plus an operator-authorized demo probe (2026-10-03, tracked by

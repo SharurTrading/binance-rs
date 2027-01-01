@@ -720,6 +720,116 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
     }
 }
 
+/// An order of one BTC with these coded fields and these numbers.
+fn fix_priced(
+    order: FixFields,
+    price: Option<i64>,
+    offset_type: Option<&str>,
+    offset: Option<i64>,
+) -> FixFields {
+    let price = price.map(|price| ("Price", fix::Value::Price(Decimal::from(price))));
+    let offset_type = offset_type.map(|kind| ("PegOffsetType", code(kind)));
+    let offset = offset.map(|levels| ("PegOffsetValue", fix::Value::Decimal(levels.into())));
+    let extra = [price, offset_type, offset].into_iter().flatten();
+    order.into_iter().chain(extra).collect()
+}
+
+/// The two offset fields go together and count from `PegPriceType (1094)`, as they do on
+/// REST and the WebSocket API. Only `OrdType (40)` `P` makes a FIX order pegged, and that
+/// needs `PegMoveType (835)`:
+/// <https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders>,
+/// <https://developers.binance.com/en/docs/products/spot/fix-api>.
+#[test]
+fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
+    const TIER: Option<&str> = Some("3");
+    const LIMIT: (&str, &str) = ("OrdType", "2");
+    const PAIR: &str = "FIX peg offset pair";
+    const UNPEGGED: &str = "FIX peg offset needs PegPriceType";
+    const NOT_PEGGED_TYPE: &str = "FIX PegPriceType needs the pegged order type";
+    let pegged = || fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
+    let limit = || fix_order(&[LIMIT, GTC]);
+    let market = || fix_order(&[("OrdType", "1")]);
+    let stop_limit = |terms: &[(&'static str, &str)]| {
+        let terms: Vec<_> = [("OrdType", "4"), GTC]
+            .iter()
+            .chain(terms)
+            .copied()
+            .collect();
+        fix_stop_order(&terms)
+    };
+    // The FIX page states no limit for the offset, so its value is the venue's to judge.
+    for levels in [-3, 0, 5, 101] {
+        for error in fix_refusals(&fix_priced(pegged(), None, TIER, Some(levels))) {
+            assert!(error.is_none(), "{levels}: {error:?}");
+        }
+    }
+    for (refused, reason) in [
+        (fix_priced(pegged(), None, None, Some(5)), PAIR),
+        (fix_priced(pegged(), None, TIER, None), PAIR),
+        (fix_priced(limit(), Some(50), None, Some(5)), PAIR),
+        (fix_priced(limit(), Some(50), TIER, None), PAIR),
+        (fix_priced(limit(), Some(50), TIER, Some(5)), UNPEGGED),
+        (fix_priced(market(), None, TIER, Some(5)), UNPEGGED),
+        (
+            fix_priced(stop_limit(&[]), Some(50), TIER, Some(5)),
+            UNPEGGED,
+        ),
+        (
+            fix_priced(fix_order(&[LIMIT, GTC, PRIMARY_PEG]), Some(50), None, None),
+            NOT_PEGGED_TYPE,
+        ),
+        (
+            fix_priced(
+                fix_order(&[LIMIT, GTC, FIXED, PRIMARY_PEG]),
+                Some(50),
+                TIER,
+                Some(5),
+            ),
+            NOT_PEGGED_TYPE,
+        ),
+        (
+            fix_priced(stop_limit(&[FIXED, MARKET_PEG]), Some(50), None, None),
+            NOT_PEGGED_TYPE,
+        ),
+        (
+            fix_order(&[PEGGED, PRIMARY_PEG, GTC]),
+            "missing conditional FIX field",
+        ),
+    ] {
+        for error in fix_refusals(&refused) {
+            assert!(
+                matches!(error, Some(Error::Validation(found)) if found == reason),
+                "{refused:?}: {error:?}"
+            );
+        }
+    }
+}
+
+/// A `LIMIT_MAKER` has no trigger, so a triggered pegged order with `ExecInst (18)` `6` is
+/// a stop-limit order: it states its time in force and takes either peg.
+#[test]
+fn a_triggered_fix_peg_is_a_stop_limit_order_whatever_its_execution_instruction() {
+    for peg in [PRIMARY_PEG, MARKET_PEG] {
+        let untimed = fix_stop_order(&[PEGGED, FIXED, peg, POST_ONLY]);
+        for error in fix_refusals(&untimed) {
+            assert!(
+                matches!(
+                    error,
+                    Some(Error::Validation("missing conditional FIX field"))
+                ),
+                "{untimed:?}: {error:?}"
+            );
+        }
+        for time_in_force in [GTC, IOC] {
+            let timed = fix_stop_order(&[PEGGED, FIXED, peg, POST_ONLY, time_in_force]);
+            // Only a limit order can be the working order of a list, the last of the four.
+            for error in &fix_refusals(&timed)[..3] {
+                assert!(error.is_none(), "{timed:?}: {error:?}");
+            }
+        }
+    }
+}
+
 /// "Currently, Smart Order Routing (SOR) does not support pegged orders." The REST and
 /// WebSocket SOR requests have no peg setter; a single FIX order can ask for both.
 #[test]

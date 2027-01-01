@@ -7324,7 +7324,8 @@ impl super::RestClient {
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
-    /// Unusable limit/count evidence fails with `Outcome::ReadFailed` and retained
+    /// Unusable limit/count evidence fails with [`Error::Transport`],
+    /// `Outcome::ReadFailed`, `TransportFailure::RateEvidenceFailed` and retained
     /// metadata; no limit is changed. WebSocket drivers also emit a gap.
     pub async fn rate_limit_order(
         &self,

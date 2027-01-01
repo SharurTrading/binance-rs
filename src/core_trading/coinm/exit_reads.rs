@@ -6,9 +6,11 @@
 //! Each method sends the same request as its ordinary counterpart and is admitted as
 //! cancellations and reducing orders are: up to the venue's whole limit, the exit
 //! reserve included. Only these explicit calls draw on the reserve; the ordinary
-//! methods never do, whatever the caller intends. They also
-//! show what a cancel-all left open, which the reply of
-//! [`super::RestClient::cancel_all_algo_open_orders`] does not say.
+//! methods never do, whatever the caller intends.
+//!
+//! After [`super::RestClient::cancel_all_algo_open_orders`], whose reply says neither, the
+//! two order reads show what is still open and the position read shows what the account
+//! holds. An order that triggered and filled first is in neither order list.
 
 use super::rest_models::{
     CurrentAllOpenOrdersResponse, OpenAlgoOrdersResponse, PositionInformationResponse,

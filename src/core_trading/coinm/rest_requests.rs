@@ -7675,16 +7675,29 @@ impl super::RestClient {
     ///
     /// The documented reply is `code` 200 and a message that the operation is done. It names
     /// no order and gives no count, so it does not show which orders were cancelled, whether
-    /// any was open, or that no conditional order is open now. An order that had already
-    /// triggered is a regular order in the matching engine, and this reply says nothing about
-    /// it. `Ok` means an HTTP 2xx reply whose `code` is not negative; read `code` for 200.
+    /// any was open, or that no conditional order is open now. `Ok` means an HTTP 2xx reply
+    /// whose `code` is not negative; read `code` for 200.
     ///
-    /// To learn the result, take the `CANCELED` status of each order from `ALGO_UPDATE`, then
-    /// read [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`].
+    /// An order may have triggered first. It can then have any of these
+    /// [statuses](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update),
+    /// and this reply reports none of them: `TRIGGERING` (sent to the matching engine),
+    /// `TRIGGERED` (placed there), `FINISHED` (filled or cancelled there) or `REJECTED`
+    /// (denied there).
+    ///
+    /// To learn the result, take each order's status from `ALGO_UPDATE`, read
+    /// [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then
+    /// read [`Self::position_information_for_exit`]. Two empty lists do not show that an order
+    /// was cancelled: one that triggered and filled is in neither, and it changed the position.
+    ///
+    /// For an order with no `CANCELED` event, read [`Self::query_algo_order`], or
+    /// [`Self::query_all_algo_orders`] for the symbol. Neither draws on the exit reserve. Not
+    /// finding the order proves nothing: the venue leaves out an order created over 90 days ago,
+    /// and one that ended `CANCELED` or `EXPIRED` without a fill and was created over three days
+    /// ago.
     ///
     /// It is admitted from the exit reserve, sent at most once and never retried. After
-    /// [`crate::Outcome::Unknown`] the orders may or may not be cancelled: read both lists
-    /// before you send it again.
+    /// [`crate::Outcome::Unknown`] the orders may be cancelled, still open or triggered: make the
+    /// same reads before you send it again.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

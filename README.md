@@ -809,10 +809,10 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 | USDⓈ-M or COIN-M open orders | 40 | 1 |
 | USDⓈ-M or COIN-M open algo orders | 40 | 1 |
 | USDⓈ-M position risk V3 | 5 | 5 |
-| COIN-M position risk | 1 | 1 |
+| COIN-M position risk | 5 | 5 |
 | Spot open orders, plus one raw request | 80 | 6 |
 
-Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 81 on
+Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
 COIN-M and 80 on Spot. Every account on one IP draws on that IP's single reserve, so an
 exit of several accounts pays its reads once per account.
 

@@ -148,6 +148,9 @@ async fn cancel_all_needs_a_symbol_and_sends_one_signed_delete() {
     let client = rest(config.clone(), &fixture);
     let unnamed = coinm::rest_requests::CancelAllAlgoOpenOrders::new();
     assert!(matches!(unnamed.weight(), Err(Error::Validation(_))));
+    // The page states 60000 as the longest recvWindow.
+    assert!(cancel_all().recv_window(60_000).build().is_ok());
+    assert!(cancel_all().recv_window(60_001).build().is_err());
     assert!(matches!(
         client
             .cancel_all_algo_open_orders(&unnamed, deadline())
@@ -261,6 +264,38 @@ async fn cancel_all_draws_on_the_exit_reserve_that_refuses_an_ordinary_read() {
             .starts_with("DELETE /dapi/v1/algoOpenOrders ")
     );
     fixture.finish().await;
+}
+
+/// The placement pages and the WebSocket cancel page state no longest `recvWindow`; the
+/// client keeps its own 60 seconds.
+#[test]
+fn conditional_orders_keep_the_clients_longest_receive_window() {
+    macro_rules! accepts {
+        ($requests:ident, $window:expr) => {
+            [
+                coinm::$requests::NewAlgoOrder::new()
+                    .algo_type("CONDITIONAL")
+                    .symbol(symbol())
+                    .side("SELL")
+                    .type_value("STOP_MARKET")
+                    .trigger_price(Decimal::from(10_000))
+                    .quantity(Decimal::ONE)
+                    .client_algo_id(id("window"))
+                    .recv_window($window)
+                    .build()
+                    .is_ok(),
+                coinm::$requests::CancelAlgoOrder::new()
+                    .algo_id(7)
+                    .recv_window($window)
+                    .build()
+                    .is_ok(),
+            ]
+        };
+    }
+    for (window, accepted) in [(60_000, true), (60_001, false), (0, false)] {
+        assert_eq!(accepts!(rest_requests, window), [accepted; 2], "{window}");
+        assert_eq!(accepts!(ws_requests, window), [accepted; 2], "{window}");
+    }
 }
 
 /// The same placement rules hold on both transports.

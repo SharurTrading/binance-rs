@@ -278,11 +278,6 @@ fn order(fields: &Fields) -> Result<(), Error> {
             if !base {
                 return Err(Error::Validation("FIX contingent quantity uses base asset"));
             }
-            if !triggered(fields) {
-                return Err(Error::Validation(
-                    "FIX trigger price or trailing delta required",
-                ));
-            }
             trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
@@ -294,7 +289,7 @@ fn order(fields: &Fields) -> Result<(), Error> {
             }
             require(fields, &["PegPriceType", "PegMoveType"])?;
             // The peg replaces only the price. The FIX page requires the rest of a limit
-            // order, or of a stop-limit order once it has a trigger:
+            // order, or of a stop-limit order, which only its trigger fields tell apart:
             // https://developers.binance.com/en/docs/products/spot/fix-api
             if triggered(fields) {
                 trigger(fields)?;
@@ -317,12 +312,25 @@ fn order(fields: &Fields) -> Result<(), Error> {
     }
     Ok(())
 }
+// Any one of these fields says that the order waits for a trigger, complete or not.
 fn triggered(fields: &Fields) -> bool {
-    ["TriggerPrice", "TriggerTrailingDeltaBips"]
-        .iter()
-        .any(|name| fields.get(name).is_some())
+    [
+        "TriggerType",
+        "TriggerAction",
+        "TriggerPrice",
+        "TriggerPriceType",
+        "TriggerPriceDirection",
+        "TriggerTrailingDeltaBips",
+    ]
+    .iter()
+    .any(|name| fields.get(name).is_some())
 }
 fn trigger(fields: &Fields) -> Result<(), Error> {
+    if fields.get("TriggerPrice").is_none() && fields.get("TriggerTrailingDeltaBips").is_none() {
+        return Err(Error::Validation(
+            "FIX trigger price or trailing delta required",
+        ));
+    }
     if code(fields, "TriggerType") != Some("4")
         || code(fields, "TriggerAction") != Some("1")
         || code(fields, "TriggerPriceType") != Some("2")

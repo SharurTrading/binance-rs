@@ -78,9 +78,9 @@ alone, in a cancel-replace and in a list. It is refused on a market or stop orde
 without a trigger whose `TimeInForce (59)` is not GTC. With `OrdType (40)` `P`, the other
 fields the [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api)
 requires of a limit or stop-limit order stay required: `TimeInForce (59)` unless
-`ExecInst (18)` is `6`, and a complete trigger once the order has `TriggerPrice (1102)` or
-`TriggerTrailingDeltaBips (25009)`. The FIX page states no limit for
-`PegOffsetValue (211)`, so its value is sent as given.
+`ExecInst (18)` is `6`, and a complete trigger once the order has any trigger field. A
+complete trigger has `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`. The FIX
+page states no limit for `PegOffsetValue (211)`, so its value is sent as given.
 
 `schema/spot/*.json` retains normalized protocol facts, original XML SHA-256 and
 source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML

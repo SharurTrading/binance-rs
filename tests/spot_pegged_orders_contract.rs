@@ -18,12 +18,13 @@ use support::{FixedClock, HttpFixture, deadline};
 use tokio::net::TcpListener;
 use tokio_websockets::{Message, ServerBuilder};
 
-/// The pegged terms of one order, or of the list leg that places it.
+/// The pegged terms of one order, or of the list leg that places it. Without a peg the
+/// order carries its own price.
 #[derive(Clone, Copy, Debug)]
 struct Pegged {
     kind: &'static str,
     time_in_force: Option<&'static str>,
-    peg: &'static str,
+    peg: Option<&'static str>,
     offset: Option<i64>,
 }
 
@@ -41,7 +42,7 @@ fn pegged(kind: &'static str, peg: &'static str, time_in_force: Option<&'static 
     Pegged {
         kind,
         time_in_force,
-        peg,
+        peg: Some(peg),
         offset: None,
     }
 }
@@ -54,41 +55,49 @@ fn id(text: &str) -> spot::ClientOrderId {
 /// A working leg has no stop price: it is a `LIMIT` or a `LIMIT_MAKER`.
 macro_rules! refusal {
     ($request:expr, $terms:expr, single) => {
-        refusal!($request, $terms, type_value time_in_force [stop_price]
+        refusal!($request, $terms, type_value time_in_force price [stop_price]
             peg_price_type peg_offset_type peg_offset_value)
     };
     ($request:expr, $terms:expr, above) => {
-        refusal!($request, $terms, above_type above_time_in_force [above_stop_price]
+        refusal!($request, $terms, above_type above_time_in_force above_price [above_stop_price]
             above_peg_price_type above_peg_offset_type above_peg_offset_value)
     };
     ($request:expr, $terms:expr, below) => {
-        refusal!($request, $terms, below_type below_time_in_force [below_stop_price]
+        refusal!($request, $terms, below_type below_time_in_force below_price [below_stop_price]
             below_peg_price_type below_peg_offset_type below_peg_offset_value)
     };
     ($request:expr, $terms:expr, working) => {
-        refusal!($request, $terms, working_type working_time_in_force []
+        refusal!($request, $terms, working_type working_time_in_force working_price []
             working_peg_price_type working_peg_offset_type working_peg_offset_value)
     };
     ($request:expr, $terms:expr, pending) => {
-        refusal!($request, $terms, pending_type pending_time_in_force [pending_stop_price]
+        refusal!($request, $terms,
+            pending_type pending_time_in_force pending_price [pending_stop_price]
             pending_peg_price_type pending_peg_offset_type pending_peg_offset_value)
     };
     ($request:expr, $terms:expr, pending_above) => {
         refusal!($request, $terms,
-            pending_above_type pending_above_time_in_force [pending_above_stop_price]
+            pending_above_type pending_above_time_in_force pending_above_price
+            [pending_above_stop_price]
             pending_above_peg_price_type pending_above_peg_offset_type
             pending_above_peg_offset_value)
     };
     ($request:expr, $terms:expr, pending_below) => {
         refusal!($request, $terms,
-            pending_below_type pending_below_time_in_force [pending_below_stop_price]
+            pending_below_type pending_below_time_in_force pending_below_price
+            [pending_below_stop_price]
             pending_below_peg_price_type pending_below_peg_offset_type
             pending_below_peg_offset_value)
     };
-    ($request:expr, $terms:expr, $kind:ident $time_in_force:ident [$($stop_price:ident)?]
+    ($request:expr, $terms:expr, $kind:ident $time_in_force:ident $price:ident
+        [$($stop_price:ident)?]
         $peg:ident $offset_type:ident $offset_value:ident) => {{
         let terms: Pegged = $terms;
-        let mut request = $request.$kind(terms.kind).$peg(terms.peg);
+        let mut request = $request.$kind(terms.kind);
+        request = match terms.peg {
+            Some(peg) => request.$peg(peg),
+            None => request.$price(Decimal::from(50)),
+        };
         if let Some(value) = terms.time_in_force {
             request = request.$time_in_force(value);
         }
@@ -357,6 +366,29 @@ fn a_peg_offset_is_at_most_a_hundred_levels_deeper_into_the_book() {
     }
 }
 
+/// The offset counts from the peg, and its fields are "Only for pegged orders":
+/// <https://developers.binance.com/en/docs/products/spot/rest-api>. An order that carries
+/// its own price and an offset has lost its peg, so it is not sent at that price.
+#[test]
+fn a_peg_offset_without_a_peg_is_refused_by_every_request_and_leg() {
+    for terms in [
+        pegged("LIMIT", "PRIMARY_PEG", Some("GTC")),
+        pegged("LIMIT_MAKER", "PRIMARY_PEG", None),
+        pegged("STOP_LOSS_LIMIT", "PRIMARY_PEG", Some("GTC")),
+        pegged("TAKE_PROFIT_LIMIT", "PRIMARY_PEG", Some("GTC")),
+    ] {
+        let unpegged = Pegged { peg: None, ..terms };
+        assert_accepted(unpegged);
+        assert_refused(
+            Pegged {
+                offset: Some(1),
+                ..unpegged
+            },
+            &["peg offset needs pegPriceType"],
+        );
+    }
+}
+
 /// What each request of one transport answers when it is sent with a `LIMIT_MAKER` pegged
 /// to the opposite side. The setters return the request itself, so a caller can send one
 /// that was never built, and only the send can refuse it.
@@ -587,7 +619,10 @@ const IOC: (&str, &str) = ("TimeInForce", "3");
 #[test]
 fn every_fix_order_message_applies_the_same_peg_rules() {
     const MISSING: &str = "missing conditional FIX field";
+    const NO_ACTIVATION: &str = "FIX trigger price or trailing delta required";
     let stop_limit = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]);
+    let until_canceled = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
+    let pegged_with = |name, value| fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC, (name, value)]);
     let without = |order: &FixFields, missing: &str| -> FixFields {
         let fields = order.iter().filter(|(name, _)| *name != missing);
         fields.cloned().collect()
@@ -633,6 +668,13 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
             "FIX trigger constants required",
         ),
         (without(&stop_limit, "TriggerPriceDirection"), MISSING),
+        (without(&stop_limit, "TriggerPrice"), NO_ACTIVATION),
+        (without(&until_canceled, "TriggerPrice"), NO_ACTIVATION),
+        // Each trigger field alone still says that the order waits for a trigger.
+        (pegged_with("TriggerType", "4"), NO_ACTIVATION),
+        (pegged_with("TriggerAction", "1"), NO_ACTIVATION),
+        (pegged_with("TriggerPriceType", "2"), NO_ACTIVATION),
+        (pegged_with("TriggerPriceDirection", "U"), NO_ACTIVATION),
     ] {
         for error in fix_refusals(&refused) {
             assert!(

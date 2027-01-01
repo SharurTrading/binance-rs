@@ -232,7 +232,8 @@
                               "x-decimal": true
                             },
                             "leverage": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "isolated": {
                               "type": "boolean"
@@ -516,7 +517,8 @@
                               "x-decimal": true
                             },
                             "isolatedWallet": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "initialMargin": {
                               "type": "string",
@@ -2704,7 +2706,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "liquidationPrice": {
                           "type": "string",
@@ -2727,7 +2730,8 @@
                           "x-decimal": true
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "symbol": {
                           "type": "string"
@@ -2902,7 +2906,8 @@
                           "type": "string"
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "initialMargin": {
                           "type": "string",

@@ -691,12 +691,22 @@ pub struct ContractInfoStreamEventBksItem {
     pub bs: Option<i64>,
     /// Exact `bnf` wire field.
     /// Wire key: `bnf`; optional.
-    #[serde(rename = "bnf", skip_serializing_if = "Option::is_none")]
-    pub bnf: Option<i64>,
+    #[serde(
+        rename = "bnf",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bnf: Option<Decimal>,
     /// Exact `bnc` wire field.
     /// Wire key: `bnc`; optional.
-    #[serde(rename = "bnc", skip_serializing_if = "Option::is_none")]
-    pub bnc: Option<i64>,
+    #[serde(
+        rename = "bnc",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bnc: Option<Decimal>,
     /// Exact `mmr` wire field.
     /// Wire key: `mmr`; optional.
     #[serde(
@@ -708,8 +718,13 @@ pub struct ContractInfoStreamEventBksItem {
     pub mmr: Option<Decimal>,
     /// Exact `cf` wire field.
     /// Wire key: `cf`; optional.
-    #[serde(rename = "cf", skip_serializing_if = "Option::is_none")]
-    pub cf: Option<i64>,
+    #[serde(
+        rename = "cf",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cf: Option<Decimal>,
     /// Exact `mi` wire field.
     /// Wire key: `mi`; optional.
     #[serde(rename = "mi", skip_serializing_if = "Option::is_none")]

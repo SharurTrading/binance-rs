@@ -68,6 +68,11 @@ snapshots, public private-event alternatives and pinned binary definitions. Addi
 a method, route, private DTO or binary definition without evidence fails CI.
 `tests/ci/test_reply_amounts.py` fails when a price, quantity or rate in a JSON reply
 fixture is not a field of its schema, where it would reach the caller only in `extra`.
+It also fails when a name that is an exact decimal in one reply is text or an integer in
+another. `response_shapes_contract` and `stream_shapes_contract` replace each number in
+those fixtures with text and fail when the model still accepts the body. The fields that
+are text on purpose, such as identities and result codes, are listed there by name with
+the reason.
 `scripts/codegen/generate.py --check` checks the dispatchers and ledger offline.
 The wire fixtures are independent of the generated DTO definitions, so a schema
 mistake cannot silently change the test input at regeneration time.
@@ -113,6 +118,17 @@ Additional corrections from the all-product audit:
 - PM margin cancel-all types the `icebergQty` of a cancelled list's reports. Its UM algo
   orders type `icebergQuantity` and the attached take-profit and stop-loss prices, which the
   earlier official pages show and the catalog omits.
+- These fields were text, so a malformed value was delivered, and are exact decimals now:
+  the price and quantity before and after a change in the order modify history of USDⓈ-M,
+  COIN-M, PM UM and PM CM; `isolatedWallet`; COIN-M `withdrawAvailable`; the USDⓈ-M
+  `longAccount` and `shortAccount` shares; `leverage` wherever the venue quotes it; the
+  USDⓈ-M `multiplierDecimal`; and the four multipliers of a Spot execution rule.
+- The USDⓈ-M bracket reply for one symbol types `cum` as an exact decimal, as the reply for
+  all symbols does, and both Futures contract information events so type `bnf`, `bnc` and
+  `cf`. The catalog calls these four integers, yet it calls `cum` a number in the reply for
+  all symbols and in both COIN-M bracket replies, and it describes `cf` in the same words.
+  The REST notional bounds were decimals already. An integer field would refuse the whole
+  bracket table or event over one fraction.
 - COIN-M income transaction identity accepts the documented string and, as tolerance,
   the integer USDⓈ-M sends. Both decode to the same exact text. No COIN-M row has been
   observed: Demo served the USDⓈ-M rows on the COIN-M route on 2026-12-23.

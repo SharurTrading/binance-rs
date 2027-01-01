@@ -3576,16 +3576,20 @@
                                 "type": "string"
                               },
                               "bidLimitMultUp": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               },
                               "bidLimitMultDown": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               },
                               "askLimitMultUp": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               },
                               "askLimitMultDown": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               }
                             }
                           }

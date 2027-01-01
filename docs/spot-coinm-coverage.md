@@ -54,7 +54,9 @@ page differs from the USDⓈ-M one: the minimum notional is `-4178` there and `-
 USDⓈ-M, so neither code is a refusal for the other product or for a Futures batch
 member.
 
-COIN-M account and position `positionAmt`, bracket `qtyCap`/`qtylFloor`, and
+COIN-M account and position `positionAmt`, `isolatedWallet` and quoted `leverage`,
+balance `withdrawAvailable`, the price and quantity of an order modification, bracket
+`qtyCap`/`qtylFloor`, the contract information stream's `bnf`, `bnc` and `cf`, and
 symbol `contractSize` use exact `Decimal` fields, including amounts encoded as JSON
 integers. Native symbols, position sides and base/quote/margin assets remain
 separate evidence; these amounts do not become settlement-asset balances.

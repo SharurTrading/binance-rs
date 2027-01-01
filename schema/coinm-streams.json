@@ -1556,11 +1556,13 @@
                         },
                         "bnf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "bnc": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mmr": {
                           "type": "number",
@@ -1568,7 +1570,8 @@
                         },
                         "cf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mi": {
                           "type": "integer",
@@ -1653,11 +1656,13 @@
                             },
                             "bnf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "bnc": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mmr": {
                               "type": "number",
@@ -1665,7 +1670,8 @@
                             },
                             "cf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mi": {
                               "type": "integer",

@@ -1939,20 +1939,40 @@ pub struct ExecutionRulesResponseSymbolRulesItemRulesItem {
     pub rule_type: Option<String>,
     /// Exact `bidLimitMultUp` wire field.
     /// Wire key: `bidLimitMultUp`; optional.
-    #[serde(rename = "bidLimitMultUp", skip_serializing_if = "Option::is_none")]
-    pub bid_limit_mult_up: Option<String>,
+    #[serde(
+        rename = "bidLimitMultUp",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bid_limit_mult_up: Option<Decimal>,
     /// Exact `bidLimitMultDown` wire field.
     /// Wire key: `bidLimitMultDown`; optional.
-    #[serde(rename = "bidLimitMultDown", skip_serializing_if = "Option::is_none")]
-    pub bid_limit_mult_down: Option<String>,
+    #[serde(
+        rename = "bidLimitMultDown",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bid_limit_mult_down: Option<Decimal>,
     /// Exact `askLimitMultUp` wire field.
     /// Wire key: `askLimitMultUp`; optional.
-    #[serde(rename = "askLimitMultUp", skip_serializing_if = "Option::is_none")]
-    pub ask_limit_mult_up: Option<String>,
+    #[serde(
+        rename = "askLimitMultUp",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ask_limit_mult_up: Option<Decimal>,
     /// Exact `askLimitMultDown` wire field.
     /// Wire key: `askLimitMultDown`; optional.
-    #[serde(rename = "askLimitMultDown", skip_serializing_if = "Option::is_none")]
-    pub ask_limit_mult_down: Option<String>,
+    #[serde(
+        rename = "askLimitMultDown",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ask_limit_mult_down: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

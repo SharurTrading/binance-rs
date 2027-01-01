@@ -1911,7 +1911,12 @@ fn unknown_14(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }
 
 fn unknown_15(
@@ -1995,5 +2000,10 @@ fn unknown_23(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }

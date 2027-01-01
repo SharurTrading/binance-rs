@@ -1138,7 +1138,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "positionSide": {
                           "type": "string"
@@ -2187,7 +2188,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "entryPrice": {
                           "type": "string",
@@ -3083,7 +3085,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "positionSide": {
                       "type": "string"
@@ -3608,7 +3611,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "markPrice": {
                       "type": "string",
@@ -9126,10 +9130,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -9137,10 +9143,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -10036,10 +10044,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -10047,10 +10057,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },

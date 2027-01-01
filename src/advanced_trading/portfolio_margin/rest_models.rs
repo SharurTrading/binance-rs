@@ -709,8 +709,13 @@ pub struct GetCmAccountDetailResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `positionSide` wire field.
     /// Wire key: `positionSide`; required.
     #[serde(rename = "positionSide")]
@@ -1251,8 +1256,13 @@ pub struct GetUmAccountDetailResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `entryPrice` wire field.
     /// Wire key: `entryPrice`; required.
     #[serde(rename = "entryPrice", deserialize_with = "super::wire::decimal")]
@@ -1825,8 +1835,13 @@ pub struct QueryCmPositionInformationResponseItem {
     pub liquidation_price: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `positionSide` wire field.
     /// Wire key: `positionSide`; required.
     #[serde(rename = "positionSide")]
@@ -2060,8 +2075,13 @@ pub struct QueryUmPositionInformationResponseItem {
     pub entry_price: Decimal,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `markPrice` wire field.
     /// Wire key: `markPrice`; optional.
     #[serde(
@@ -5678,12 +5698,22 @@ pub struct QueryCmModifyOrderHistoryResponseItemAmendment {
 pub struct QueryCmModifyOrderHistoryResponseItemAmendmentPrice {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5695,12 +5725,22 @@ pub struct QueryCmModifyOrderHistoryResponseItemAmendmentPrice {
 pub struct QueryCmModifyOrderHistoryResponseItemAmendmentOrigQty {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6333,12 +6373,22 @@ pub struct QueryUmModifyOrderHistoryResponseItemAmendment {
 pub struct QueryUmModifyOrderHistoryResponseItemAmendmentPrice {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6350,12 +6400,22 @@ pub struct QueryUmModifyOrderHistoryResponseItemAmendmentPrice {
 pub struct QueryUmModifyOrderHistoryResponseItemAmendmentOrigQty {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

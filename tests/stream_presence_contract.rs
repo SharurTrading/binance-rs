@@ -40,10 +40,10 @@ fn coinm_contract_info_bracket_update_keeps_its_brackets() {
     let brackets = event.bks.unwrap();
     assert_eq!(brackets.len(), 1);
     assert_eq!(brackets[0].bs, Some(1));
-    assert_eq!(brackets[0].bnf, Some(0));
-    assert_eq!(brackets[0].bnc, Some(500_000));
+    assert_eq!(brackets[0].bnf, Some(Decimal::ZERO));
+    assert_eq!(brackets[0].bnc, Some(Decimal::from(500_000)));
     assert_eq!(brackets[0].mmr, Some(Decimal::new(65, 4)));
-    assert_eq!(brackets[0].cf, Some(75));
+    assert_eq!(brackets[0].cf, Some(Decimal::from(75)));
     assert_eq!(brackets[0].mi, Some(51));
     assert_eq!(brackets[0].ma, Some(75));
 }

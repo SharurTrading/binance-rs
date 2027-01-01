@@ -337,8 +337,13 @@ pub struct AccountInformationV2ResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `isolated` wire field.
     /// Wire key: `isolated`; optional.
     #[serde(rename = "isolated", skip_serializing_if = "Option::is_none")]
@@ -1432,8 +1437,13 @@ pub struct NotionalAndLeverageBracketsResponseVariant2BracketsItem {
     pub maint_margin_ratio: Option<Decimal>,
     /// Exact `cum` wire field.
     /// Wire key: `cum`; optional.
-    #[serde(rename = "cum", skip_serializing_if = "Option::is_none")]
-    pub cum: Option<i64>,
+    #[serde(
+        rename = "cum",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cum: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -2308,8 +2318,13 @@ pub struct ExchangeInformationResponseSymbolsItemFiltersItem {
     pub multiplier_down: Option<Decimal>,
     /// Exact `multiplierDecimal` wire field.
     /// Wire key: `multiplierDecimal`; optional.
-    #[serde(rename = "multiplierDecimal", skip_serializing_if = "Option::is_none")]
-    pub multiplier_decimal: Option<String>,
+    #[serde(
+        rename = "multiplierDecimal",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub multiplier_decimal: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -2427,12 +2442,22 @@ pub struct LongShortRatioResponseItem {
     pub long_short_ratio: Option<Decimal>,
     /// Exact `longAccount` wire field.
     /// Wire key: `longAccount`; optional.
-    #[serde(rename = "longAccount", skip_serializing_if = "Option::is_none")]
-    pub long_account: Option<String>,
+    #[serde(
+        rename = "longAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub long_account: Option<Decimal>,
     /// Exact `shortAccount` wire field.
     /// Wire key: `shortAccount`; optional.
-    #[serde(rename = "shortAccount", skip_serializing_if = "Option::is_none")]
-    pub short_account: Option<String>,
+    #[serde(
+        rename = "shortAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub short_account: Option<Decimal>,
     /// Exact `timestamp` wire field.
     /// Wire key: `timestamp`; optional.
     #[serde(
@@ -3801,12 +3826,22 @@ pub struct TopTraderLongShortRatioAccountsResponseItem {
     pub long_short_ratio: Option<Decimal>,
     /// Exact `longAccount` wire field.
     /// Wire key: `longAccount`; optional.
-    #[serde(rename = "longAccount", skip_serializing_if = "Option::is_none")]
-    pub long_account: Option<String>,
+    #[serde(
+        rename = "longAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub long_account: Option<Decimal>,
     /// Exact `shortAccount` wire field.
     /// Wire key: `shortAccount`; optional.
-    #[serde(rename = "shortAccount", skip_serializing_if = "Option::is_none")]
-    pub short_account: Option<String>,
+    #[serde(
+        rename = "shortAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub short_account: Option<Decimal>,
     /// Exact `timestamp` wire field.
     /// Wire key: `timestamp`; optional.
     #[serde(
@@ -3843,12 +3878,22 @@ pub struct TopTraderLongShortRatioPositionsResponseItem {
     pub long_short_ratio: Option<Decimal>,
     /// Exact `longAccount` wire field.
     /// Wire key: `longAccount`; optional.
-    #[serde(rename = "longAccount", skip_serializing_if = "Option::is_none")]
-    pub long_account: Option<String>,
+    #[serde(
+        rename = "longAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub long_account: Option<Decimal>,
     /// Exact `shortAccount` wire field.
     /// Wire key: `shortAccount`; optional.
-    #[serde(rename = "shortAccount", skip_serializing_if = "Option::is_none")]
-    pub short_account: Option<String>,
+    #[serde(
+        rename = "shortAccount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub short_account: Option<Decimal>,
     /// Exact `timestamp` wire field.
     /// Wire key: `timestamp`; optional.
     #[serde(
@@ -6484,8 +6529,13 @@ pub struct GetOrderModifyHistoryResponseItemAmendment {
 pub struct GetOrderModifyHistoryResponseItemAmendmentPrice {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
     #[serde(
@@ -6506,12 +6556,22 @@ pub struct GetOrderModifyHistoryResponseItemAmendmentPrice {
 pub struct GetOrderModifyHistoryResponseItemAmendmentOrigQty {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -6681,8 +6741,13 @@ pub struct PositionInformationV2ResponseItem {
     pub isolated_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `liquidationPrice` wire field.
     /// Wire key: `liquidationPrice`; optional.
     #[serde(
@@ -6730,8 +6795,13 @@ pub struct PositionInformationV2ResponseItem {
     pub notional: Option<Decimal>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `symbol` wire field.
     /// Wire key: `symbol`; optional.
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
@@ -6851,8 +6921,13 @@ pub struct PositionInformationV3ResponseItem {
     pub margin_asset: Option<String>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(

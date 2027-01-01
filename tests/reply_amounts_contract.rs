@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Every price, quantity and rate a reply documents is an exact field of its model, so a
-//! malformed one is refused instead of being delivered in `extra`.
+//! The documented conditional amounts of order replies, and the bracket amounts that the
+//! catalog calls integers, are exact fields, so a malformed one is refused and a fraction is
+//! kept. `response_shapes_contract.rs` and `stream_shapes_contract.rs` check the same for
+//! every number an official example states.
 //!
 //! Sources (checked 2027-01-02):
 //! - Conditional fields of Spot order replies, order lists included:
@@ -12,6 +14,9 @@
 //!   <https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml>
 //! - Portfolio Margin cancellation:
 //!   <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade>
+//! - Leverage brackets:
+//!   <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#notional-and-leverage-brackets>,
+//!   <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream>
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -23,7 +28,9 @@ use binance_client::{
     advanced_trading::portfolio_margin::rest_models::{
         self as portfolio_margin, CancelMarginAccountAllOpenOrdersOnASymbolResponseItem as Member,
     },
+    coinm::stream_models as coinm,
     spot::{rest_models as rest, sbe, wire::BatchResult, ws_models as ws},
+    usdm::{rest_models as usdm, stream_models as usdm_streams},
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -534,4 +541,52 @@ fn sbe_replies_type_fills_prevented_matches_test_rates_and_related_orders() {
     }
     assert_related!(populated::<rest::OrderAmendKeepPriorityResponse>(317));
     assert_related!(populated::<ws::OrderAmendKeepPriorityResponse>(317));
+}
+
+/// The catalog calls `cum` a number in the reply for all symbols and an integer in the one
+/// for a single symbol. It describes `cf` of the contract information event in the same
+/// words as `cum`, and calls that event's three amounts integers too.
+#[test]
+fn a_bracket_amount_may_be_a_fraction_in_every_form() {
+    let brackets = |cum: Value| {
+        json!({
+            "symbol": "ETHUSDT",
+            "notionalCoef": 1.5,
+            "brackets": [{
+                "bracket": 1, "initialLeverage": 75, "notionalCap": 10_000, "notionalFloor": 0,
+                "maintMarginRatio": 0.0065, "cum": cum
+            }]
+        })
+    };
+    for (cum, exact) in [
+        (json!(0), "0"),
+        (json!(0.0), "0"),
+        (json!(1300.5), "1300.5"),
+    ] {
+        let one: usdm::NotionalAndLeverageBracketsResponse = read(brackets(cum.clone()));
+        let usdm::NotionalAndLeverageBracketsResponse::Variant2(one) = one else {
+            panic!("an object is the reply for one symbol");
+        };
+        let all: usdm::NotionalAndLeverageBracketsResponse = read(json!([brackets(cum)]));
+        let usdm::NotionalAndLeverageBracketsResponse::Variant1(all) = all else {
+            panic!("an array is the reply for all symbols");
+        };
+        let cum = Some(decimal(exact));
+        assert_eq!(one.brackets.unwrap()[0].cum, cum);
+        assert_eq!(all[0].brackets.as_ref().unwrap()[0].cum, cum);
+    }
+
+    let event = json!({
+        "e": "contractInfo", "E": 1_669_356_423_908_i64, "s": "BTCUSD_PERP", "ps": "BTCUSD",
+        "ct": "PERPETUAL", "dt": 4_133_404_800_000_i64, "ot": 1_666_594_800_000_i64,
+        "cs": "TRADING",
+        "bks": [{"bs": 1, "bnf": 0.5, "bnc": 50.25, "mmr": 0.0065, "cf": 0.075, "mi": 51, "ma": 75}]
+    });
+    let coinm: coinm::ContractInfoStreamEvent = read(event.clone());
+    let usdm: usdm_streams::ContractInfoStreamEvent = read(event);
+    let amounts = ["0.5", "50.25", "0.075"].map(|text| Some(decimal(text)));
+    let bracket = &coinm.bks.unwrap()[0];
+    assert_eq!([bracket.bnf, bracket.bnc, bracket.cf], amounts);
+    let bracket = &usdm.bks.unwrap()[0];
+    assert_eq!([bracket.bnf, bracket.bnc, bracket.cf], amounts);
 }

@@ -1,10 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Kevin Monaghan
 # SPDX-License-Identifier: MIT-0
 
-"""A documented price, quantity or rate is a typed field of its reply, not a member of `extra`."""
+"""A documented price, quantity or rate is an exact field of its reply, not text or a member of `extra`."""
 import json
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,12 +23,28 @@ UNTYPED = {
     # The page says to ignore this field.
     ('portfolio_margin_pro', 'getPortfolioMarginProAccountInfo', 'totalAvailableBalance'),
 }
+# Names of an amount that are something else in other replies, each with what it is there.
+NOT_AMOUNTS = {
+    'exchange': 'the name of an exchange',
+    'leverage': 'a whole number, where the page documents a JSON integer',
+    'limit': 'a count of requests, orders or rows',
+    'liquidity': 'MAKER or TAKER',
+    'makerCommission': 'whole basis points in the Spot account',
+    'takerCommission': 'whole basis points in the Spot account',
+    'total': 'a count of rows',
+}
 # Bodies assembled from a page that lists the fields of two filters as one object.
 MERGED = {'json-0760'}
 
 
-def snapshot(product, transport):
-    return json.loads((ROOT/f'schema/{product.replace("_", "-")}-{transport}.json').read_text())
+def snapshots():
+    """The protocol facts of each product and transport that answers requests."""
+    facts = {}
+    for path in (ROOT/'schema').glob('*-*.json'):
+        product, _, transport = path.stem.rpartition('-')
+        if transport in {'rest', 'ws'}:
+            facts[product.replace('-', '_'), transport] = json.loads(path.read_text())
+    return facts
 
 
 def replies(facts):
@@ -79,10 +94,12 @@ def untyped(schema, value, components):
 
 
 class ReplyAmounts(unittest.TestCase):
+    maxDiff = None
+
     def test_every_spot_order_report_types_the_documented_conditional_fields(self):
-        missing, reports = [], 0
+        facts, missing, reports = snapshots(), [], 0
         for transport in ('rest', 'ws'):
-            for operation, body in replies(snapshot('spot', transport)):
+            for operation, body in replies(facts['spot', transport]):
                 for fields in objects(body):
                     if not {'orderId', 'origQty', 'status'} <= set(fields):
                         continue
@@ -98,12 +115,25 @@ class ReplyAmounts(unittest.TestCase):
         self.assertGreater(reports, 30)
         self.assertEqual(missing, [])
 
+    def test_a_name_that_is_an_amount_in_one_reply_is_one_in_every_reply(self):
+        # The same name may hold text or an integer only where NOT_AMOUNTS says what it is. The
+        # values of the examples are checked by tests/response_shapes_contract.rs.
+        amounts, others = set(), {}
+        for (product, transport), facts in snapshots().items():
+            for operation, body in replies(facts):
+                for name, field in (item for fields in objects(body) for item in fields.items()):
+                    if 'x-rust-type' in field:
+                        continue
+                    if field.get('x-decimal') or field.get('type') == 'number':
+                        amounts.add(name)
+                    elif field.get('type') in {'string', 'integer'}:
+                        others.setdefault(name, set()).add(f'{product} {transport} {operation}')
+        found = {name: sorted(others[name]) for name in amounts & set(others)}
+        self.assertEqual({name: where for name, where in found.items() if name not in NOT_AMOUNTS}, {})
+        self.assertEqual(set(found), set(NOT_AMOUNTS))
+
     def test_every_amount_of_an_official_reply_example_is_typed(self):
-        facts = {}
-        for path in (ROOT/'schema').glob('*-*.json'):
-            product, _, transport = path.stem.rpartition('-')
-            if transport in {'rest', 'ws'}:
-                facts[product.replace('-', '_'), transport] = json.loads(path.read_text())
+        facts = snapshots()
         amounts = {name for snapshot in facts.values() for fields in objects(snapshot['operations'])
                    for name, field in fields.items() if isinstance(field, dict) and field.get('x-decimal')}
         bodies = {key: dict(replies(snapshot)) for key, snapshot in facts.items()}

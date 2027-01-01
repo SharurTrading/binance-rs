@@ -41,10 +41,18 @@ pub enum TransportFailure {
     ResponseBodyTimeout,
     /// Complete response headers arrived, but the body could not be read.
     ResponseBodyFailed,
+    /// A reply whose status is outside `2xx` had a body over 1 MiB (1,048,576 bytes). The
+    /// client stopped reading, kept none of it and took no verdict from it, so a mutation's
+    /// outcome is unknown. Status and rate headers are retained.
+    ResponseBodyTooLarge,
     /// The WebSocket HTTP upgrade returned a status other than 101.
     WebSocketHandshakeRejected,
     /// A received 101 response failed the native WebSocket upgrade validation.
     WebSocketHandshakeInvalid,
+    /// The WebSocket HTTP upgrade sent 64 KiB (65,536 bytes) or more without completing its
+    /// reply headers, and the client stopped reading. Any status and rate headers received
+    /// by then are retained.
+    WebSocketHandshakeTooLarge,
     /// The response body was not valid JSON.
     JsonDecodeFailed,
     /// The response body could not be decoded as the negotiated binary format.
@@ -147,17 +155,23 @@ pub struct VenueFailure {
     pub operation: &'static str,
     /// Venue error code, absent if the error envelope itself was malformed.
     pub code: Option<i64>,
-    /// Exact native string code, including leading zeros, when the product uses
-    /// a string envelope. Redacted because future values may contain sensitive text.
+    /// Native string code, including leading zeros, when the product uses a string
+    /// envelope; exact unless `text_truncated`. Redacted because future values may contain
+    /// sensitive text.
     pub text_code: Option<super::SensitiveString>,
     /// Native unsuccessful/unknown submission status, retained without inventing
-    /// acceptance from HTTP success. This is not an order lifecycle status.
+    /// acceptance from HTTP success; exact unless `text_truncated`. This is not an order
+    /// lifecycle status.
     pub service_status: Option<super::SensitiveString>,
     /// Exact service success flag when the product supplies one.
     pub service_success: Option<bool>,
-    /// Exact venue explanation when `msg` or `message` is a string. Explicit access
+    /// Venue explanation when `msg` or `message` is a string. Explicit access
     /// is required because the venue may echo sensitive request data in this field.
     pub message: Option<VenueMessage>,
+    /// Whether `text_code`, `service_status` or `message` was longer than 4 KiB and holds
+    /// only its first 4,096 bytes, less any partial character. `code` and `outcome` come
+    /// from the whole reply and are unaffected.
+    pub text_truncated: bool,
     /// Classification of the operation's execution outcome.
     pub outcome: Outcome,
     /// Rate evidence, even when the payload could not be read or decoded.
@@ -188,8 +202,14 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue.
+    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// none, or when `client_order_id_omitted`. The ID the caller sent is in
+    /// [`VenueFailure::client_order_ids`].
     pub client_order_id: Option<String>,
+    /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
+    /// because a cut ID would name another order. An acknowledgment left without its ID has
+    /// an unknown outcome.
+    pub client_order_id_omitted: bool,
 }
 
 /// Client errors never retain the transport request URL or raw response body.
@@ -423,6 +443,15 @@ fn failure_classified(
         .or_else(|| value.get("message"))
         .and_then(serde_json::Value::as_str)
         .map(VenueMessage::new);
+    let mut text_truncated = message.as_ref().is_some_and(VenueMessage::is_truncated);
+    let mut kept_text = |field: &str| {
+        let (text, truncated) =
+            super::venue_message::retained(value.get(field).and_then(serde_json::Value::as_str)?);
+        text_truncated |= truncated;
+        Some(super::SensitiveString::new(text))
+    };
+    let text_code = kept_text("code");
+    let service_status = kept_text("status");
     let outcome = if !mutation {
         Outcome::ReadFailed
     } else if definitive {
@@ -435,16 +464,11 @@ fn failure_classified(
         status,
         operation,
         code,
-        text_code: value
-            .get("code")
-            .and_then(serde_json::Value::as_str)
-            .map(super::SensitiveString::new),
-        service_status: value
-            .get("status")
-            .and_then(serde_json::Value::as_str)
-            .map(super::SensitiveString::new),
+        text_code,
+        service_status,
         service_success: value.get("success").and_then(serde_json::Value::as_bool),
         message,
+        text_truncated,
         outcome,
         rates,
         partial: None,
@@ -488,6 +512,41 @@ mod tests {
             );
             assert_eq!(failure.code, Some(-1021));
             assert_eq!(failure.outcome, Outcome::Rejected);
+            assert!(!failure.text_truncated);
+        }
+    }
+
+    #[test]
+    fn any_cut_text_marks_the_failure() {
+        let long = "s".repeat(5000);
+        for (value, lengths) in [
+            (json!({"code":long,"status":"F","msg":"m"}), (4096, 1, 1)),
+            (json!({"code":"1","status":long,"msg":"m"}), (1, 4096, 1)),
+            (json!({"code":"1","status":"F","msg":long}), (1, 1, 4096)),
+        ] {
+            let error = failure_classified(
+                "new_order",
+                true,
+                200,
+                &value,
+                RateEvidence::default(),
+                false,
+            );
+            assert!(!format!("{error:?}").contains("ssss"));
+            let Error::Venue(failure) = error else {
+                panic!("missing venue failure")
+            };
+            assert!(failure.text_truncated);
+            let message = failure.message.unwrap();
+            assert_eq!(message.is_truncated(), lengths.2 == 4096);
+            assert_eq!(
+                (
+                    failure.text_code.unwrap().as_str().len(),
+                    failure.service_status.unwrap().as_str().len(),
+                    message.expose_sensitive_text().len(),
+                ),
+                lengths
+            );
         }
     }
 }

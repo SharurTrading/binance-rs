@@ -38,7 +38,7 @@ says so. Nothing here is a promise about production behaviour.
 | A cheap signed read proves a key: Spot `GET /api/v3/account` (weight 20, add `omitZeroBalances=true`), USDⓈ-M `GET /fapi/v1/accountConfig` (5), COIN-M `GET /dapi/v1/balance` (1) | Prove the key once at connect, before you open any stream |
 | The Spot account reply carries the account `uid`. No signed Futures read we know of returns it | Futures callers must be told the UID; you cannot discover it |
 | The Spot `uid` need not match the UID supplied for the same key's USDⓈ-M account, since no Futures read returns one. On Demo (2026-10-16) the Spot `uid` differed from the UID supplied for the USDⓈ-M Demo account on one key. Demo Spot and Futures are separate hosts, and production keys were not compared | Identify a Spot account from its own signed `GET /api/v3/account` reply; do not reuse a Futures UID for it |
-| Venue error text can echo URLs, IP addresses or tokens. The client keeps it behind `VenueMessage`, redacted in `Debug` and `Display` | Call `expose_sensitive_text()` only when you mean to, and never log or store the result automatically |
+| Venue error text can echo URLs, IP addresses or tokens. On REST, the WebSocket API and market-stream controls the client keeps up to 4 KiB of it behind `VenueMessage`, redacted in `Debug` and `Display`. A Spot FIX refusal's `Text (58)` is kept whole as a `SensitiveString`, redacted in `Debug` | Call `expose_sensitive_text()`, or `as_str()` on the FIX field, only when you mean to, and never log or store the result automatically. `VenueMessage::is_truncated()` says when the venue sent more |
 
 ### Demo and production
 
@@ -226,6 +226,17 @@ after about ten seconds with status `200` while a later read succeeded. Since
 [#128](https://github.com/SharurTrading/binance-rs/pull/128) the error's
 `TransportFailure` says which step failed: headers, rate evidence, body read, decode
 or response model.
+
+A reply outside `2xx` is accepted up to 1 MiB. A longer one is `ResponseBodyTooLarge`: the
+client keeps its status and rate headers, drops the body and takes no verdict from it, so
+an order sent that way is `Unknown`. The bound is that high because a partly successful
+Spot cancel/replace answers `409` with the new order's response, which can list every fill
+when the new order uses the `FULL` response type.
+[Binance documents](https://developers.binance.com/en/docs/products/spot/rest-api) `FULL` as
+the default for `MARKET` and `LIMIT` orders and `ACK` for the rest. Its `409` example shows
+no fills, and we have not recorded such a reply. Each leg of that reply keeps the client
+order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
+and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
 ### Shutdown
 

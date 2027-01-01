@@ -315,10 +315,13 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
         let order_id = response
             .and_then(|v| v.get("orderId"))
             .and_then(Value::as_i64);
-        let client_order_id = response
+        let sent_id = response
             .and_then(|v| v.get("clientOrderId"))
-            .and_then(Value::as_str)
+            .and_then(Value::as_str);
+        let client_order_id = sent_id
+            .filter(|id| crate::core::fits_in_error(id))
             .map(str::to_owned);
+        let client_order_id_omitted = sent_id.is_some() && client_order_id.is_none();
         let valid_ack = response.is_some_and(|v| {
             if name == "cancel" {
                 super::rest_models::OrderCancelReplaceResponseCancelResponse::deserialize(v).is_ok()
@@ -347,6 +350,7 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
             code,
             order_id,
             client_order_id,
+            client_order_id_omitted,
         })
     };
     let cancel = leg("cancel")?;

@@ -25,6 +25,11 @@ use zeroize::{Zeroize, Zeroizing};
 
 pub(crate) type SocketStream = WebSocketStream<HandshakeStream>;
 
+/// How much of an upgrade reply may arrive before its head must be complete. The upgrade
+/// codec reads at most 25 headers but sets no bound on their size. Once this much has
+/// arrived no further read is made; the read that reaches it may pass it by one buffer.
+const HEAD_LIMIT: usize = 64 * 1024;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Phase {
     #[default]
@@ -39,6 +44,10 @@ struct Head {
     status: Option<u16>,
     rates: RateEvidence,
     headers: usize,
+    /// Every byte read from the attempt, past the head included.
+    received: usize,
+    /// A read was refused because `HEAD_LIMIT` bytes had not completed the upgrade.
+    oversized: bool,
     sent: bool,
     refusal: Option<Error>,
     phase: Phase,
@@ -46,6 +55,7 @@ struct Head {
 
 impl Head {
     fn receive(&mut self, bytes: &[u8]) {
+        self.received = self.received.saturating_add(bytes.len());
         for byte in bytes {
             if self.phase == Phase::Done {
                 break;
@@ -214,21 +224,26 @@ impl<S: AsyncRead + Unpin> AsyncRead for HandshakeStream<S> {
         cx: &mut Context<'_>,
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
+        // `connect_on_setup` removes the capture once the upgrade succeeds, so neither it nor
+        // its bound touches socket traffic.
+        let Some(capture) = self.capture.clone() else {
+            return Pin::new(&mut self.inner).poll_read(cx, buffer);
+        };
+        let unavailable = |_| io::Error::other("handshake evidence synchronization failed");
+        {
+            let mut head = capture.lock().map_err(unavailable)?;
+            if head.received >= HEAD_LIMIT {
+                head.oversized = true;
+                return Poll::Ready(Err(io::Error::other("upgrade reply is too large")));
+            }
+        }
         let before = buffer.filled().len();
         let result = Pin::new(&mut self.inner).poll_read(cx, buffer);
         if matches!(result, Poll::Ready(Ok(()))) {
-            let done = if let Some(capture) = &self.capture {
-                let mut head = capture
-                    .lock()
-                    .map_err(|_| io::Error::other("handshake evidence synchronization failed"))?;
-                head.receive(&buffer.filled()[before..]);
-                head.phase == Phase::Done
-            } else {
-                false
-            };
-            if done {
-                self.capture = None;
-            }
+            capture
+                .lock()
+                .map_err(unavailable)?
+                .receive(&buffer.filled()[before..]);
         }
         result
     }
@@ -356,7 +371,7 @@ async fn connect_on_setup(
         builder.connect_on(stream).await.map(|(socket, _)| socket)
     };
     let result = super::time::timeout_at(clock.as_ref(), deadline, attempt).await;
-    let (meta, sent, refusal) = {
+    let (meta, sent, oversized, refusal) = {
         let mut head = capture
             .lock()
             .map_err(|_| Error::Configuration("handshake evidence synchronization failed"))?;
@@ -365,6 +380,7 @@ async fn connect_on_setup(
         (
             head.metadata(policy.time_unit),
             head.sent,
+            head.oversized,
             head.refusal.take(),
         )
     };
@@ -392,6 +408,7 @@ async fn connect_on_setup(
         }
         Ok(Err(_)) => {
             let cause = match &meta {
+                _ if oversized => TransportFailure::WebSocketHandshakeTooLarge,
                 Some(meta) if meta.status != 101 => TransportFailure::WebSocketHandshakeRejected,
                 Some(_) => TransportFailure::WebSocketHandshakeInvalid,
                 None => TransportFailure::ResponseHeadersFailed,

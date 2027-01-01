@@ -185,8 +185,8 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
 - Responses/errors retain safe status, venue code, rate counters, retry timing, and
   caller order IDs (parameter paths identify nested batch members).
   `Error::Transport.failure` provides an optional `TransportFailure` category for
-  HTTP failures: response headers, rate evidence, body read, JSON/binary decoding,
-  content type, or response model decoding. `SymbolNotListed` means a futures
+  HTTP failures: response headers, rate evidence, body read, body size, JSON/binary
+  decoding, content type, or response model decoding. `SymbolNotListed` means a futures
   single-symbol exchange information read got a complete listing without its symbol.
   The category holds no raw dependency error, response body, or URL. An
   `Error::Transport` from a WebSocket upgrade always names a category. After the
@@ -199,11 +199,25 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   rate evidence after a response now reports `Unknown` for a sent mutation or
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
   previously surfaced as a configuration error classified `NotSent`.
-  Venue failures and market-stream control refusals also retain an exact optional
-  venue explanation as `VenueMessage`. It is redacted in error formatting and
-  debugging; it may echo a URL, IP address, or token. Access through
+  The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
+  A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
+  the body is kept or classified, the connection is not reused with bytes unread, and a
+  mutation stays `Outcome::Unknown` even if the part received looked like a refusal.
+  `2xx` bodies and WebSocket messages have no such bound.
+  Venue failures and market-stream control refusals also retain an optional
+  venue explanation as `VenueMessage`. This covers REST, the WebSocket API and
+  market-stream controls. It keeps the exact text up to
+  4 KiB; a longer one is cut there and `is_truncated()` says so. `VenueFailure` cuts its
+  string code and service status the same way and sets `text_truncated` when any of the
+  three was cut. Codes and outcomes are read before the cut. A Spot cancel/replace leg
+  never cuts the client order ID the venue returned: one over 4 KiB is left out and
+  `client_order_id_omitted` is set, and an acknowledged leg without its ID is `Unknown`.
+  `VenueMessage` is redacted in error formatting and debugging; it may echo a URL, IP
+  address, or token. Access through
   `expose_sensitive_text()` is explicit and caller-owned: do not automatically log
-  or persist the returned text.
+  or persist the returned text. A Spot FIX refusal is a `fix::Message`, not a
+  `VenueFailure`: its `Text (58)` field arrives whole as a redacted `SensitiveString`,
+  with no size bound or truncation marker.
   Batch results preserve input order and each member's success/refusal/uncertainty.
   Malformed members retain redacted `BatchResult::Unknown` evidence without hiding
   successful receipts. Resolve uncertain members with venue reads; never replay
@@ -217,7 +231,9 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   A `429` cooldown or untimed `418` ban governs later connection attempts sharing
   the pool, including recovery connections. `WebSocketHandshakeRejected` identifies
   a non-101 response; `WebSocketHandshakeInvalid` identifies a received 101 that
-  failed native upgrade validation. A sent upgrade fails as `ReadFailed`; an attempt
+  failed native upgrade validation; `WebSocketHandshakeTooLarge` identifies reply headers
+  still incomplete after 64 KiB. The body of a refused upgrade is never read for evidence.
+  A sent upgrade fails as `ReadFailed`; an attempt
   that sent no upgrade request bytes is `NotSent`. Immediately before the first
   upgrade bytes, the original charge is checked against current shared cooldowns,
   limits and reserves. Setup that outlives any charged native quota window or moves

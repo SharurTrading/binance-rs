@@ -104,7 +104,7 @@ placement/cancellation over each transport. Queries confirmed both owned orders
 canceled with zero fills and preserved caller IDs. These probes establish basic demo
 order lifecycles only; fills, user execution streams, advanced order families,
 account-mode changes, conversion, long-range history and download jobs remain
-outside this verification. Credentials and sensitive venue payloads were not
+outside this verification. Their credentials and sensitive venue payloads were not
 recorded in fixtures or CI.
 
 The client does not synchronize server time automatically, renew listen keys,

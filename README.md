@@ -16,8 +16,11 @@ An **unofficial**, independent Rust inner client for Binance APIs, maintained by
 
 > [!WARNING]
 > Unreleased and untested for live trading. This crate is under active development
-> and is not ready for production use. Synthetic tests and read-only public probes
-> do not establish live trading readiness. `publish = false` remains in force.
+> and is not ready for production use. Ordinary CI uses loopback servers, synthetic
+> fixtures, recorded Demo frames and recorded public data. Read-only public probes and
+> credentialed Demo captures run only when explicitly invoked. None of this
+> [evidence](#development-and-verification) establishes live trading readiness.
+> `publish = false` remains in force.
 
 External-wallet withdrawals and withdrawal destination/configuration APIs are
 excluded from this crate. Internal Binance transfers and read-only withdrawal
@@ -927,16 +930,38 @@ multiple edits made on the same day. The weekly schedule becomes active after
 merging into `main`. The read-only freshness job uses public network access;
 the checker tests use offline fixtures.
 
-Read-only demo probes are ignored by default and require explicit invocation:
+The Rust tests in ordinary CI never contact Binance. They run against loopback
+servers and fixtures. Most fixtures are synthetic or taken from Binance's
+documentation. The rest were recorded from the venue:
+
+- Public data: exchange listings from production and Demo, and COIN-M funding
+  information from Demo.
+- Order replies, an order refusal and user-data events from credentialed Demo sessions.
+  They hold no credentials, real listen keys or account alias. The Futures recordings
+  keep their Demo order IDs, prices and balances. The Spot execution reports use
+  stand-in IDs.
+
+Tests that contact Binance are ignored by default and run only when explicitly
+invoked. The credential-free Futures Demo probes verify public metadata, depth and
+USDⓈ-M stream membership only:
 
 ```sh
 cargo test --test demo_read_only -- --ignored
 ```
 
-These probes verify public metadata, depth and USDⓈ-M stream membership only. They do not prove authenticated
-execution, account modes, or all long-tail endpoints work on demo or production.
-Human review and separately authorized demo trading are required before claiming
-execution readiness. There are no credentials or captured user data in the fixtures.
+The credentialed tests use Demo only and need the operator's authorization.
+`demo_credentialed` sends a validation-only test order, two tests in
+`advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
+`demo_order_echo_capture` place Demo orders, then cancel or close them.
+
+Two other ignored tests read public data from production without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
+`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
+Demo.
+
+None of this evidence proves that authenticated execution, account modes or every
+long-tail endpoint works on Demo or production. Human review and separately authorized
+Demo trading are required before claiming execution readiness.
 
 ## License
 

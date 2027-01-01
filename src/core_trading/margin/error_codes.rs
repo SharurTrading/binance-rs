@@ -5,7 +5,8 @@
 
 /// Codes the Margin error-code page documents as refusals, in the page's order and
 /// pinned in `schema/margin-error-codes.json`. Every other code that page documents
-/// leaves the outcome open, and a code it does not document is unknown as well.
+/// leaves the outcome open, and a code it does not document is unknown as well, unless it is
+/// one of [`DOCUMENTED_ELSEWHERE`].
 pub(crate) const DEFINITIVE: [i64; 200] = [
     -1002, -1014, -1015, -1016, -1020, -1021, -1022, -1100, -1101, -1102, -1103, -1104, -1105,
     -1106, -1109, -1110, -1111, -1112, -1114, -1115, -1116, -1117, -1118, -1119, -1120, -1121,

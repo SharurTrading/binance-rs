@@ -6,7 +6,7 @@
 /// Codes the COIN-M error-code page documents as refusals, in the page's order and
 /// pinned in `schema/coinm-error-codes.json`. Every other code that page documents
 /// states an unknown execution or no disposition, and a code it does not document is
-/// unknown as well.
+/// unknown as well, unless it is one of [`OBSERVED`].
 pub(crate) const DEFINITIVE: [i64; 147] = [
     -1002, -1004, -1005, -1011, -1013, -1014, -1015, -1016, -1020, -1021, -1022, -1023, -1100,
     -1101, -1102, -1103, -1104, -1105, -1106, -1108, -1109, -1110, -1111, -1112, -1113, -1114,
@@ -22,7 +22,8 @@ pub(crate) const DEFINITIVE: [i64; 147] = [
     -4202, -4220, -4188, -4189,
 ];
 
-/// Refusals the error-code page leaves out, each stated in the venue's own words.
+/// Refusals the error-code page leaves out, each stated in the venue's own words and pinned
+/// in `schema/coinm-error-codes.json` under `observed`.
 ///
 /// `-5022`: "Due to the order could not be executed as maker, the Post Only order will be
 /// rejected. The order will not be recorded in the order history", the answer COIN-M Demo
@@ -46,7 +47,15 @@ mod tests {
     }
 
     #[test]
-    fn an_observed_refusal_is_not_one_the_page_documents() {
+    fn observed_refusals_equal_the_pinned_ones_and_are_not_on_the_page() {
+        let page: serde_json::Value = serde_json::from_str(PAGE).unwrap();
+        let pinned: Vec<i64> = page["observed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["code"].as_i64().unwrap())
+            .collect();
+        assert_eq!(OBSERVED.to_vec(), pinned);
         assert!(OBSERVED.iter().all(|code| !DEFINITIVE.contains(code)));
     }
 }

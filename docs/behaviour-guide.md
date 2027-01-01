@@ -554,8 +554,9 @@ account as well as by id.
   busy or unavailable system, a failure with no stated cause, a partial, pending or
   aggregate batch result, and on Spot also the FIX session and SBE encoding layer.
   COIN-M also refuses with `-5022`, a post-only order that would take, which its page
-  leaves out and its Demo venue states. A Futures batch member is refused only on a code
-  both Futures pages document.
+  leaves out and its Demo venue states. Margin also refuses with `-1209`, `-3086`,
+  `-3116` and `-3118`, which only its other pages document. A Futures batch member is
+  refused only on a code both Futures pages document.
 - On Margin and Portfolio Margin a code that refuses a repayment, such as `-3041` or
   `51017`, is a rejection only for an operation that is itself a repayment. An order can
   repay after it is cancelled or executes, so on a cancel or an order the code leaves the
@@ -585,8 +586,9 @@ account as well as by id.
 - On Futures, a `503` with "Service Unavailable.", "Internal error; unable to process
   your request. Please try again." or "Request throttled by system-level protection.
   Reduce-only/close-position orders are exempt. Please try again." is documented as not
-  accepted. Other `503` and `5xx` texts are documented as unknown. Spot `5xx` replies
-  are always unknown.
+  accepted. [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info#http-503-status-message-variants--handling)
+  documents the same, and there any `503` with code `-1008` is a rejection. Every other
+  `503` and `5xx` reply, and every `5xx` reply of another product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
 - A rate-evidence failure after a reply now reports `Unknown` for a mutation and

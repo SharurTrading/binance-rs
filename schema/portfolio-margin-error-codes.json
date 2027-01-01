@@ -19,7 +19,7 @@
       -1008
     ]
   },
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. Exceptions: an answer of HTTP 503 with a message or a code under definitive_http_503 is definitive. A code under repayment.codes is definitive only for an operation under repayment.operations, and leaves the outcome of any other operation unknown.",
   "definitive": [
     -1002, -1004, -1005, -1011, -1013, -1014, -1015, -1016, -1020, -1021, -1022, -1023,
     -1100, -1101, -1102, -1103, -1104, -1105, -1106, -1108, -1109, -1110, -1111, -1112,
@@ -43,7 +43,7 @@
     {"code": -1003, "name": "TOO_MANY_REQUESTS", "message": ["Too many requests; current limit is %s requests per minute. Please use the websocket for live updates to avoid polling the API.", "Way too many requests; IP banned until %s. Please use the websocket for live updates to avoid bans."], "reason": "A request rate limit or an IP ban states no disposition of the request; the reply's own retry timing governs."},
     {"code": -1006, "name": "UNEXPECTED_RESP", "message": ["An unexpected response was received from the message bus. Execution status unknown."], "reason": "Documented as leaving the execution status unknown."},
     {"code": -1007, "name": "TIMEOUT", "message": ["Timeout waiting for response from backend server. Send status unknown; execution status unknown."], "reason": "Documented as leaving the send and execution status unknown."},
-    {"code": -1008, "name": "Request Throttled", "message": ["Request throttled by system-level protection. Reduce-only/close-position orders are exempt. Please try again."], "reason": "Definitive only as the documented 503 message variant pinned in futures-general-info.json; its other message states no disposition."},
+    {"code": -1008, "name": "Request Throttled", "message": ["Request throttled by system-level protection. Reduce-only/close-position orders are exempt. Please try again."], "reason": "Definitive only under HTTP 503, where the general-info page marks it a failure, pinned in definitive_http_503. Under any other status the pages do not say what became of the request."},
     {"code": -1010, "name": "ERROR_MSG_RECEIVED", "message": ["ERROR_MSG_RECEIVED."], "reason": "A bare placeholder; the page states no disposition for this code."},
     {"code": -4078, "name": "OPTIONS_COMMON_ERROR", "message": ["options internal error"], "reason": "Documented as an internal error."},
     {"code": -4083, "name": "PLACE_BATCH_ORDERS_FAIL", "message": ["Fail to place batch orders."], "reason": "An aggregate batch failure that does not state whether any order was placed."},

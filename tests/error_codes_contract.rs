@@ -517,6 +517,76 @@ fn every_page_code_is_in_exactly_one_set_with_the_venues_words_for_an_open_one()
     }
 }
 
+/// The fields that settle an answer another way than the two page sets alone do.
+const EXCEPTIONS: [&str; 6] = [
+    "http_503_failures",
+    "definitive_http_503",
+    "documented_elsewhere",
+    "observed",
+    "repayment",
+    "definitive_submission_statuses",
+];
+
+#[test]
+fn the_stated_rule_names_every_exception_the_evidence_holds() {
+    for text in PAGES {
+        let page = page(text);
+        let rule = page["rule"].as_str().unwrap();
+        for exception in EXCEPTIONS {
+            assert_eq!(
+                page.get(exception).is_some(),
+                rule.contains(exception),
+                "{}: {exception}",
+                page["source"]
+            );
+        }
+    }
+}
+
+#[test]
+fn a_refusal_taken_from_another_page_pins_that_page() {
+    let page = page(MARGIN_PAGE);
+    let elsewhere = page["documented_elsewhere"].as_array().unwrap();
+    let reasons = page["definitive_reasons"].as_array().unwrap();
+    let sourced = reasons.iter().filter(|entry| entry.get("source").is_some());
+    for entry in elsewhere.iter().chain(sourced) {
+        let source = entry["source"].as_str().unwrap();
+        assert!(
+            source.starts_with("https://developers.binance.com/en/docs/products/margin-trading/")
+                && !source.contains(' '),
+            "{entry}"
+        );
+        let hash = entry["sha256"].as_str().unwrap();
+        assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(entry["checked"].is_string(), "{entry}");
+        assert!(entry["page_last_modified"].is_string(), "{entry}");
+    }
+}
+
+#[tokio::test]
+async fn portfolio_margin_refuses_at_503_on_the_variants_its_evidence_pins() {
+    let page = page(PORTFOLIO_MARGIN_PAGE);
+    let variants = &page["definitive_http_503"];
+    let messages: Vec<String> = serde_json::from_value(variants["messages"].clone()).unwrap();
+    let codes: Vec<i64> = serde_json::from_value(variants["codes"].clone()).unwrap();
+    assert!(!messages.is_empty() && !codes.is_empty());
+    let bodies = messages
+        .iter()
+        .map(|message| json!({"code": UNLISTED, "msg": message}).to_string())
+        .chain(codes.iter().map(|code| refusal(*code)));
+    for body in bodies {
+        for (status, outcome) in [(503, Outcome::Rejected), (400, Outcome::Unknown)] {
+            assert_eq!(
+                venue_failure(Product::PortfolioMargin, status, &body)
+                    .await
+                    .1,
+                outcome,
+                "{body} at {status}"
+            );
+        }
+    }
+}
+
 /// The outcome `call` reports when its only answer is `code` at `400`.
 async fn refused_with(code: i64, call: &impl AsyncFn(&str) -> Error) -> Outcome {
     let fixture = HttpFixture::new(400, "", &refusal(code), None, false).await;

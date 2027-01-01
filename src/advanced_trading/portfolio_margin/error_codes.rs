@@ -5,7 +5,8 @@
 
 /// Codes the Portfolio Margin error-code page documents as refusals, in the page's order and
 /// pinned in `schema/portfolio-margin-error-codes.json`. Every other code that page documents
-/// leaves the outcome open, and a code it does not document is unknown as well.
+/// leaves the outcome open, and a code it does not document is unknown as well. The documented
+/// HTTP 503 failures, `-1008` among them, are settled apart from this list.
 pub(crate) const DEFINITIVE: [i64; 175] = [
     -1002, -1004, -1005, -1011, -1013, -1014, -1015, -1016, -1020, -1021, -1022, -1023, -1100,
     -1101, -1102, -1103, -1104, -1105, -1106, -1108, -1109, -1110, -1111, -1112, -1113, -1114,

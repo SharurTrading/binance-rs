@@ -11,7 +11,7 @@
   "general_info_source": "https://developers.binance.com/en/docs/products/stocks/general-info",
   "shared_general_info_source": "https://developers.binance.com/en/docs/products/common/sapi/general-info",
   "general_info_checked": "2027-01-01",
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. Exception: an answer whose status is under definitive_submission_statuses is definitive whatever its code, below HTTP 500 and except under never_refusal_status.",
   "definitive": [
     -1002, -1014, -1015, -1016, -1020, -1021, -1022, -1100, -1101, -1102, -1103, -1104,
     -1105, -1106, -1111, -1112, -1114, -1115, -1116, -1117, -1118, -1119, -1120, -1121,

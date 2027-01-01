@@ -92,7 +92,9 @@ pub fn decode(kind: Option<&str>, value: serde_json::Value) -> Result<Payload, c
                 &value,
                 Payload::OutboundAccountPosition,
             ),
-            "riskLevelChange" => decode_value("riskLevelChange", &value, Payload::RiskLevelChange),
+            event @ ("riskLevelChange" | "RISK_LEVEL_CHANGE") => {
+                decode_value(event, &value, Payload::RiskLevelChange)
+            }
             _ => Ok(Payload::Unknown(UnknownMessage::kept(value))),
         };
     }

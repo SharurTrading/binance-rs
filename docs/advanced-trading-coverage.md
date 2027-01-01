@@ -94,6 +94,12 @@ preserve local usage and bind all clients sharing that account. BNB transfers en
 10-per-10-minute ceiling; auto-collection enforces 500/hour. Other interfaces,
 including the venue UI, may consume account capacity outside this process.
 
+The risk event has two names. The [user streams](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams)
+page calls it `RISK_LEVEL_CHANGE`, and the
+[stream catalog](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams)
+calls it `riskLevelChange`. No frame has been recorded, so both decode to
+`Payload::RiskLevelChange`, and `e` keeps the name that arrived.
+
 Execution connects to `wss://fstream.binance.com/pm/ws/<listenKey>`. Listen-key
 creation/keepalive/close use the PAPI API-key-only operations. The caller owns
 renewal and reconnect; neither creates a continuity claim.

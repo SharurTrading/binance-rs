@@ -412,6 +412,25 @@ fn portfolio_open_order_loss_is_one_exact_account_total() {
     }
 }
 
+/// The user-data page and the stream catalog name this event differently, so both decode.
+#[test]
+fn portfolio_risk_level_change_decodes_under_both_documented_names() {
+    use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};
+    for name in ["riskLevelChange", "RISK_LEVEL_CHANGE"] {
+        let mut frame = serde_json::json!({"e":name,"E":1,"u":"1.99999999","s":"MARGIN_CALL","eq":"30.23416728","ae":"30.23416728","m":"15.11708371"});
+        let Payload::RiskLevelChange(event) = decode(None, frame.clone()).unwrap() else {
+            panic!("{name}: not the risk event")
+        };
+        assert_eq!((event.e.as_str(), event.s.as_str()), (name, "MARGIN_CALL"));
+        // A loss names the kind that was sent, not its other spelling.
+        frame["u"] = serde_json::json!("high");
+        let Err(binance_client::Error::MalformedEvent { kind, .. }) = decode(None, frame) else {
+            panic!("{name}: a malformed level must fail")
+        };
+        assert_eq!(kind, name);
+    }
+}
+
 #[test]
 fn portfolio_algo_updates_name_their_coin_margined_orders() {
     use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};

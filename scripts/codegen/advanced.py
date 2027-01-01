@@ -53,7 +53,7 @@ def generate(g):
         event=schema.get('properties',{}).get('e',{}).get('enum')
         if event:
             variants.append((g.pascal(name),typ,name))
-            user.append((event[0],g.pascal(name)))
+            user.append((event,g.pascal(name)))
     model_text='\n\n'.join(models.defs.values())
     imports=['use serde::{Serialize,Deserialize};']
     for typ in ['Decimal','Symbol','ClientOrderId','SensitiveString']:
@@ -106,8 +106,11 @@ pub enum Payload {
         event_text+='''
         return match event{
 '''
-        for event,name in user:
-            event_text+=f'            {g.lit(event)}=>decode_value({g.lit(event)},&value,Payload::{name}),\n'
+        for names,name in user:
+            # Binance's own pages can name one event differently. Each name decodes, and a
+            # record loss states the one that arrived.
+            arm,kind=(g.lit(names[0]),)*2 if len(names)==1 else ('event @ ('+'|'.join(map(g.lit,names))+')','event')
+            event_text+=f'            {arm}=>decode_value({kind},&value,Payload::{name}),\n'
         event_text+=f'            _=>Ok(Payload::Unknown({unknown})),\n        }};\n    }}\n'
     if product=='stocks':
         event_text+='''    let kind=kind.or_else(||match value.get("e").and_then(serde_json::Value::as_str){

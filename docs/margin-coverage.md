@@ -155,6 +155,10 @@ What the pages leave open, and where they disagree:
 - `pendingBelowType` is not a required parameter, yet the OTOCO page says that the list always
   has three orders. The client sends a list without it, invents no type, and then checks the
   type above alone.
+- The OCO page requires `stopLimitTimeInForce` with `stopLimitPrice`, but does not mention a time
+  in force without the price. The client refuses that too: the stop-loss order then has no limit
+  price for it to apply to, and the error page refuses a time in force "when not required"
+  (`-1114`).
 - The [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25)
   mentions `TAKE_PROFIT` as a pending type of an OTOCO. The OTOCO page does not list it, and an
   OCO has no such order, so the client refuses it.
@@ -177,10 +181,11 @@ before sending. Whether the time in force may stay unstated depends on the reque
 
 | Order | What its page says | The client |
 | --- | --- | --- |
-| Any order of an [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) or [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) | The iceberg quantity "can only be used if" the time in force of that order "is `GTC`". `LIMIT_MAKER` is no exception | Needs `GTC` stated, also for a `LIMIT_MAKER` |
+| Any order of an [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) or [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) | The iceberg quantity "can only be used if" the time in force of that order "is `GTC`". `LIMIT_MAKER` is no exception | Needs `GTC` stated, also for a `LIMIT_MAKER`. Refuses a pending `MARKET` order, which cannot state it |
 | The limit order of an [OCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oco) | `limitIcebergQty` has no condition, and no parameter states the time in force | Sends it |
-| The stop-loss order of an OCO | `stopIcebergQty` has no condition | Needs `stopLimitTimeInForce` `GTC`, for `-1124` |
+| The stop-loss order of an OCO | `stopIcebergQty` has no condition | Needs `stopLimitTimeInForce` `GTC`, for `-1124`, and so `stopLimitPrice` too |
 | A [single](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order) `LIMIT_MAKER` | Nothing. `icebergQty` is "used with" three other types | Sends it with `GTC` or with no time in force |
+| A single `MARKET` | Nothing, as for a `LIMIT_MAKER` | Always refuses it: an iceberg needs `GTC`, for `-1124`, and the client takes no time in force on a `MARKET` order |
 | Any other single order | No condition | Needs `GTC` stated, for `-1124` |
 
 The single-order page does not say that `icebergQty` works with those three types only. The

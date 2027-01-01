@@ -292,6 +292,42 @@ fn a_trailing_stop_without_a_stop_price_leaves_the_prices_of_its_pair_to_the_ven
     assert_eq!(refusal(list.build()), None);
 }
 
+#[test]
+fn the_stop_limit_price_of_an_oco_and_its_time_in_force_are_stated_together() {
+    let refused = Some("Margin stop limit price/timeInForce pair");
+    for side in SIDES {
+        let price = oco(side).stop_limit_price(Decimal::from(100));
+        assert_eq!(refusal(price.clone().build()), refused, "{side} price");
+        for stated in ["GTC", "IOC", "FOK"] {
+            let alone = oco(side).stop_limit_time_in_force(stated);
+            assert_eq!(refusal(alone.build()), refused, "{side} {stated}");
+            let both = price.clone().stop_limit_time_in_force(stated);
+            assert_eq!(refusal(both.build()), None, "{side} both {stated}");
+        }
+    }
+}
+
+#[test]
+fn a_pending_order_with_a_trailing_delta_has_to_state_its_price() {
+    let refused = Some("required Margin parameter");
+    let delta = Decimal::from(100);
+    let price = Decimal::from(95);
+    for kind in ["STOP_LOSS", "TAKE_PROFIT"] {
+        // A stop price beside the trailing delta does not stand in for the price.
+        let trailing = oto("SELL").pending_type(kind).pending_trailing_delta(delta);
+        for list in [trailing.clone(), trailing.pending_stop_price(price)] {
+            assert_eq!(refusal(list.clone().build()), refused, "OTO {kind}");
+            assert_eq!(refusal(list.pending_price(price).build()), None, "{kind}");
+        }
+    }
+    let leg_above = otoco("BUY").pending_above_trailing_delta(delta);
+    assert_eq!(refusal(leg_above.clone().build()), refused);
+    assert_eq!(refusal(leg_above.pending_above_price(price).build()), None);
+    let leg_below = otoco("SELL").pending_below_trailing_delta(delta);
+    assert_eq!(refusal(leg_below.clone().build()), refused);
+    assert_eq!(refusal(leg_below.pending_below_price(price).build()), None);
+}
+
 /// The example requests give every price and quantity as 1.0 and break the rules of their own
 /// pages. Each is refused as printed and accepted once it follows them.
 #[test]
@@ -441,7 +477,21 @@ fn every_other_single_iceberg_has_to_state_gtc() {
             assert_eq!(refusal(order.build()), Some(ICEBERG), "{kind} {other:?}");
         }
     }
-    assert_eq!(refusal(iceberg("MARKET", None).build()), Some(ICEBERG));
+}
+
+#[test]
+fn a_market_iceberg_is_refused_whether_or_not_it_states_gtc() {
+    const STATED: &str = "Margin MARKET price or timeInForce";
+    for (stated, expected) in [(None, ICEBERG), (Some("GTC"), STATED)] {
+        let single = iceberg("MARKET", stated);
+        assert_eq!(refusal(single.build()), Some(expected), "{stated:?}");
+        // The pending order of an OTO is the only order of a list that may be a MARKET order.
+        let mut pending = oto("SELL").pending_iceberg_qty(Decimal::new(1, 1));
+        if let Some(value) = stated {
+            pending = pending.pending_time_in_force(value);
+        }
+        assert_eq!(refusal(pending.build()), Some(expected), "OTO {stated:?}");
+    }
 }
 
 #[test]

@@ -149,8 +149,11 @@ default) from the last 90 days. A range longer than seven days is refused before
   paging, so that every page reads the same range.
 - `symbol` is required to read isolated records, and v2 rows name it only for isolated
   margin. The v1 page does not say when a row omits it, so it is optional there too.
-- `note` is absent unless it applies. It stays text because the change log lists two
-  values and the catalog three.
+- `note` is absent unless it applies. Both pages and the
+  [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-07-10)
+  list `INSTITUTIONAL_LOAN_TRANSFER`, `INSTITUTIONAL_LOAN_BORROW` and
+  `INSTITUTIONAL_LOAN_REPAY`. Like `type`, it stays text, so that a value Binance adds
+  later still decodes.
 
 ## Socket coverage and lifecycle
 

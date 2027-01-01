@@ -5636,7 +5636,16 @@
       "path": "/sapi/v2/localentity/withdraw/history",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "changelog": "2025-01-15: weight description changed from IP to UID, no weight stated; 2025-08-25: weight description updated, change not stated"
+      },
+      "x-catalog-evidence": {
+        "source": "https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
+        "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344",
+        "checked": "2027-01-01"
+      }
     },
     {
       "tags": [

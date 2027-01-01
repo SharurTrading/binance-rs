@@ -9,10 +9,15 @@
 )]
 #[allow(dead_code, reason = "shared fixture helpers")]
 mod support;
-use binance_client::{Asset, Credentials, Decimal, Error, Outcome, wallet};
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
+use binance_client::{
+    AccountKey, Asset, Credentials, Decimal, Error, Outcome, WeightPools, wallet,
+};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
 };
 use support::{FixedClock, HttpFixture, deadline};
 fn config() -> wallet::Config {
@@ -177,6 +182,122 @@ async fn withdraw_history_per_second_cap_is_derived_from_the_pinned_interval() {
     client.withdraw_history(&request, deadline()).await.unwrap();
     assert_eq!(fixture.connections_accepted(), 11);
     fixture.finish().await;
+}
+/// One account's Wallet client, drawing on `pools` and speaking to `venue`.
+fn account_client(venue: &HttpFixture, pools: &WeightPools, account: &str) -> wallet::RestClient {
+    wallet::RestClient::new(
+        wallet::Config::with_pools_for_account(pools, &AccountKey::new(account))
+            .unwrap()
+            .clock(Arc::new(FixedClock(1_700_000_001_000)))
+            .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap())
+            .rest_url(&venue.url)
+            .unwrap(),
+    )
+    .unwrap()
+}
+// Binance's sources disagree on this endpoint's scope. docs/wallet-coverage.md,
+// "Travel Rule V2 withdrawal history weight", states the contract these three tests hold.
+#[tokio::test]
+async fn travel_rule_v2_history_spends_one_ip_weight_shared_by_every_account() {
+    let venue = HttpFixture::new(
+        200,
+        "X-SAPI-USED-IP-WEIGHT-1M: 11999\r\n",
+        "[]",
+        None,
+        false,
+    )
+    .await;
+    let pools = WeightPools::new();
+    let first = account_client(&venue, &pools, "account-one");
+    let second = account_client(&venue, &pools, "account-two");
+    let request = wallet::rest_requests::WithdrawHistoryV2::new();
+    first
+        .withdraw_history_v2(&request, deadline())
+        .await
+        .unwrap();
+    // 11,999 of 12,000 are spent, so exactly one more read of weight 1 fits.
+    second
+        .withdraw_history_v2(&request, deadline())
+        .await
+        .unwrap();
+    for client in [&first, &second] {
+        let error = client
+            .withdraw_history_v2(&request, deadline())
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::Admission { .. }), "{error:?}");
+        assert_eq!(error.outcome(), Some(Outcome::NotSent));
+    }
+    assert_eq!(venue.connections_accepted(), 2);
+    // V1 and the capital history are other endpoints with counters of their own.
+    first
+        .withdraw_history_v1(&wallet::rest_requests::WithdrawHistoryV1::new(), deadline())
+        .await
+        .unwrap();
+    first
+        .withdraw_history(&wallet::rest_requests::WithdrawHistory::new(), deadline())
+        .await
+        .unwrap();
+    assert_eq!(venue.connections_accepted(), 4);
+    venue.finish().await;
+}
+#[tokio::test]
+async fn travel_rule_v2_history_is_not_charged_to_the_account() {
+    let venue = HttpFixture::new(
+        200,
+        "X-SAPI-USED-UID-WEIGHT-1M: 180000\r\n",
+        "[]",
+        None,
+        false,
+    )
+    .await;
+    let client = account_client(&venue, &WeightPools::new(), "account-one");
+    let request = wallet::rest_requests::WithdrawHistoryV2::new();
+    for _ in 0..2 {
+        let reply = client
+            .withdraw_history_v2(&request, deadline())
+            .await
+            .unwrap();
+        // The header that would show Binance counting by account reaches the caller.
+        assert_eq!(
+            reply.meta.rates.counters["x-sapi-used-uid-weight-1m"],
+            180_000
+        );
+    }
+    assert_eq!(venue.connections_accepted(), 2);
+    venue.finish().await;
+}
+#[tokio::test]
+async fn travel_rule_v2_history_obeys_a_refusal_counted_by_account() {
+    let venue = HttpFixture::new(
+        429,
+        "X-SAPI-USED-UID-WEIGHT-1M: 180001\r\nRetry-After: 7\r\n",
+        r#"{"code":-1003}"#,
+        None,
+        false,
+    )
+    .await;
+    let client = account_client(&venue, &WeightPools::new(), "account-one");
+    let request = wallet::rest_requests::WithdrawHistoryV2::new();
+    let error = client
+        .withdraw_history_v2(&request, deadline())
+        .await
+        .unwrap_err();
+    let Error::Venue(failure) = error else {
+        panic!("venue refusal")
+    };
+    assert_eq!(failure.status, 429);
+    assert_eq!(failure.rates.counters["x-sapi-used-uid-weight-1m"], 180_001);
+    let held = client
+        .withdraw_history_v2(&request, deadline())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(held, Error::Admission { retry_after } if retry_after == Duration::from_secs(7)),
+        "{held:?}"
+    );
+    assert_eq!(venue.connections_accepted(), 1);
+    venue.finish().await;
 }
 #[tokio::test]
 async fn read_post_is_read_failed_and_different_endpoint_has_own_budget() {

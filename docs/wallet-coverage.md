@@ -86,6 +86,35 @@ exact loopback fixture hosts; ambient proxies and dependency retries are disable
 A canceled future does not establish venue cancellation. Caller deadlines are
 rechecked immediately before sending.
 
+## Travel Rule V2 withdrawal history weight
+
+`GET /sapi/v2/localentity/withdraw/history` is charged IP weight 1 against its own
+12,000 a minute, and nothing against the account. Binance's sources disagree on the
+scope. Checked 2027-01-01:
+
+| Source | What it says |
+| --- | --- |
+| [Change log](https://developers.binance.com/en/docs/products/wallet/change-log), 2025-01-15 | The weight description changed from IP to UID. No weight is given |
+| Change log, 2025-08-25 | The weight descriptions of this page and three other Travel Rule pages were updated. The change is not described |
+| [Endpoint page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2) (read 2026-10-13) and its [schema](https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml) | IP weight 1. The schema gives the other three pages the same |
+
+The endpoint's own marking decides: [general info](https://developers.binance.com/en/docs/products/wallet/general-info)
+says each SAPI endpoint is marked with an IP or a UID limit and its weight. A change-log
+entry overrides that marking only while it is the newest statement about the endpoint's
+weight, as for Margin's [`queryMaxBorrow`](margin-coverage.md). Here the page's weight
+text was updated after the January entry.
+
+Two things stay unconfirmed. None of these sources says the January change was undone,
+and no signed reply from this endpoint has been recorded. None gives a UID weight either,
+so charging the account would mean inventing one. A signed reply would settle the scope:
+Binance sends `X-SAPI-USED-IP-WEIGHT-1M` for an IP limit and `X-SAPI-USED-UID-WEIGHT-1M`
+for a UID limit, and `meta.rates.counters` keeps whichever arrives. If Binance does count
+by account, it can refuse a read the client admitted. The client then holds this endpoint
+for the stated `Retry-After`; general info says a SAPI `429` does not escalate to an IP ban.
+
+The capital withdrawal history's UID weight 18000 and 10 requests a second belong to a
+different endpoint and are not evidence for this one.
+
 ## Sources and verification
 
 - [Wallet general transport, signing and independent SAPI limits](https://developers.binance.com/en/docs/products/wallet/general-info)
@@ -126,6 +155,9 @@ Travel Rule deposit/withdrawal intervals shorter than 90 days
 (and 7 days for V2 withdrawals queried by caller ID), and withdrawal ID-list
 bounds. V2 Travel Rule withdrawal identity lists preserve the documented
 maximum of 45 records.
+It also holds the V2 Travel Rule withdrawal history to IP weight 1, shared by every
+account and never charged to one. `tests/ci/test_wallet_scope.py` checks the scopes and
+weights below, and the client's list of UID endpoints, against the pinned schema.
 `tests/internal_transfer_contract.rs` exercises signed transfer and explicit
 history pages, exact Decimal and native identities, required evidence, ambiguous
 mutation outcomes without replay, and independent POST UID versus GET IP quotas

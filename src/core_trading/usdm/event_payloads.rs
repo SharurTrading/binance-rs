@@ -298,9 +298,11 @@ pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
         .and_then(Value::as_str)
         .ok_or(Error::Gap("user event type"))?;
     if event == "ACCOUNT_UPDATE"
-        && value
-            .get("a")
-            .is_some_and(|a| a.is_object() && a.get("B").is_none() && a.get("P").is_none())
+        && value.get("a").is_some_and(|a| {
+            a.is_object()
+                && a.get("B").is_none_or(Value::is_null)
+                && a.get("P").is_none_or(Value::is_null)
+        })
     {
         return Err(crate::core::decode::malformed(
             "ACCOUNT_UPDATE",
@@ -308,7 +310,10 @@ pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
             "an object stating balances (B) or positions (P)",
         ));
     }
-    if event == "ACCOUNT_CONFIG_UPDATE" && value.get("ac").is_none() && value.get("ai").is_none() {
+    if event == "ACCOUNT_CONFIG_UPDATE"
+        && value.get("ac").is_none_or(Value::is_null)
+        && value.get("ai").is_none_or(Value::is_null)
+    {
         return Err(crate::core::decode::malformed(
             "ACCOUNT_CONFIG_UPDATE",
             "(event)",

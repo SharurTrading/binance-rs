@@ -952,7 +952,9 @@ cargo test --test demo_read_only -- --ignored
 The credentialed tests use Demo only and need the operator's authorization.
 `demo_credentialed` sends a validation-only test order, two tests in
 `advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
-`demo_order_echo_capture` place Demo orders, then cancel or close them.
+`demo_order_echo_capture` place Demo orders, then cancel or close them. The
+three `demo_` files read `TEST_KEY` and `TEST_SECRET`. A test in the last two also
+refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
 
 Two other ignored tests read public data from production without credentials:
 `alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and

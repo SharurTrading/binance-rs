@@ -24,6 +24,8 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
             101..=500 => 25,
             501..=1000 => 50,
             1001..=5000 => 250,
+            5001..=7500 => 500,
+            // The table ends here, so a larger request has no documented weight.
             _ => return Err(Error::Validation("Spot depth limit")),
         },
         "getOpenOrders" | "openOrdersStatus" => {

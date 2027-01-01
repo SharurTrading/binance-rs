@@ -342,8 +342,9 @@ use different joining rules, so do not share one routine between them.
 | Each next event | `U` at most the book's id + 1 | `pu` equals the previous event's `u` |
 | Extra check | Re-fetch if the snapshot is older than the first buffered event | — |
 
-A 1,000-level snapshot costs 50 weight on Spot and 20 on Futures. Levels deeper than
-the snapshot appear once they change.
+A 1,000-level snapshot costs 50 weight on Spot and 20 on Futures. Spot snapshots reach
+7,500 levels a side, at weight 500. Levels deeper than the snapshot appear once they
+change.
 
 ### Trades and history
 

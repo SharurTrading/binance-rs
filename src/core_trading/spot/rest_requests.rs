@@ -1583,7 +1583,8 @@ impl Depth {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `limit` parameter (optional).
+    /// Levels wanted on each side, from 1 to 7,500; Binance sends 100 when it is left out. More levels cost more weight: 250 from 1,001 and 500 from 5,001. A larger `limit` is refused here, because Binance would answer it with 7,500 levels and documents no weight for it.
+    /// Wire key: `limit`; optional.
     #[must_use]
     pub fn limit(mut self, value: i64) -> Self {
         self.limit = Some(value);
@@ -1638,7 +1639,7 @@ impl Request for Depth {
             p,
             &["symbol"],
             &[("symbolStatus", &["TRADING", "HALT", "BREAK", "CANCEL_ONLY"])],
-            &[("limit", -9_223_372_036_854_775_808, 5_000)],
+            &[("limit", -9_223_372_036_854_775_808, 7_500)],
         )?;
         super::validation::validate("depth", p)
     }

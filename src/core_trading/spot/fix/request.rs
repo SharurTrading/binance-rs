@@ -156,7 +156,8 @@ impl RequestBuilder {
     /// # Errors
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
     /// unsupported enum values, malformed list/trigger relationships, order lists whose
-    /// orders or sides the venue does not document, and invalid money.
+    /// orders or sides the venue does not document, a `MarketDepth` outside 1 to 7,500,
+    /// and invalid money.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -439,6 +440,14 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
         }
         RequestKind::NewOrderList => order_lists::validate(f)?,
         RequestKind::MarketData => {
+            // `1` is the book ticker, `2` to `7500` the levels of the first diff-depth
+            // snapshot. No other value is documented, nor what one would do:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#marketdatarequest
+            if let Some(Value::Integer(depth)) = f.get("MarketDepth")
+                && !(1..=7500).contains(depth)
+            {
+                return Err(Error::Validation("FIX market depth"));
+            }
             if code(f, "SubscriptionRequestType") == Some("1") {
                 require(f, &["NoRelatedSym", "NoMDEntryTypes"])?;
             }

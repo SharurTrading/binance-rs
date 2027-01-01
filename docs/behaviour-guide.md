@@ -191,18 +191,27 @@ record, the stream kind), the path of the field that failed, such as `a.P[0].iw`
 `b[0][1]`, and the type expected there. `field` is `(event)` when no single field is at
 fault. None of the three holds a wire value, and neither do `Display` and `Debug`. This
 covers user events and market records alike, including the `serverShutdown` notice and
-an event whose envelope names no usable `subscriptionId`. Three other cases read
-differently:
+an event whose envelope names no usable `subscriptionId`. Other cases read differently:
 
 - An event kind the client does not know is not a loss. It arrives as `Unknown` with its
   payload.
 - A frame with no known event to name, such as one that is not JSON, reports
-  `Error::Gap` with a fixed sentence. A binary SBE frame reports `Error::BinaryDecode`
-  with its template and byte offset.
-- A reply to a request is never a `RecordLoss`. A result that does not fit its
-  operation's response type is `Error::Transport` with
-  `TransportFailure::ResponseDecodeFailed`, on time or late. It keeps the operation,
-  outcome, caller order IDs and rate evidence, and does not name the field.
+  `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
+  `Error::BinaryDecode` with its template and byte offset.
+- A reply that the client can read and match to its API request is not a `RecordLoss`.
+  If its result does not fit the operation's response type, the error is
+  `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, on time or late. It
+  keeps the operation, outcome, caller order IDs and rate evidence, and does not name
+  the field. A reply with no usable status, or with neither a result nor an error, ends
+  the generation with a `Gap`. So does a malformed answer to a stream subscribe,
+  unsubscribe or list message.
+- A reply that the client cannot read is a `RecordLoss`, because it cannot be matched to
+  its request. That is text that is not JSON, or an SBE frame that does not decode, even
+  when only the result inside it is damaged. A `RecordLoss` that arrives while an order
+  is pending can therefore be the answer to that order. The request stays pending until
+  its own deadline, or until the generation ends if that is sooner. It then fails with
+  `failure: None` and `Outcome::Unknown` for a mutation or `Outcome::ReadFailed` for a
+  read. Read the order back from the venue; do not send it again.
 
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.
@@ -225,8 +234,9 @@ The raw payload is never retained.
 | Envelope naming a stream whose `data` is missing or does not decode | `Some(name)` |
 | Unenveloped shutdown notice, or any user-data record | `None` |
 
-An unreadable unsolicited message cannot identify a pending request; that request
-retains its own deadline and ambiguity rather than receiving an invented answer.
+An unreadable message cannot identify a pending request, even when it is the reply to
+one; that request retains its own deadline and ambiguity rather than receiving an
+invented answer.
 FIX framing, checksum, header, sequence and session failures remain terminal:
 there is no speculative byte resynchronization or sequence advancement.
 

@@ -186,7 +186,8 @@ impl Streams {
                         }
                         // A stream name this build did not subscribe or model is
                         // retained evidence on a live socket, not a continuity
-                        // break; only a malformed envelope of a known kind gaps.
+                        // break. A malformed envelope, or a malformed payload of a
+                        // known kind, is a record loss.
                         (Some(name), None, Some(data)) => Ok(StreamPayload::Market {
                             stream: name,
                             payload: MarketPayload::Unknown(data.take().into()),

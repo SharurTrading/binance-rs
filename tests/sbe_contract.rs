@@ -344,24 +344,28 @@ fn api_balance_event_retains_subscription_asset_and_partial_delta() {
     assert_eq!(value["event"]["d"], "-0.125");
 }
 
+/// A successful `WebSocketResponse` (template 50) with no rate limits, as
+/// `connect_sbe` receives it, around an embedded result message.
+fn api_reply(id: &str, result: &[u8]) -> Vec<u8> {
+    let mut b = [3_u16, 50, 3, 6]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    b.push(0);
+    b.extend_from_slice(&200_u16.to_le_bytes());
+    b.extend_from_slice(&19_u16.to_le_bytes());
+    b.extend_from_slice(&0_u16.to_le_bytes());
+    b.push(u8::try_from(id.len()).unwrap());
+    b.extend_from_slice(id.as_bytes());
+    b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
+    b.extend_from_slice(result);
+    b
+}
+
 #[test]
 fn recursive_response_envelopes_are_explicitly_refused() {
-    fn envelope(result: &[u8]) -> Vec<u8> {
-        let mut b = [3_u16, 50, 3, 6]
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>();
-        b.push(0);
-        b.extend_from_slice(&200_u16.to_le_bytes());
-        b.extend_from_slice(&19_u16.to_le_bytes());
-        b.extend_from_slice(&0_u16.to_le_bytes());
-        b.push(0);
-        b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
-        b.extend_from_slice(result);
-        b
-    }
-    let inner = envelope(&[]);
-    let outer = envelope(&inner);
+    let inner = api_reply("", &[]);
+    let outer = api_reply("", &inner);
     assert!(matches!(
         binance_client::spot::sbe::decode_api::<serde_json::Value>(&outer),
         Err(binance_client::Error::BinaryDecode {
@@ -503,19 +507,9 @@ async fn websocket_sbe_uses_binary_correlated_replies_and_explicit_format_overri
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
         result.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
-        let mut b = [3_u16, 50, 3, 6]
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>();
-        b.push(0);
-        b.extend_from_slice(&200_u16.to_le_bytes());
-        b.extend_from_slice(&19_u16.to_le_bytes());
-        b.extend_from_slice(&0_u16.to_le_bytes());
-        b.push(u8::try_from(id.len()).unwrap());
-        b.extend_from_slice(id.as_bytes());
-        b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
-        b.extend_from_slice(&result);
-        peer.send(Message::binary(b)).await.unwrap();
+        peer.send(Message::binary(api_reply(id, &result)))
+            .await
+            .unwrap();
         while let Some(frame) = peer.next().await {
             if frame.unwrap().is_close() {
                 peer.flush().await.unwrap();
@@ -551,6 +545,131 @@ async fn websocket_sbe_uses_binary_correlated_replies_and_explicit_format_overri
     }
     owner.await.unwrap().unwrap();
     server.await.unwrap();
+}
+
+/// Answer one order with a reply that states its request ID and does not decode,
+/// then require that nothing but the close follows.
+async fn unreadable_order_reply(binary: bool) -> (String, tokio::task::JoinHandle<()>) {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::net::TcpListener;
+    use tokio_websockets::{Limits, Message, ServerBuilder};
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut peer = ServerBuilder::new()
+            .limits(Limits::unlimited())
+            .accept(stream)
+            .await
+            .unwrap()
+            .1;
+        let request: serde_json::Value =
+            serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
+        assert_eq!(request["method"], "order.place");
+        let id = request["id"].as_str().unwrap();
+        peer.send(if binary {
+            // NewOrderAckResponse 300 with its header and none of its 24-byte block.
+            let result = [24_u16, 300, 3, 6].map(u16::to_le_bytes).concat();
+            Message::binary(api_reply(id, &result))
+        } else {
+            Message::text(format!(
+                r#"{{"id":"{id}","status":200,"result":{{"orderId":"#
+            ))
+        })
+        .await
+        .unwrap();
+        let frame = peer.next().await.unwrap().unwrap();
+        assert!(frame.is_close(), "an order must never be sent again");
+        peer.flush().await.unwrap();
+    });
+    (endpoint, server)
+}
+
+/// A reply that cannot be read cannot be matched to its request, even when its
+/// envelope states the request ID. The loss is reported while the order is still
+/// pending, and the order then ends at its own deadline with an unknown outcome.
+#[tokio::test]
+async fn an_unreadable_order_reply_is_a_record_loss_and_leaves_the_order_unknown() {
+    use binance_client::{Credentials, Error, Outcome, RequestId, Symbol, spot};
+    for binary in [true, false] {
+        let (endpoint, server) = unreadable_order_reply(binary).await;
+        let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .websocket_url(&endpoint)
+            .unwrap()
+            .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap());
+        let (client, mut events, driver) = if binary {
+            spot::WsClient::connect_sbe(config).await.unwrap()
+        } else {
+            spot::WsClient::connect(config).await.unwrap()
+        };
+        let owner = tokio::spawn(driver.run());
+        assert!(matches!(
+            events.recv().await,
+            Some(spot::ApiEvent::Established(_))
+        ));
+        let caller = client.clone();
+        let order = tokio::spawn(async move {
+            caller
+                .order_place(
+                    &spot::ws_requests::OrderPlace::new()
+                        .symbol(Symbol::new("BTCUSDT").unwrap())
+                        .side("BUY")
+                        .type_value("MARKET")
+                        .quantity("0.125".parse().unwrap())
+                        .new_client_order_id(spot::ClientOrderId::new("unreadable-reply").unwrap()),
+                    RequestId::new("order-request").unwrap(),
+                    tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+                )
+                .await
+        });
+        let Some(spot::ApiEvent::RecordLoss { generation, error }) = events.recv().await else {
+            panic!("the unreadable reply must be reported")
+        };
+        assert_eq!(generation, client.generation());
+        if binary {
+            assert!(
+                matches!(
+                    error,
+                    Error::BinaryDecode {
+                        template_id: Some(300),
+                        ..
+                    }
+                ),
+                "{error:?}"
+            );
+        } else {
+            assert!(
+                matches!(error, Error::Gap("malformed JSON event")),
+                "{error:?}"
+            );
+        }
+        assert!(!order.is_finished(), "the loss settles no request");
+        tokio::time::pause();
+        tokio::time::advance(std::time::Duration::from_secs(5)).await;
+        tokio::time::resume();
+        let Err(Error::Transport {
+            client_order_ids,
+            outcome,
+            failure,
+            meta,
+            ..
+        }) = order.await.unwrap()
+        else {
+            panic!("transport evidence required")
+        };
+        assert_eq!(outcome, Outcome::Unknown);
+        assert_eq!(client_order_ids["newClientOrderId"], "unreadable-reply");
+        assert_eq!(failure, None);
+        assert!(meta.is_none());
+        client.close().await.unwrap();
+        assert!(matches!(
+            events.recv().await,
+            Some(spot::ApiEvent::Retired(_))
+        ));
+        owner.await.unwrap().unwrap();
+        server.await.unwrap();
+    }
 }
 
 #[tokio::test]

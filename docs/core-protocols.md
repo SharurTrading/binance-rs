@@ -101,8 +101,11 @@ REST/WebSocket receive-window inputs remain decimal milliseconds.
 Successful JSON fallback is refused. JSON negotiation errors retain status, venue
 code and rate evidence. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
-the same generation owner as JSON replies. A ban without retry timing refuses
-further outbound attempts rather than fabricating a cooldown.
+the same generation owner as JSON replies. A WebSocket frame that does not decode is not
+matched to its request, even when only its result is damaged: it is a `RecordLoss`, and
+[the request stays pending until its own deadline](behaviour-guide.md#socket-lifecycle-and-failure-causes).
+A ban without retry timing refuses further outbound attempts rather than fabricating a
+cooldown.
 
 Mantissas and exponents become exact Decimal strings before native deserialization;
 no float or rounding intervenes. Nullable fields retain documented null/default

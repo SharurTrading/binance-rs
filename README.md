@@ -190,10 +190,11 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   single-symbol exchange information read got a complete listing without its symbol.
   The category holds no raw dependency error, response body, or URL. An
   `Error::Transport` from a WebSocket upgrade always names a category. After the
-  upgrade, WebSocket transport errors use `None`, with two exceptions: `ResponseDecodeFailed` for a reply,
-  on time or late, that does not fit its operation's response type, and `RateEvidenceFailed` when a Spot `exchange_info` result
-  states an unusable limit. Adding this public field changes exhaustive
-  `Error::Transport` matches and construction literals; callers should use `..` when
+  upgrade, WebSocket transport errors use `None`, with two exceptions:
+  `ResponseDecodeFailed` for a reply matched to its API request, on time or late, whose
+  result does not fit the operation's response type, and `RateEvidenceFailed` when a Spot
+  `exchange_info` result states an unusable limit. Adding this public field changes
+  exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
   reconciliation. A failure applying
   rate evidence after a response now reports `Unknown` for a sent mutation or
@@ -234,12 +235,13 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
   reports one malformed complete WebSocket message without closing the
-  generation. On market sockets `stream` is the combined-stream name the lost
-  record's envelope carried, such as `btcusdt@depth@100ms`, and `None` when the
-  frame was not JSON, named no stream, was binary SBE, or came from a user-data
-  socket; the raw payload is never exposed. For a known event, `error` is
-  `Error::MalformedEvent`, which names the event kind, the field that failed and the
-  type expected there, never the value. Later
+  generation. On an API socket that message can be the reply to a pending request, an
+  order included; the request then stays pending until its own deadline. On market
+  sockets `stream` is the combined-stream name the lost record's envelope carried, such
+  as `btcusdt@depth@100ms`, and `None` when the frame was not JSON, named no stream, was
+  binary SBE, or came from a user-data socket; the raw payload is never exposed. For a
+  known event, `error` is `Error::MalformedEvent`, which names the event kind, the field
+  that failed and the type expected there, never the value. Later
   messages remain deliverable in source order without acknowledgement. Terminal
   transport/session/control faults still report `Gap` followed by `Retired`.
 - Market and execution connections are separate. Mixed market routes are refused.

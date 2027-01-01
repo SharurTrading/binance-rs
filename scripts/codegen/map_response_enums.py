@@ -14,13 +14,6 @@ SPOT = 'https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/e
 INTERVALS = ['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']
 INTERVAL_NAMES = {v: {'s':'Second','m':'Minute','h':'Hour','d':'Day','w':'Week','M':'Month'}[v[-1]]+v[:-1] for v in ['1s',*INTERVALS]}
 ORDER_TYPES = ['LIMIT','MARKET','STOP','STOP_MARKET','TAKE_PROFIT','TAKE_PROFIT_MARKET','TRAILING_STOP_MARKET']
-# The common definitions omit `GTE_GTC`; the recorded echoes are the evidence for it.
-GTE_GTC = {
-    'source':'https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06',
-    'checked':'2026-12-12',
-    'issue':'https://github.com/SharurTrading/binance-rs/issues/181',
-    'reason':'The 2025-11-06 change log names GTE_GTC as the duration of close-position conditional orders. Authorized Demo captures on 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) recorded timeInForce GTE_GTC on the newAlgoOrder receipt, the queryAlgoOrder reply and the ALGO_UPDATE o.f field on both futures markets.',
-}
 PRICE_MATCH = ['NONE','OPPONENT','OPPONENT_5','OPPONENT_10','OPPONENT_20','QUEUE','QUEUE_5','QUEUE_10','QUEUE_20']
 
 
@@ -42,7 +35,7 @@ def facts(product):
             'OrderStatus':(['NEW','PARTIALLY_FILLED','FILLED','CANCELED',*(['REJECTED'] if product=='usdm' else []),'EXPIRED','EXPIRED_IN_MATCH'],[common,events]),
             'OrderType':([*ORDER_TYPES,'LIQUIDATION'],[common,events]),
             'PositionSide':(['BOTH','LONG','SHORT'],[common]),
-            'TimeInForce':(['GTC','IOC','FOK','GTX',*(['GTD','RPI'] if product=='usdm' else []),'GTE_GTC'],[common]),
+            'TimeInForce':(['GTC','IOC','FOK','GTX',*(['GTD','RPI','OTC'] if product=='usdm' else []),'GTE_GTC'],[common,events]),
             'WorkingType':(['MARK_PRICE','CONTRACT_PRICE'],[common]),
             'SelfTradePreventionMode':(['NONE','EXPIRE_TAKER','EXPIRE_BOTH','EXPIRE_MAKER'],[common,trade]),
             'PriceMatch':(PRICE_MATCH,[common]),
@@ -53,7 +46,13 @@ def facts(product):
             'RateLimitInterval':((['SECOND'] if product=='usdm' else [])+['MINUTE'],[common,*([f'https://developers.binance.com/en/docs/products/derivatives-trading-{family}-futures/websocket-api-general-info'] if product=='usdm' else [])]),
         }
         result = {name:fact(name,*values) for name,values in definitions.items()}
-        result['TimeInForce']['x-evidence']=GTE_GTC
+        # The common definitions omit `GTE_GTC`; the user-data page names it and the recording carries it.
+        result['TimeInForce']['x-evidence']={
+            'source':events,
+            'checked':'2027-01-01',
+            'issue':'https://github.com/SharurTrading/binance-rs/issues/181',
+            'reason':'The common definitions and the catalog do not list GTE_GTC. The user-data page names it as the time in force of a conditional order that the venue expires once the positions on its symbol are closed. The authorized Demo recording of 2026-12-12 (tests/fixtures/demo-gte-gtc-2026-12-12.json) carries it on a close-position order in the placement reply, the query reply and the ALGO_UPDATE event.',
+        }
         result['AlgoStatus']=fact('AlgoStatus',['NEW','CANCELED','TRIGGERING','TRIGGERED','FINISHED','REJECTED','EXPIRED'],[events])
         result['AlgoType']=fact('AlgoType',['CONDITIONAL'],[trade.replace('#new-order','#new-algo-order')])
         result['KlineInterval'] = fact('KlineInterval',(['1s'] if product=='usdm' else [])+INTERVALS,[common],INTERVAL_NAMES)

@@ -989,6 +989,7 @@ impl<'de> serde::Deserialize<'de> for SelfTradePreventionMode {
 /// One variant per value documented at:
 ///
 /// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams>
 ///
 /// A value the venue sends that is not documented there decodes to `Unknown`
 /// exactly as sent, and encodes back unchanged.

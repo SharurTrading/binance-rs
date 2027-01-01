@@ -5,10 +5,11 @@
 //! `GTE_GTC` close-position echo on both futures markets and the COIN-M
 //! WebSocket API order-result fields. These probes never run in normal CI
 //! (`--ignored` only) and require operator authorization (BN-VALIDATE-01):
-//! each places and fully closes or cancels its own testnet orders, then
-//! verifies nothing is left open. Credentials are read from the environment
-//! (`TEST_KEY`, `TEST_SECRET`) and never logged. The 2026-12-12 recordings
-//! live in `tests/fixtures/demo-gte-gtc-2026-12-12.json` and
+//! each closes or cancels its own testnet orders on every path, verifies
+//! nothing is left open, and only then checks the echoes. Credentials are
+//! read from the environment (`TEST_KEY`, `TEST_SECRET`) and never logged.
+//! The 2026-12-12 recordings live in
+//! `tests/fixtures/demo-gte-gtc-2026-12-12.json` and
 //! `tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`; the
 //! deterministic replay lives in `tests/demo_order_echo_contract.rs`.
 
@@ -44,8 +45,8 @@ mod tests {
     }
 
     /// REST flow shared shape: open a minimal market position, place a
-    /// close-position `STOP_MARKET` algo order, observe `GTE_GTC`, cancel it,
-    /// flatten, and verify the venue holds nothing.
+    /// close-position `STOP_MARKET` algo order, read it back, cancel it,
+    /// flatten, verify the venue holds nothing, then check both echoes.
     #[tokio::test]
     #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
     async fn usdm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
@@ -117,10 +118,23 @@ mod tests {
                 .data,
             Vec::new()
         );
-        flow.unwrap();
+        let (placed, queried) = flow.unwrap();
+        assert_eq!(placed, Some(usdm::enums::TimeInForce::GteGtc));
+        assert_eq!(queried, Some(usdm::enums::TimeInForce::GteGtc));
     }
 
-    async fn usdm_algo_flow(client: &usdm::RestClient, symbol: &Symbol) -> Result<(), Error> {
+    /// The time in force echoed by the placement and query replies. Nothing
+    /// panics once the position is open, so the caller always cleans up.
+    async fn usdm_algo_flow(
+        client: &usdm::RestClient,
+        symbol: &Symbol,
+    ) -> Result<
+        (
+            Option<usdm::enums::TimeInForce>,
+            Option<usdm::enums::TimeInForce>,
+        ),
+        Error,
+    > {
         let mode = client
             .get_current_position_mode(&GetCurrentPositionMode::new(), deadline())
             .await?;
@@ -154,22 +168,13 @@ mod tests {
             .client_algo_id(client_order_id("echo181/algo"))
             .build()?;
         let placed = client.new_algo_order(&algo, deadline()).await?;
-        assert_eq!(
-            placed.data.time_in_force,
-            Some(usdm::enums::TimeInForce::GteGtc),
-            "close-position echo"
-        );
         let queried = client
             .query_algo_order(
                 &QueryAlgoOrder::new().client_algo_id(client_order_id("echo181/algo")),
                 deadline(),
             )
             .await?;
-        assert_eq!(
-            queried.data.time_in_force,
-            Some(usdm::enums::TimeInForce::GteGtc)
-        );
-        Ok(())
+        Ok((placed.data.time_in_force, queried.data.time_in_force))
     }
 
     #[tokio::test]
@@ -177,7 +182,7 @@ mod tests {
     async fn coinm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
         use binance_client::coinm::rest_requests::{
             CancelAlgoOrder as CoinmCancelAlgoOrder, CurrentAllOpenOrders as CoinmOpenOrders,
-            NewOrder as CoinmNewOrder, PositionInformation,
+            NewOrder as CoinmNewOrder, OpenAlgoOrders, PositionInformation,
         };
         let _venue = VENUE.lock().await;
         let client = coinm::RestClient::new(
@@ -229,16 +234,37 @@ mod tests {
         assert!(flat, "flat");
         assert_eq!(
             client
-                .current_all_open_orders(&CoinmOpenOrders::new().symbol(symbol), deadline())
+                .current_all_open_orders(&CoinmOpenOrders::new().symbol(symbol.clone()), deadline())
                 .await
                 .unwrap()
                 .data,
             Vec::new()
         );
-        flow.unwrap();
+        assert_eq!(
+            client
+                .open_algo_orders(&OpenAlgoOrders::new().symbol(symbol), deadline())
+                .await
+                .unwrap()
+                .data,
+            Vec::new()
+        );
+        let (placed, listed) = flow.unwrap();
+        assert_eq!(placed, Some(coinm::enums::TimeInForce::GteGtc));
+        assert_eq!(listed, Some(coinm::enums::TimeInForce::GteGtc));
     }
 
-    async fn coinm_algo_flow(client: &coinm::RestClient, symbol: &Symbol) -> Result<(), Error> {
+    /// The COIN-M counterpart of [`usdm_algo_flow`], with the same rule: nothing
+    /// panics once the position is open.
+    async fn coinm_algo_flow(
+        client: &coinm::RestClient,
+        symbol: &Symbol,
+    ) -> Result<
+        (
+            Option<coinm::enums::TimeInForce>,
+            Option<coinm::enums::TimeInForce>,
+        ),
+        Error,
+    > {
         use binance_client::coinm::rest_requests::{
             NewAlgoOrder as CoinmNewAlgoOrder, NewOrder as CoinmNewOrder, OpenAlgoOrders,
             PositionInformation,
@@ -265,8 +291,8 @@ mod tests {
             .iter()
             .find(|p| p.symbol == Some(symbol.clone()))
             .and_then(|p| p.entry_price)
-            .expect("opened position entry price");
-        assert!(entry > Decimal::ZERO, "filled entry price");
+            .filter(|price| *price > Decimal::ZERO)
+            .ok_or(Error::Gap("opened position entry price required"))?;
         let trigger = (entry * Decimal::new(9, 1)).round_dp(1);
         let algo = CoinmNewAlgoOrder::new()
             .algo_type("CONDITIONAL")
@@ -278,24 +304,15 @@ mod tests {
             .client_algo_id(client_order_id("echo181/cm-algo"))
             .build()?;
         let placed = client.new_algo_order(&algo, deadline()).await?;
-        assert_eq!(
-            placed.data.time_in_force,
-            Some(coinm::enums::TimeInForce::GteGtc),
-            "close-position echo"
-        );
         let open_algos = client
             .open_algo_orders(&OpenAlgoOrders::new().symbol(symbol.clone()), deadline())
             .await?;
-        let queried = open_algos
+        let listed = open_algos
             .data
-            .iter()
+            .into_iter()
             .find(|row| row.client_algo_id == Some(client_order_id("echo181/cm-algo")))
-            .expect("placed algo order listed");
-        assert_eq!(
-            queried.time_in_force,
-            Some(coinm::enums::TimeInForce::GteGtc)
-        );
-        Ok(())
+            .ok_or(Error::Gap("placed algo order must be listed"))?;
+        Ok((placed.data.time_in_force, listed.time_in_force))
     }
 
     /// COIN-M WebSocket API: the HMAC key cannot log a session in (-4056 on
@@ -304,17 +321,96 @@ mod tests {
     #[tokio::test]
     #[ignore = "authorized credentialed demo probe; never runs in normal CI"]
     async fn coinm_websocket_order_echoes_carry_typed_fields_and_clean_up() {
+        use binance_client::coinm::rest_requests::{
+            CancelOrder as CoinmCancelOrder, CurrentAllOpenOrders as CoinmOpenOrders,
+        };
         let _venue = VENUE.lock().await;
-        let (client, mut events, driver) = coinm::WsClient::connect(
-            coinm::Config::new(coinm::Environment::Demo)
-                .unwrap()
-                .credentials(credentials()),
-        )
-        .await
-        .unwrap();
+        let config = coinm::Config::new(coinm::Environment::Demo)
+            .unwrap()
+            .credentials(credentials());
+        let rest = coinm::RestClient::new(config.clone()).unwrap();
+        let (client, mut events, driver) = coinm::WsClient::connect(config).await.unwrap();
         let driver = tokio::spawn(driver.run());
         let _ = events.recv().await;
         let symbol = Symbol::new("BTCUSD_PERP").unwrap();
+        let flow = coinm_ws_flow(&client, &symbol).await;
+        // Owned cleanup on every path. The client order ID names the order even
+        // when its placement reply was lost, and REST still works if the socket died.
+        let cancelled = client
+            .cancel_order(
+                &CancelOrder::new()
+                    .symbol(symbol.clone())
+                    .orig_client_order_id(client_order_id("echo181wsplace"))
+                    .build()
+                    .unwrap(),
+                RequestId::new("echo181cancel").unwrap(),
+                deadline(),
+            )
+            .await;
+        if cancelled.is_err() {
+            let _ = rest
+                .cancel_order(
+                    &CoinmCancelOrder::new()
+                        .symbol(symbol.clone())
+                        .orig_client_order_id(client_order_id("echo181wsplace")),
+                    deadline(),
+                )
+                .await;
+        }
+        assert_eq!(
+            rest.current_all_open_orders(&CoinmOpenOrders::new().symbol(symbol), deadline())
+                .await
+                .unwrap()
+                .data,
+            Vec::new()
+        );
+        client.close().await.unwrap();
+        while events.recv().await.is_some() {}
+        driver.await.unwrap().unwrap();
+        let (placed, modified) = flow.unwrap();
+        let cancelled = cancelled.unwrap().data;
+        let echoed = (
+            Some(coinm::enums::PriceMatch::None),
+            Some(coinm::enums::SelfTradePreventionMode::ExpireMaker),
+            Some(0),
+        );
+        assert_eq!(
+            (
+                placed.price_match,
+                placed.self_trade_prevention_mode,
+                placed.good_till_date
+            ),
+            echoed
+        );
+        assert_eq!(
+            (
+                modified.price_match,
+                modified.self_trade_prevention_mode,
+                modified.good_till_date
+            ),
+            echoed
+        );
+        assert_eq!(
+            (
+                cancelled.price_match,
+                cancelled.self_trade_prevention_mode,
+                cancelled.good_till_date
+            ),
+            echoed
+        );
+    }
+
+    /// Places and modifies one resting order; the caller cancels it on every path.
+    async fn coinm_ws_flow(
+        client: &coinm::WsClient,
+        symbol: &Symbol,
+    ) -> Result<
+        (
+            coinm::ws_models::NewOrderResponse,
+            coinm::ws_models::ModifyOrderResponse,
+        ),
+        Error,
+    > {
         let placed = client
             .new_order(
                 &WsNewOrder::new()
@@ -325,22 +421,12 @@ mod tests {
                     .quantity(Decimal::ONE)
                     .price(Decimal::new(40_000, 0))
                     .new_client_order_id(client_order_id("echo181wsplace"))
-                    .build()
-                    .unwrap(),
-                RequestId::new("echo181place").unwrap(),
+                    .build()?,
+                RequestId::new("echo181place")?,
                 deadline(),
             )
-            .await
-            .unwrap();
-        assert_eq!(
-            placed.data.price_match,
-            Some(coinm::enums::PriceMatch::None)
-        );
-        assert_eq!(
-            placed.data.self_trade_prevention_mode,
-            Some(coinm::enums::SelfTradePreventionMode::ExpireMaker)
-        );
-        let order_id = placed.data.order_id;
+            .await?
+            .data;
         let modified = client
             .modify_order(
                 &ModifyOrder::new()
@@ -348,37 +434,13 @@ mod tests {
                     .side("BUY")
                     .quantity(Decimal::new(2, 0))
                     .price(Decimal::new(40_000, 0))
-                    .order_id(order_id)
-                    .build()
-                    .unwrap(),
-                RequestId::new("echo181modify").unwrap(),
+                    .order_id(placed.order_id)
+                    .build()?,
+                RequestId::new("echo181modify")?,
                 deadline(),
             )
-            .await
-            .unwrap();
-        assert_eq!(
-            modified.data.price_match,
-            Some(coinm::enums::PriceMatch::None)
-        );
-        let cancelled = client
-            .cancel_order(
-                &CancelOrder::new()
-                    .symbol(symbol.clone())
-                    .order_id(order_id)
-                    .build()
-                    .unwrap(),
-                RequestId::new("echo181cancel").unwrap(),
-                deadline(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(
-            cancelled.data.self_trade_prevention_mode,
-            Some(coinm::enums::SelfTradePreventionMode::ExpireMaker)
-        );
-        assert_eq!(cancelled.data.good_till_date, Some(0));
-        client.close().await.unwrap();
-        while events.recv().await.is_some() {}
-        driver.await.unwrap().unwrap();
+            .await?
+            .data;
+        Ok((placed, modified))
     }
 }

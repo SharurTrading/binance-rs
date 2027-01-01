@@ -272,11 +272,13 @@ calls the funding information read `getFundingRateInfo`; the binding keeps its n
 USDⓈ-M trailing ceiling does not name COIN-M, whose algo orders keep 0.1 to 10.
 
 The WebSocket API catalog lists `priceMatch` and `selfTradePreventionMode` on the
-order status reply only. The authorized Demo recording of 2026-12-12
+order status reply but not on the place, modify and cancel replies. The authorized
+Demo recording of 2026-12-12
 (`tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`) captured both fields,
-plus `goodTillDate`, on the COIN-M place, modify and cancel results, so all
-three are typed there now. The same run captured `GTE_GTC` on a COIN-M
-close-position algo receipt and echo, so it decodes as `TimeInForce::GteGtc`
+plus `goodTillDate`, on all three, so they are typed there too. A second recording
+of that day (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on a
+COIN-M close-position algo order, so it decodes as `TimeInForce::GteGtc`; the
+[USDⓈ-M coverage](coverage.md) says what the value means
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
 
 The 2026-12-12 read-only exchange-information run

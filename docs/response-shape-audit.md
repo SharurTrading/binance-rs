@@ -59,8 +59,9 @@ replaced; authentication samples and download URLs are replaced.
   ASCII FIX definitions, with absent/present optional forms. There are 400 native
   decoding checks across 193 template/model associations and 73 explicit projection
   assertions. Source hashes match the pinned official XML/dictionaries. The SBE bytes are
-  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, and
-  CI fails when they differ.
+  synthesized from the schema snapshots by `scripts/codegen/synthesize_binary.py`, once in
+  the pinned version and once in a next version with added fields, and CI fails when they
+  differ.
 
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding

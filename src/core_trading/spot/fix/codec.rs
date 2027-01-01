@@ -661,10 +661,13 @@ pub(super) fn validate_required(rules: &Rules, fields: &Fields) -> Result<(), Er
     }
     Ok(())
 }
-/// Decode one little-endian SOFH-framed FIX SBE schema 1:2 response.
+/// Decode one little-endian SOFH-framed FIX SBE response in schema 1:2, or in a newer
+/// version of schema 1, whose additions are skipped. An enumerated value that 1:2 does not
+/// list arrives as its own [`Value::Code`].
 ///
 /// # Errors
-/// Refuses wrong SOFH length/encoding, unknown schema/templates, truncation,
+/// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
+/// truncation,
 /// malformed native field values and financial overflow. No checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let prefix: [u8; 6] = bytes

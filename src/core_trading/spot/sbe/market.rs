@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
+use super::extension::Version;
 use crate::{Decimal, Error, Symbol};
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +112,7 @@ struct Reader<'a> {
     bytes: &'a [u8],
     offset: usize,
     header: Option<(u16, u16, u16)>,
+    version: Version,
 }
 impl Reader<'_> {
     fn error(&self, reason: &'static str) -> Error {
@@ -186,85 +188,106 @@ impl Reader<'_> {
         self.offset = end;
         Ok(symbol)
     }
-    fn dimensions(&mut self, width: u16, long: bool) -> Result<usize, Error> {
-        if self.u16()? != width {
-            return Err(self.error("unexpected group block length"));
-        }
+    /// Skip what a newer version added to a block after its known fields.
+    fn skip(&mut self, surplus: usize) -> Result<(), Error> {
+        self.offset = self
+            .offset
+            .checked_add(surplus)
+            .filter(|end| *end <= self.bytes.len())
+            .ok_or_else(|| self.error("truncated block"))?;
+        Ok(())
+    }
+    /// The number of entries of a group and the bytes to skip after each one's known fields.
+    fn dimensions(&mut self, known: usize, long: bool) -> Result<(usize, usize), Error> {
+        let width = usize::from(self.u16()?);
+        let surplus = self
+            .version
+            .surplus(known, width)
+            .ok_or_else(|| self.error("unexpected group block length"))?;
         let count = if long {
             u32::from_le_bytes(self.read()?)
         } else {
             u32::from(self.u16()?)
         };
         let count = usize::try_from(count).map_err(|_| self.error("group count overflow"))?;
-        if count > (self.bytes.len() - self.offset) / usize::from(width) {
+        if count > (self.bytes.len() - self.offset) / width {
             return Err(self.error("truncated group"));
         }
-        Ok(count)
+        Ok((count, surplus))
     }
-    fn levels(&mut self, price: i8, qty: i8) -> Result<Vec<Level>, Error> {
-        let count = self.dimensions(16, false)?;
+    fn trades(&mut self, price: i8, qty: i8) -> Result<Vec<Trade>, Error> {
+        let (count, surplus) = self.dimensions(25, true)?;
         (0..count)
             .map(|_| {
-                Ok(Level {
+                let trade = Trade {
+                    id: self.i64()?,
                     price: self.decimal(price)?,
                     qty: self.decimal(qty)?,
-                })
+                    is_buyer_maker: self.boolean()?,
+                    is_best_match: true,
+                };
+                self.skip(surplus)?;
+                Ok(trade)
+            })
+            .collect()
+    }
+    fn levels(&mut self, price: i8, qty: i8) -> Result<Vec<Level>, Error> {
+        let (count, surplus) = self.dimensions(16, false)?;
+        (0..count)
+            .map(|_| {
+                let level = Level {
+                    price: self.decimal(price)?,
+                    qty: self.decimal(qty)?,
+                };
+                self.skip(surplus)?;
+                Ok(level)
             })
             .collect()
     }
 }
 
-/// Decode exactly one market schema 1:0 message. Header lengths, groups and UTF-8
-/// are checked before access/allocation; there is no client capacity cutoff.
+/// Decode exactly one market message of schema 1:0 or of a newer version of schema 1.
+/// Header lengths, groups and UTF-8 are checked before access/allocation; there is no
+/// client capacity cutoff. What a newer version adds to a message is skipped.
 ///
 /// # Errors
-/// Refuses truncation, unknown schema/version/template, malformed booleans,
-/// trailing bytes, null required mantissas and decimals requiring rounding.
+/// Refuses truncation, another schema, an unknown template, malformed booleans,
+/// trailing bytes in schema 1:0, null required mantissas and decimals requiring rounding.
 pub fn decode_market(bytes: &[u8]) -> Result<MarketEvent, Error> {
     let mut r = Reader {
         bytes,
         offset: 0,
         header: None,
+        version: Version::Pinned,
     };
-    let block = r.u16()?;
+    let block = usize::from(r.u16()?);
     let template = r.u16()?;
     let schema = r.u16()?;
     let version = r.u16()?;
     r.header = Some((schema, version, template));
-    if schema != 1 || version != 0 {
-        return Err(r.error("unsupported market schema"));
-    }
-    let expected = match template {
+    r.version = Version::compatible((1, 0), (schema, version))
+        .ok_or_else(|| r.error("unsupported market schema"))?;
+    let known = match template {
         10000 | 10002 => 18,
         10001 => 50,
         10003 => 26,
         _ => return Err(r.error("unknown market template")),
     };
-    if block != expected {
-        return Err(r.error("unexpected root block length"));
-    }
+    let surplus = r
+        .version
+        .surplus(known, block)
+        .ok_or_else(|| r.error("unexpected root block length"))?;
     let event_time = r.i64()?;
     let payload = match template {
         10000 => {
             let transact_time = r.i64()?;
             let price = r.exponent()?;
             let qty = r.exponent()?;
-            let count = r.dimensions(25, true)?;
-            let trades = (0..count)
-                .map(|_| {
-                    Ok(Trade {
-                        id: r.i64()?,
-                        price: r.decimal(price)?,
-                        qty: r.decimal(qty)?,
-                        is_buyer_maker: r.boolean()?,
-                        is_best_match: true,
-                    })
-                })
-                .collect::<Result<_, Error>>()?;
+            r.skip(surplus)?;
             MarketEvent::Trades(Trades {
                 event_time,
                 transact_time,
-                trades,
+                trades: r.trades(price, qty)?,
                 symbol: r.symbol()?,
             })
         }
@@ -272,20 +295,24 @@ pub fn decode_market(bytes: &[u8]) -> Result<MarketEvent, Error> {
             let book_update_id = r.i64()?;
             let price = r.exponent()?;
             let qty = r.exponent()?;
+            let [bid_price, bid_qty] = [r.decimal(price)?, r.decimal(qty)?];
+            let [ask_price, ask_qty] = [r.decimal(price)?, r.decimal(qty)?];
+            r.skip(surplus)?;
             MarketEvent::BestBidAsk(BestBidAsk {
                 event_time,
                 book_update_id,
-                bid_price: r.decimal(price)?,
-                bid_qty: r.decimal(qty)?,
-                ask_price: r.decimal(price)?,
-                ask_qty: r.decimal(qty)?,
                 symbol: r.symbol()?,
+                bid_price,
+                bid_qty,
+                ask_price,
+                ask_qty,
             })
         }
         10002 => {
             let book_update_id = r.i64()?;
             let price = r.exponent()?;
             let qty = r.exponent()?;
+            r.skip(surplus)?;
             MarketEvent::DepthSnapshot(DepthSnapshot {
                 event_time,
                 book_update_id,
@@ -302,6 +329,7 @@ pub fn decode_market(bytes: &[u8]) -> Result<MarketEvent, Error> {
             }
             let price = r.exponent()?;
             let qty = r.exponent()?;
+            r.skip(surplus)?;
             MarketEvent::DepthDiff(DepthDiff {
                 event_time,
                 first_book_update_id,
@@ -315,7 +343,8 @@ pub fn decode_market(bytes: &[u8]) -> Result<MarketEvent, Error> {
         // template is never read as a depth diff.
         _ => return Err(r.error("unknown market template")),
     };
-    if r.offset != bytes.len() {
+    // What a newer version appends after the known elements stays unread.
+    if r.offset != bytes.len() && r.version == Version::Pinned {
         return Err(r.error("trailing market bytes"));
     }
     Ok(payload)

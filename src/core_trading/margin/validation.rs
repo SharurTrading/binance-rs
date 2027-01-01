@@ -138,7 +138,9 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
             .checked_sub(s)
             .ok_or(Error::Validation("Margin time range"))?;
         let max = match op {
-            "queryCrossIsolatedMarginCapitalFlow" => Some(604_800_000),
+            "queryCrossIsolatedMarginCapitalFlow" | "queryCrossIsolatedMarginCapitalFlowV2" => {
+                Some(604_800_000)
+            }
             "queryMarginAccountsAllOrders" | "queryMarginAccountsTradeList" => Some(86_399_999),
             "getCrossMarginTransferHistory" => Some(2_592_000_000),
             _ => None,

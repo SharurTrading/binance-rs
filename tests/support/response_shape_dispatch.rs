@@ -380,12 +380,13 @@ fn margin_rest_0(operation: &str, value: Value) -> Result<(), String> {
         "getBnbBurnStatus"=>typed::<binance_client::core_trading::margin::rest_models::GetBnbBurnStatusResponse>(value,|_|false),
         "getSummaryOfMarginAccount"=>typed::<binance_client::core_trading::margin::rest_models::GetSummaryOfMarginAccountResponse>(value,|_|false),
         "queryCrossIsolatedMarginCapitalFlow"=>typed::<binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowResponse>(value,|_|false),
-        "queryCrossMarginAccountDetails"=>typed::<binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponse>(value,|_|false),
+        "queryCrossIsolatedMarginCapitalFlowV2"=>typed::<binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response>(value,|_|false),
         _=>margin_rest_1(operation,value),
     }
 }
 fn margin_rest_1(operation: &str, value: Value) -> Result<(), String> {
     match operation{
+        "queryCrossMarginAccountDetails"=>typed::<binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponse>(value,|_|false),
         "queryCrossMarginFeeData"=>typed::<binance_client::core_trading::margin::rest_models::QueryCrossMarginFeeDataResponse>(value,|_|false),
         "queryEnabledIsolatedMarginAccountLimit"=>typed::<binance_client::core_trading::margin::rest_models::QueryEnabledIsolatedMarginAccountLimitResponse>(value,|_|false),
         "queryIsolatedMarginFeeData"=>typed::<binance_client::core_trading::margin::rest_models::QueryIsolatedMarginFeeDataResponse>(value,|_|false),
@@ -393,41 +394,25 @@ fn margin_rest_1(operation: &str, value: Value) -> Result<(), String> {
         "getInterestHistory"=>typed::<binance_client::core_trading::margin::rest_models::GetInterestHistoryResponse>(value,|_|false),
         "marginAccountBorrowRepay"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountBorrowRepayResponse>(value,|_|false),
         "queryBorrowRepayRecordsInMarginAccount"=>typed::<binance_client::core_trading::margin::rest_models::QueryBorrowRepayRecordsInMarginAccountResponse>(value,|_|false),
-        "queryMarginInterestRateHistory"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginInterestRateHistoryResponse>(value,|_|false),
         _=>margin_rest_2(operation,value),
     }
 }
 fn margin_rest_2(operation: &str, value: Value) -> Result<(), String> {
-    match operation {
-        "queryMaxBorrow" => typed::<
-            binance_client::core_trading::margin::rest_models::QueryMaxBorrowResponse,
-        >(value, |_| false),
-        "crossMarginCollateralRatio" => typed::<
-            binance_client::core_trading::margin::rest_models::CrossMarginCollateralRatioResponse,
-        >(value, |_| false),
-        "getAllCrossMarginPairs" => typed::<
-            binance_client::core_trading::margin::rest_models::GetAllCrossMarginPairsResponse,
-        >(value, |_| false),
-        "getAllIsolatedMarginSymbol" => typed::<
-            binance_client::core_trading::margin::rest_models::GetAllIsolatedMarginSymbolResponse,
-        >(value, |_| false),
-        "getAllMarginAssets" => typed::<
-            binance_client::core_trading::margin::rest_models::GetAllMarginAssetsResponse,
-        >(value, |_| false),
-        "getDelistSchedule" => typed::<
-            binance_client::core_trading::margin::rest_models::GetDelistScheduleResponse,
-        >(value, |_| false),
-        "getLimitPricePairs" => typed::<
-            binance_client::core_trading::margin::rest_models::GetLimitPricePairsResponse,
-        >(value, |_| false),
-        "getListSchedule" => typed::<
-            binance_client::core_trading::margin::rest_models::GetListScheduleResponse,
-        >(value, |_| false),
-        _ => margin_rest_3(operation, value),
+    match operation{
+        "queryMarginInterestRateHistory"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginInterestRateHistoryResponse>(value,|_|false),
+        "queryMaxBorrow"=>typed::<binance_client::core_trading::margin::rest_models::QueryMaxBorrowResponse>(value,|_|false),
+        "crossMarginCollateralRatio"=>typed::<binance_client::core_trading::margin::rest_models::CrossMarginCollateralRatioResponse>(value,|_|false),
+        "getAllCrossMarginPairs"=>typed::<binance_client::core_trading::margin::rest_models::GetAllCrossMarginPairsResponse>(value,|_|false),
+        "getAllIsolatedMarginSymbol"=>typed::<binance_client::core_trading::margin::rest_models::GetAllIsolatedMarginSymbolResponse>(value,|_|false),
+        "getAllMarginAssets"=>typed::<binance_client::core_trading::margin::rest_models::GetAllMarginAssetsResponse>(value,|_|false),
+        "getDelistSchedule"=>typed::<binance_client::core_trading::margin::rest_models::GetDelistScheduleResponse>(value,|_|false),
+        "getLimitPricePairs"=>typed::<binance_client::core_trading::margin::rest_models::GetLimitPricePairsResponse>(value,|_|false),
+        _=>margin_rest_3(operation,value),
     }
 }
 fn margin_rest_3(operation: &str, value: Value) -> Result<(), String> {
     match operation{
+        "getListSchedule"=>typed::<binance_client::core_trading::margin::rest_models::GetListScheduleResponse>(value,|_|false),
         "getMarginAssetRiskBasedLiquidationRatio"=>typed::<binance_client::core_trading::margin::rest_models::GetMarginAssetRiskBasedLiquidationRatioResponse>(value,|_|false),
         "getMarginRestrictedAssets"=>typed::<binance_client::core_trading::margin::rest_models::GetMarginRestrictedAssetsResponse>(value,|_|false),
         "queryIsolatedMarginTierData"=>typed::<binance_client::core_trading::margin::rest_models::QueryIsolatedMarginTierDataResponse>(value,|_|false),
@@ -435,12 +420,14 @@ fn margin_rest_3(operation: &str, value: Value) -> Result<(), String> {
         "queryMarginPriceindex"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginPriceindexResponse>(value,|_|false),
         "closeUserDataStream"=>typed::<binance_client::core_trading::margin::rest_models::CloseUserDataStreamResponse>(value,|_|false),
         "keepaliveUserDataStream"=>typed::<binance_client::core_trading::margin::rest_models::KeepaliveUserDataStreamResponse>(value,|_|false),
-        "startUserDataStream"=>typed::<binance_client::core_trading::margin::rest_models::StartUserDataStreamResponse>(value,|_|false),
         _=>margin_rest_4(operation,value),
     }
 }
 fn margin_rest_4(operation: &str, value: Value) -> Result<(), String> {
     match operation {
+        "startUserDataStream" => typed::<
+            binance_client::core_trading::margin::rest_models::StartUserDataStreamResponse,
+        >(value, |_| false),
         "closeUserDataStreamV2" => typed::<
             binance_client::core_trading::margin::rest_models::CloseUserDataStreamV2Response,
         >(value, |_| false),
@@ -462,14 +449,12 @@ fn margin_rest_4(operation: &str, value: Value) -> Result<(), String> {
         "editIpForSpecialKey" => typed::<
             binance_client::core_trading::margin::rest_models::EditIpForSpecialKeyResponse,
         >(value, |_| false),
-        "exitSpecialKeyMode" => typed::<
-            binance_client::core_trading::margin::rest_models::ExitSpecialKeyModeResponse,
-        >(value, |_| false),
         _ => margin_rest_5(operation, value),
     }
 }
 fn margin_rest_5(operation: &str, value: Value) -> Result<(), String> {
     match operation{
+        "exitSpecialKeyMode"=>typed::<binance_client::core_trading::margin::rest_models::ExitSpecialKeyModeResponse>(value,|_|false),
         "getForceLiquidationRecord"=>typed::<binance_client::core_trading::margin::rest_models::GetForceLiquidationRecordResponse>(value,|_|false),
         "getSmallLiabilityExchangeCoinList"=>typed::<binance_client::core_trading::margin::rest_models::GetSmallLiabilityExchangeCoinListResponse>(value,|_|false),
         "smallLiabilityExchange"=>typed::<binance_client::core_trading::margin::rest_models::SmallLiabilityExchangeResponse>(value,|_|false),
@@ -477,25 +462,41 @@ fn margin_rest_5(operation: &str, value: Value) -> Result<(), String> {
         "marginAccountCancelAllOpenOrdersOnASymbol"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponse>(value,|_|false),
         "queryMarginAccountsOpenOrders"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsOpenOrdersResponse>(value,|_|false),
         "marginAccountCancelOco"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountCancelOcoResponse>(value,|_|false),
-        "queryMarginAccountsOco"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsOcoResponse>(value,|_|false),
         _=>margin_rest_6(operation,value),
     }
 }
 fn margin_rest_6(operation: &str, value: Value) -> Result<(), String> {
-    match operation{
-        "marginAccountCancelOrder"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountCancelOrderResponse>(value,|_|false),
-        "marginAccountNewOrder"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountNewOrderResponse>(value,|_|false),
-        "queryMarginAccountsOrder"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsOrderResponse>(value,|_|false),
-        "marginAccountNewOco"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountNewOcoResponse>(value,|_|false),
-        "marginAccountNewOto"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountNewOtoResponse>(value,|_|false),
-        "marginAccountNewOtoco"=>typed::<binance_client::core_trading::margin::rest_models::MarginAccountNewOtocoResponse>(value,|_|false),
-        "marginManualLiquidation"=>typed::<binance_client::core_trading::margin::rest_models::MarginManualLiquidationResponse>(value,|_|false),
-        "queryCurrentMarginOrderCountUsage"=>typed::<binance_client::core_trading::margin::rest_models::QueryCurrentMarginOrderCountUsageResponse>(value,|_|false),
-        _=>margin_rest_7(operation,value),
+    match operation {
+        "queryMarginAccountsOco" => typed::<
+            binance_client::core_trading::margin::rest_models::QueryMarginAccountsOcoResponse,
+        >(value, |_| false),
+        "marginAccountCancelOrder" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginAccountCancelOrderResponse,
+        >(value, |_| false),
+        "marginAccountNewOrder" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginAccountNewOrderResponse,
+        >(value, |_| false),
+        "queryMarginAccountsOrder" => typed::<
+            binance_client::core_trading::margin::rest_models::QueryMarginAccountsOrderResponse,
+        >(value, |_| false),
+        "marginAccountNewOco" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginAccountNewOcoResponse,
+        >(value, |_| false),
+        "marginAccountNewOto" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginAccountNewOtoResponse,
+        >(value, |_| false),
+        "marginAccountNewOtoco" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginAccountNewOtocoResponse,
+        >(value, |_| false),
+        "marginManualLiquidation" => typed::<
+            binance_client::core_trading::margin::rest_models::MarginManualLiquidationResponse,
+        >(value, |_| false),
+        _ => margin_rest_7(operation, value),
     }
 }
 fn margin_rest_7(operation: &str, value: Value) -> Result<(), String> {
     match operation{
+        "queryCurrentMarginOrderCountUsage"=>typed::<binance_client::core_trading::margin::rest_models::QueryCurrentMarginOrderCountUsageResponse>(value,|_|false),
         "queryMarginAccountsAllOco"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsAllOcoResponse>(value,|_|false),
         "queryMarginAccountsAllOrders"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsAllOrdersResponse>(value,|_|false),
         "queryMarginAccountsOpenOco"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsOpenOcoResponse>(value,|_|false),
@@ -503,12 +504,12 @@ fn margin_rest_7(operation: &str, value: Value) -> Result<(), String> {
         "queryMarginAccountsTradeList"=>typed::<binance_client::core_trading::margin::rest_models::QueryMarginAccountsTradeListResponse>(value,|_|false),
         "queryPreventedMatches"=>typed::<binance_client::core_trading::margin::rest_models::QueryPreventedMatchesResponse>(value,|_|false),
         "querySpecialKeyList"=>typed::<binance_client::core_trading::margin::rest_models::QuerySpecialKeyListResponse>(value,|_|false),
-        "queryLiquidationLoan"=>typed::<binance_client::core_trading::margin::rest_models::QueryLiquidationLoanResponse>(value,|_|false),
         _=>margin_rest_8(operation,value),
     }
 }
 fn margin_rest_8(operation: &str, value: Value) -> Result<(), String> {
     match operation{
+        "queryLiquidationLoan"=>typed::<binance_client::core_trading::margin::rest_models::QueryLiquidationLoanResponse>(value,|_|false),
         "liquidationLoanRepay"=>typed::<binance_client::core_trading::margin::rest_models::LiquidationLoanRepayResponse>(value,|_|false),
         "queryLiquidationLoanRepayHistory"=>typed::<binance_client::core_trading::margin::rest_models::QueryLiquidationLoanRepayHistoryResponse>(value,|_|false),
         "getCrossMarginTransferHistory"=>typed::<binance_client::core_trading::margin::rest_models::GetCrossMarginTransferHistoryResponse>(value,|_|false),

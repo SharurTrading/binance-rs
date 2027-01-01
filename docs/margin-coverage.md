@@ -9,11 +9,11 @@ Checked **2026-10-11** against Binance's official Margin REST catalog: **66
 catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
 operation documented on the product's new listen-token page: **66 bindings**.
 The three [v2 listen-key operations](#v2-user-data-stream), checked
-**2026-12-22**, bring this to **69 bindings** on **55 distinct REST paths**. All
+**2026-12-22**, and the [v2 capital flow read](#capital-flow), checked **2027-01-01**,
+bring this to **70 bindings** on **56 distinct REST paths**. On 2027-01-01 the
+catalog listed no other operation without a binding, except the retired one. All
 are dispatchable; the open-list query stays date-gated to its 2026-10-14 start.
-`GET /sapi/v2/margin/capital-flow`, announced 2026-12-03, is not bound
-([#228](https://github.com/SharurTrading/binance-rs/issues/228)). Bindings cover
-account data/configuration, cross/isolated margin, borrow/repay and liability
+Bindings cover account data/configuration, cross/isolated margin, borrow/repay and liability
 history, market metadata, risk stream key lifecycle, low-latency special keys,
 orders and OCO/OTO/OTOCO lists, liquidation loans, and transfer history/capacity.
 These are provider protocol bindings; no trading, liquidation, allocation,
@@ -106,10 +106,14 @@ are provided. HTTP/WS deadlines and token authority are rechecked before send.
 
 Mutations preserve client IDs and typed uncertain outcomes after a truncated
 body, timeout, transport loss, malformed response, 408 or 5xx. Only refusal codes
-pinned in `schema/margin-error-codes.json` are definitive, each code from `-3029`
-on with the venue's wording. A code whose wording leaves the outcome open, such as
-`-3007` or `-3044`, and any undocumented code stay unknown. Borrow/repay APIs
-without client IDs retain venue transaction IDs for history reconciliation.
+pinned in `schema/margin-error-codes.json` are definitive. That file sorts every code
+of the Margin error-code page, and adds four refusals only other Margin pages document.
+A code whose wording leaves the outcome open, such as `-3007` or `-3044`, and any
+undocumented code stay unknown. A code that refuses a repayment, such as `-3041`, is
+definitive for the borrow-repay and liquidation-loan repayment operations only: an
+order can repay after it is cancelled or executes, so on a cancel or an order the code
+can describe that repayment alone. Borrow/repay APIs without client IDs retain venue
+transaction IDs for history reconciliation.
 Catalog order response supersets preserve ACK/RESULT/FULL optionality without
 fabricating absent financial values. Cancel-all retains individual and order-list
 receipt alternatives. Nullable pending OTO order IDs stay optional, as documented.
@@ -118,10 +122,43 @@ open OTO/OTOCO query binding refuses before that date, rechecking authority
 immediately before send; nullable fill
 commission/commissionAsset fields retain explicit unavailable evidence. Current
 October 10 availability is not claimed from catalog bindings or synthetic CI.
-API keys, secret keys, listen keys and tokens use redacted zeroizing storage, but
-short-lived copies of a listen key in the socket URL and the HTTP reply body are
-not zeroized ([#229](https://github.com/SharurTrading/binance-rs/issues/229));
-unknown payload diagnostics are redacted. No signed URL or raw body is logged.
+API keys, secret keys, listen keys and tokens are redacted and kept in zeroizing
+storage. Sending or receiving one still leaves copies that are not cleared, and
+[SECURITY.md](../SECURITY.md#listen-keys-in-memory) lists those of a listen key or token.
+An API key has more, some of them in this library. Unknown payload diagnostics are
+redacted. No signed URL or raw body is logged.
+
+## Capital flow
+
+Binance announced `GET /sapi/v2/margin/capital-flow` on
+[2026-12-03](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-12-03).
+The v1 read stays bound: Binance will deprecate it "at a later date (date TBD)".
+Checked **2027-01-01** against the
+[v2](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2)
+and [v1](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow)
+pages.
+
+| | `query_cross_isolated_margin_capital_flow` (v1) | `query_cross_isolated_margin_capital_flow_v2` |
+| --- | --- | --- |
+| Reply | An array | `rows`, highest `id` first, and `next_from_id` |
+| `from_id` | Returns records **above** it | Returns records **below** it |
+| Next page | Not described | Pass `next_from_id`. Without one, the range holds no more data |
+
+Each is a signed `USER_DATA` read that costs 100 of its endpoint's own 12,000 IP weight
+a minute, so the two never share a budget. Each returns at most 1,000 rows a page (500 by
+default) from the last 90 days. A range longer than seven days is refused before sending.
+
+- `from_id` never extends the time range. For older records, move `start_time` and
+  `end_time` back.
+- Without either time, Binance reads the seven days before each request. Set both while
+  paging, so that every page reads the same range.
+- `symbol` is required to read isolated records, and v2 rows name it only for isolated
+  margin. The v1 page does not say when a row omits it, so it is optional there too.
+- `note` is absent unless it applies. Both pages and the
+  [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-07-10)
+  list `INSTITUTIONAL_LOAN_TRANSFER`, `INSTITUTIONAL_LOAN_BORROW` and
+  `INSTITUTIONAL_LOAN_REPAY`. Like `type`, it stays text, so that a value Binance adds
+  later still decodes.
 
 ## Socket coverage and lifecycle
 
@@ -160,7 +197,8 @@ values fail explicitly when malformed; partial liability arrays never replace an
 account. The payload alone never says which margin account it belongs to; see
 [the account an event belongs to](#the-account-an-event-belongs-to).
 Unknown events retain original evidence; malformed known events produce an
-explicit nonterminal `RecordLoss`; later messages keep the open generation without
+explicit nonterminal `RecordLoss` naming the event kind, the field and the type
+expected there; later messages keep the open generation without
 acknowledgement. Actual transport or session failures still end with `Gap` and
 `Retired`. Every event and late reply retains its socket generation;
 late subscription replies retain caller correlation and quota metadata. Unexpected
@@ -217,9 +255,8 @@ None of these is borrowed from Futures, Spot or the v1 key:
 
 ### Key and connection lifecycle
 
-1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted, and zeroized
-   except for the copies in
-   [#229](https://github.com/SharurTrading/binance-rs/issues/229).
+1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted, and zeroized on
+   drop except for [the copies its libraries make](../SECURITY.md#listen-keys-in-memory).
 2. `UserDataStream::connect` returns a handle, the events and a driver. The caller
    runs and joins the driver; no task is started.
 3. `keepalive_user_data_stream_v2` returns a `ListenKeyRenewal`, valid for one hour

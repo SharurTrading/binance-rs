@@ -873,7 +873,7 @@ async fn malformed_websocket_account_query_refuses_with_metadata_and_keeps_limit
             .await
             .unwrap_err();
         assert!(
-            matches!(error, Error::Transport {outcome: Outcome::ReadFailed, meta: Some(ref meta), ..}
+            matches!(error, Error::Transport {outcome: Outcome::ReadFailed, failure: Some(TransportFailure::RateEvidenceFailed), meta: Some(ref meta), ..}
             if meta.status == 200 && meta.rates.stated_limits_unusable)
         );
         assert_eq!(base.account_usage().unwrap().orders[0].limit, 50);

@@ -3,7 +3,7 @@
 
 use crate::{
     Error,
-    advanced_trading::validation::{Parameters, common, range, text},
+    advanced_trading::validation::{Parameters, common, range, text, together},
 };
 pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     common(p)?;
@@ -16,10 +16,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
             ));
         }
     }
-    if op == "fundCollectionByAsset" && text(p, "asset") == Some("BNB") {
-        return Err(Error::Validation(
-            "Portfolio Margin Pro BNB uses its dedicated transfer endpoint",
-        ));
+    if op == "fundCollectionByAsset" {
+        if text(p, "asset") == Some("BNB") {
+            return Err(Error::Validation(
+                "Portfolio Margin Pro BNB uses its dedicated transfer endpoint",
+            ));
+        }
+        together(p, "amount", "futureType")?;
     }
     if op == "queryPortfolioMarginProBankruptcyLoanRepayHistory" {
         range(p, 360 * 86_400_000, false)?;
@@ -28,17 +31,9 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
 }
 pub(crate) use crate::advanced_trading::validation::validate_time;
 
-// Product-local validation/authentication refusals; unknown and 5xx remain ambiguous.
+/// Whether an answer carries a code the product's error-code page documents as a refusal.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    // Native refusal codes pinned in schema/portfolio-margin-pro-error-codes.json.
-    crate::advanced_trading::validation::definitive(
-        status,
-        value,
-        &[
-            -2015, -2014, -1131, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103,
-            -1102, -1101, -1100, -1022, -1021, -1020, -1002,
-        ],
-    )
+    crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
 }
 
 pub(crate) fn response_failed(_op: &str, value: &serde_json::Value) -> bool {

@@ -88,7 +88,7 @@ impl<P: ApiProduct> WsClient<P> {
         request.validate_with_parameters(&params)?;
         let cost = request.cost_with_parameters(&params)?;
         let (value, meta) = self.socket.call(R::OP, params, cost, id, deadline).await?;
-        crate::core::http::decode(R::OP, meta.status, value, meta)
+        crate::core::http::decode(R::OP, meta.status, &value, meta)
     }
     /// Close promptly, settle unsent work and uncertain sent work, and retire the socket.
     /// Continue draining events, then join the caller-owned driver task.
@@ -193,7 +193,7 @@ impl<P: ApiProduct> WsClient<P> {
             .socket
             .call(
                 op,
-                std::collections::BTreeMap::new(),
+                crate::core::Parameters::default(),
                 crate::core::Cost {
                     ws_weight: 2,
                     ..Default::default()
@@ -202,7 +202,7 @@ impl<P: ApiProduct> WsClient<P> {
                 deadline,
             )
             .await?;
-        crate::core::http::decode(op, meta.status, value, meta)
+        crate::core::http::decode(op, meta.status, &value, meta)
     }
 }
 
@@ -231,6 +231,8 @@ pub enum ApiEvent<P: ApiProduct> {
     /// One complete message could not be decoded; the generation remains open.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
+    /// The message can be the reply to a pending request, which cannot then be matched.
+    /// That request stays pending until its own deadline; a mutation's outcome is unknown.
     RecordLoss {
         /// Source socket generation.
         generation: u64,
@@ -278,15 +280,18 @@ impl<P: ApiProduct> ApiEvents<P> {
                     error: Error::Gap("unexpected stream control answer"),
                 }
             }
-            SocketEvent::Data { generation, value } => ApiEvent::Unknown {
+            SocketEvent::Data {
                 generation,
-                payload: value.into(),
+                mut value,
+            } => ApiEvent::Unknown {
+                generation,
+                payload: value.take().into(),
             },
             SocketEvent::Late {
                 generation,
                 id,
                 op,
-                value,
+                mut value,
                 meta,
             } => {
                 let result = if !(200..300).contains(&meta.status)
@@ -300,7 +305,7 @@ impl<P: ApiProduct> ApiEvents<P> {
                             .with_order_ids(meta.client_order_ids),
                     )
                 } else {
-                    match P::api_payload(op.name, value) {
+                    match P::api_payload(op.name, value.take()) {
                         Ok(data) => Ok(Response { data, meta }),
                         Err(_) => Err(Error::Transport {
                             client_order_ids: meta.client_order_ids.clone(),
@@ -310,7 +315,7 @@ impl<P: ApiProduct> ApiEvents<P> {
                             } else {
                                 crate::Outcome::ReadFailed
                             },
-                            failure: None,
+                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
                             meta: Some(Box::new(meta)),
                         }),
                     }

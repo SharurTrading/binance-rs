@@ -4,7 +4,7 @@
 //! Caller-driven native sockets; each generation preserves accepted source order.
 use super::config::{Config, Product};
 use crate::core::{
-    Socket, SocketEvent,
+    Socket, SocketEvent, SocketUri,
     socket::{SocketEvents, SocketPolicy},
 };
 use crate::{Error, SensitiveString, StreamControl};
@@ -30,7 +30,9 @@ pub trait StreamingProduct: Product {
     /// Decode native evidence; future kinds remain explicit unknown payloads.
     ///
     /// # Errors
-    /// Returns a gap for malformed known data.
+    /// Returns [`Error::MalformedEvent`] for a malformed known event, naming its kind,
+    /// the field and the type expected there, and [`Error::Gap`] for a user event that
+    /// states no kind.
     fn decode(kind: Option<&str>, value: Value) -> Result<Self::Payload, Error>;
 }
 /// A typed native public stream name; execution streams use `user_data` instead.
@@ -168,27 +170,24 @@ impl<P: StreamingProduct> Streams<P> {
         {
             return Err(Error::Validation("native listen key"));
         }
-        let mut url = config
+        let base = config
             .streams
             .clone()
             .ok_or(Error::Configuration("native stream route required"))?;
-        url.set_path(&format!(
-            "{}/ws/{key}{suffix}",
-            url.path().trim_end_matches('/')
-        ));
-        url.set_query(None);
-        Self::open(config, url, true).await
+        let path = format!("{}/ws/", base.path().trim_end_matches('/'));
+        let uri = SocketUri::with_key(base, &path, &listen_key, suffix)?;
+        Self::open(config, uri, true).await
     }
     async fn open(
         config: Config<P>,
-        url: url::Url,
+        uri: impl Into<SocketUri>,
         private: bool,
     ) -> Result<(Self, ConnectionDriver), Error> {
         config.check_stream_transport()?;
         // These product pages state no numeric incoming-message ceiling. Preserve
         // the native ping/pong duty cycle without inventing another product's cap.
         let (socket, events, driver) = Socket::connect_with_policy(
-            url,
+            uri,
             None,
             config.clock,
             config.budgets,
@@ -312,7 +311,7 @@ impl<P: StreamingProduct> Streams<P> {
                 mut value,
             } => {
                 let (stream, kind, data) = if self.private {
-                    (None, P::PRIVATE_KIND, value)
+                    (None, P::PRIVATE_KIND, value.take())
                 } else if let (Some(stream), Some(_)) = (
                     value.get("stream").and_then(Value::as_str),
                     value.get("data"),
@@ -329,7 +328,7 @@ impl<P: StreamingProduct> Streams<P> {
                         error: Error::Gap("malformed native combined-stream envelope"),
                     });
                 } else {
-                    (None, None, value)
+                    (None, None, value.take())
                 };
                 match P::decode(kind, data) {
                     Ok(payload) => StreamEvent::Data {

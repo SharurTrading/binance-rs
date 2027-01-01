@@ -3,16 +3,12 @@
 
 pub(crate) use crate::advanced_trading::validation::{validate, validate_time};
 
-// Product-local validation/authentication refusals; unknown and 5xx remain ambiguous.
+/// Whether an answer carries a code the product's error-code page documents as a refusal.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    // Native refusal codes pinned in schema/copy-trading-error-codes.json.
-    crate::advanced_trading::validation::definitive(
+    crate::core::error::documented_refusal(
         status,
         value,
-        &[
-            -2015, -2014, -1131, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103,
-            -1102, -1101, -1100, -1022, -1021, -1020, -1002,
-        ],
+        &crate::core::sapi_error_codes::DEFINITIVE,
     )
 }
 

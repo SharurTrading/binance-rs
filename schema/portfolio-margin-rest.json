@@ -1,7 +1,7 @@
 {
   "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "1500f47736a0ec02555f3de8617d7113421f619b62653c48f55eda8638da6cb4",
-  "checked": "2026-10-17",
+  "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3",
+  "checked": "2027-01-01",
   "components": {
     "schemas": {}
   },
@@ -984,7 +984,8 @@
                 },
                 "amount": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "Amount to collect. Binance requires `futureType` with it."
                 },
                 "futureType": {
                   "type": "string",
@@ -992,7 +993,8 @@
                     "UM",
                     "CM",
                     "OPTION"
-                  ]
+                  ],
+                  "x-setter-doc": "Target wallet of the collection: `UM`, `CM` or `OPTION`. Binance documents `OPTION` for SPAN only and requires `amount` with it. With neither set, the collection covers all wallets."
                 },
                 "recvWindow": {
                   "type": "integer"
@@ -1222,14 +1224,6 @@
           }
         },
         {
-          "name": "page",
-          "in": "query",
-          "required": false,
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
           "name": "limit",
           "in": "query",
           "required": false,
@@ -1300,6 +1294,441 @@
                     "symbol"
                   ]
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getDownloadIdForCmFuturesOrderHistory",
+      "x-ip-weight": 1500,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/order/asyn",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-order-history",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avgCostTimestampOfLast30d": {
+                    "type": "integer"
+                  },
+                  "downloadId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "downloadId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getCmFuturesOrderDownloadLinkById",
+      "x-ip-weight": 10,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/order/asyn/id",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "downloadId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "downloadId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "s3Link": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "notified": {
+                    "type": "boolean"
+                  },
+                  "expirationTimestamp": {
+                    "type": "integer"
+                  },
+                  "isExpired": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getDownloadIdForCmFuturesTradeHistory",
+      "x-ip-weight": 1500,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/trade/asyn",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-trade-history",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avgCostTimestampOfLast30d": {
+                    "type": "integer"
+                  },
+                  "downloadId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "downloadId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getCmFuturesTradeDownloadLinkById",
+      "x-ip-weight": 10,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/trade/asyn/id",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "downloadId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "downloadId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "s3Link": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "notified": {
+                    "type": "boolean"
+                  },
+                  "expirationTimestamp": {
+                    "type": "integer"
+                  },
+                  "isExpired": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getDownloadIdForCmFuturesTransactionHistory",
+      "x-ip-weight": 1500,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/income/asyn",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-cm-futures-transaction-history",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avgCostTimestampOfLast30d": {
+                    "type": "integer"
+                  },
+                  "downloadId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "downloadId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getCmFuturesTransactionDownloadLinkById",
+      "x-ip-weight": 10,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/income/asyn/id",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
+      "tags": [
+        "account"
+      ],
+      "parameters": [
+        {
+          "name": "downloadId",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "downloadId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "s3Link": {
+                    "type": "string",
+                    "x-rust-type": "crate::SensitiveString"
+                  },
+                  "notified": {
+                    "type": "boolean"
+                  },
+                  "expirationTimestamp": {
+                    "type": "integer"
+                  },
+                  "isExpired": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
               }
             }
           }
@@ -2218,14 +2647,6 @@
         },
         {
           "name": "endTime",
-          "in": "query",
-          "required": false,
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
-          "name": "page",
           "in": "query",
           "required": false,
           "schema": {
@@ -3396,6 +3817,7 @@
     },
     {
       "operationId": "repayFuturesNegativeBalance",
+      "x-repayment": true,
       "x-ip-weight": 750,
       "x-security-type": "USER_DATA",
       "x-signed": true,
@@ -3755,6 +4177,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -4009,6 +4435,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -4205,6 +4635,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -7120,6 +7554,7 @@
     },
     {
       "operationId": "marginAccountRepay",
+      "x-repayment": true,
       "x-ip-weight": 100,
       "x-security-type": "MARGIN",
       "x-signed": true,
@@ -7183,6 +7618,7 @@
     },
     {
       "operationId": "marginAccountRepayDebt",
+      "x-repayment": true,
       "x-ip-weight": 3000,
       "x-security-type": "TRADE",
       "x-signed": true,
@@ -7555,6 +7991,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -7829,6 +8269,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -8555,6 +8999,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -8835,6 +9283,10 @@
             }
           }
         }
+      },
+      "x-deprecated": {
+        "from": "2026-12-16",
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       }
     },
     {
@@ -10952,6 +11404,846 @@
       "path": "/papi/v1/um/algo/allAlgoOrders",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-algo-order-history",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "startTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "endTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 1000
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "algoId": {
+                      "type": "integer"
+                    },
+                    "clientAlgoId": {
+                      "type": "string"
+                    },
+                    "algoType": {
+                      "type": "string"
+                    },
+                    "orderType": {
+                      "type": "string"
+                    },
+                    "symbol": {
+                      "type": "string"
+                    },
+                    "side": {
+                      "type": "string"
+                    },
+                    "positionSide": {
+                      "type": "string"
+                    },
+                    "timeInForce": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "algoStatus": {
+                      "type": "string"
+                    },
+                    "actualOrderId": {
+                      "type": "string"
+                    },
+                    "actualPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "triggerPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "price": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "selfTradePreventionMode": {
+                      "type": "string"
+                    },
+                    "workingType": {
+                      "type": "string"
+                    },
+                    "priceMatch": {
+                      "type": "string"
+                    },
+                    "closePosition": {
+                      "type": "boolean"
+                    },
+                    "priceProtect": {
+                      "type": "boolean"
+                    },
+                    "reduceOnly": {
+                      "type": "boolean"
+                    },
+                    "createTime": {
+                      "type": "integer"
+                    },
+                    "updateTime": {
+                      "type": "integer"
+                    },
+                    "triggerTime": {
+                      "type": "integer"
+                    },
+                    "goodTillDate": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "clientAlgoId",
+                    "symbol"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "newCmAlgoOrder",
+      "x-ip-weight": 1,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/order",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/x-www-form-urlencoded": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "algoType",
+                "clientAlgoId",
+                "side",
+                "symbol",
+                "timestamp",
+                "type"
+              ],
+              "properties": {
+                "algoType": {
+                  "type": "string",
+                  "enum": [
+                    "CONDITIONAL"
+                  ]
+                },
+                "symbol": {
+                  "type": "string"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "BUY",
+                    "SELL"
+                  ]
+                },
+                "positionSide": {
+                  "type": "string",
+                  "enum": [
+                    "BOTH",
+                    "LONG",
+                    "SHORT"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "STOP",
+                    "TAKE_PROFIT",
+                    "STOP_MARKET",
+                    "TAKE_PROFIT_MARKET",
+                    "TRAILING_STOP_MARKET"
+                  ]
+                },
+                "timeInForce": {
+                  "type": "string",
+                  "enum": [
+                    "IOC",
+                    "GTC",
+                    "FOK",
+                    "GTX"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "x-decimal": true,
+                  "x-setter-doc": "Order size in contracts. Not allowed with `closePosition` `true`."
+                },
+                "price": {
+                  "type": "number",
+                  "x-decimal": true
+                },
+                "triggerPrice": {
+                  "type": "number",
+                  "x-decimal": true
+                },
+                "workingType": {
+                  "type": "string",
+                  "enum": [
+                    "MARK_PRICE",
+                    "CONTRACT_PRICE"
+                  ]
+                },
+                "priceMatch": {
+                  "type": "string",
+                  "enum": [
+                    "OPPONENT",
+                    "OPPONENT_5",
+                    "OPPONENT_10",
+                    "OPPONENT_20",
+                    "QUEUE",
+                    "QUEUE_5",
+                    "QUEUE_10",
+                    "QUEUE_20"
+                  ]
+                },
+                "closePosition": {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                },
+                "priceProtect": {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                },
+                "reduceOnly": {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                },
+                "activatePrice": {
+                  "type": "number",
+                  "x-decimal": true
+                },
+                "callbackRate": {
+                  "type": "number",
+                  "x-decimal": true
+                },
+                "clientAlgoId": {
+                  "type": "string"
+                },
+                "newOrderRespType": {
+                  "type": "string",
+                  "enum": [
+                    "ACK",
+                    "RESULT"
+                  ]
+                },
+                "selfTradePreventionMode": {
+                  "type": "string",
+                  "enum": [
+                    "NONE",
+                    "EXPIRE_TAKER",
+                    "EXPIRE_MAKER",
+                    "EXPIRE_BOTH"
+                  ]
+                },
+                "recvWindow": {
+                  "type": "integer",
+                  "maximum": 60000
+                },
+                "timestamp": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "algoId": {
+                    "type": "integer"
+                  },
+                  "clientAlgoId": {
+                    "type": "string"
+                  },
+                  "algoType": {
+                    "type": "string"
+                  },
+                  "orderType": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "side": {
+                    "type": "string"
+                  },
+                  "positionSide": {
+                    "type": "string"
+                  },
+                  "timeInForce": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "algoStatus": {
+                    "type": "string"
+                  },
+                  "triggerPrice": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "price": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "selfTradePreventionMode": {
+                    "type": "string"
+                  },
+                  "workingType": {
+                    "type": "string"
+                  },
+                  "priceMatch": {
+                    "type": "string"
+                  },
+                  "closePosition": {
+                    "type": "boolean"
+                  },
+                  "priceProtect": {
+                    "type": "boolean"
+                  },
+                  "reduceOnly": {
+                    "type": "boolean"
+                  },
+                  "activatePrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-deserialize-with": "super::wire::decimal_empty_option",
+                    "x-rust-optional": true
+                  },
+                  "callbackRate": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-deserialize-with": "super::wire::decimal_empty_option",
+                    "x-rust-optional": true
+                  },
+                  "createTime": {
+                    "type": "integer"
+                  },
+                  "updateTime": {
+                    "type": "integer"
+                  },
+                  "triggerTime": {
+                    "type": "integer"
+                  },
+                  "goodTillDate": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "algoId",
+                  "clientAlgoId",
+                  "symbol"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "cancelCmAlgoOrder",
+      "x-ip-weight": 1,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/order",
+      "method": "DELETE",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-cm-algo-order",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "clientAlgoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "complete": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "cancelAllCmAlgoOpenOrders",
+      "x-ip-weight": 1,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/allOpenOrders",
+      "method": "DELETE",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-all-cm-algo-open-orders",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "msg": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "msg"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "queryCurrentCmOpenAlgoOrder",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/algoOrder",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "clientAlgoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "algoId": {
+                    "type": "integer"
+                  },
+                  "clientAlgoId": {
+                    "type": "string"
+                  },
+                  "algoType": {
+                    "type": "string"
+                  },
+                  "orderType": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "side": {
+                    "type": "string"
+                  },
+                  "positionSide": {
+                    "type": "string"
+                  },
+                  "timeInForce": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "algoStatus": {
+                    "type": "string"
+                  },
+                  "actualOrderId": {
+                    "type": "string"
+                  },
+                  "actualPrice": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "triggerPrice": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "price": {
+                    "type": "string",
+                    "x-decimal": true
+                  },
+                  "selfTradePreventionMode": {
+                    "type": "string"
+                  },
+                  "workingType": {
+                    "type": "string"
+                  },
+                  "priceMatch": {
+                    "type": "string"
+                  },
+                  "closePosition": {
+                    "type": "boolean"
+                  },
+                  "priceProtect": {
+                    "type": "boolean"
+                  },
+                  "reduceOnly": {
+                    "type": "boolean"
+                  },
+                  "createTime": {
+                    "type": "integer"
+                  },
+                  "updateTime": {
+                    "type": "integer"
+                  },
+                  "triggerTime": {
+                    "type": "integer"
+                  },
+                  "goodTillDate": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "clientAlgoId",
+                  "symbol"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "queryAllCurrentCmOpenAlgoOrders",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/openAlgoOrders",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-current-cm-open-algo-orders",
+      "tags": [
+        "trade"
+      ],
+      "parameters": [
+        {
+          "name": "algoType",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "symbol",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "algoId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "algoId": {
+                      "type": "integer"
+                    },
+                    "clientAlgoId": {
+                      "type": "string"
+                    },
+                    "algoType": {
+                      "type": "string"
+                    },
+                    "orderType": {
+                      "type": "string"
+                    },
+                    "symbol": {
+                      "type": "string"
+                    },
+                    "side": {
+                      "type": "string"
+                    },
+                    "positionSide": {
+                      "type": "string"
+                    },
+                    "timeInForce": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "algoStatus": {
+                      "type": "string"
+                    },
+                    "triggerPrice": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "price": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "selfTradePreventionMode": {
+                      "type": "string"
+                    },
+                    "workingType": {
+                      "type": "string"
+                    },
+                    "priceMatch": {
+                      "type": "string"
+                    },
+                    "closePosition": {
+                      "type": "boolean"
+                    },
+                    "priceProtect": {
+                      "type": "boolean"
+                    },
+                    "reduceOnly": {
+                      "type": "boolean"
+                    },
+                    "createTime": {
+                      "type": "integer"
+                    },
+                    "updateTime": {
+                      "type": "integer"
+                    },
+                    "triggerTime": {
+                      "type": "integer"
+                    },
+                    "goodTillDate": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "clientAlgoId",
+                    "symbol"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "queryCmAlgoOrderHistory",
+      "x-ip-weight": 5,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/papi/v1/cm/algo/allAlgoOrders",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history",
       "tags": [
         "trade"
       ],

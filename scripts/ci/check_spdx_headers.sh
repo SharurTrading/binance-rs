@@ -10,13 +10,14 @@ while IFS= read -r -d '' file; do
     continue
   fi
 
-  if ! head -n 8 -- "${file}" | grep --fixed-strings --quiet \
-    "SPDX-FileCopyrightText: 2026 Kevin Monaghan"; then
+  # Match in the shell: under pipefail, `head | grep --quiet` fails at random when
+  # grep finds its match and exits before head has finished writing.
+  header=$(head -n 8 -- "${file}")
+  if [[ "${header}" != *"SPDX-FileCopyrightText: 2026 Kevin Monaghan"* ]]; then
     printf 'missing SPDX copyright header: %s\n' "${file}" >&2
     status=1
   fi
-  if ! head -n 8 -- "${file}" | grep --fixed-strings --quiet \
-    "SPDX-License-Identifier: MIT-0"; then
+  if [[ "${header}" != *"SPDX-License-Identifier: MIT-0"* ]]; then
     printf 'missing MIT-0 SPDX license header: %s\n' "${file}" >&2
     status=1
   fi

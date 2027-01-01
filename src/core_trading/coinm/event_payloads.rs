@@ -5,7 +5,10 @@
 
 //! Typed payload dispatch for API and market/user-data events.
 
-use crate::{Error, SensitiveString};
+use crate::{
+    Error, SensitiveString,
+    core::zeroized::{Zeroized, zeroized},
+};
 use serde_json::Value;
 
 pub use crate::core::wire::UnknownMessage;
@@ -60,6 +63,7 @@ pub struct SessionStatus {
 }
 
 pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+    let value = zeroized(value);
     match operation {
         "accountInformation"
         | "futuresAccountBalance"
@@ -70,35 +74,35 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
         | "queryOrder"
         | "closeUserDataStream"
         | "keepaliveUserDataStream"
-        | "startUserDataStream" => api_payload_0(operation, value),
+        | "startUserDataStream" => api_payload_0(operation, &value),
         "sessionLogon" | "sessionStatus" | "sessionLogout" => {
-            crate::core::decode::decode_event(operation, value).map(ApiPayload::Session)
+            crate::core::decode::decode_account_event(operation, &value).map(ApiPayload::Session)
         }
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
 }
 
-fn api_payload_0(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+fn api_payload_0(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload, Error> {
     match operation {
-        "accountInformation" => crate::core::decode::decode_event(operation, value)
+        "accountInformation" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AccountInformation(Box::new(v))),
-        "futuresAccountBalance" => crate::core::decode::decode_event(operation, value)
+        "futuresAccountBalance" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::FuturesAccountBalance(Box::new(v))),
-        "cancelOrder" => crate::core::decode::decode_event(operation, value)
+        "cancelOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::CancelOrder(Box::new(v))),
-        "modifyOrder" => crate::core::decode::decode_event(operation, value)
+        "modifyOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ModifyOrder(Box::new(v))),
-        "newOrder" => crate::core::decode::decode_event(operation, value)
+        "newOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::NewOrder(Box::new(v))),
-        "positionInformation" => crate::core::decode::decode_event(operation, value)
+        "positionInformation" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::PositionInformation(Box::new(v))),
-        "queryOrder" => crate::core::decode::decode_event(operation, value)
+        "queryOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::QueryOrder(Box::new(v))),
-        "closeUserDataStream" => crate::core::decode::decode_event(operation, value)
+        "closeUserDataStream" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::CloseUserDataStream(Box::new(v))),
-        "keepaliveUserDataStream" => crate::core::decode::decode_event(operation, value)
+        "keepaliveUserDataStream" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::KeepaliveUserDataStream(Box::new(v))),
-        "startUserDataStream" => crate::core::decode::decode_event(operation, value)
+        "startUserDataStream" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::StartUserDataStream(Box::new(v))),
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
@@ -184,8 +188,21 @@ pub(crate) fn market_payload(kind: &str, value: Value) -> Result<MarketPayload, 
             .map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v))),
         "indexKlineCandlestickStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndexKlineCandlestickStreams(Box::new(v))),
-        "indexPriceStream" => crate::core::decode::decode_event(kind, value)
-            .map(|v| MarketPayload::IndexPriceStream(Box::new(v))),
+        "indexPriceStream" => {
+            if value.get("i").is_none_or(Value::is_null) && value.get("s").is_some() {
+                crate::core::decode::decode_event(kind, value).map(|v| {
+                    MarketPayload::IndexPriceStream(Box::new(
+                        super::stream_models::IndexPriceStreamEvent::SymbolName(Box::new(v)),
+                    ))
+                })
+            } else {
+                crate::core::decode::decode_event(kind, value).map(|v| {
+                    MarketPayload::IndexPriceStream(Box::new(
+                        super::stream_models::IndexPriceStreamEvent::IndexName(Box::new(v)),
+                    ))
+                })
+            }
+        }
         "individualSymbolBookTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolBookTickerStreams(Box::new(v))),
         "individualSymbolMiniTickerStream" => crate::core::decode::decode_event(kind, value)
@@ -218,6 +235,10 @@ pub enum UserPayload {
     AccountConfigUpdate(Box<super::stream_models::AccountConfigUpdateEvent>),
     /// Provider `accountUpdate` event.
     AccountUpdate(Box<super::stream_models::AccountUpdateEvent>),
+    /// Provider `algoUpdate` event.
+    AlgoUpdate(Box<super::stream_models::AlgoUpdateEvent>),
+    /// Provider `conditionalOrderTriggerReject` event.
+    ConditionalOrderTriggerReject(Box<super::stream_models::ConditionalOrderTriggerRejectEvent>),
     /// Provider `gridUpdate` event.
     GridUpdate(Box<super::stream_models::GridUpdateEvent>),
     /// Provider `listenKeyExpired` event.
@@ -233,37 +254,60 @@ pub enum UserPayload {
 }
 
 pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     let event = value
         .get("e")
         .and_then(Value::as_str)
         .ok_or(Error::Gap("user event type"))?;
     if event == "ACCOUNT_UPDATE"
-        && value
-            .get("a")
-            .is_none_or(|a| a.get("B").is_none() && a.get("P").is_none())
+        && value.get("a").is_some_and(|a| {
+            a.is_object()
+                && a.get("B").is_none_or(Value::is_null)
+                && a.get("P").is_none_or(Value::is_null)
+        })
     {
-        return Err(Error::Gap("account event has no balance/position evidence"));
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_UPDATE",
+            "a",
+            "an object stating balances (B) or positions (P)",
+        ));
     }
-    if event == "ACCOUNT_CONFIG_UPDATE" && value.get("ac").is_none() && value.get("ai").is_none() {
-        return Err(Error::Gap("account configuration event has no evidence"));
+    if event == "ACCOUNT_CONFIG_UPDATE"
+        && value.get("ac").is_none_or(Value::is_null)
+        && value.get("ai").is_none_or(Value::is_null)
+    {
+        return Err(crate::core::decode::malformed(
+            "ACCOUNT_CONFIG_UPDATE",
+            "(event)",
+            "an object stating a symbol (ac) or account (ai) configuration",
+        ));
     }
     match event {
         "ACCOUNT_CONFIG_UPDATE" => {
-            crate::core::decode::decode_event("ACCOUNT_CONFIG_UPDATE", value)
+            crate::core::decode::decode_account_event("ACCOUNT_CONFIG_UPDATE", &value)
                 .map(|v| UserPayload::AccountConfigUpdate(Box::new(v)))
         }
-        "ACCOUNT_UPDATE" => crate::core::decode::decode_event("ACCOUNT_UPDATE", value)
+        "ACCOUNT_UPDATE" => crate::core::decode::decode_account_event("ACCOUNT_UPDATE", &value)
             .map(|v| UserPayload::AccountUpdate(Box::new(v))),
-        "GRID_UPDATE" => crate::core::decode::decode_event("GRID_UPDATE", value)
+        "ALGO_UPDATE" => crate::core::decode::decode_account_event("ALGO_UPDATE", &value)
+            .map(|v| UserPayload::AlgoUpdate(Box::new(v))),
+        "CONDITIONAL_ORDER_TRIGGER_REJECT" => {
+            crate::core::decode::decode_account_event("CONDITIONAL_ORDER_TRIGGER_REJECT", &value)
+                .map(|v| UserPayload::ConditionalOrderTriggerReject(Box::new(v)))
+        }
+        "GRID_UPDATE" => crate::core::decode::decode_account_event("GRID_UPDATE", &value)
             .map(|v| UserPayload::GridUpdate(Box::new(v))),
-        "listenKeyExpired" => crate::core::decode::decode_event("listenKeyExpired", value)
+        "listenKeyExpired" => crate::core::decode::decode_account_event("listenKeyExpired", &value)
             .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
-        "MARGIN_CALL" => crate::core::decode::decode_event("MARGIN_CALL", value)
+        "MARGIN_CALL" => crate::core::decode::decode_account_event("MARGIN_CALL", &value)
             .map(|v| UserPayload::MarginCall(Box::new(v))),
-        "ORDER_TRADE_UPDATE" => crate::core::decode::decode_event("ORDER_TRADE_UPDATE", value)
-            .map(|v| UserPayload::OrderTradeUpdate(Box::new(v))),
-        "STRATEGY_UPDATE" => crate::core::decode::decode_event("STRATEGY_UPDATE", value)
+        "ORDER_TRADE_UPDATE" => {
+            crate::core::decode::decode_account_event("ORDER_TRADE_UPDATE", &value)
+                .map(|v| UserPayload::OrderTradeUpdate(Box::new(v)))
+        }
+        "STRATEGY_UPDATE" => crate::core::decode::decode_account_event("STRATEGY_UPDATE", &value)
             .map(|v| UserPayload::StrategyUpdate(Box::new(v))),
-        _ => Ok(UserPayload::Unknown(value.into())),
+        _ => Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
     }
 }

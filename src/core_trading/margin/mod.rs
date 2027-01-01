@@ -16,6 +16,7 @@ mod client;
 mod config;
 /// Provider-native response enumerations with exact unknown-value retention.
 pub mod enums;
+mod error_codes;
 pub mod event_payloads;
 mod identity;
 mod listen_key;

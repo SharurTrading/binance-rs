@@ -812,24 +812,7 @@ pub struct OpenOrderLossEvent {
     /// Wire key: `E`; required.
     #[serde(rename = "E")]
     pub upper_e: i64,
-    /// Exact `O` wire field.
-    /// Wire key: `O`; required.
-    #[serde(rename = "O")]
-    pub upper_o: Vec<OpenOrderLossEventUpperOItem>,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `OpenOrderLossEventUpperOItem` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct OpenOrderLossEventUpperOItem {
-    /// Exact `a` wire field.
-    /// Wire key: `a`; required.
-    #[serde(rename = "a")]
-    pub a: String,
-    /// Exact `o` wire field.
+    /// Total loss of the account's relevant spot open orders, in USD.
     /// Wire key: `o`; required.
     #[serde(rename = "o", deserialize_with = "super::wire::decimal")]
     pub o: Decimal,

@@ -1127,7 +1127,7 @@ pub struct GetFuturesOrderHistoryDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -1163,7 +1163,7 @@ pub struct GetFuturesTradeDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -1199,7 +1199,7 @@ pub struct GetFuturesTransactionHistoryDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -4767,6 +4767,10 @@ pub struct QueryAlgoOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
+    /// Exact `isActivated` wire field.
+    /// Wire key: `isActivated`; optional.
+    #[serde(rename = "isActivated", skip_serializing_if = "Option::is_none")]
+    pub is_activated: Option<bool>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -5193,7 +5197,8 @@ impl ModifyMultipleOrdersBatchOrdersInputItem {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("modifyOrder", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("modifyOrder", &p)?;
         Ok(self)
     }
 }
@@ -5449,7 +5454,8 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
     /// # Errors
     /// Refuses missing or contradictory input.
     pub fn build(self) -> Result<Self, crate::Error> {
-        super::validation::validate("newOrder", &crate::core::parameters(&self)?)?;
+        let p = crate::core::parameters(&self)?;
+        super::validation::validate("newOrder", &p)?;
         Ok(self)
     }
 }
@@ -7549,8 +7555,14 @@ pub struct UsersForceOrdersResponseItem {
 /// Exact response for `usersForceOrders`.
 pub type UsersForceOrdersResponse = Vec<UsersForceOrdersResponseItem>;
 
-/// Exact response for `closeUserDataStream`.
-pub type CloseUserDataStreamResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CloseUserDataStreamResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `KeepaliveUserDataStreamResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

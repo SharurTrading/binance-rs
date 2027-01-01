@@ -5,51 +5,41 @@
 //! endpoint.
 
 use super::rest_models::ExchangeInformationResponseSymbolsItem;
-use crate::{Error, Response, Symbol};
+use crate::{Error, Response, Symbol, core::listing::row_for_symbol};
 use tokio::time::Instant;
 
 impl super::RestClient {
     /// Read one symbol's exchange-information row.
     ///
-    /// The documented endpoint
-    /// ([exchange information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information),
-    /// `GET /fapi/v1/exchangeInfo`, IP weight 1) takes no parameters: the
-    /// venue's catalogue lists none, and a live check on 2026-12-12 confirmed
-    /// a `symbol` query is ignored (the full listing returns unchanged). This
-    /// read therefore performs that documented whole-market request exactly as
-    /// [`Self::exchange_information`] does — including adopting its stated
-    /// limits — and returns only the requested symbol's row, so the caller
-    /// never decodes or searches the whole listing. The wire payload remains
-    /// the whole listing; no invented parameter is sent. See issue #203:
-    /// <https://github.com/SharurTrading/binance-rs/issues/203>
-    ///
-    /// The `symbol` is validated by [`Symbol`] before any send, like every
-    /// other request that names a symbol.
+    /// The venue serves only the whole market:
+    /// [exchange information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information)
+    /// (`GET /fapi/v1/exchangeInfo`, IP weight 1) documents no parameters, and a live
+    /// check on 2026-12-12 saw a `symbol` query ignored. This sends the same request as
+    /// [`Self::exchange_information`], adopts the limits the reply states, and returns
+    /// the row that names `symbol`. It saves the caller the search, not the download:
+    /// the client still receives and decodes the whole listing, so a caller that needs
+    /// several symbols should read the listing once.
     ///
     /// # Errors
-    /// As [`Self::exchange_information`]. A listing with no row for `symbol`
-    /// (including a listing that omits `symbols`) returns [`Error::Gap`]:
-    /// the venue's answer is retained evidence, never an invented definition.
+    /// As [`Self::exchange_information`]. Two more cases are [`Error::Transport`] with
+    /// the reply's metadata, told apart by their [`TransportFailure`](crate::TransportFailure):
+    ///
+    /// - `SymbolNotListed`: the listing has no row for `symbol`.
+    /// - `ResponseDecodeFailed`: the reply does not settle it, because it has no
+    ///   `symbols`, has two rows for `symbol`, or has no row for it beside one that
+    ///   names no symbol.
     pub async fn exchange_information_for_symbol(
         &self,
         symbol: &Symbol,
         deadline: Instant,
     ) -> Result<Response<ExchangeInformationResponseSymbolsItem>, Error> {
-        let response = self
+        let Response { data, meta } = self
             .exchange_information(&super::rest_requests::ExchangeInformation::new(), deadline)
             .await?;
-        let data = response
-            .data
-            .symbols
-            .unwrap_or_default()
-            .into_iter()
-            .find(|row| row.symbol.as_ref() == Some(symbol))
-            .ok_or(Error::Gap(
-                "exchange information has no row for the requested symbol",
-            ))?;
-        Ok(Response {
-            data,
-            meta: response.meta,
-        })
+        let listing = Response {
+            data: data.symbols,
+            meta,
+        };
+        row_for_symbol(listing, symbol, |row| row.symbol.as_ref())
     }
 }

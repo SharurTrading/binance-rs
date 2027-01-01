@@ -61,7 +61,7 @@ impl IsolatedAccountRead {
 impl<'de> Deserialize<'de> for IsolatedAccountRead {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let row = Value::deserialize(deserializer)?;
-        Ok(match decode_named("(account)", row.clone()) {
+        Ok(match decode_named("(account)", &row) {
             Ok(account) => Self::Account(Box::new(account)),
             Err(Refused { field, expected }) => {
                 let symbol = row

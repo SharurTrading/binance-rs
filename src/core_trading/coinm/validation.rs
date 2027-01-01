@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::Error;
+use crate::{Error, core::ParameterView};
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 use crate::core_trading::futures::validation::{required, str_field, truth};
 
-pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
     if p.get("recvWindow").is_some_and(|v| {
         crate::core::request::text(v)
@@ -19,7 +18,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
             "Futures recvWindow must be integer milliseconds",
         ));
     }
-    validate_order_enums(p)?;
+    validate_order_enums(op, p)?;
     validate_batch(op, p)?;
     if op == "newOrder" {
         validate_standard_order(p)?;
@@ -89,7 +88,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     Ok(())
 }
 
-fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if matches!(op, "placeMultipleOrders" | "modifyMultipleOrders") {
         let batch = p
             .get("batchOrders")
@@ -100,20 +99,19 @@ fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
         }
         let mut ids = std::collections::BTreeSet::new();
         for member in batch {
-            let map = member
+            let member = member
                 .as_object()
                 .ok_or(Error::Validation("batch member"))?;
-            let member: BTreeMap<_, _> = map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
             validate(
                 if op == "placeMultipleOrders" {
                     "newOrder"
                 } else {
                     "modifyOrder"
                 },
-                &member,
+                member,
             )?;
-            if let Some(id) = str_field(&member, "newClientOrderId")
-                && !ids.insert(id.to_owned())
+            if let Some(id) = str_field(member, "newClientOrderId")
+                && !ids.insert(id)
             {
                 return Err(Error::Validation("duplicate batch client ID"));
             }
@@ -122,7 +120,7 @@ fn validate_batch(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_order_enums(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(
         p,
         &[],
@@ -150,17 +148,22 @@ fn validate_order_enums(p: &BTreeMap<String, Value>) -> Result<(), Error> {
         ],
         &[],
     )?;
+    // An algo order trails by 0.1 to 20 percent and a regular order by 0.1 to 10:
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order
     if let Some(value) = p.get("callbackRate") {
         let value =
             super::wire::parse_decimal(value).map_err(|_| Error::Validation("callbackRate"))?;
-        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::TEN {
-            return Err(Error::Validation("callbackRate must be between 0.1 and 10"));
+        let maximum = if op == "newAlgoOrder" { 20 } else { 10 };
+        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::from(maximum) {
+            return Err(Error::Validation(
+                "callbackRate outside its documented range",
+            ));
         }
     }
     Ok(())
 }
 
-fn validate_standard_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
+fn validate_standard_order(p: &impl ParameterView) -> Result<(), Error> {
     required(p, &["symbol", "side", "type", "newClientOrderId"])?;
     match str_field(p, "type") {
         Some("LIMIT") => {
@@ -181,16 +184,13 @@ fn validate_standard_order(p: &BTreeMap<String, Value>) -> Result<(), Error> {
 
 // GTD rules are checked against the injected venue clock immediately before sending.
 // Source: the New Order (TRADE) goodTillDate contract in the pinned catalog.
-pub(crate) fn validate_time(p: &BTreeMap<String, Value>, now: u64) -> Result<(), Error> {
+pub(crate) fn validate_time(p: &impl ParameterView, now: u64) -> Result<(), Error> {
     if let Some(batch) = p.get("batchOrders").and_then(Value::as_array) {
         for member in batch {
             let member = member
                 .as_object()
-                .ok_or(Error::Validation("batch member"))?
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect();
-            validate_time(&member, now)?;
+                .ok_or(Error::Validation("batch member"))?;
+            validate_time(member, now)?;
         }
     }
     if str_field(p, "timeInForce") == Some("GTD") {

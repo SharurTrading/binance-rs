@@ -24,6 +24,13 @@ pub(crate) fn either(p: &Parameters, a: &str, b: &str) -> Result<(), Error> {
     }
     Ok(())
 }
+/// Both parameters or neither.
+pub(crate) fn together(p: &Parameters, a: &str, b: &str) -> Result<(), Error> {
+    if p.contains_key(a) != p.contains_key(b) {
+        return Err(Error::Validation("native parameters sent only together"));
+    }
+    Ok(())
+}
 pub(crate) fn forbidden(p: &Parameters, keys: &[&str]) -> Result<(), Error> {
     if keys.iter().any(|k| p.contains_key(*k)) {
         return Err(Error::Validation("conflicting native order parameter"));
@@ -81,15 +88,6 @@ pub(crate) fn string_response_failed(value: &Value, success_code: &str) -> bool 
             .is_some_and(|code| code != success_code)
 }
 
-/// Classification accepts the native catalog explicitly; unknown codes and 5xx
-/// responses never inherit another product's refusal semantics.
-pub(crate) fn definitive(status: u16, value: &Value, codes: &[i64]) -> bool {
-    status < 500
-        && value
-            .get("code")
-            .and_then(Value::as_i64)
-            .is_some_and(|code| codes.contains(&code))
-}
 pub(crate) fn validate_time(p: &Parameters, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
@@ -101,41 +99,54 @@ mod tests {
         algo, alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks,
     };
 
+    /// Alpha and Copy Trading have no mutation, so only their classifiers show what they pin.
     #[test]
     fn classification_uses_each_pinned_native_catalog() -> Result<(), serde_json::Error> {
         type Classifier = fn(u16, &Value) -> bool;
-        let products: &[(&str, Classifier)] = &[
+        let products: &[(&str, &str, Classifier)] = &[
             (
+                "algo",
                 include_str!("../../schema/algo-error-codes.json"),
                 algo::validation::definitive,
             ),
             (
+                "alpha",
                 include_str!("../../schema/alpha-error-codes.json"),
                 alpha::validation::definitive,
             ),
             (
+                "copy_trading",
                 include_str!("../../schema/copy-trading-error-codes.json"),
                 copy_trading::validation::definitive,
             ),
             (
+                "portfolio_margin",
                 include_str!("../../schema/portfolio-margin-error-codes.json"),
-                portfolio_margin::validation::definitive,
+                portfolio_margin::validation::definitive_repayment,
             ),
             (
+                "portfolio_margin_pro",
                 include_str!("../../schema/portfolio-margin-pro-error-codes.json"),
                 portfolio_margin_pro::validation::definitive,
             ),
             (
+                "stocks",
                 include_str!("../../schema/stocks-error-codes.json"),
                 stocks::validation::definitive,
             ),
         ];
-        for (catalog, classify) in products {
+        for (product, catalog, classify) in products {
             let catalog: Value = serde_json::from_str(catalog)?;
             let codes: Vec<i64> = serde_json::from_value(catalog["definitive"].clone())?;
             for code in &codes {
-                assert!(classify(400, &serde_json::json!({"code": code})));
-                assert!(!classify(500, &serde_json::json!({"code": code})));
+                let reply = serde_json::json!({"code": code});
+                assert!(classify(400, &reply), "{product} {code}");
+                for status in [408, 500] {
+                    assert!(!classify(status, &reply), "{product} {code} at {status}");
+                }
+            }
+            for entry in catalog["never_definitive"].as_array().into_iter().flatten() {
+                assert!(!classify(400, entry), "{product} {entry}");
             }
             assert_eq!(
                 classify(400, &serde_json::json!({"code": -1131})),

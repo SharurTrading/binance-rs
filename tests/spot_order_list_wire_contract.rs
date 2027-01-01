@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Spot OCO pairs reach the venue with their exact leg types and amounts.
+//! Spot OCO pairs reach the venue with their exact leg types and amounts, and order lists
+//! the venue's documentation rules out never do.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -9,12 +10,12 @@
 )]
 #[allow(dead_code, reason = "shared synthetic fixture helpers")]
 mod support;
-use binance_client::{Credentials, Decimal, RequestId, Symbol, WeightPools, spot};
+use binance_client::{Credentials, Decimal, Error, RequestId, Symbol, WeightPools, spot};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 use support::{FixedClock, HttpFixture, deadline};
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, task::JoinHandle};
 use tokio_websockets::{Limits, Message, ServerBuilder};
 
 fn config() -> spot::Config {
@@ -128,7 +129,13 @@ async fn sent_over_rest(request: &spot::rest_requests::OrderListOco) -> BTreeMap
         .collect()
 }
 
-async fn sent_over_websocket(request: &spot::ws_requests::OrderListPlaceOco) -> Value {
+/// A connected client, its running driver, and a peer that answers the first request it
+/// reads and returns it once the client closes.
+async fn open_websocket() -> (
+    spot::WsClient,
+    JoinHandle<Result<(), Error>>,
+    JoinHandle<Value>,
+) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move {
@@ -150,10 +157,19 @@ async fn sent_over_websocket(request: &spot::ws_requests::OrderListPlaceOco) -> 
         }
         sent
     });
-    let (client, _events, driver) = spot::WsClient::connect(config().websocket_url(&url).unwrap())
+    let (client, events, driver) = spot::WsClient::connect(config().websocket_url(&url).unwrap())
         .await
         .unwrap();
-    let driver = tokio::spawn(driver.run());
+    let driver = tokio::spawn(async move {
+        // The socket closes when nothing can receive its events.
+        let _events = events;
+        driver.run().await
+    });
+    (client, driver, server)
+}
+
+async fn sent_over_websocket(request: &spot::ws_requests::OrderListPlaceOco) -> Value {
+    let (client, driver, server) = open_websocket().await;
     client
         .order_list_place_oco(request, RequestId::new("oco").unwrap(), deadline())
         .await
@@ -185,6 +201,308 @@ async fn documented_buy_pair_sends_its_limit_maker_leg_below_on_both_transports(
         assert_eq!(rest.get(key).map(String::as_str), Some(expected), "{key}");
         assert_eq!(socket[key], expected, "{key}");
     }
+}
+
+/// The same pair with a tenth of its `LIMIT_MAKER` leg on show. The example names no time in
+/// force for that leg, so neither does the client.
+#[tokio::test]
+async fn a_limit_maker_leg_is_sent_as_an_iceberg_without_a_time_in_force_on_both_transports() {
+    macro_rules! iceberg {
+        ($request:ty) => {
+            documented_buy_pair!($request).below_iceberg_qty(decimal("0.10"))
+        };
+    }
+    let rest = sent_over_rest(&iceberg!(spot::rest_requests::OrderListOco)).await;
+    let socket = sent_over_websocket(&iceberg!(spot::ws_requests::OrderListPlaceOco)).await;
+    assert_eq!(rest["belowType"], "LIMIT_MAKER");
+    assert_eq!(rest["belowIcebergQty"], "0.10");
+    assert_eq!(rest.get("belowTimeInForce"), None);
+    assert_eq!(socket["belowType"], "LIMIT_MAKER");
+    assert_eq!(socket["belowIcebergQty"], "0.10");
+    assert_eq!(socket.get("belowTimeInForce"), None);
+}
+
+/// The OTOCO request example of the WebSocket API document, without its pair:
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade>.
+macro_rules! documented_otoco {
+    ($request:ty) => {
+        <$request>::new()
+            .symbol(Symbol::new("LTCBNB").unwrap())
+            .working_type("LIMIT")
+            .working_side("BUY")
+            .working_price(decimal("1.5"))
+            .working_quantity(Decimal::ONE)
+            .working_time_in_force("GTC")
+            .pending_side("SELL")
+            .pending_quantity(decimal("5"))
+            .list_client_order_id(id("list"))
+            .working_client_order_id(id("working"))
+            .pending_above_client_order_id(id("above"))
+            .pending_below_client_order_id(id("below"))
+    };
+}
+
+/// The example's stop-loss above and `LIMIT_MAKER` below contradict errors -1197 "A stop
+/// loss order in a sell OCO must be below." and -1166 "A limit order in a sell OCO must be
+/// above.": <https://developers.binance.com/en/docs/products/spot/errors>. Its own prices
+/// put the stop, at 0.5, under the limit, at 5.
+#[test]
+fn the_websocket_otoco_example_is_accepted_only_with_its_legs_exchanged() {
+    macro_rules! answers {
+        ($request:ty) => {{
+            let as_printed = documented_otoco!($request)
+                .pending_above_type("STOP_LOSS")
+                .pending_above_stop_price(decimal("0.5"))
+                .pending_below_type("LIMIT_MAKER")
+                .pending_below_price(decimal("5"));
+            let exchanged = documented_otoco!($request)
+                .pending_above_type("LIMIT_MAKER")
+                .pending_above_price(decimal("5"))
+                .pending_below_type("STOP_LOSS")
+                .pending_below_stop_price(decimal("0.5"));
+            (as_printed.build().err(), exchanged.build().err())
+        }};
+    }
+    for (as_printed, exchanged) in [
+        answers!(spot::rest_requests::OrderListOtoco),
+        answers!(spot::ws_requests::OrderListPlaceOtoco),
+    ] {
+        assert!(
+            matches!(
+                as_printed,
+                Some(Error::Validation(
+                    "the stop-loss leg of a sell pair must be below"
+                ))
+            ),
+            "{as_printed:?}"
+        );
+        assert!(exchanged.is_none(), "{exchanged:?}");
+    }
+}
+
+/// The working order of the OPO and OPOCO request examples of the WebSocket API document:
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opo-trade>,
+/// <https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opoco-trade>.
+macro_rules! documented_opo {
+    ($request:ty, $price:expr, $quantity:expr) => {
+        <$request>::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .working_type("LIMIT")
+            .working_side("BUY")
+            .working_price(decimal($price))
+            .working_quantity(decimal($quantity))
+            .working_time_in_force("GTC")
+            .pending_side("SELL")
+            .list_client_order_id(id("list"))
+            .working_client_order_id(id("working"))
+    };
+}
+
+macro_rules! documented_opo_order {
+    ($request:ty) => {
+        documented_opo!($request, "101496", "0.0007")
+            .pending_type("MARKET")
+            .pending_client_order_id(id("pending"))
+    };
+}
+
+macro_rules! documented_opoco {
+    ($request:ty) => {
+        documented_opo!($request, "102496", "0.0017")
+            .pending_above_type("LIMIT_MAKER")
+            .pending_above_price(decimal("104261"))
+            .pending_above_client_order_id(id("above"))
+            .pending_below_type("STOP_LOSS_LIMIT")
+            .pending_below_price(decimal("101613"))
+            .pending_below_stop_price(decimal("10100"))
+            .pending_below_time_in_force("IOC")
+            .pending_below_client_order_id(id("below"))
+    };
+}
+
+#[test]
+fn the_documented_opo_and_opoco_examples_are_accepted() {
+    use spot::{rest_requests as rest, ws_requests as socket};
+    for error in [
+        documented_opo_order!(rest::OrderListOpo).build().err(),
+        documented_opo_order!(socket::OrderListPlaceOpo)
+            .build()
+            .err(),
+        documented_opoco!(rest::OrderListOpoco).build().err(),
+        documented_opoco!(socket::OrderListPlaceOpoco).build().err(),
+    ] {
+        assert!(error.is_none(), "{error:?}");
+    }
+}
+
+/// The catalog pages give other examples than the WebSocket API document. Their pairs are a
+/// `STOP_LOSS_LIMIT` above a `STOP_LOSS`, and their OPO and OPOCO buy twice:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco>.
+/// The REST catalog pages give the same types and sides.
+#[test]
+fn the_types_and_sides_of_the_catalog_examples_are_refused() {
+    const TWO_STOPS: &str = "a pair needs a LIMIT_MAKER or take-profit leg";
+    const BUYS_TWICE: &str = "the pending side of an OPO or OPOCO must be SELL";
+    macro_rules! answers {
+        ($requests:ident, $oco:ident, $otoco:ident, $opo:ident, $opoco:ident) => {{
+            use spot::$requests::{$oco, $opo, $opoco, $otoco};
+            let two_stops = documented_otoco!($otoco)
+                .pending_side("BUY")
+                .pending_above_type("STOP_LOSS_LIMIT")
+                .pending_above_price(Decimal::ONE)
+                .pending_above_stop_price(Decimal::ONE)
+                .pending_above_time_in_force("GTC")
+                .pending_below_type("STOP_LOSS")
+                .pending_below_stop_price(Decimal::ONE);
+            let oco = $oco::new()
+                .symbol(Symbol::new("BNBUSDT").unwrap())
+                .side("BUY")
+                .quantity(Decimal::ONE)
+                .above_type("STOP_LOSS_LIMIT")
+                .above_price(decimal("1.5"))
+                .above_stop_price(decimal("1.50000001"))
+                .above_time_in_force("GTC")
+                .below_type("STOP_LOSS")
+                .below_stop_price(decimal("1.50000001"))
+                .list_client_order_id(id("list"))
+                .above_client_order_id(id("above"))
+                .below_client_order_id(id("below"));
+            [
+                (oco.build().err(), TWO_STOPS),
+                (two_stops.build().err(), TWO_STOPS),
+                (
+                    documented_opo_order!($opo)
+                        .pending_side("BUY")
+                        .build()
+                        .err(),
+                    BUYS_TWICE,
+                ),
+                (
+                    documented_opoco!($opoco)
+                        .pending_side("BUY")
+                        .pending_above_type("STOP_LOSS_LIMIT")
+                        .pending_below_type("STOP_LOSS")
+                        .build()
+                        .err(),
+                    BUYS_TWICE,
+                ),
+            ]
+        }};
+    }
+    for (error, refusal) in [
+        answers!(
+            rest_requests,
+            OrderListOco,
+            OrderListOtoco,
+            OrderListOpo,
+            OrderListOpoco
+        ),
+        answers!(
+            ws_requests,
+            OrderListPlaceOco,
+            OrderListPlaceOtoco,
+            OrderListPlaceOpo,
+            OrderListPlaceOpoco
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == refusal),
+            "{refusal}: {error:?}"
+        );
+    }
+}
+
+/// What the lists of one transport answer when they are sent with a pair or a side the
+/// venue rules out. The setters return the request itself, so a caller can send one that
+/// was never built, and only the send can refuse it.
+macro_rules! send_ruled_out {
+    ($client:ident [$($id:expr)?], $requests:ident, $place_oco:ident $oco:ident,
+        $place_otoco:ident $otoco:ident, $place_opo:ident $opo:ident,
+        $place_opoco:ident $opoco:ident) => {{
+        use spot::$requests::{$oco, $opo, $opoco, $otoco};
+        macro_rules! send {
+            ($send:ident, $request:expr) => {
+                $client.$send(&$request, $($id,)? deadline()).await.err()
+            };
+        }
+        let two_stops = iceberg_sell_pair!($oco).above_type("STOP_LOSS_LIMIT");
+        let two_profits = documented_otoco!($otoco)
+            .pending_above_type("LIMIT_MAKER")
+            .pending_above_price(decimal("5"))
+            .pending_below_type("TAKE_PROFIT")
+            .pending_below_stop_price(decimal("0.5"));
+        [
+            (
+                send!($place_oco, two_stops),
+                "a pair needs a LIMIT_MAKER or take-profit leg",
+            ),
+            (
+                send!($place_oco, documented_buy_pair!($oco).side("SELL")),
+                "the stop-loss leg of a sell pair must be below",
+            ),
+            (
+                send!($place_otoco, two_profits),
+                "a pair needs a stop-loss leg",
+            ),
+            (
+                send!($place_opo, documented_opo_order!($opo).pending_side("BUY")),
+                "the pending side of an OPO or OPOCO must be SELL",
+            ),
+            (
+                send!($place_opoco, documented_opoco!($opoco).working_side("SELL")),
+                "the working side of an OPO or OPOCO must be BUY",
+            ),
+        ]
+    }};
+}
+
+fn assert_refused_at_send(answers: [(Option<Error>, &str); 5]) {
+    for (error, refusal) in answers {
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == refusal),
+            "{refusal}: {error:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_ruled_out_list_reaches_no_rest_connection() {
+    let fixture = HttpFixture::new(200, "", "{}", None, false).await;
+    let client = spot::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+    assert_refused_at_send(send_ruled_out!(
+        client [], rest_requests, order_list_oco OrderListOco,
+        order_list_otoco OrderListOtoco, order_list_opo OrderListOpo,
+        order_list_opoco OrderListOpoco
+    ));
+    assert_eq!(fixture.connections_accepted(), 0);
+}
+
+/// The peer returns the first request it reads, which is the allowed one sent last.
+#[tokio::test]
+async fn a_ruled_out_list_is_never_written_to_an_open_websocket() {
+    let (client, driver, server) = open_websocket().await;
+    assert_refused_at_send(send_ruled_out!(
+        client [RequestId::new("ruled-out").unwrap()], ws_requests,
+        order_list_place_oco OrderListPlaceOco, order_list_place_otoco OrderListPlaceOtoco,
+        order_list_place_opo OrderListPlaceOpo, order_list_place_opoco OrderListPlaceOpoco
+    ));
+    client
+        .order_list_place_oco(
+            &documented_buy_pair!(spot::ws_requests::OrderListPlaceOco),
+            RequestId::new("allowed").unwrap(),
+            deadline(),
+        )
+        .await
+        .unwrap();
+    client.close().await.unwrap();
+    driver.await.unwrap().unwrap();
+    assert_eq!(server.await.unwrap()["id"], "allowed");
 }
 
 /// The report of an exit whose size its entry's fill still had to give, as Spot Demo sent

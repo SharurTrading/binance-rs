@@ -53,7 +53,7 @@ def generate(g):
         event=schema.get('properties',{}).get('e',{}).get('enum')
         if event:
             variants.append((g.pascal(name),typ,name))
-            user.append((event[0],g.pascal(name)))
+            user.append((event,g.pascal(name)))
     model_text='\n\n'.join(models.defs.values())
     imports=['use serde::{Serialize,Deserialize};']
     for typ in ['Decimal','Symbol','ClientOrderId','SensitiveString']:
@@ -61,9 +61,17 @@ def generate(g):
     for typ in ['PriceLevel','Kline']:
         if re.search(r'\b'+typ+r'\b',model_text):imports.append(f'use super::wire::{typ};')
     g.write(g.product_root(product)/'stream_models.rs',g.HEADER+'//! Generated native stream DTOs.\n\n'+'\n'.join(imports)+'\n\n'+model_text+'\n')
+    # An account's event can name its listen key. Market data names none, so it is not cleared.
+    account=bool(user) or any(stream['private'] for stream in coverage)
+    json_type='Zeroized<serde_json::Value>' if account else 'serde_json::Value'
+    unknown='UnknownMessage::kept(value)' if account else 'value.into()'
+    lend='&' if account else ''
     event_text='''//! Native stream dispatch with retained future-event evidence.
 pub use crate::core::wire::UnknownMessage;
-/// A native event, without cross-product account or instrument normalization.
+'''
+    if account:
+        event_text+='use crate::core::zeroized::{Zeroized,zeroized};\n'
+    event_text+='''/// A native event, without cross-product account or instrument normalization.
 #[derive(Clone,Debug,PartialEq)]
 #[non_exhaustive]
 pub enum Payload {
@@ -76,23 +84,34 @@ pub enum Payload {
 /// Decode one named market stream, or a user event when `kind` is absent.
 ///
 /// # Errors
-/// Returns a gap for malformed known evidence, including financial parse failures.
-pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::Error>{
+/// Returns [`crate::Error::MalformedEvent`] for a malformed known event, naming its kind,
+/// the field and the type expected there.
+'''
+    if user:
+        event_text+='/// Returns [`crate::Error::Gap`] for a user event that states no kind.\n'
+    event_text+='''pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::Error>{
+'''
+    if account:
+        event_text+='''    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value=zeroized(value);
 '''
     if user:
         event_text+='''    if kind.is_none(){
         let event=value.get("e").and_then(serde_json::Value::as_str).ok_or(crate::Error::Gap("native user event type required"))?;
 '''
         if product=='portfolio_margin':
-            event_text+='''        if event=="ACCOUNT_UPDATE" && value.get("a").is_none_or(|a|a.get("B").is_none()&&a.get("P").is_none()) {return Err(crate::Error::Gap("native account update has no balance or position evidence"));}
-        commission_gap(event,&value)?;
+            event_text+='''        account_update_evidence(event,&value)?;
+        commission_evidence(event,&value)?;
 '''
         event_text+='''
         return match event{
 '''
-        for event,name in user:
-            event_text+=f'            {g.lit(event)}=>decode_value({g.lit(event)},value,Payload::{name}),\n'
-        event_text+='            _=>Ok(Payload::Unknown(value.into())),\n        };\n    }\n'
+        for names,name in user:
+            # Binance's own pages can name one event differently. Each name decodes, and a
+            # record loss states the one that arrived.
+            arm,kind=(g.lit(names[0]),)*2 if len(names)==1 else ('event @ ('+'|'.join(map(g.lit,names))+')','event')
+            event_text+=f'            {arm}=>decode_value({kind},&value,Payload::{name}),\n'
+        event_text+=f'            _=>Ok(Payload::Unknown({unknown})),\n        }};\n    }}\n'
     if product=='stocks':
         event_text+='''    let kind=kind.or_else(||match value.get("e").and_then(serde_json::Value::as_str){
 '''
@@ -107,25 +126,31 @@ pub fn decode(kind:Option<&str>,value:serde_json::Value)->Result<Payload,crate::
         if operation and operation.get('x-event-type'):
             guard = g.lit(operation['x-event-type'])
         event_text+=f'        Some({g.lit(key)})=>decode_market({g.lit(key)},value,{guard or "None" if not guard else "Some("+guard+")"},Payload::{name}),\n'
-    event_text+='        _=>Ok(Payload::Unknown(value.into())),\n    }\n}\n'
-    event_text+='''
-fn decode_value<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
-    crate::core::decode::decode_event(kind,value).map(|value|wrap(Box::new(value)))
-}
-fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:serde_json::Value,event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{
-    if event.is_some_and(|expected|value.get("e").and_then(serde_json::Value::as_str).is_some_and(|actual|actual!=expected)){return Ok(Payload::Unknown(value.into()));}
-    decode_value(kind,value,wrap)
-}
+    event_text+=f'        _=>Ok(Payload::Unknown({unknown})),\n    }}\n}}\n'
+    event_text+=f'''
+fn decode_value<T:serde::de::DeserializeOwned>(kind:&str,value:{lend}{json_type},wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{{
+    crate::core::decode::{'decode_account_event' if account else 'decode_event'}(kind,value).map(|value|wrap(Box::new(value)))
+}}
+fn decode_market<T:serde::de::DeserializeOwned>(kind:&str,value:{json_type},event:Option<&str>,wrap:fn(Box<T>)->Payload)->Result<Payload,crate::Error>{{
+    if event.is_some_and(|expected|value.get("e").and_then(serde_json::Value::as_str).is_some_and(|actual|actual!=expected)){{return Ok(Payload::Unknown({unknown}));}}
+    decode_value(kind,{lend}value,wrap)
+}}
 '''
     if product=='portfolio_margin':
         event_text+='''
-fn commission_gap(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
-    let commission=match event {"ORDER_TRADE_UPDATE"=>value.get("o"),"executionReport"=>Some(value),_=>None};
+// A null member states nothing, as an absent one does.
+fn account_update_evidence(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
+    if event=="ACCOUNT_UPDATE" && value.get("a").is_some_and(|a|a.is_object()&&a.get("B").is_none_or(serde_json::Value::is_null)&&a.get("P").is_none_or(serde_json::Value::is_null)) {return Err(crate::core::decode::malformed("ACCOUNT_UPDATE","a","an object stating balances (B) or positions (P)"));}
+    Ok(())
+}
+fn commission_evidence(event:&str,value:&serde_json::Value)->Result<(),crate::Error>{
+    let (commission,amount_field,asset_field)=match event {"ORDER_TRADE_UPDATE"=>(value.get("o"),"o.n","o.N"),"executionReport"=>(Some(value),"n","N"),_=>return Ok(())};
+    let malformed=|field,expected|crate::core::decode::malformed(event,field,expected);
     if let Some(commission)=commission {
         if let Some(amount)=commission.get("n") {
-            let amount=super::wire::parse_decimal(amount).map_err(|_|crate::Error::Gap("native commission amount"))?;
-            if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {return Err(crate::Error::Gap("native commission asset required"));}
-        } else if commission.get("N").is_some_and(|asset|!asset.is_null()) {return Err(crate::Error::Gap("native commission amount required"));}
+            let amount=super::wire::parse_decimal(amount).map_err(|_|malformed(amount_field,"an exact decimal"))?;
+            if !amount.is_zero() && commission.get("N").is_none_or(serde_json::Value::is_null) {return Err(malformed(asset_field,"the asset of a nonzero commission"));}
+        } else if commission.get("N").is_some_and(|asset|!asset.is_null()) {return Err(malformed(amount_field,"the amount of a commission whose asset is stated"));}
     }
     Ok(())
 }

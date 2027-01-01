@@ -6,6 +6,7 @@ use crate::Decimal;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::core::wire::PriceRow;
 pub(crate) use crate::core::wire::{
     decimal, decimal_option, decimal_option_empty as decimal_empty_option,
     decimal_option_null_string, parse_decimal,
@@ -27,11 +28,8 @@ impl serde::Serialize for PriceLevel {
 }
 impl<'de> Deserialize<'de> for PriceLevel {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let [p, q] = <[Value; 2]>::deserialize(d)?;
-        Ok(Self {
-            price: parse_decimal(&p).map_err(serde::de::Error::custom)?,
-            quantity: parse_decimal(&q).map_err(serde::de::Error::custom)?,
-        })
+        let PriceRow(price, quantity) = PriceRow::deserialize(d)?;
+        Ok(Self { price, quantity })
     }
 }
 /// Alpha's documented twelve-column candlestick with exact financial values.

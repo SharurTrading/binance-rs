@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: MIT-0
 
 """Structural fixture assertions must retain nested unknown-evidence detection."""
+from contextlib import redirect_stdout
 import importlib.util
+from io import StringIO
 from pathlib import Path
+import shutil
 import tempfile
 import sys
 from types import SimpleNamespace
@@ -13,6 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('response_shapes', ROOT/'scripts/codegen/response_shapes.py')
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+def load_map_response_enums():
+    spec = importlib.util.spec_from_file_location('map_response_enums', ROOT/'scripts/codegen/map_response_enums.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_generate():
@@ -31,6 +41,60 @@ def shared_filter(setter_doc, field_type='string'):
 
 
 class CodegenEvidence(unittest.TestCase):
+    def test_enum_mapping_reproduces_the_committed_facts(self):
+        mapping = load_map_response_enums()
+        with tempfile.TemporaryDirectory() as directory:
+            mapping.ROOT = Path(directory)
+            shutil.copytree(ROOT/'schema', mapping.ROOT/'schema')
+            with redirect_stdout(StringIO()):
+                for product in ['usdm', 'coinm', 'spot', 'wallet', 'convert']:
+                    for kind in ['rest', 'ws', 'streams']:
+                        mapping.apply(product, kind)
+            stale = [path.name for path in sorted((ROOT/'schema').glob('*.json'))
+                     if path.read_bytes() != (mapping.ROOT/'schema'/path.name).read_bytes()]
+        self.assertEqual(stale, [])
+
+    def test_futures_enum_facts_cite_only_their_own_market(self):
+        mapping = load_map_response_enums()
+        for product, other_market in {'usdm': 'derivatives-trading-coin', 'coinm': 'derivatives-trading-usd'}.items():
+            for name, fact in mapping.facts(product).items():
+                cited = [*fact['x-sources'], fact.get('x-evidence', {}).get('source', '')]
+                self.assertEqual([page for page in cited if other_market in page], [], f'{product} {name}')
+
+    def test_generated_enum_docs_list_the_page_behind_extra_evidence(self):
+        # The generated docs say every variant is documented at an `x-sources` page.
+        mapping = load_map_response_enums()
+        for product in ['usdm', 'coinm']:
+            fact = mapping.facts(product)['TimeInForce']
+            self.assertIn('GTE_GTC', fact['enum'])
+            self.assertIn(fact['x-evidence']['source'], fact['x-sources'], product)
+
+    def open_enum_docs(self, evidence):
+        generate = load_generate()
+        generate.OPEN_ENUMS.clear()
+        self.addCleanup(generate.OPEN_ENUMS.clear)
+        fact = {'type': 'string', 'enum': ['LISTED', 'SEEN'], 'description': 'Summary.',
+                'x-sources': ['https://example.test/listed'], 'x-evidence': evidence}
+        generate.Models({'Kind': fact}).open_enum({'$ref': '#/components/schemas/Kind'})
+        return generate.render_open_enum('Kind', *generate.OPEN_ENUMS['Kind'])
+
+    def test_generated_enum_docs_separate_values_their_sources_do_not_list(self):
+        rendered = self.open_enum_docs([{'values': ['SEEN'], 'reason': 'on no page; recorded once.'}])
+        self.assertIn('/// - <https://example.test/listed>\n///\n/// Also named, though not listed there:\n///\n'
+                      '/// - `SEEN`: on no page; recorded once.\n///\n', rendered)
+        self.assertNotIn('not documented there', rendered)
+        # A named value the sources omit does not decode to `Unknown`, so neither text may say it does.
+        self.assertIn('    /// Any other value, kept exactly as the venue sent it.\n    Unknown(String),', rendered)
+        self.assertNotIn('the source documentation does not list', rendered)
+        sourced = self.open_enum_docs([])
+        self.assertNotIn('not listed there', sourced)
+        self.assertIn('    /// A value the source documentation does not list, kept exactly as the venue sent it.\n'
+                      '    Unknown(String),', sourced)
+
+    def test_enum_evidence_for_a_value_the_enum_does_not_name_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'evidence for a value the enum does not name'):
+            self.open_enum_docs([{'values': ['ABSENT'], 'reason': 'recorded once.'}])
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'

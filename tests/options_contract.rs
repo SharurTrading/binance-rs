@@ -158,12 +158,20 @@ fn options_batch_preserves_success_refusal_and_malformed_member() {
         .client_order_id(options::ClientOrderId::new("same-id").unwrap())
         .build()
         .unwrap();
-    assert!(
+    let batch = |members| {
         options::rest_requests::PlaceMultipleOrders::new()
-            .orders(vec![nested.clone(), nested])
+            .orders(members)
             .build()
-            .is_err()
-    );
+    };
+    assert!(batch(vec![nested.clone()]).is_ok());
+    assert!(matches!(
+        batch(vec![nested.clone(), nested.clone()]),
+        Err(Error::Validation("duplicate Options batch identity"))
+    ));
+    assert!(matches!(
+        batch(vec![nested.quantity(Decimal::ZERO)]),
+        Err(Error::Validation("positive Options amount"))
+    ));
 }
 
 #[test]
@@ -457,7 +465,36 @@ fn option_block_leg_builder_refuses_missing_and_invalid_native_fields() {
             .build()
             .is_err()
     );
-    assert!(leg.side("BUY").type_value("LIMIT").build().is_ok());
+    let leg = leg.side("BUY").type_value("LIMIT");
+    assert!(leg.clone().build().is_ok());
+    let block = |legs| {
+        options::rest_requests::NewBlockTradeOrder::new()
+            .liquidity("TAKER")
+            .legs(legs)
+            .build()
+    };
+    assert!(block(vec![leg.clone()]).is_ok());
+    for (legs, message) in [
+        (
+            vec![leg.clone(), leg.clone()],
+            "documented single Options block leg",
+        ),
+        (
+            vec![leg.clone().quantity(Decimal::ZERO)],
+            "positive financial magnitude",
+        ),
+        (vec![leg.type_value("MARKET")], "request enum"),
+        (
+            vec![NewBlockTradeOrderLegsInputItem::new()],
+            "required request parameter",
+        ),
+    ] {
+        let error = block(legs).err();
+        assert!(
+            matches!(error, Some(Error::Validation(found)) if found == message),
+            "{message}: {error:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -489,6 +526,9 @@ fn options_stream_underlying_identity_is_distinct_and_case_normalized() {
             .name(),
         "btcusdt@optionMarkPrice"
     );
+    let open_interest = options::Stream::open_interest(&underlying, "221125").unwrap();
+    assert_eq!(open_interest.name(), "btcusdt@optionOpenInterest@221125");
+    assert_eq!(open_interest.route(), options::Route::Market);
     assert!(options::Stream::open_interest(&underlying, "").is_err());
 }
 
@@ -600,6 +640,20 @@ fn options_filters_dispatch_known_types_and_keep_unknown_future_semantics() {
             .is_err()
     );
     assert!(serde_json::from_value::<Filter>(json!({"minPrice":"1","maxPrice":"2","tickSize":"1","minQty":"1","maxQty":"2","stepSize":"1"})).is_err());
+}
+
+#[test]
+fn options_bill_names_the_contract_only_when_the_venue_does() {
+    let bills: options::rest_models::AccountFundingFlowResponse = serde_json::from_value(json!([
+        {"id":1,"asset":"USDT","amount":"-0.552","type":"FEE","symbol":"BTC-261030-90000-C","createDate":1_676_621_042_489_i64},
+        {"id":2,"asset":"USDT","amount":"3","type":"TRANSFER","createDate":1_676_621_042_490_i64}
+    ]))
+    .unwrap();
+    assert_eq!(
+        bills[0].symbol.as_ref().unwrap().as_str(),
+        "BTC-261030-90000-C"
+    );
+    assert_eq!(bills[1].symbol, None);
 }
 
 #[test]

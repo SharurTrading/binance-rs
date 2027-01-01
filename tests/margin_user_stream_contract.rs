@@ -638,8 +638,8 @@ mod stream {
         }
         assert!(matches!(
             fixture.next().await,
-            UserDataEvent::RecordLoss { error: Error::MalformedEvent { kind, field, .. }, .. }
-                if kind == "balanceUpdate" && field == "d"
+            UserDataEvent::RecordLoss { error: Error::MalformedEvent { kind, field, expected }, .. }
+                if kind == "balanceUpdate" && field == "d" && expected == "an exact decimal"
         ));
         assert!(matches!(
             fixture.next().await,

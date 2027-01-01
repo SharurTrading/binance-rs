@@ -4,7 +4,7 @@
 //! Futures request ranges follow what each market's own pages document.
 #![allow(clippy::unwrap_used, reason = "synthetic request assertions")]
 
-use binance_client::{ClientOrderId, Decimal, Symbol, coinm, usdm};
+use binance_client::{ClientOrderId, Decimal, Error, Symbol, coinm, usdm};
 
 fn symbol() -> Symbol {
     Symbol::new("BTCUSDT").unwrap()
@@ -64,7 +64,30 @@ fn other_trailing_orders_keep_their_own_documented_ceilings() {
     };
     assert!(validation_only("5").is_ok());
     assert!(validation_only("5.1").is_err());
-    let inverse = |callback: &str| {
+    // The COIN-M catalog still documents 10 for the regular order, on both transports.
+    macro_rules! regular {
+        ($requests:ident, $callback:expr) => {
+            coinm::$requests::NewOrder::new()
+                .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .new_client_order_id(id())
+                .callback_rate(rate($callback))
+                .build()
+        };
+    }
+    assert!(regular!(rest_requests, "10").is_ok());
+    assert!(regular!(rest_requests, "10.1").is_err());
+    assert!(regular!(ws_requests, "10").is_ok());
+    assert!(regular!(ws_requests, "10.1").is_err());
+}
+
+/// The [COIN-M catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order)
+/// states the same range as the USDⓈ-M one.
+#[test]
+fn coinm_algo_trailing_stop_trails_by_a_tenth_to_twenty_percent() {
+    let algo = |callback: &str| {
         coinm::rest_requests::NewAlgoOrder::new()
             .symbol(Symbol::new("BTCUSD_PERP").unwrap())
             .side("SELL")
@@ -75,8 +98,12 @@ fn other_trailing_orders_keep_their_own_documented_ceilings() {
             .callback_rate(rate(callback))
             .build()
     };
-    assert!(inverse("10").is_ok());
-    assert!(inverse("10.1").is_err());
+    for accepted in ["0.1", "10.1", "20"] {
+        assert!(algo(accepted).is_ok(), "{accepted}");
+    }
+    for refused in ["0.09", "20.1"] {
+        assert!(algo(refused).is_err(), "{refused}");
+    }
 }
 
 #[test]
@@ -105,3 +132,50 @@ fn usdm_continuous_klines_accept_the_one_second_interval() {
     assert!(klines("1m").is_ok());
     assert!(klines("2s").is_err());
 }
+
+/// A batch member meets the rules of a single order, and two members cannot share an ID.
+macro_rules! batch_contract {
+    ($name:ident, $product:ident) => {
+        #[test]
+        fn $name() {
+            use $product::{
+                rest_models::PlaceMultipleOrdersBatchOrdersInputItem as Member,
+                rest_requests::PlaceMultipleOrders,
+            };
+            let member = || {
+                Member::new()
+                    .symbol(symbol())
+                    .side("BUY")
+                    .type_value("LIMIT")
+                    .time_in_force("GTC")
+                    .quantity(Decimal::ONE)
+                    .price(Decimal::from(100))
+                    .new_client_order_id(id())
+            };
+            let batch = |members| PlaceMultipleOrders::new().batch_orders(members).build();
+            assert!(batch(vec![member()]).is_ok());
+            for (members, message) in [
+                (Vec::new(), "documented five-order batch maximum"),
+                (vec![member(), member()], "duplicate batch client ID"),
+                (
+                    vec![member().quantity(Decimal::ZERO)],
+                    "positive financial magnitude",
+                ),
+                (vec![member().side("LONG")], "request enum"),
+                (
+                    vec![member().type_value("STOP")],
+                    "conditional execution uses the algo endpoint",
+                ),
+                (vec![Member::new()], "conditional required parameter"),
+            ] {
+                let error = batch(members).err();
+                assert!(
+                    matches!(error, Some(Error::Validation(found)) if found == message),
+                    "{message}: {error:?}"
+                );
+            }
+        }
+    };
+}
+batch_contract!(usdm_batch_members_are_refused_as_single_orders_are, usdm);
+batch_contract!(coinm_batch_members_are_refused_as_single_orders_are, coinm);

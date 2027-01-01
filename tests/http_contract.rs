@@ -1004,6 +1004,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn gtd_of_a_batch_member_is_checked_against_injected_venue_time_before_wire() {
+        let fixture = HttpFixture::new(200, "", "[{\"orderId\":7}]", None, false).await;
+        let client = RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
+        let batch = |good_till_date| {
+            PlaceMultipleOrders::new().batch_orders(vec![
+                PlaceMultipleOrdersBatchOrdersInputItem::new()
+                    .symbol(Symbol::new("BTCUSDT").unwrap())
+                    .side("BUY")
+                    .type_value("LIMIT")
+                    .quantity(Decimal::ONE)
+                    .price(Decimal::from(100))
+                    .time_in_force("GTD")
+                    .good_till_date(good_till_date)
+                    .new_client_order_id(ClientOrderId::new("gtd-member").unwrap()),
+            ])
+        };
+        let refused = client
+            .place_multiple_orders(&batch(1_700_000_601_000), deadline())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                refused,
+                Error::Validation(
+                    "GTD expiry must exceed venue time by 600 seconds and precede year 10000"
+                )
+            ),
+            "{refused:?}"
+        );
+        assert_eq!(fixture.connections_accepted(), 0);
+        client
+            .place_multiple_orders(&batch(1_700_000_602_000), deadline())
+            .await
+            .unwrap();
+        assert_eq!(fixture.connections_accepted(), 1);
+        fixture.finish().await;
+    }
+
+    #[tokio::test]
     async fn test_order_empty_ack_is_valid_and_does_not_claim_an_executed_order() {
         let fixture = HttpFixture::new(200, "", "{}", None, false).await;
         let client = RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();

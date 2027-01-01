@@ -50,15 +50,26 @@ are listed under [venue enumerations](spot-coinm-coverage.md#provenance).
 
 ## Single-symbol exchange information
 
-Neither futures market's exchange-information endpoint takes a symbol
-parameter: the catalogues list none, and a live check on 2026-12-12 confirmed
-a `symbol` query returns the full listing unchanged. `exchange_information_for_symbol`
-on each market's REST client therefore performs the documented whole-market
-read (IP weight 1, stated limits adopted as usual) and returns only the
-requested symbol's row; a listing without that row is `Error::Gap`, never an
-invented definition. The consumer avoids decoding and searching the whole
-listing, while the wire payload stays exactly what the venue documents
+Neither futures market can be asked for one symbol: the
+[USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information)
+and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information)
+exchange information pages document no parameters, and a live check on 2026-12-12 saw
+a `symbol` query return the full listing unchanged
 ([#203](https://github.com/SharurTrading/binance-rs/issues/203)).
+
+`exchange_information_for_symbol`, on each market's REST client, therefore sends the
+whole-market request (IP weight 1), adopts the limits the reply states, and returns
+the requested symbol's row. The caller is spared the search; the client still
+downloads and decodes the whole listing. Read `exchange_information` once when you
+need several symbols.
+
+| Reply | Result |
+| --- | --- |
+| One row names the symbol | That row, with the reply's metadata |
+| Every row names some other symbol, or there are no rows | `Error::Transport` with `TransportFailure::SymbolNotListed` |
+| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed` |
+
+Both errors keep the reply's status, operation and rate counters.
 
 ## Verification boundary
 
@@ -93,14 +104,15 @@ placement/cancellation over each transport. Queries confirmed both owned orders
 canceled with zero fills and preserved caller IDs. These probes establish basic demo
 order lifecycles only; fills, user execution streams, advanced order families,
 account-mode changes, conversion, long-range history and download jobs remain
-outside this verification. Credentials and sensitive venue payloads were not
+outside this verification. Their credentials and sensitive venue payloads were not
 recorded in fixtures or CI.
 
 The client does not synchronize server time automatically, renew listen keys,
 reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
-visible. Unknown user event kinds are retained; malformed known execution data is
-a gap. Known optional provider fields are `Option`, never invented zeroes. USD-M account
+visible. Unknown user event kinds are retained; a malformed known event is a record
+loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
+Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows
 the [official stream schema](https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml),
@@ -162,7 +174,7 @@ check, and what each changed here:
 | [2026-10-20](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-20) | Transaction-history download jobs: 100 a month, shared with the download page and between USDⓈ-M and COIN-M | One account owner admits 100 `getDownloadIdForFuturesTransactionHistory` jobs a calendar month across both markets. Jobs started on the download page are the venue's to count |
 | [2026-10-15](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-15) (effective 2026-10-16) | `GET /fapi/v1/income` no longer takes `page` | The setter is gone; a read is located by `startTime` and `endTime` |
 | [2026-10-09](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-09) | `leverage` has no fixed maximum of 125; the symbol's first bracket states it | `changeInitialLeverage` keeps the floor of 1 and leaves the ceiling to the venue |
-| [2026-09-28](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-09-28) | Error `-4425` when switching to multi-asset mode with an active signal lead portfolio | No binding change. The code reaches the caller in the typed venue error and, as the error-code page documents it, a reply below HTTP 500 that carries it is classified as a refused request |
+| [2026-09-28](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-09-28) | Error `-4425` when switching to multi-asset mode with an active signal lead portfolio | No binding change. The code reaches the caller in the typed venue error and, as the error-code page documents it, a reply below HTTP 500, except `408`, that carries it is classified as a refused request |
 
 The entries of 2026-09-10 (`SPECIAL_FUNDING_FEE` income type), 2026-09-15
 (`reduceOnly` on order modification) and 2026-09-21 (FX trading sessions) were
@@ -177,13 +189,18 @@ numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
 exactly as sent, and no builder places a CHASE order, since no request page
 documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
 
-The [2025-11-06 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06) mentions `GTE_GTC` orders, a time in
-force that neither the common definitions nor the catalog list. The authorized
-Demo recording of 2026-12-12
-(`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured `GTE_GTC` on the
-close-position algo receipt, its query reply, and the `ALGO_UPDATE` echo on
-both futures markets, so it now decodes as `TimeInForce::GteGtc`; no builder
-sends it ([#181](https://github.com/SharurTrading/binance-rs/issues/181)).
+`GTE_GTC` is a time in force that the common definitions and the catalog do not
+list. The [user data stream page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
+names it on a conditional order that the venue expires once every position on the
+symbol is closed, and the [2025-11-06 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-11-06)
+says such orders depend on positions only. The authorized Demo recording of
+2026-12-12 (`tests/fixtures/demo-gte-gtc-2026-12-12.json`) captured it on a
+close-position order in the placement reply, the query reply and the
+`ALGO_UPDATE` event of both futures markets. It decodes as `TimeInForce::GteGtc`;
+no builder accepts it, since no request page lists it
+([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The query reply of that
+recording also carries `isActivated`, which no page lists. `QueryAlgoOrderResponse` types it
+as an optional boolean, as on COIN-M.
 
 Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
 and returns the last seven days when no time is given; older rows come from a

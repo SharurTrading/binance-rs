@@ -4,6 +4,7 @@
 use super::{
     Fields, Header, Role, Value,
     codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
+    order_lists,
 };
 use crate::{Decimal, Error};
 use std::{
@@ -19,7 +20,10 @@ use zeroize::Zeroizing;
 pub enum RequestKind {
     /// Place one native Spot order.
     NewOrderSingle,
-    /// Place OCO/OTO/OTOCO/OPO/OPOCO with caller-owned leg/list IDs.
+    /// Place OCO/OTO/OTOCO/OPO/OPOCO with caller-owned leg/list IDs. The orders follow the
+    /// sequence the venue documents: the working order first, and the order below before
+    /// the order above. The pending orders of an OPO or OPOCO state no quantity, because
+    /// it comes from the fill of the working order.
     NewOrderList,
     /// Cancel an order/list by native identity.
     CancelOrder,
@@ -151,7 +155,9 @@ impl RequestBuilder {
     ///
     /// # Errors
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
-    /// unsupported enum values, malformed list/trigger relationships and invalid money.
+    /// unsupported enum values, malformed list/trigger relationships, order lists whose
+    /// orders or sides the venue does not document, a `MarketDepth` outside 1 to 7,500,
+    /// and invalid money.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -216,7 +222,7 @@ pub(super) fn validate_fields(
     }
     Ok(())
 }
-fn code<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
+pub(super) fn code<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
     match fields.get(name) {
         Some(Value::Code(c)) => Some(c),
         _ => None,
@@ -238,15 +244,19 @@ fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn order(fields: &Fields) -> Result<(), Error> {
-    let base = fields.get("OrderQty").is_some();
+pub(super) fn order(fields: &Fields) -> Result<(), Error> {
     let quote = fields.get("CashOrderQty").is_some();
-    if base == quote {
+    if fields.get("OrderQty").is_some() == quote {
         return Err(Error::Validation(
             "FIX base quantity xor quote spend required",
         ));
     }
-    positive(fields, if base { "OrderQty" } else { "CashOrderQty" })?;
+    positive(fields, if quote { "CashOrderQty" } else { "OrderQty" })?;
+    order_terms(fields)
+}
+/// Everything an order has to satisfy besides stating its quantity.
+pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
+    let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
     }
@@ -262,49 +272,45 @@ fn order(fields: &Fields) -> Result<(), Error> {
             return Err(Error::Validation("FIX quote notional limit combination"));
         }
     }
+    peg(fields)?;
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX limit quantity uses base asset"));
             }
             require(fields, &["Price"])?;
-            if code(fields, "ExecInst") != Some("6") {
+            if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
         Some("3" | "4") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX contingent quantity uses base asset"));
             }
-            if fields.get("TriggerPrice").is_none()
-                && fields.get("TriggerTrailingDeltaBips").is_none()
-            {
-                return Err(Error::Validation(
-                    "FIX trigger price or trailing delta required",
-                ));
-            }
-            if code(fields, "TriggerType") != Some("4")
-                || code(fields, "TriggerAction") != Some("1")
-                || code(fields, "TriggerPriceType") != Some("2")
-            {
-                return Err(Error::Validation("FIX trigger constants required"));
-            }
-            if fields.get("TriggerPrice").is_some() {
-                require(fields, &["TriggerPriceDirection"])?;
-            }
+            trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
         }
         Some("P") => {
-            if !base {
+            if quote {
                 return Err(Error::Validation("FIX pegged quantity uses base asset"));
             }
             require(fields, &["PegPriceType", "PegMoveType"])?;
+            // The peg replaces only the price. The FIX page requires the rest of a limit
+            // order, or of a stop-limit order, which only its trigger fields tell apart:
+            // https://developers.binance.com/en/docs/products/spot/fix-api
+            if triggered(fields) {
+                trigger(fields)?;
+            }
+            if !limit_maker(fields) {
+                require(fields, &["TimeInForce"])?;
+            }
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
+    iceberg(fields)?;
     if let Some(Value::Integer(v)) = fields.get("TriggerTrailingDeltaBips")
         && *v <= 0
     {
@@ -314,6 +320,114 @@ fn order(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
+    }
+    Ok(())
+}
+// Error -1160 asks GTC of an order with `MaxFloor (111)`. Only a `LIMIT_MAKER` is that without
+// `TimeInForce (59)`. A market or stop order may leave the field out too, except as an
+// iceberg. docs/spot-coinm-coverage.md#spot-iceberg-orders compares the pages:
+// https://developers.binance.com/en/docs/products/spot/errors
+fn iceberg(fields: &Fields) -> Result<(), Error> {
+    let gtc = match code(fields, "TimeInForce") {
+        Some(time_in_force) => time_in_force == "1",
+        None => limit_maker(fields),
+    };
+    if fields.get("MaxFloor").is_some() && !gtc {
+        return Err(Error::Validation("FIX iceberg requires GTC"));
+    }
+    Ok(())
+}
+/// Whether this is the order other APIs call `LIMIT_MAKER`: a limit order with
+/// `ExecInst (18)` `6`, at its own price or pegged. A trigger makes a pegged order a
+/// stop-limit order.
+pub(super) fn limit_maker(fields: &Fields) -> bool {
+    let limit = match code(fields, "OrdType") {
+        Some("2") => true,
+        Some("P") => !triggered(fields),
+        _ => false,
+    };
+    limit && code(fields, "ExecInst") == Some("6")
+}
+// Any one of these fields says that the order waits for a trigger, complete or not.
+pub(super) fn triggered(fields: &Fields) -> bool {
+    [
+        "TriggerType",
+        "TriggerAction",
+        "TriggerPrice",
+        "TriggerPriceType",
+        "TriggerPriceDirection",
+        "TriggerTrailingDeltaBips",
+    ]
+    .iter()
+    .any(|name| fields.get(name).is_some())
+}
+fn trigger(fields: &Fields) -> Result<(), Error> {
+    if fields.get("TriggerPrice").is_none() && fields.get("TriggerTrailingDeltaBips").is_none() {
+        return Err(Error::Validation(
+            "FIX trigger price or trailing delta required",
+        ));
+    }
+    if code(fields, "TriggerType") != Some("4")
+        || code(fields, "TriggerAction") != Some("1")
+        || code(fields, "TriggerPriceType") != Some("2")
+    {
+        return Err(Error::Validation("FIX trigger constants required"));
+    }
+    if fields.get("TriggerPrice").is_some() {
+        require(fields, &["TriggerPriceDirection"])?;
+    }
+    Ok(())
+}
+// The pegged orders page rules these out for every API, and gives `OrdType (40)` `P` as the
+// FIX form of a pegged order. A pegged order with a trigger is a stop-limit order, which
+// takes either peg and any time in force:
+// https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+// The offset fields go together and count from the peg, as on the other transports:
+// https://developers.binance.com/en/docs/products/spot/fix-api
+fn peg(fields: &Fields) -> Result<(), Error> {
+    let offset = fields.get("PegOffsetValue").is_some();
+    if offset != fields.get("PegOffsetType").is_some() {
+        return Err(Error::Validation("FIX peg offset pair"));
+    }
+    let Some(peg) = code(fields, "PegPriceType") else {
+        if offset {
+            return Err(Error::Validation("FIX peg offset needs PegPriceType"));
+        }
+        // On `OrdType` `P` the price type is a missing field, which the caller reports.
+        return if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
+            Err(Error::Validation("FIX PegMoveType needs PegPriceType"))
+        } else {
+            Ok(())
+        };
+    };
+    if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
+        return Err(Error::Validation("FIX SOR does not support pegged orders"));
+    }
+    if matches!(code(fields, "OrdType"), Some("1" | "3")) {
+        return Err(Error::Validation(
+            "FIX market and stop orders cannot be pegged",
+        ));
+    }
+    if code(fields, "OrdType") != Some("P") {
+        return Err(Error::Validation(
+            "FIX PegPriceType needs the pegged order type",
+        ));
+    }
+    let primary = peg == "5";
+    if limit_maker(fields) {
+        return if primary {
+            Ok(())
+        } else {
+            Err(Error::Validation(
+                "FIX post-only order allows only PRIMARY_PEG",
+            ))
+        };
+    }
+    // A missing time in force is a missing field of the order, whatever the price.
+    if primary && !triggered(fields) && code(fields, "TimeInForce").is_some_and(|v| v != "1") {
+        return Err(Error::Validation(
+            "FIX PRIMARY_PEG on a limit order requires GTC",
+        ));
     }
     Ok(())
 }
@@ -343,21 +457,16 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
                 return Err(Error::Validation("FIX amend original identity required"));
             }
         }
-        RequestKind::NewOrderList => {
-            let Some(Value::Group(entries)) = f.get("NoOrders") else {
-                return Err(Error::Validation("FIX list orders required"));
-            };
-            if !matches!(entries.len(), 2 | 3)
-                || (code(f, "ContingencyType") == Some("1") && entries.len() != 2)
-            {
-                return Err(Error::Validation("documented FIX list size"));
-            }
-            for e in entries {
-                order(e)?;
-            }
-            validate_list(entries)?;
-        }
+        RequestKind::NewOrderList => order_lists::validate(f)?,
         RequestKind::MarketData => {
+            // `1` is the book ticker, `2` to `7500` the levels of the first diff-depth
+            // snapshot. No other value is documented, nor what one would do:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#marketdatarequest
+            if let Some(Value::Integer(depth)) = f.get("MarketDepth")
+                && !(1..=7500).contains(depth)
+            {
+                return Err(Error::Validation("FIX market depth"));
+            }
             if code(f, "SubscriptionRequestType") == Some("1") {
                 require(f, &["NoRelatedSym", "NoMDEntryTypes"])?;
             }
@@ -370,23 +479,6 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
             }
         }
         RequestKind::CancelAll | RequestKind::Limits | RequestKind::Instruments => (),
-    }
-    Ok(())
-}
-fn validate_list(entries: &[Fields]) -> Result<(), Error> {
-    for (index, e) in entries.iter().enumerate() {
-        if let Some(Value::Group(triggers)) = e.get("NoListTriggeringInstructions") {
-            for t in triggers {
-                let Some(Value::Integer(other)) = t.get("ListTriggerTriggerIndex") else {
-                    return Err(Error::Validation("FIX list trigger index"));
-                };
-                let other = usize::try_from(*other)
-                    .map_err(|_| Error::Validation("FIX list trigger index"))?;
-                if other >= entries.len() || other == index {
-                    return Err(Error::Validation("FIX list trigger references another leg"));
-                }
-            }
-        }
     }
     Ok(())
 }

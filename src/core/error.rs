@@ -25,8 +25,9 @@ pub enum Outcome {
 /// Safe classification of a transport or response failure.
 ///
 /// The category does not reveal a raw dependency error, response body, or URL.
-/// Header and body categories describe HTTP attempts. Response model decoding is
-/// shared with WebSocket replies. A mutation timeout still has an unknown outcome.
+/// Header categories describe HTTP attempts, WebSocket upgrades included; body
+/// categories describe HTTP attempts alone. Response model decoding and rate evidence
+/// are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportFailure {
@@ -40,10 +41,18 @@ pub enum TransportFailure {
     ResponseBodyTimeout,
     /// Complete response headers arrived, but the body could not be read.
     ResponseBodyFailed,
+    /// A reply whose status is outside `2xx` had a body over 1 MiB (1,048,576 bytes). The
+    /// client stopped reading, kept none of it and took no verdict from it, so a mutation's
+    /// outcome is unknown. Status and rate headers are retained.
+    ResponseBodyTooLarge,
     /// The WebSocket HTTP upgrade returned a status other than 101.
     WebSocketHandshakeRejected,
     /// A received 101 response failed the native WebSocket upgrade validation.
     WebSocketHandshakeInvalid,
+    /// The WebSocket HTTP upgrade sent 64 KiB (65,536 bytes) or more without completing its
+    /// reply headers, and the client stopped reading. Any status and rate headers received
+    /// by then are retained.
+    WebSocketHandshakeTooLarge,
     /// The response body was not valid JSON.
     JsonDecodeFailed,
     /// The response body could not be decoded as the negotiated binary format.
@@ -52,6 +61,9 @@ pub enum TransportFailure {
     UnexpectedContentType,
     /// A decoded response could not be converted to its operation's response type.
     ResponseDecodeFailed,
+    /// The reply was read in full, and its listing has no row for the requested symbol.
+    /// This is what the venue answered, not a fault in reading it.
+    SymbolNotListed,
 }
 
 /// Venue rate evidence retained on successes and failures.
@@ -143,17 +155,23 @@ pub struct VenueFailure {
     pub operation: &'static str,
     /// Venue error code, absent if the error envelope itself was malformed.
     pub code: Option<i64>,
-    /// Exact native string code, including leading zeros, when the product uses
-    /// a string envelope. Redacted because future values may contain sensitive text.
+    /// Native string code, including leading zeros, when the product uses a string
+    /// envelope; exact unless `text_truncated`. Redacted because future values may contain
+    /// sensitive text.
     pub text_code: Option<super::SensitiveString>,
     /// Native unsuccessful/unknown submission status, retained without inventing
-    /// acceptance from HTTP success. This is not an order lifecycle status.
+    /// acceptance from HTTP success; exact unless `text_truncated`. This is not an order
+    /// lifecycle status.
     pub service_status: Option<super::SensitiveString>,
     /// Exact service success flag when the product supplies one.
     pub service_success: Option<bool>,
-    /// Exact venue explanation when `msg` or `message` is a string. Explicit access
+    /// Venue explanation when `msg` or `message` is a string. Explicit access
     /// is required because the venue may echo sensitive request data in this field.
     pub message: Option<VenueMessage>,
+    /// Whether `text_code`, `service_status` or `message` was longer than 4 KiB and holds
+    /// only its first 4,096 bytes, less any partial character. `code` and `outcome` come
+    /// from the whole reply and are unaffected.
+    pub text_truncated: bool,
     /// Classification of the operation's execution outcome.
     pub outcome: Outcome,
     /// Rate evidence, even when the payload could not be read or decoded.
@@ -184,8 +202,14 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue.
+    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// none, or when `client_order_id_omitted`. The ID the caller sent is in
+    /// [`VenueFailure::client_order_ids`].
     pub client_order_id: Option<String>,
+    /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
+    /// because a cut ID would name another order. An acknowledgment left without its ID has
+    /// an unknown outcome.
+    pub client_order_id_omitted: bool,
 }
 
 /// Client errors never retain the transport request URL or raw response body.
@@ -212,7 +236,7 @@ pub enum Error {
         version: Option<u16>,
         /// Native template ID if its header could be read.
         template_id: Option<u16>,
-        /// Byte offset of the refused field.
+        /// Byte offset reached in the refused message, which a reply can embed.
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,
@@ -263,7 +287,11 @@ pub enum Error {
     /// Venue response, including ambiguous mutations.
     #[error("venue response: {0:?}")]
     Venue(Box<VenueFailure>),
-    /// Transport, response-body, or payload decoding failed.
+    /// Transport, response-body, or payload decoding failed, or a reply read in full
+    /// does not hold the item the caller asked for.
+    ///
+    /// The message names only the operation and outcome. Check `failure` before
+    /// repeating a read: [`TransportFailure::SymbolNotListed`] is the venue's answer.
     #[error("{operation} failed with {outcome:?}")]
     Transport {
         /// Caller-supplied order identities retained after uncertain sends.
@@ -272,9 +300,10 @@ pub enum Error {
         operation: &'static str,
         /// The strongest outcome supported by the evidence.
         outcome: Outcome,
-        /// Safe HTTP, upgrade or decoding failure category, when known.
-        /// WebSocket frame transport failures carry `None`; upgrade failures
-        /// retain their HTTP evidence and a typed handshake category.
+        /// Safe category, when known: an HTTP, upgrade, rate evidence or decoding
+        /// failure, or a complete reply without the requested item.
+        /// WebSocket frame transport failures carry `None`; upgrade failures always
+        /// carry a category and retain any HTTP evidence received.
         failure: Option<TransportFailure>,
         /// Metadata received before failure, including header counters.
         meta: Option<Box<ResponseMeta>>,
@@ -302,9 +331,10 @@ pub enum Error {
     /// retained and the failing field's wire value never appears.
     #[error("malformed {kind} event at {field}: expected {expected}")]
     MalformedEvent {
-        /// Venue event kind, stream kind, or correlated operation.
+        /// Venue event kind, or the stream kind of a market payload.
         kind: String,
-        /// Path of the field that failed to decode, by wire field names.
+        /// Path of the field that failed to decode, by wire field names, such as
+        /// `a.P[0].iw`; `(event)` when no single field is at fault.
         field: String,
         /// Type the model expected at that path; never a wire value.
         expected: String,
@@ -355,14 +385,43 @@ impl Error {
     }
 }
 
-/// Whether an HTTP status can carry a documented refusal of the request.
+/// Whether an HTTP status can carry the venue's verdict on the request, in any product.
 ///
 /// A reply of `500` or above is the venue's own failure and states nothing about the
-/// request. The Futures general-info pages document `408` as a timeout that occurred
-/// while waiting for a response from the venue's backend server, which is no verdict
-/// on the request either.
+/// request. A `408` states nothing either. The
+/// [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info)
+/// and [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info)
+/// general-info pages document it as a timeout while waiting for the venue's backend
+/// server. Every other product's page leaves it out, so nothing there proves a refusal.
 pub(crate) fn refusal_status(status: u16) -> bool {
     status < 500 && status != 408
+}
+
+/// Whether a venue answer carries one of `codes`, the refusals a product's own pages
+/// document, under a status that can carry a verdict on the request.
+pub(crate) fn documented_refusal(status: u16, value: &serde_json::Value, codes: &[i64]) -> bool {
+    refusal_status(status)
+        && value
+            .get("code")
+            .and_then(serde_json::Value::as_i64)
+            .is_some_and(|code| codes.contains(&code))
+}
+
+/// Whether a `503` carries one of the two messages that the Options and Portfolio Margin
+/// general-info pages document as a failed operation. Those pages document the sibling
+/// "Unknown error, please check your request or try again later." as execution unknown.
+///
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info>
+/// - <https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info>
+pub(crate) fn documented_503_failure(status: u16, value: &serde_json::Value) -> bool {
+    status == 503
+        && matches!(
+            value.get("msg").and_then(serde_json::Value::as_str),
+            Some(
+                "Service Unavailable."
+                    | "Internal error; unable to process your request. Please try again."
+            )
+        )
 }
 
 pub(crate) fn failure_for(
@@ -402,6 +461,15 @@ fn failure_classified(
         .or_else(|| value.get("message"))
         .and_then(serde_json::Value::as_str)
         .map(VenueMessage::new);
+    let mut text_truncated = message.as_ref().is_some_and(VenueMessage::is_truncated);
+    let mut kept_text = |field: &str| {
+        let (text, truncated) =
+            super::venue_message::retained(value.get(field).and_then(serde_json::Value::as_str)?);
+        text_truncated |= truncated;
+        Some(super::SensitiveString::new(text))
+    };
+    let text_code = kept_text("code");
+    let service_status = kept_text("status");
     let outcome = if !mutation {
         Outcome::ReadFailed
     } else if definitive {
@@ -414,16 +482,11 @@ fn failure_classified(
         status,
         operation,
         code,
-        text_code: value
-            .get("code")
-            .and_then(serde_json::Value::as_str)
-            .map(super::SensitiveString::new),
-        service_status: value
-            .get("status")
-            .and_then(serde_json::Value::as_str)
-            .map(super::SensitiveString::new),
+        text_code,
+        service_status,
         service_success: value.get("success").and_then(serde_json::Value::as_bool),
         message,
+        text_truncated,
         outcome,
         rates,
         partial: None,
@@ -467,6 +530,41 @@ mod tests {
             );
             assert_eq!(failure.code, Some(-1021));
             assert_eq!(failure.outcome, Outcome::Rejected);
+            assert!(!failure.text_truncated);
+        }
+    }
+
+    #[test]
+    fn any_cut_text_marks_the_failure() {
+        let long = "s".repeat(5000);
+        for (value, lengths) in [
+            (json!({"code":long,"status":"F","msg":"m"}), (4096, 1, 1)),
+            (json!({"code":"1","status":long,"msg":"m"}), (1, 4096, 1)),
+            (json!({"code":"1","status":"F","msg":long}), (1, 1, 4096)),
+        ] {
+            let error = failure_classified(
+                "new_order",
+                true,
+                200,
+                &value,
+                RateEvidence::default(),
+                false,
+            );
+            assert!(!format!("{error:?}").contains("ssss"));
+            let Error::Venue(failure) = error else {
+                panic!("missing venue failure")
+            };
+            assert!(failure.text_truncated);
+            let message = failure.message.unwrap();
+            assert_eq!(message.is_truncated(), lengths.2 == 4096);
+            assert_eq!(
+                (
+                    failure.text_code.unwrap().as_str().len(),
+                    failure.service_status.unwrap().as_str().len(),
+                    message.expose_sensitive_text().len(),
+                ),
+                lengths
+            );
         }
     }
 }

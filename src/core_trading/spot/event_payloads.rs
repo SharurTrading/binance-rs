@@ -5,7 +5,10 @@
 
 //! Typed payload dispatch for API and market/user-data events.
 
-use crate::{Error, SensitiveString};
+use crate::{
+    Error, SensitiveString,
+    core::zeroized::{Zeroized, zeroized},
+};
 use serde_json::Value;
 
 pub use crate::core::wire::UnknownMessage;
@@ -146,6 +149,7 @@ pub struct SessionStatus {
 }
 
 pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+    let value = zeroized(value);
     match operation {
         "accountCommission"
         | "accountRateLimitsOrders"
@@ -166,7 +170,7 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
         | "tickerBook"
         | "tickerPrice"
         | "tickerTradingDay"
-        | "tradesAggregate" => api_payload_0(operation, value),
+        | "tradesAggregate" => api_payload_0(operation, &value),
         "tradesHistorical"
         | "blockTradesHistorical"
         | "tradesRecent"
@@ -186,7 +190,7 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
         | "myFilters"
         | "myPreventedMatches"
         | "openOrderListsStatus"
-        | "orderAmendments" => api_payload_1(operation, value),
+        | "orderAmendments" => api_payload_1(operation, &value),
         "orderListStatus"
         | "orderAmendKeepPriority"
         | "orderCancelReplace"
@@ -198,129 +202,131 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
         | "orderListPlaceOto"
         | "orderListPlaceOtoco"
         | "sorOrderPlace"
-        | "sorOrderTest" => api_payload_2(operation, value),
+        | "sorOrderTest" => api_payload_2(operation, &value),
         "sessionLogon" | "sessionStatus" | "sessionLogout" => {
-            crate::core::decode::decode_event(operation, value).map(ApiPayload::Session)
+            crate::core::decode::decode_account_event(operation, &value).map(ApiPayload::Session)
         }
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
 }
 
-fn api_payload_0(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+fn api_payload_0(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload, Error> {
     match operation {
-        "accountCommission" => crate::core::decode::decode_event(operation, value)
+        "accountCommission" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AccountCommission(Box::new(v))),
-        "accountRateLimitsOrders" => crate::core::decode::decode_event(operation, value)
+        "accountRateLimitsOrders" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AccountRateLimitsOrders(Box::new(v))),
-        "accountStatus" => crate::core::decode::decode_event(operation, value)
+        "accountStatus" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AccountStatus(Box::new(v))),
-        "allOrders" => crate::core::decode::decode_event(operation, value)
+        "allOrders" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AllOrders(Box::new(v))),
-        "myTrades" => crate::core::decode::decode_event(operation, value)
+        "myTrades" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::MyTrades(Box::new(v))),
-        "openOrdersStatus" => crate::core::decode::decode_event(operation, value)
+        "openOrdersStatus" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OpenOrdersStatus(Box::new(v))),
-        "orderStatus" => crate::core::decode::decode_event(operation, value)
+        "orderStatus" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderStatus(Box::new(v))),
-        "exchangeInfo" => crate::core::decode::decode_event(operation, value)
+        "exchangeInfo" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ExchangeInfo(Box::new(v))),
-        "executionRules" => crate::core::decode::decode_event(operation, value)
+        "executionRules" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ExecutionRules(Box::new(v))),
-        "ping" => crate::core::decode::decode_event(operation, value)
+        "ping" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Ping(Box::new(v))),
-        "time" => crate::core::decode::decode_event(operation, value)
+        "time" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Time(Box::new(v))),
-        "avgPrice" => crate::core::decode::decode_event(operation, value)
+        "avgPrice" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AvgPrice(Box::new(v))),
-        "depth" => crate::core::decode::decode_event(operation, value)
+        "depth" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Depth(Box::new(v))),
-        "klines" => crate::core::decode::decode_event(operation, value)
+        "klines" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Klines(Box::new(v))),
-        "ticker" => crate::core::decode::decode_event(operation, value)
+        "ticker" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Ticker(Box::new(v))),
-        "ticker24hr" => crate::core::decode::decode_event(operation, value)
+        "ticker24hr" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::Ticker24hr(Box::new(v))),
-        "tickerBook" => crate::core::decode::decode_event(operation, value)
+        "tickerBook" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TickerBook(Box::new(v))),
-        "tickerPrice" => crate::core::decode::decode_event(operation, value)
+        "tickerPrice" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TickerPrice(Box::new(v))),
-        "tickerTradingDay" => crate::core::decode::decode_event(operation, value)
+        "tickerTradingDay" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TickerTradingDay(Box::new(v))),
-        "tradesAggregate" => crate::core::decode::decode_event(operation, value)
+        "tradesAggregate" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TradesAggregate(Box::new(v))),
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
 }
-fn api_payload_1(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+fn api_payload_1(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload, Error> {
     match operation {
-        "tradesHistorical" => crate::core::decode::decode_event(operation, value)
+        "tradesHistorical" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TradesHistorical(Box::new(v))),
-        "blockTradesHistorical" => crate::core::decode::decode_event(operation, value)
+        "blockTradesHistorical" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::BlockTradesHistorical(Box::new(v))),
-        "tradesRecent" => crate::core::decode::decode_event(operation, value)
+        "tradesRecent" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::TradesRecent(Box::new(v))),
-        "uiKlines" => crate::core::decode::decode_event(operation, value)
+        "uiKlines" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::UiKlines(Box::new(v))),
-        "referencePrice" => crate::core::decode::decode_event(operation, value)
+        "referencePrice" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ReferencePrice(Box::new(v))),
-        "referencePriceCalculation" => crate::core::decode::decode_event(operation, value)
+        "referencePriceCalculation" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ReferencePriceCalculation(Box::new(v))),
-        "openOrdersCancelAll" => crate::core::decode::decode_event(operation, value)
+        "openOrdersCancelAll" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OpenOrdersCancelAll(Box::new(v))),
-        "orderCancel" => crate::core::decode::decode_event(operation, value)
+        "orderCancel" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderCancel(Box::new(v))),
-        "orderPlace" => crate::core::decode::decode_event(operation, value)
+        "orderPlace" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderPlace(Box::new(v))),
-        "orderTest" => crate::core::decode::decode_event(operation, value)
+        "orderTest" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderTest(Box::new(v))),
-        "sessionSubscriptions" => crate::core::decode::decode_event(operation, value)
+        "sessionSubscriptions" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::SessionSubscriptions(Box::new(v))),
-        "userDataStreamSubscribe" => crate::core::decode::decode_event(operation, value)
+        "userDataStreamSubscribe" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::UserDataStreamSubscribe(Box::new(v))),
-        "userDataStreamSubscribeSignature" => crate::core::decode::decode_event(operation, value)
-            .map(|v| ApiPayload::UserDataStreamSubscribeSignature(Box::new(v))),
-        "userDataStreamUnsubscribe" => crate::core::decode::decode_event(operation, value)
+        "userDataStreamSubscribeSignature" => {
+            crate::core::decode::decode_account_event(operation, value)
+                .map(|v| ApiPayload::UserDataStreamSubscribeSignature(Box::new(v)))
+        }
+        "userDataStreamUnsubscribe" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::UserDataStreamUnsubscribe(Box::new(v))),
-        "allOrderLists" => crate::core::decode::decode_event(operation, value)
+        "allOrderLists" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::AllOrderLists(Box::new(v))),
-        "myAllocations" => crate::core::decode::decode_event(operation, value)
+        "myAllocations" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::MyAllocations(Box::new(v))),
-        "myFilters" => crate::core::decode::decode_event(operation, value)
+        "myFilters" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::MyFilters(Box::new(v))),
-        "myPreventedMatches" => crate::core::decode::decode_event(operation, value)
+        "myPreventedMatches" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::MyPreventedMatches(Box::new(v))),
-        "openOrderListsStatus" => crate::core::decode::decode_event(operation, value)
+        "openOrderListsStatus" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OpenOrderListsStatus(Box::new(v))),
-        "orderAmendments" => crate::core::decode::decode_event(operation, value)
+        "orderAmendments" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderAmendments(Box::new(v))),
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
 }
-fn api_payload_2(operation: &str, value: Value) -> Result<ApiPayload, Error> {
+fn api_payload_2(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload, Error> {
     match operation {
-        "orderListStatus" => crate::core::decode::decode_event(operation, value)
+        "orderListStatus" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListStatus(Box::new(v))),
-        "orderAmendKeepPriority" => crate::core::decode::decode_event(operation, value)
+        "orderAmendKeepPriority" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderAmendKeepPriority(Box::new(v))),
-        "orderCancelReplace" => crate::core::decode::decode_event(operation, value)
+        "orderCancelReplace" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderCancelReplace(Box::new(v))),
-        "orderListCancel" => crate::core::decode::decode_event(operation, value)
+        "orderListCancel" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListCancel(Box::new(v))),
-        "orderListPlace" => crate::core::decode::decode_event(operation, value)
+        "orderListPlace" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlace(Box::new(v))),
-        "orderListPlaceOco" => crate::core::decode::decode_event(operation, value)
+        "orderListPlaceOco" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlaceOco(Box::new(v))),
-        "orderListPlaceOpo" => crate::core::decode::decode_event(operation, value)
+        "orderListPlaceOpo" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlaceOpo(Box::new(v))),
-        "orderListPlaceOpoco" => crate::core::decode::decode_event(operation, value)
+        "orderListPlaceOpoco" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlaceOpoco(Box::new(v))),
-        "orderListPlaceOto" => crate::core::decode::decode_event(operation, value)
+        "orderListPlaceOto" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlaceOto(Box::new(v))),
-        "orderListPlaceOtoco" => crate::core::decode::decode_event(operation, value)
+        "orderListPlaceOtoco" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::OrderListPlaceOtoco(Box::new(v))),
-        "sorOrderPlace" => crate::core::decode::decode_event(operation, value)
+        "sorOrderPlace" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::SorOrderPlace(Box::new(v))),
-        "sorOrderTest" => crate::core::decode::decode_event(operation, value)
+        "sorOrderTest" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::SorOrderTest(Box::new(v))),
         _ => Err(Error::Gap("unrecognized correlated API operation")),
     }
@@ -425,27 +431,31 @@ pub enum UserPayload {
 }
 
 pub(crate) fn user_payload(value: Value) -> Result<UserPayload, Error> {
+    // A message can name the listen key, even one that is refused here, so it is zeroized on drop.
+    let value = zeroized(value);
     let event = value
         .get("e")
         .and_then(Value::as_str)
         .ok_or(Error::Gap("user event type"))?;
     match event {
-        "balanceUpdate" => crate::core::decode::decode_event("balanceUpdate", value)
+        "balanceUpdate" => crate::core::decode::decode_account_event("balanceUpdate", &value)
             .map(|v| UserPayload::BalanceUpdate(Box::new(v))),
         "eventStreamTerminated" => {
-            crate::core::decode::decode_event("eventStreamTerminated", value)
+            crate::core::decode::decode_account_event("eventStreamTerminated", &value)
                 .map(|v| UserPayload::EventStreamTerminated(Box::new(v)))
         }
-        "executionReport" => crate::core::decode::decode_event("executionReport", value)
+        "executionReport" => crate::core::decode::decode_account_event("executionReport", &value)
             .map(|v| UserPayload::ExecutionReport(Box::new(v))),
-        "externalLockUpdate" => crate::core::decode::decode_event("externalLockUpdate", value)
-            .map(|v| UserPayload::ExternalLockUpdate(Box::new(v))),
-        "listStatus" => crate::core::decode::decode_event("listStatus", value)
+        "externalLockUpdate" => {
+            crate::core::decode::decode_account_event("externalLockUpdate", &value)
+                .map(|v| UserPayload::ExternalLockUpdate(Box::new(v)))
+        }
+        "listStatus" => crate::core::decode::decode_account_event("listStatus", &value)
             .map(|v| UserPayload::ListStatus(Box::new(v))),
         "outboundAccountPosition" => {
-            crate::core::decode::decode_event("outboundAccountPosition", value)
+            crate::core::decode::decode_account_event("outboundAccountPosition", &value)
                 .map(|v| UserPayload::OutboundAccountPosition(Box::new(v)))
         }
-        _ => Ok(UserPayload::Unknown(value.into())),
+        _ => Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
     }
 }

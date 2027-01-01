@@ -4,7 +4,7 @@
 use crate::{
     Error,
     advanced_trading::validation::{
-        Parameters, common, either, forbidden, range, required, text, truth,
+        Parameters, common, either, forbidden, range, required, text, together, truth,
     },
 };
 use serde_json::Value;
@@ -37,7 +37,10 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         either(p, "orderId", "origClientOrderId")?;
     }
-    if matches!(op, "newCmConditionalOrder" | "newUmAlgoOrder") {
+    if matches!(
+        op,
+        "newCmConditionalOrder" | "newCmAlgoOrder" | "newUmAlgoOrder"
+    ) {
         conditional_order(op, p)?;
     }
     if matches!(
@@ -48,7 +51,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         either(p, "strategyId", "newClientStrategyId")?;
     }
-    if matches!(op, "cancelUmAlgoOrder" | "queryCurrentUmOpenAlgoOrder") {
+    if matches!(
+        op,
+        "cancelCmAlgoOrder"
+            | "queryCurrentCmOpenAlgoOrder"
+            | "cancelUmAlgoOrder"
+            | "queryCurrentUmOpenAlgoOrder"
+    ) {
         either(p, "algoId", "clientAlgoId")?;
     }
     if matches!(
@@ -63,10 +72,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     if op == "marginAccountNewOco" && p.contains_key("stopLimitPrice") {
         required(p, &["stopLimitTimeInForce"])?;
     }
-    if op == "fundCollectionByAsset" && text(p, "asset") == Some("BNB") {
-        return Err(Error::Validation(
-            "Portfolio Margin BNB uses its dedicated transfer endpoint",
-        ));
+    if op == "fundCollectionByAsset" {
+        if text(p, "asset") == Some("BNB") {
+            return Err(Error::Validation(
+                "Portfolio Margin BNB uses its dedicated transfer endpoint",
+            ));
+        }
+        together(p, "amount", "futureType")?;
     }
     if matches!(op, "modifyUmOrder" | "modifyCmOrder") {
         either(p, "price", "priceMatch")?;
@@ -77,7 +89,7 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     if let Some(value) = p.get("callbackRate") {
         let rate = super::wire::parse_decimal(value)
             .map_err(|_| Error::Validation("Portfolio Margin callback rate"))?;
-        let maximum = if op == "newCmConditionalOrder" { 5 } else { 10 };
+        let maximum = if op == "newCmConditionalOrder" { 5 } else { 20 };
         if rate < crate::Decimal::new(1, 1) || rate > crate::Decimal::from(maximum) {
             return Err(Error::Validation(
                 "Portfolio Margin native callback rate range",
@@ -110,12 +122,16 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
         | "queryMarginLoanRecord"
         | "queryMarginRepayRecord"
         | "queryPortfolioMarginNegativeBalanceInterestHistory" => Some((30, false)),
-        "queryAllCmConditionalOrders" | "queryAllUmOrders" | "queryUmAlgoOrderHistory" => {
-            Some((7, true))
-        }
+        "queryAllCmConditionalOrders"
+        | "queryAllUmOrders"
+        | "queryCmAlgoOrderHistory"
+        | "queryUmAlgoOrderHistory" => Some((7, true)),
         "umAccountTradeList" => Some((7, false)),
         "marginAccountTradeList" => Some((1, true)),
-        "getDownloadIdForUmFuturesOrderHistory"
+        "getDownloadIdForCmFuturesOrderHistory"
+        | "getDownloadIdForCmFuturesTradeHistory"
+        | "getDownloadIdForCmFuturesTransactionHistory"
+        | "getDownloadIdForUmFuturesOrderHistory"
         | "getDownloadIdForUmFuturesTradeHistory"
         | "getDownloadIdForUmFuturesTransactionHistory" => Some((365, false)),
         _ => None,
@@ -241,28 +257,19 @@ pub(crate) fn validate_time(p: &Parameters, now: u64) -> Result<(), Error> {
     Ok(())
 }
 
-// Product-local validation/authentication and documented server refusals.
+/// Whether an answer refuses an operation that is itself a repayment.
+pub(crate) fn definitive_repayment(status: u16, value: &serde_json::Value) -> bool {
+    // General Info marks these 503 replies as failures.
+    crate::core::error::documented_503_failure(status, value)
+        || (status == 503 && value.get("code").and_then(Value::as_i64) == Some(-1008))
+        || crate::core::error::documented_refusal(status, value, &super::error_codes::DEFINITIVE)
+}
+
+/// Whether an answer refuses any other operation. A repayment code does not: the operation
+/// can be done already, with only the repayment that follows it refused.
 pub(crate) fn definitive(status: u16, value: &serde_json::Value) -> bool {
-    // Native refusal codes pinned in schema/portfolio-margin-error-codes.json.
-    // schema/portfolio-margin-error-codes.json deliberately omits -1131.
-    // Its pinned catalog does not identify that code as a definitive refusal.
-    // General Info explicitly identifies these 503 variants as failures.
-    (status == 503
-        && (matches!(
-            value.get("msg").and_then(Value::as_str),
-            Some(
-                "Service Unavailable."
-                    | "Internal error; unable to process your request. Please try again."
-            )
-        ) || value.get("code").and_then(Value::as_i64) == Some(-1008)))
-        || crate::advanced_trading::validation::definitive(
-            status,
-            value,
-            &[
-                -2015, -2014, -1130, -1128, -1127, -1121, -1111, -1106, -1105, -1104, -1103, -1102,
-                -1101, -1100, -1022, -1021, -1020, -1002,
-            ],
-        )
+    definitive_repayment(status, value)
+        && !crate::core::error::documented_refusal(status, value, &super::error_codes::REPAYMENT)
 }
 
 pub(crate) fn response_failed(_op: &str, value: &serde_json::Value) -> bool {

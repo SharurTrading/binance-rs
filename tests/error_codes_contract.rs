@@ -16,8 +16,15 @@
 mod support;
 
 use binance_client::{
-    ClientOrderId, Credentials, Decimal, Error, Outcome, RequestId, Symbol, WeightPools, coinm,
-    spot, usdm, usdm::wire::BatchResult,
+    Asset, Budgets, ClientOrderId, Credentials, Decimal, Error, Outcome, RequestId, Symbol,
+    WeightPools,
+    advanced_trading::{
+        algo, config::Config as AdvancedConfig, config::Product as AdvancedProduct,
+        portfolio_margin, portfolio_margin_pro, stocks,
+    },
+    coinm, convert, margin, options, spot, sub_account, usdm,
+    usdm::wire::BatchResult,
+    wallet,
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -29,10 +36,39 @@ use tokio_websockets::{Limits, Message, ServerBuilder, WebSocketStream};
 const USDM_PAGE: &str = include_str!("../schema/usdm-error-codes.json");
 const COINM_PAGE: &str = include_str!("../schema/coinm-error-codes.json");
 const SPOT_PAGE: &str = include_str!("../schema/spot-error-codes.json");
+const MARGIN_PAGE: &str = include_str!("../schema/margin-error-codes.json");
+const OPTIONS_PAGE: &str = include_str!("../schema/options-error-codes.json");
+const WALLET_PAGE: &str = include_str!("../schema/wallet-error-codes.json");
+const CONVERT_PAGE: &str = include_str!("../schema/convert-error-codes.json");
+const SUB_ACCOUNT_PAGE: &str = include_str!("../schema/sub-account-error-codes.json");
+const ALGO_PAGE: &str = include_str!("../schema/algo-error-codes.json");
+const ALPHA_PAGE: &str = include_str!("../schema/alpha-error-codes.json");
+const COPY_TRADING_PAGE: &str = include_str!("../schema/copy-trading-error-codes.json");
+const PORTFOLIO_MARGIN_PAGE: &str = include_str!("../schema/portfolio-margin-error-codes.json");
+const PORTFOLIO_MARGIN_PRO_PAGE: &str =
+    include_str!("../schema/portfolio-margin-pro-error-codes.json");
+const STOCKS_PAGE: &str = include_str!("../schema/stocks-error-codes.json");
+/// Every product with an official error-code page.
+const PAGES: [&str; 14] = [
+    USDM_PAGE,
+    COINM_PAGE,
+    SPOT_PAGE,
+    MARGIN_PAGE,
+    OPTIONS_PAGE,
+    WALLET_PAGE,
+    CONVERT_PAGE,
+    SUB_ACCOUNT_PAGE,
+    ALGO_PAGE,
+    ALPHA_PAGE,
+    COPY_TRADING_PAGE,
+    PORTFOLIO_MARGIN_PAGE,
+    PORTFOLIO_MARGIN_PRO_PAGE,
+    STOCKS_PAGE,
+];
 
 const MARGIN_INSUFFICIENT: &str = r#"{"code":-2019,"msg":"Margin is insufficient."}"#;
 const MIN_NOTIONAL: &str = r#"{"code":-4164,"msg":"Order's notional must be no smaller than 5.0 (unless you choose reduce only)"}"#;
-/// A code none of the three pages documents.
+/// A code no page documents.
 const UNLISTED: i64 = -999_999;
 
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +76,51 @@ enum Product {
     Usdm,
     Coinm,
     Spot,
+    /// A borrow or repayment, the one Margin operation every refusal code can answer.
+    Margin,
+    Options,
+    Wallet,
+    Convert,
+    SubAccount,
+    Algo,
+    /// A repayment, the one Portfolio Margin operation every refusal code can answer.
+    PortfolioMargin,
+    PortfolioMarginPro,
+    Stocks,
+}
+
+fn clock() -> Arc<FixedClock> {
+    Arc::new(FixedClock(1_700_000_001_000))
+}
+
+fn credentials() -> Credentials {
+    Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap()
+}
+
+fn sapi_config(url: &str) -> wallet::Config {
+    wallet::Config::with_pools(&WeightPools::new())
+        .unwrap()
+        .clock(clock())
+        .credentials(credentials())
+        .rest_url(url)
+        .unwrap()
+}
+
+fn advanced_config<P: AdvancedProduct>(url: &str) -> AdvancedConfig<P> {
+    AdvancedConfig::with_pools(&WeightPools::new())
+        .unwrap()
+        .clock(clock())
+        .credentials(credentials())
+        .rest_url(url)
+        .unwrap()
+}
+
+fn margin_client(url: &str) -> margin::RestClient {
+    margin::RestClient::new(sapi_config(url)).unwrap()
+}
+
+fn portfolio_margin_client(url: &str) -> portfolio_margin::RestClient {
+    portfolio_margin::RestClient::new(advanced_config(url)).unwrap()
 }
 
 fn usdm_order(id: &str) -> usdm::rest_requests::NewOrder {
@@ -87,40 +168,143 @@ fn refusal(code: i64) -> String {
     json!({"code": code, "msg": "synthetic refusal"}).to_string()
 }
 
-/// The failure one order placement on `product` receives for a venue answer.
+/// The failure one mutation on `product` receives for a venue answer.
 async fn placement(product: Product, status: u16, body: &str) -> Error {
     let fixture = HttpFixture::new(status, "", body, None, false).await;
+    let url = fixture.url.as_str();
     let error = match product {
-        Product::Usdm => {
-            let client = usdm::RestClient::new(config().rest_url(&fixture.url).unwrap()).unwrap();
-            client
-                .new_order(&usdm_order("page-usdm"), deadline())
-                .await
-                .unwrap_err()
-        }
-        Product::Coinm => {
-            let client =
-                coinm::RestClient::new(coinm_config().rest_url(&fixture.url).unwrap()).unwrap();
-            client
-                .new_order(&coinm_order("page-coinm"), deadline())
-                .await
-                .unwrap_err()
-        }
-        Product::Spot => {
-            let client =
-                spot::RestClient::new(spot_config().rest_url(&fixture.url).unwrap()).unwrap();
-            client
-                .new_order(&spot_order(), deadline())
-                .await
-                .unwrap_err()
-        }
+        Product::Usdm => usdm::RestClient::new(config().rest_url(url).unwrap())
+            .unwrap()
+            .new_order(&usdm_order("page-usdm"), deadline())
+            .await
+            .unwrap_err(),
+        Product::Coinm => coinm::RestClient::new(coinm_config().rest_url(url).unwrap())
+            .unwrap()
+            .new_order(&coinm_order("page-coinm"), deadline())
+            .await
+            .unwrap_err(),
+        Product::Spot => spot::RestClient::new(spot_config().rest_url(url).unwrap())
+            .unwrap()
+            .new_order(&spot_order(), deadline())
+            .await
+            .unwrap_err(),
+        Product::Margin => margin_client(url)
+            .margin_account_borrow_repay(
+                &margin::rest_requests::MarginAccountBorrowRepay::new()
+                    .asset(Asset::new("BTC").unwrap())
+                    .is_isolated("FALSE")
+                    .amount(Decimal::ONE)
+                    .type_value("REPAY"),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::Options => options_placement(url).await,
+        Product::Wallet => wallet::RestClient::new(sapi_config(url))
+            .unwrap()
+            .user_universal_transfer(
+                &wallet::rest_requests::UserUniversalTransfer::new()
+                    .type_value("MAIN_UMFUTURE")
+                    .asset(Asset::new("BTC").unwrap())
+                    .amount(Decimal::ONE),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::Convert => convert::RestClient::new(sapi_config(url))
+            .unwrap()
+            .cancel_limit_order(
+                &convert::rest_requests::CancelLimitOrder::new().order_id(convert::OrderId::new(1)),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::SubAccount => sub_account_transfer(url).await,
+        Product::Algo => algo::RestClient::new(advanced_config(url))
+            .unwrap()
+            .cancel_algo_order_spot_algo(
+                &algo::rest_requests::CancelAlgoOrderSpotAlgo::new().algo_id(1),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::PortfolioMargin => portfolio_margin_client(url)
+            .margin_account_repay(
+                &portfolio_margin::rest_requests::MarginAccountRepay::new()
+                    .asset(Asset::new("USDT").unwrap())
+                    .amount(Decimal::ONE),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::PortfolioMarginPro => portfolio_margin_pro::RestClient::new(advanced_config(url))
+            .unwrap()
+            .bnb_transfer(
+                &portfolio_margin_pro::rest_requests::BnbTransfer::new()
+                    .amount(Decimal::ONE)
+                    .transfer_side("TO_UM"),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        Product::Stocks => stocks_placement(url).await,
     };
     assert_eq!(fixture.connections_accepted(), 1);
     fixture.finish().await;
     error
 }
 
-/// The venue failure one placement receives for `body`, with the code it carried.
+async fn options_placement(url: &str) -> Error {
+    let config = options::Config::new(options::Environment::Demo)
+        .unwrap()
+        .budgets(Budgets::new(binance_client::BudgetLimits::options()).unwrap())
+        .credentials(credentials())
+        .rest_url(url)
+        .unwrap();
+    let order = options::rest_requests::NewOrder::new()
+        .symbol(options::Symbol::new("BTC-261030-90000-C").unwrap())
+        .side("BUY")
+        .type_value("LIMIT")
+        .quantity(Decimal::ONE)
+        .price(Decimal::ONE)
+        .client_order_id(options::ClientOrderId::new("page-options").unwrap());
+    options::RestClient::new(config)
+        .unwrap()
+        .new_order(&order, deadline())
+        .await
+        .unwrap_err()
+}
+
+async fn sub_account_transfer(url: &str) -> Error {
+    let transfer = sub_account::rest_requests::UniversalTransfer::new()
+        .from_account_type(sub_account::enums::AccountType::UsdtFuture)
+        .to_account_type(sub_account::enums::AccountType::Spot)
+        .from_email(sub_account::AccountEmail::new("sub@test.com").unwrap())
+        .client_tran_id(sub_account::ClientTransferId::new("page-transfer").unwrap())
+        .asset(Asset::new("USDT").unwrap())
+        .amount(Decimal::ONE);
+    sub_account::RestClient::new(sapi_config(url))
+        .unwrap()
+        .universal_transfer(&transfer, deadline())
+        .await
+        .unwrap_err()
+}
+
+async fn stocks_placement(url: &str) -> Error {
+    let order = stocks::rest_requests::PlaceEquityOrder::new()
+        .symbol(Symbol::new("AAPL").unwrap())
+        .client_order_id(stocks::ClientOrderId::new("0123456789abcdef0123456789abcdef").unwrap())
+        .side("BUY")
+        .order_type("MARKET")
+        .notional(Decimal::ONE);
+    stocks::RestClient::new(advanced_config(url))
+        .unwrap()
+        .place_equity_order(&order, deadline())
+        .await
+        .unwrap_err()
+}
+
+/// The venue failure one mutation receives for `body`, with the code it carried.
 async fn venue_failure(product: Product, status: u16, body: &str) -> (Option<i64>, Outcome) {
     let error = placement(product, status, body).await;
     let Error::Venue(failure) = error else {
@@ -156,22 +340,20 @@ fn never_refusal_statuses(page: &Value) -> Vec<u16> {
         .collect()
 }
 
+/// Refusals the product's other official pages document, where the evidence lists any.
+fn refusals_documented_elsewhere(page: &Value) -> Vec<i64> {
+    page["documented_elsewhere"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| entry["code"].as_i64().unwrap())
+        .collect()
+}
+
 async fn assert_classification_follows(page: &Value, product: Product) {
-    let definitive = definitive_codes(page);
+    let mut definitive = definitive_codes(page);
+    definitive.extend(refusals_documented_elsewhere(page));
     let never = never_definitive_codes(page);
-    let mut documented = definitive.clone();
-    documented.extend(&never);
-    let distinct: BTreeSet<i64> = documented.iter().copied().collect();
-    assert_eq!(
-        documented.len(),
-        distinct.len(),
-        "{product:?}: a code sits in both sets"
-    );
-    assert_eq!(
-        distinct.len(),
-        usize::try_from(page["page_code_count"].as_u64().unwrap()).unwrap(),
-        "{product:?}: the two sets do not cover the page"
-    );
     for code in &definitive {
         assert_eq!(
             venue_failure(product, 400, &refusal(*code)).await,
@@ -247,6 +429,461 @@ async fn spot_classification_follows_its_pinned_error_code_page() {
         (Some(-1010), Outcome::Unknown),
         "Spot -1010 at 400"
     );
+}
+
+#[tokio::test]
+async fn margin_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(MARGIN_PAGE), Product::Margin).await;
+}
+
+#[tokio::test]
+async fn options_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(OPTIONS_PAGE), Product::Options).await;
+}
+
+#[tokio::test]
+async fn wallet_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(WALLET_PAGE), Product::Wallet).await;
+}
+
+#[tokio::test]
+async fn convert_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(CONVERT_PAGE), Product::Convert).await;
+}
+
+#[tokio::test]
+async fn sub_account_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(SUB_ACCOUNT_PAGE), Product::SubAccount).await;
+}
+
+#[tokio::test]
+async fn algo_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(ALGO_PAGE), Product::Algo).await;
+}
+
+#[tokio::test]
+async fn portfolio_margin_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(PORTFOLIO_MARGIN_PAGE), Product::PortfolioMargin).await;
+}
+
+#[tokio::test]
+async fn portfolio_margin_pro_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(
+        &page(PORTFOLIO_MARGIN_PRO_PAGE),
+        Product::PortfolioMarginPro,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn stocks_classification_follows_its_pinned_error_code_page() {
+    assert_classification_follows(&page(STOCKS_PAGE), Product::Stocks).await;
+}
+
+#[test]
+fn every_page_code_is_in_exactly_one_set_with_the_venues_words_for_an_open_one() {
+    for text in PAGES {
+        let page = page(text);
+        let source = page["source"].as_str().unwrap();
+        assert!(source.starts_with("https://developers.binance.com/en/docs/products/"));
+        let hash = page["sha256"].as_str().unwrap();
+        assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(page["checked"].is_string(), "{source}");
+        let mut documented = definitive_codes(&page);
+        documented.extend(never_definitive_codes(&page));
+        let distinct: BTreeSet<i64> = documented.iter().copied().collect();
+        assert_eq!(
+            documented.len(),
+            distinct.len(),
+            "{source}: a code is listed twice"
+        );
+        assert_eq!(
+            distinct.len(),
+            usize::try_from(page["page_code_count"].as_u64().unwrap()).unwrap(),
+            "{source}: the two sets do not cover the page"
+        );
+        for code in refusals_documented_elsewhere(&page) {
+            assert!(!distinct.contains(&code), "{source}: {code} is on the page");
+        }
+        for entry in page["never_definitive"].as_array().unwrap() {
+            assert!(!entry["reason"].as_str().unwrap().is_empty(), "{entry}");
+            // A page names -1010 among the matching-engine codes and gives it no message.
+            assert!(
+                entry["code"] == -1010
+                    || entry["message"].as_array().is_some_and(|m| !m.is_empty()),
+                "{source}: {entry}"
+            );
+        }
+    }
+}
+
+/// The fields that settle an answer another way than the two page sets alone do.
+const EXCEPTIONS: [&str; 9] = [
+    "http_503_failures",
+    "definitive_http_503",
+    "documented_elsewhere",
+    "observed",
+    "repayment",
+    "definitive_submission_statuses",
+    "partial_cancellation",
+    "cancel_replace_legs",
+    "batch_members",
+];
+
+#[test]
+fn the_stated_rule_names_every_exception_the_evidence_holds() {
+    for text in PAGES {
+        let page = page(text);
+        let rule = page["rule"].as_str().unwrap();
+        for exception in EXCEPTIONS {
+            assert_eq!(
+                page.get(exception).is_some(),
+                rule.contains(exception),
+                "{}: {exception}",
+                page["source"]
+            );
+        }
+    }
+}
+
+#[test]
+fn a_refusal_taken_from_another_page_pins_that_page() {
+    let page = page(MARGIN_PAGE);
+    let elsewhere = page["documented_elsewhere"].as_array().unwrap();
+    let reasons = page["definitive_reasons"].as_array().unwrap();
+    let sourced = reasons.iter().filter(|entry| entry.get("source").is_some());
+    for entry in elsewhere.iter().chain(sourced) {
+        let source = entry["source"].as_str().unwrap();
+        assert!(
+            source.starts_with("https://developers.binance.com/en/docs/products/margin-trading/")
+                && !source.contains(' '),
+            "{entry}"
+        );
+        let hash = entry["sha256"].as_str().unwrap();
+        assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(entry["checked"].is_string(), "{entry}");
+        assert!(entry["page_last_modified"].is_string(), "{entry}");
+    }
+}
+
+/// A `503` message its evidence pins is a refusal at that status alone, whatever its code.
+async fn assert_503_refusals_follow(page: &Value, product: Product) {
+    let variants = &page["definitive_http_503"];
+    let messages: Vec<String> = serde_json::from_value(variants["messages"].clone()).unwrap();
+    let codes: Vec<i64> = serde_json::from_value(variants["codes"].clone()).unwrap_or_default();
+    assert_eq!(messages.len(), 2);
+    let bodies = messages
+        .iter()
+        .flat_map(|message| {
+            [UNLISTED, -1001].map(|code| json!({"code": code, "msg": message}).to_string())
+        })
+        .chain(codes.iter().map(|code| refusal(*code)));
+    for body in bodies {
+        for (status, outcome) in [
+            (503, Outcome::Rejected),
+            (400, Outcome::Unknown),
+            (500, Outcome::Unknown),
+            (502, Outcome::Unknown),
+        ] {
+            assert_eq!(
+                venue_failure(product, status, &body).await.1,
+                outcome,
+                "{product:?} {body} at {status}"
+            );
+        }
+    }
+    // The pages document the first as execution unknown. The others are not their wording.
+    for message in [
+        "Unknown error, please check your request or try again later.",
+        "Service Unavailable",
+        "Internal error; unable to process your request.",
+    ] {
+        let body = json!({"code": -1001, "msg": message}).to_string();
+        assert_eq!(
+            venue_failure(product, 503, &body).await.1,
+            Outcome::Unknown,
+            "{product:?} {body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn portfolio_margin_refuses_at_503_on_the_variants_its_evidence_pins() {
+    let page = page(PORTFOLIO_MARGIN_PAGE);
+    assert_eq!(page["definitive_http_503"]["codes"], json!([-1008]));
+    assert_503_refusals_follow(&page, Product::PortfolioMargin).await;
+}
+
+#[tokio::test]
+async fn options_refuses_at_503_on_the_messages_its_evidence_pins() {
+    assert_503_refusals_follow(&page(OPTIONS_PAGE), Product::Options).await;
+}
+
+/// The outcome `call` reports when its only answer is `code` at `400`.
+async fn refused_with(code: i64, call: &impl AsyncFn(&str) -> Error) -> Outcome {
+    let fixture = HttpFixture::new(400, "", &refusal(code), None, false).await;
+    let error = call(&fixture.url).await;
+    let Error::Venue(failure) = error else {
+        panic!("{code}: missing venue failure: {error:?}")
+    };
+    assert_eq!(fixture.connections_accepted(), 1, "{code}");
+    fixture.finish().await;
+    assert_eq!(failure.code, Some(code));
+    failure.outcome
+}
+
+/// A repayment code can answer an order or a cancel for the repayment that follows it, so
+/// it settles neither, while an order's own refusal still does.
+async fn assert_repayment_codes_settle_only_a_repayment(
+    page: &Value,
+    call: impl AsyncFn(&str) -> Error,
+) {
+    let codes: Vec<i64> = serde_json::from_value(page["repayment"]["codes"].clone()).unwrap();
+    assert_ne!(codes, [] as [i64; 0]);
+    for code in codes {
+        assert_eq!(refused_with(code, &call).await, Outcome::Unknown, "{code}");
+    }
+    assert_eq!(refused_with(-2011, &call).await, Outcome::Rejected);
+}
+
+#[tokio::test]
+async fn a_repayment_code_leaves_a_margin_order_or_cancel_unknown() {
+    let page = page(MARGIN_PAGE);
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    let id = |id: &str| margin::ClientOrderId::new(id).unwrap();
+    let cancel = margin::rest_requests::MarginAccountCancelOrder::new()
+        .symbol(symbol())
+        .orig_client_order_id(id("cancelled"))
+        .new_client_order_id(id("cancel"));
+    assert_repayment_codes_settle_only_a_repayment(&page, async |url| {
+        margin_client(url)
+            .margin_account_cancel_order(&cancel, deadline())
+            .await
+            .unwrap_err()
+    })
+    .await;
+    let cancel_all =
+        margin::rest_requests::MarginAccountCancelAllOpenOrdersOnASymbol::new().symbol(symbol());
+    assert_repayment_codes_settle_only_a_repayment(&page, async |url| {
+        margin_client(url)
+            .margin_account_cancel_all_open_orders_on_a_symbol(&cancel_all, deadline())
+            .await
+            .unwrap_err()
+    })
+    .await;
+    let order = margin::rest_requests::MarginAccountNewOrder::new()
+        .symbol(symbol())
+        .side("SELL")
+        .type_value("MARKET")
+        .quantity(Decimal::ONE)
+        .side_effect_type("AUTO_REPAY")
+        .new_client_order_id(id("repaying"));
+    let limits = serde_json::from_value(json!([
+        {"rateLimitType": "ORDERS", "interval": "SECOND", "intervalNum": 10, "limit": 10, "count": 0}
+    ]))
+    .unwrap();
+    assert_repayment_codes_settle_only_a_repayment(&page, async |url| {
+        let client = margin_client(url);
+        client.observe_order_limits(&limits).unwrap();
+        client
+            .margin_account_new_order(&order, deadline())
+            .await
+            .unwrap_err()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_repayment_code_leaves_a_portfolio_margin_order_or_cancel_unknown() {
+    let page = page(PORTFOLIO_MARGIN_PAGE);
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    let id = |id: &str| ClientOrderId::new(id).unwrap();
+    let cancel = portfolio_margin::rest_requests::CancelMarginAccountOrder::new()
+        .symbol(symbol())
+        .orig_client_order_id(id("cancelled"))
+        .new_client_order_id(id("cancel"));
+    assert_repayment_codes_settle_only_a_repayment(&page, async |url| {
+        portfolio_margin_client(url)
+            .cancel_margin_account_order(&cancel, deadline())
+            .await
+            .unwrap_err()
+    })
+    .await;
+    let order = portfolio_margin::rest_requests::NewMarginOrder::new()
+        .symbol(symbol())
+        .side("SELL")
+        .type_value("MARKET")
+        .quantity(Decimal::ONE)
+        .side_effect_type("AUTO_REPAY")
+        .new_client_order_id(id("repaying"));
+    assert_repayment_codes_settle_only_a_repayment(&page, async |url| {
+        portfolio_margin_client(url)
+            .new_margin_order(&order, deadline())
+            .await
+            .unwrap_err()
+    })
+    .await;
+}
+
+/// The generated bindings take the repayment operations from the REST facts.
+#[test]
+fn the_repayment_operations_are_the_ones_the_rest_facts_mark() {
+    for (evidence, facts) in [
+        (MARGIN_PAGE, include_str!("../schema/margin-rest.json")),
+        (
+            PORTFOLIO_MARGIN_PAGE,
+            include_str!("../schema/portfolio-margin-rest.json"),
+        ),
+    ] {
+        let evidence = page(evidence);
+        let pinned: BTreeSet<&str> = evidence["repayment"]["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|name| name.as_str().unwrap())
+            .collect();
+        let facts = page(facts);
+        let marked: BTreeSet<&str> = facts["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|op| op["x-repayment"] == true)
+            .map(|op| op["operationId"].as_str().unwrap())
+            .collect();
+        assert_eq!(marked, pinned);
+    }
+}
+
+/// The generated bindings take the operations that can report a partial outcome from the
+/// request facts.
+#[test]
+fn the_partial_operations_are_the_ones_the_request_facts_mark() {
+    for (evidence, field, facts) in [
+        (
+            STOCKS_PAGE,
+            "partial_cancellation",
+            include_str!("../schema/stocks-rest.json"),
+        ),
+        (
+            SPOT_PAGE,
+            "cancel_replace_legs",
+            include_str!("../schema/spot-rest.json"),
+        ),
+        (
+            SPOT_PAGE,
+            "cancel_replace_legs",
+            include_str!("../schema/spot-ws.json"),
+        ),
+    ] {
+        let facts = page(facts);
+        let marked: Vec<&Value> = facts["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|op| op["x-partial-result"] == true)
+            .map(|op| &op["operationId"])
+            .collect();
+        let pinned = page(evidence);
+        let pinned: Vec<&Value> = pinned[field]["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect();
+        assert_eq!(marked, pinned, "{field}");
+    }
+}
+
+#[tokio::test]
+async fn a_stocks_partial_cancellation_code_is_partial_for_a_cancel_all_only() {
+    let page = page(STOCKS_PAGE);
+    let partial: Vec<i64> =
+        serde_json::from_value(page["partial_cancellation"]["codes"].clone()).unwrap();
+    assert_ne!(partial, [] as [i64; 0]);
+    let request = stocks::rest_requests::CancelAllEquityOrders::new();
+    let cancel_all = async |url: &str| {
+        stocks::RestClient::new(advanced_config(url))
+            .unwrap()
+            .cancel_all_equity_orders(&request, deadline())
+            .await
+            .unwrap_err()
+    };
+    for code in never_definitive_codes(&page) {
+        let expected = if partial.contains(&code) {
+            Outcome::Partial
+        } else {
+            Outcome::Unknown
+        };
+        assert_eq!(refused_with(code, &cancel_all).await, expected, "{code}");
+    }
+    for code in partial {
+        assert_eq!(
+            venue_failure(Product::Stocks, 400, &refusal(code)).await.1,
+            Outcome::Unknown,
+            "{code} on an order"
+        );
+    }
+}
+
+/// The outcome a Spot cancel-replace reports for an outer `code` and its two legs.
+async fn cancel_replaced(status: u16, code: i64, legs: &Value) -> Outcome {
+    let body = json!({"code": code, "msg": "synthetic", "data": legs}).to_string();
+    let fixture = HttpFixture::new(status, "", &body, None, false).await;
+    let client = spot::RestClient::new(spot_config().rest_url(&fixture.url).unwrap()).unwrap();
+    let error = client
+        .order_cancel_replace(&cancel_replace(), deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(fixture.connections_accepted(), 1);
+    fixture.finish().await;
+    let Error::Venue(failure) = error else {
+        panic!("{code} at {status}: missing venue failure: {error:?}")
+    };
+    assert_eq!(failure.code, Some(code));
+    failure.outcome
+}
+
+#[tokio::test]
+async fn a_spot_cancel_replace_is_settled_by_its_legs_and_not_by_its_own_code() {
+    let page = page(SPOT_PAGE);
+    let statuses: Vec<u16> =
+        serde_json::from_value(page["cancel_replace_legs"]["statuses"].clone()).unwrap();
+    let replaced = |new_order_code: i64| {
+        json!({
+            "cancelResult": "SUCCESS",
+            "cancelResponse": {"orderId": 11, "clientOrderId": "cancel"},
+            "newOrderResult": "FAILURE",
+            "newOrderResponse": {"code": new_order_code},
+        })
+    };
+    let refused = json!({
+        "cancelResult": "FAILURE",
+        "cancelResponse": {"code": -2011},
+        "newOrderResult": "NOT_ATTEMPTED",
+        "newOrderResponse": null,
+    });
+    for status in [400, 403, 408, 409, 418, 429, 503] {
+        let settled = |outcome| {
+            if statuses.contains(&status) {
+                outcome
+            } else {
+                Outcome::Unknown
+            }
+        };
+        // The page lists -2021 as never definitive and -2022 as a refusal.
+        for code in [-2021, -2022] {
+            for (legs, outcome) in [
+                (replaced(-2010), Outcome::Partial),
+                (refused.clone(), Outcome::Rejected),
+                (replaced(UNLISTED), Outcome::Unknown),
+            ] {
+                assert_eq!(
+                    cancel_replaced(status, code, &legs).await,
+                    settled(outcome),
+                    "{code} at {status}: {legs}"
+                );
+            }
+        }
+    }
 }
 
 #[tokio::test]

@@ -7,6 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
+use crate::core::wire::PriceRow;
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -31,11 +32,8 @@ impl PriceLevel {
 }
 impl<'de> Deserialize<'de> for PriceLevel {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let [price, quantity] = <[Value; 2]>::deserialize(d)?;
-        Ok(Self::new(
-            parse_decimal(&price).map_err(serde::de::Error::custom)?,
-            parse_decimal(&quantity).map_err(serde::de::Error::custom)?,
-        ))
+        let PriceRow(price, quantity) = PriceRow::deserialize(d)?;
+        Ok(Self::new(price, quantity))
     }
 }
 impl Serialize for PriceLevel {

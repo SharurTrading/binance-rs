@@ -13,7 +13,14 @@ fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn order(p: &BTreeMap<String, Value>, prefix: &str, has_quote: bool) -> Result<(), Error> {
+/// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
+/// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
+fn order(
+    p: &BTreeMap<String, Value>,
+    prefix: &str,
+    quantity: &str,
+    has_quote: bool,
+) -> Result<(), Error> {
     let key = |plain: &str, capitalized: &str| {
         if prefix.is_empty() {
             plain.to_owned()
@@ -22,31 +29,30 @@ fn order(p: &BTreeMap<String, Value>, prefix: &str, has_quote: bool) -> Result<(
         }
     };
     let kind = key("type", "Type");
-    let quantity = key("quantity", "Quantity");
     let price = key("price", "Price");
     let tif = key("timeInForce", "TimeInForce");
     let stop = key("stopPrice", "StopPrice");
     let trailing = key("trailingDelta", "TrailingDelta");
     let iceberg = key("icebergQty", "IcebergQty");
     let quote = has_quote && p.contains_key("quoteOrderQty");
-    if quote && p.contains_key(&quantity) {
+    if quote && p.contains_key(quantity) {
         return Err(Error::Validation(
             "Margin base quantity conflicts with quote spend",
         ));
     }
     match text(p, &kind) {
         Some("MARKET") => {
-            if p.contains_key(&quantity) == quote {
+            if p.contains_key(quantity) == quote {
                 return Err(Error::Validation("Margin MARKET amount direction"));
             }
             if p.contains_key(&price) || p.contains_key(&tif) {
                 return Err(Error::Validation("Margin MARKET price or timeInForce"));
             }
         }
-        Some("LIMIT") => required(p, &[&quantity, &price, &tif])?,
-        Some("LIMIT_MAKER") => required(p, &[&quantity, &price])?,
+        Some("LIMIT") => required(p, &[quantity, &price, &tif])?,
+        Some("LIMIT_MAKER") => required(p, &[quantity, &price])?,
         Some("STOP_LOSS" | "TAKE_PROFIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
-            required(p, &[&quantity])?;
+            required(p, &[quantity])?;
             if !p.contains_key(&stop) && !p.contains_key(&trailing) {
                 return Err(Error::Validation("Margin stop trigger required"));
             }
@@ -132,7 +138,9 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
             .checked_sub(s)
             .ok_or(Error::Validation("Margin time range"))?;
         let max = match op {
-            "queryCrossIsolatedMarginCapitalFlow" => Some(604_800_000),
+            "queryCrossIsolatedMarginCapitalFlow" | "queryCrossIsolatedMarginCapitalFlowV2" => {
+                Some(604_800_000)
+            }
             "queryMarginAccountsAllOrders" | "queryMarginAccountsTradeList" => Some(86_399_999),
             "getCrossMarginTransferHistory" => Some(2_592_000_000),
             _ => None,
@@ -181,7 +189,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     validate_range(op, p)?;
     validate_scope_and_lists(p)?;
     match op {
-        "marginAccountNewOrder" => order(p, "", true)?,
+        "marginAccountNewOrder" => order(p, "", "quantity", true)?,
         "marginAccountNewOco" => {
             if p.contains_key("stopLimitPrice") != p.contains_key("stopLimitTimeInForce") {
                 return Err(Error::Validation(
@@ -193,25 +201,21 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
             }
         }
         "marginAccountNewOto" => {
-            order(p, "working", false)?;
-            order(p, "pending", false)?;
+            order(p, "working", "workingQuantity", false)?;
+            order(p, "pending", "pendingQuantity", false)?;
             if p.contains_key("pendingTrailingDelta") {
                 required(p, &["pendingPrice"])?;
             }
         }
         "marginAccountNewOtoco" => {
-            order(p, "working", false)?;
+            order(p, "working", "workingQuantity", false)?;
+            if !p.contains_key("pendingQuantity") {
+                return Err(Error::Validation("Margin pending quantity"));
+            }
             for prefix in ["pendingAbove", "pendingBelow"] {
-                let mut leg = p.clone();
-                leg.insert(
-                    format!("{prefix}Quantity"),
-                    p.get("pendingQuantity")
-                        .cloned()
-                        .ok_or(Error::Validation("Margin pending quantity"))?,
-                );
                 // The native below type is optional; absence does not authorize inventing it.
                 if p.contains_key(&format!("{prefix}Type")) {
-                    order(&leg, prefix, false)?;
+                    order(p, prefix, "pendingQuantity", false)?;
                 }
                 if p.contains_key(&format!("{prefix}IcebergQty"))
                     && text(p, &format!("{prefix}TimeInForce")) != Some("GTC")
@@ -273,97 +277,19 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-// Product-specific pinned refusal codes; never classify a 408, 5xx or future code as refusal.
+/// Whether an answer refuses an operation that is itself a repayment.
+pub(crate) fn definitive_repayment(status: u16, value: &Value) -> bool {
+    use super::error_codes::{DEFINITIVE, DOCUMENTED_ELSEWHERE};
+    use crate::core::error::documented_refusal;
+    documented_refusal(status, value, &DEFINITIVE)
+        || documented_refusal(status, value, &DOCUMENTED_ELSEWHERE)
+}
+
+/// Whether an answer refuses any other operation. A repayment code does not: the operation
+/// can be done already, with only the repayment that follows it refused.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::refusal_status(status)
-        && value.get("code").and_then(Value::as_i64).is_some_and(|c| {
-            matches!(
-                c,
-                -1002
-                    | -1014
-                    | -1020
-                    | -1021
-                    | -1022
-                    | -1100
-                    | -1101
-                    | -1102
-                    | -1103
-                    | -1104
-                    | -1105
-                    | -1106
-                    | -1109
-                    | -1110
-                    | -1111
-                    | -1114
-                    | -1115
-                    | -1116
-                    | -1117
-                    | -1118
-                    | -1119
-                    | -1120
-                    | -1121
-                    | -1122
-                    | -1123
-                    | -1124
-                    | -1125
-                    | -1127
-                    | -1128
-                    | -1130
-                    | -1131
-                    | -1134
-                    | -1145
-                    | -1151
-                    | -1209
-                    | -2010
-                    | -2011
-                    | -2013
-                    | -2014
-                    | -2015
-                    | -2016
-                    | -2017
-                    | -2018
-                    | -3001
-                    | -3002
-                    | -3003
-                    | -3004
-                    | -3005
-                    | -3006
-                    | -3008
-                    | -3009
-                    | -3010
-                    | -3011
-                    | -3012
-                    | -3013
-                    | -3014
-                    | -3015
-                    | -3016
-                    | -3017
-                    | -3018
-                    | -3019
-                    | -3020
-                    | -3021
-                    | -3022
-                    | -3023
-                    | -3024
-                    | -3025
-                    | -3026
-                    | -3027
-                    | -3028
-                    | -3036
-                    | -3038
-                    | -3041
-                    | -3043
-                    | -3045
-                    | -3064
-                    | -3086
-                    | -3111
-                    | -3113
-                    | -3114
-                    | -3116
-                    | -3118
-                    | -3999
-            )
-        })
+    definitive_repayment(status, value)
+        && !crate::core::error::documented_refusal(status, value, &super::error_codes::REPAYMENT)
 }
 
 pub(crate) fn future_open_order_lists(p: &BTreeMap<String, Value>, now: u64) -> Result<(), Error> {
@@ -377,21 +303,7 @@ pub(crate) fn future_open_order_lists(p: &BTreeMap<String, Value>, now: u64) -> 
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn refusal_codes_equal_the_pinned_definitive_set_in_both_directions()
-    -> Result<(), serde_json::Error> {
-        let evidence: Value =
-            serde_json::from_str(include_str!("../../../schema/margin-error-codes.json"))?;
-        let pinned: BTreeSet<i64> = serde_json::from_value(evidence["definitive"].clone())?;
-        let classified: BTreeSet<i64> = (-30_000..=0)
-            .filter(|code| super::definitive(400, &json!({"code": code})))
-            .collect();
-        assert_eq!(classified, pinned);
-        Ok(())
-    }
+    use serde_json::json;
 
     #[test]
     fn a_backend_timeout_or_venue_failure_is_never_a_refusal() {

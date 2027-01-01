@@ -64,7 +64,7 @@ impl Stream {
     /// # Errors
     /// Refuses an invalid documented stream parameter.
     pub fn open_interest(underlying: &crate::Symbol, expiration_date: &str) -> Result<Self, Error> {
-        let mut name = "{underlying}@openInterest@{expirationDate}".to_owned();
+        let mut name = "{underlying}@optionOpenInterest@{expirationDate}".to_owned();
         name = name.replace("{underlying}", underlying.as_str().to_lowercase().as_str());
         if expiration_date.is_empty() {
             return Err(Error::Validation("required stream parameter"));

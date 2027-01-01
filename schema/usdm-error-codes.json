@@ -10,7 +10,8 @@
   },
   "general_info_source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info",
   "http_503_failures": "The documented 503 failure variants stay definitive through the clause pinned in futures-general-info.json.",
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "batch_members": "A failed member carries no product, so its code is a definitive rejection only when both the USDⓈ-M and the COIN-M page document it as a refusal. Any other code leaves the member's outcome unknown.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. Exceptions: a 503 variant named by http_503_failures is definitive. A failed member of a batch reply follows batch_members.",
   "definitive": [
     -1002, -1004, -1005, -1011, -1013, -1014, -1015, -1016, -1020, -1021, -1022, -1023,
     -1100, -1101, -1102, -1103, -1104, -1105, -1106, -1108, -1109, -1110, -1111, -1112,

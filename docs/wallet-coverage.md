@@ -5,8 +5,14 @@ SPDX-License-Identifier: MIT-0
 
 # Wallet REST coverage and protocol evidence
 
-Checked **2026-10-10** against the official catalog: 50 REST operations, of which
-43 are executable bindings and 7 are explicitly excluded by crate scope.
+Checked **2027-01-01** against the official catalog, which lists 52 REST operations: 43
+are executable bindings, 7 are explicitly excluded by crate scope and 2 are newer than
+this client. Those two are `GET /sapi/v1/asset/get-p2p-asset` and
+`POST /sapi/v1/capital/withdraw/cancel`. `userUniversalTransfer` also refuses the four
+P2P transfer types in force since 2026-12-31: `MAIN_P2P`, `P2P_MAIN`, `FUNDING_P2P` and
+`P2P_FUNDING`. [#251](https://github.com/SharurTrading/binance-rs/issues/251) tracks these gaps and the scope decision on the cancellation.
+That check compared the operation list; request and reply fields are those of the catalog
+of **2026-10-10**, which `schema/wallet-rest.json` pins with 50 operations.
 Bindings and synthetic transport tests establish the described JSON contracts;
 no credentialed or live mutation probe was run.
 
@@ -39,10 +45,10 @@ Transfer endpoints without a caller ID retain their native venue transaction
 identity; uncertain results require venue history reads. Errors retain HTTP status,
 venue code and quota evidence. Every mutation is attempted once, including after truncated
 bodies, timeout, 5xx, and decode failure. Read-only POST queries report `ReadFailed`.
-Definitive request refusals are pinned in `schema/wallet-error-codes.json`
-against the product's documented error-code page and machine-checked in CI;
-the documented `-1002 UNAUTHORIZED` is a definitive refusal below 500;
-unknown codes and every 5xx remain ambiguous for mutations. Sensitive addresses,
+`schema/wallet-error-codes.json` sorts every code of the product's error-code page
+into refusals and codes that leave the outcome open, and CI checks the client against it.
+A refusal is definitive below 500, except at 408. Open codes, unknown codes, HTTP 408
+and every 5xx remain ambiguous for mutations. Sensitive addresses,
 tags, questionnaires, personal data, and unknown fields have redacted Debug.
 Callers explicitly access provider data; the client never logs raw bodies.
 
@@ -86,6 +92,51 @@ exact loopback fixture hosts; ambient proxies and dependency retries are disable
 A canceled future does not establish venue cancellation. Caller deadlines are
 rechecked immediately before sending.
 
+## Dust conversion removal
+
+Binance's pages disagree on `dustConvert`, `POST /sapi/v1/asset/dust-convert/convert`.
+Checked 2027-01-01:
+
+- The [Margin change log](https://developers.binance.com/en/docs/products/margin-trading/change-log)
+  entry of 2026-10-26 removes it from 2026-10-30. Requests then return an error, and
+  `POST /sapi/v1/asset/dust` replaces it.
+- The Wallet catalog still lists it with no deprecation mark, and the
+  [Wallet change log](https://developers.binance.com/en/docs/products/wallet/change-log)
+  does not mention the removal.
+
+The binding stays until the removal is confirmed. The replacement is bound as
+`dustTransfer`. It is not equivalent: it converts to BNB only and takes neither
+`targetAsset` nor `clientId`, so the choice of target asset is lost.
+
+## Travel Rule V2 withdrawal history weight
+
+`GET /sapi/v2/localentity/withdraw/history` is charged IP weight 1 against its own
+12,000 a minute, and nothing against the account. Binance's sources disagree on the
+scope. Checked 2027-01-01:
+
+| Source | What it says |
+| --- | --- |
+| [Change log](https://developers.binance.com/en/docs/products/wallet/change-log), 2025-01-15 | The weight description changed from IP to UID. No weight is given |
+| Change log, 2025-08-25 | The weight descriptions of this page and three other Travel Rule pages were updated. The change is not described |
+| [Endpoint page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2) (read 2026-10-13) and its [schema](https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml) | IP weight 1. The schema gives the other three pages the same |
+
+The endpoint's own marking decides: [general info](https://developers.binance.com/en/docs/products/wallet/general-info)
+says each SAPI endpoint is marked with an IP or a UID limit and its weight. A change-log
+entry overrides that marking only while it is the newest statement about the endpoint's
+weight, as for Margin's [`queryMaxBorrow`](margin-coverage.md). Here the page's weight
+text was updated after the January entry.
+
+Two things stay unconfirmed. None of these sources says the January change was undone,
+and no signed reply from this endpoint has been recorded. None gives a UID weight either,
+so charging the account would mean inventing one. A signed reply would settle the scope:
+Binance sends `X-SAPI-USED-IP-WEIGHT-1M` for an IP limit and `X-SAPI-USED-UID-WEIGHT-1M`
+for a UID limit, and `meta.rates.counters` keeps whichever arrives. If Binance does count
+by account, it can refuse a read the client admitted. The client then holds this endpoint
+for the stated `Retry-After`; general info says a SAPI `429` does not escalate to an IP ban.
+
+The capital withdrawal history's UID weight 18000 and 10 requests a second belong to a
+different endpoint and are not evidence for this one.
+
 ## Sources and verification
 
 - [Wallet general transport, signing and independent SAPI limits](https://developers.binance.com/en/docs/products/wallet/general-info)
@@ -126,6 +177,9 @@ Travel Rule deposit/withdrawal intervals shorter than 90 days
 (and 7 days for V2 withdrawals queried by caller ID), and withdrawal ID-list
 bounds. V2 Travel Rule withdrawal identity lists preserve the documented
 maximum of 45 records.
+It also holds the V2 Travel Rule withdrawal history to IP weight 1, shared by every
+account and never charged to one. `tests/ci/test_wallet_scope.py` checks the scopes and
+weights below, and the client's list of UID endpoints, against the pinned schema.
 `tests/internal_transfer_contract.rs` exercises signed transfer and explicit
 history pages, exact Decimal and native identities, required evidence, ambiguous
 mutation outcomes without replay, and independent POST UID versus GET IP quotas
@@ -142,12 +196,14 @@ The [Wallet change log](https://developers.binance.com/en/docs/products/wallet/c
 adds Brazil questionnaire support on 2026-09-30 and clarifies purpose/relationship
 codes on 2026-10-01. Deposit questionnaire answers remain explicit caller-supplied
 sensitive JSON, so jurisdictional selection and requirements are never fabricated
-by this client. The refreshed schema contains the same 50 catalog operations;
+by this client. The pinned schema contains 50 catalog operations;
 7 are deliberately excluded. Catalog sample
 asset keys and the misplaced transfer-type enums on `fromSymbol`/`toSymbol` are
 normalized into native asset maps and symbol identities, as before.
 
 ## REST operations
+
+`dustConvert` is [announced for removal](#dust-conversion-removal).
 
 | Operation | Method | Path | Weight scope | Weight |
 | --- | --- | --- | --- | ---: |

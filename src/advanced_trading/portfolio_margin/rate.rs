@@ -13,6 +13,7 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         "cmAccountTradeList" | "queryAllCmOrders" => (20, 40),
         "queryAllCmConditionalOrders"
         | "queryAllCurrentCmOpenConditionalOrders"
+        | "queryAllCurrentCmOpenAlgoOrders"
         | "queryAllCurrentCmOpenOrders"
         | "queryAllCurrentUmOpenOrders"
         | "queryAllCurrentUmOpenAlgoOrders" => (1, 40),
@@ -47,16 +48,22 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
             | "newUmOrder"
             | "newMarginOrder"
             | "newCmConditionalOrder"
+            | "newCmAlgoOrder"
             | "newUmAlgoOrder"
             | "modifyCmOrder"
             | "modifyUmOrder" => 1,
             "marginAccountNewOco" => 2,
             _ => 0,
         },
+        // Each job kind states its own monthly limit. Only the Futures products
+        // document a transaction-history quota shared by both markets.
         download: match op.name {
             "getDownloadIdForUmFuturesOrderHistory" => 1,
             "getDownloadIdForUmFuturesTradeHistory" => 2,
-            "getDownloadIdForUmFuturesTransactionHistory" => 3,
+            "getDownloadIdForUmFuturesTransactionHistory" => 7,
+            "getDownloadIdForCmFuturesOrderHistory" => 8,
+            "getDownloadIdForCmFuturesTradeHistory" => 9,
+            "getDownloadIdForCmFuturesTransactionHistory" => 10,
             _ => 0,
         },
         ..Cost::default()

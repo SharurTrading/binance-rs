@@ -344,24 +344,28 @@ fn api_balance_event_retains_subscription_asset_and_partial_delta() {
     assert_eq!(value["event"]["d"], "-0.125");
 }
 
+/// A successful `WebSocketResponse` (template 50) with no rate limits, as
+/// `connect_sbe` receives it, around an embedded result message.
+fn api_reply(id: &str, result: &[u8]) -> Vec<u8> {
+    let mut b = [3_u16, 50, 3, 6]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    b.push(0);
+    b.extend_from_slice(&200_u16.to_le_bytes());
+    b.extend_from_slice(&19_u16.to_le_bytes());
+    b.extend_from_slice(&0_u16.to_le_bytes());
+    b.push(u8::try_from(id.len()).unwrap());
+    b.extend_from_slice(id.as_bytes());
+    b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
+    b.extend_from_slice(result);
+    b
+}
+
 #[test]
 fn recursive_response_envelopes_are_explicitly_refused() {
-    fn envelope(result: &[u8]) -> Vec<u8> {
-        let mut b = [3_u16, 50, 3, 6]
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>();
-        b.push(0);
-        b.extend_from_slice(&200_u16.to_le_bytes());
-        b.extend_from_slice(&19_u16.to_le_bytes());
-        b.extend_from_slice(&0_u16.to_le_bytes());
-        b.push(0);
-        b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
-        b.extend_from_slice(result);
-        b
-    }
-    let inner = envelope(&[]);
-    let outer = envelope(&inner);
+    let inner = api_reply("", &[]);
+    let outer = api_reply("", &inner);
     assert!(matches!(
         binance_client::spot::sbe::decode_api::<serde_json::Value>(&outer),
         Err(binance_client::Error::BinaryDecode {
@@ -403,7 +407,9 @@ async fn rest_sbe_negotiation_preserves_units_and_refuses_successful_json_fallba
         io::{AsyncReadExt, AsyncWriteExt},
         net::TcpListener,
     };
-    for binary in [true, false] {
+    // The pinned schema, a newer version with an added field, and JSON.
+    for version in [Some(6_u16), Some(7), None] {
+        let binary = version.is_some();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let endpoint = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
@@ -416,14 +422,14 @@ async fn rest_sbe_negotiation_preserves_units_and_refuses_successful_json_fallba
             assert!(request.contains("accept: application/sbe\r\n"));
             assert!(request.contains("x-mbx-sbe: 3:6\r\n"));
             assert!(request.contains("x-mbx-time-unit: microsecond\r\n"));
-            let mut body = [8_u16, 102, 3, 6]
-                .into_iter()
-                .flat_map(u16::to_le_bytes)
-                .collect::<Vec<_>>();
-            body.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
-            if !binary {
-                body = br#"{"serverTime":1790471000123456}"#.to_vec();
-            }
+            let body = if let Some(version) = version {
+                let added: &[u8] = if version == 6 { &[] } else { &[0xa5; 3] };
+                let block = 8 + u16::try_from(added.len()).unwrap();
+                let header = [block, 102, 3, version].map(u16::to_le_bytes).concat();
+                [&header, &1_790_471_000_123_456_i64.to_le_bytes()[..], added].concat()
+            } else {
+                br#"{"serverTime":1790471000123456}"#.to_vec()
+            };
             let kind = if binary {
                 "application/sbe"
             } else {
@@ -503,19 +509,9 @@ async fn websocket_sbe_uses_binary_correlated_replies_and_explicit_format_overri
             .flat_map(u16::to_le_bytes)
             .collect::<Vec<_>>();
         result.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
-        let mut b = [3_u16, 50, 3, 6]
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>();
-        b.push(0);
-        b.extend_from_slice(&200_u16.to_le_bytes());
-        b.extend_from_slice(&19_u16.to_le_bytes());
-        b.extend_from_slice(&0_u16.to_le_bytes());
-        b.push(u8::try_from(id.len()).unwrap());
-        b.extend_from_slice(id.as_bytes());
-        b.extend_from_slice(&u32::try_from(result.len()).unwrap().to_le_bytes());
-        b.extend_from_slice(&result);
-        peer.send(Message::binary(b)).await.unwrap();
+        peer.send(Message::binary(api_reply(id, &result)))
+            .await
+            .unwrap();
         while let Some(frame) = peer.next().await {
             if frame.unwrap().is_close() {
                 peer.flush().await.unwrap();
@@ -549,6 +545,340 @@ async fn websocket_sbe_uses_binary_correlated_replies_and_explicit_format_overri
             break;
         }
     }
+    owner.await.unwrap().unwrap();
+    server.await.unwrap();
+}
+
+/// The method of the request expected next, and the reply to its request ID.
+type Answer = (
+    &'static str,
+    Box<dyn Fn(&str) -> tokio_websockets::Message + Send>,
+);
+
+/// Answer one request after another on one socket, then require that nothing but the
+/// close follows.
+async fn answer_in_turn(answers: Vec<Answer>) -> (String, tokio::task::JoinHandle<()>) {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::net::TcpListener;
+    use tokio_websockets::{Limits, ServerBuilder};
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut peer = ServerBuilder::new()
+            .limits(Limits::unlimited())
+            .accept(stream)
+            .await
+            .unwrap()
+            .1;
+        for (method, answer) in answers {
+            let request: serde_json::Value =
+                serde_json::from_slice(peer.next().await.unwrap().unwrap().as_payload()).unwrap();
+            assert_eq!(request["method"], method);
+            let reply = answer(request["id"].as_str().unwrap());
+            peer.send(reply).await.unwrap();
+        }
+        let frame = peer.next().await.unwrap().unwrap();
+        assert!(frame.is_close(), "a mutation must never be sent again");
+        peer.flush().await.unwrap();
+    });
+    (endpoint, server)
+}
+
+/// An order reply that states its request ID and does not decode.
+fn unreadable_order_reply(id: &str, binary: bool) -> tokio_websockets::Message {
+    if binary {
+        // NewOrderAckResponse 300 with its header and none of its 24-byte block.
+        let result = [24_u16, 300, 3, 6].map(u16::to_le_bytes).concat();
+        tokio_websockets::Message::binary(api_reply(id, &result))
+    } else {
+        tokio_websockets::Message::text(format!(
+            r#"{{"id":"{id}","status":200,"result":{{"orderId":"#
+        ))
+    }
+}
+
+/// A reply that cannot be read cannot be matched to its request, even when its
+/// envelope states the request ID. The loss is reported while the order is still
+/// pending, and the order then ends at its own deadline with an unknown outcome.
+#[tokio::test]
+async fn an_unreadable_order_reply_is_a_record_loss_and_leaves_the_order_unknown() {
+    use binance_client::{Credentials, Error, Outcome, RequestId, Symbol, spot};
+    for binary in [true, false] {
+        let answer: Answer = (
+            "order.place",
+            Box::new(move |id| unreadable_order_reply(id, binary)),
+        );
+        let (endpoint, server) = answer_in_turn(vec![answer]).await;
+        let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .websocket_url(&endpoint)
+            .unwrap()
+            .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap());
+        let (client, mut events, driver) = if binary {
+            spot::WsClient::connect_sbe(config).await.unwrap()
+        } else {
+            spot::WsClient::connect(config).await.unwrap()
+        };
+        let owner = tokio::spawn(driver.run());
+        assert!(matches!(
+            events.recv().await,
+            Some(spot::ApiEvent::Established(_))
+        ));
+        let caller = client.clone();
+        let order = tokio::spawn(async move {
+            caller
+                .order_place(
+                    &spot::ws_requests::OrderPlace::new()
+                        .symbol(Symbol::new("BTCUSDT").unwrap())
+                        .side("BUY")
+                        .type_value("MARKET")
+                        .quantity("0.125".parse().unwrap())
+                        .new_client_order_id(spot::ClientOrderId::new("unreadable-reply").unwrap()),
+                    RequestId::new("order-request").unwrap(),
+                    tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+                )
+                .await
+        });
+        let Some(spot::ApiEvent::RecordLoss { generation, error }) = events.recv().await else {
+            panic!("the unreadable reply must be reported")
+        };
+        assert_eq!(generation, client.generation());
+        if binary {
+            assert!(
+                matches!(
+                    error,
+                    Error::BinaryDecode {
+                        template_id: Some(300),
+                        ..
+                    }
+                ),
+                "{error:?}"
+            );
+        } else {
+            assert!(
+                matches!(error, Error::Gap("malformed JSON event")),
+                "{error:?}"
+            );
+        }
+        assert!(!order.is_finished(), "the loss settles no request");
+        tokio::time::pause();
+        tokio::time::advance(std::time::Duration::from_secs(5)).await;
+        tokio::time::resume();
+        let Err(Error::Transport {
+            client_order_ids,
+            outcome,
+            failure,
+            meta,
+            ..
+        }) = order.await.unwrap()
+        else {
+            panic!("transport evidence required")
+        };
+        assert_eq!(outcome, Outcome::Unknown);
+        assert_eq!(client_order_ids["newClientOrderId"], "unreadable-reply");
+        assert_eq!(failure, None);
+        assert!(meta.is_none());
+        client.close().await.unwrap();
+        assert!(matches!(
+            events.recv().await,
+            Some(spot::ApiEvent::Retired(_))
+        ));
+        owner.await.unwrap().unwrap();
+        server.await.unwrap();
+    }
+}
+
+/// An order acknowledged in the version after the pinned one: the envelope and the reply
+/// inside it both carry a field the client does not know.
+#[tokio::test]
+async fn an_order_reply_in_a_newer_schema_version_settles_its_order() {
+    use binance_client::{Credentials, RequestId, Symbol, spot};
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();
+    let hex = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "api_302_populated")
+        .unwrap()["newer_hex"]
+        .as_str()
+        .unwrap();
+    let result: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+        .collect();
+    let answer: Answer = (
+        "order.place",
+        Box::new(move |id| {
+            let mut reply = api_reply(id, &result);
+            reply[..8].copy_from_slice(&[5_u16, 50, 3, 7].map(u16::to_le_bytes).concat());
+            reply.splice(11..11, [0xa5; 2]);
+            tokio_websockets::Message::binary(reply)
+        }),
+    );
+    let (endpoint, server) = answer_in_turn(vec![answer]).await;
+    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .websocket_url(&endpoint)
+        .unwrap()
+        .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap());
+    let (client, mut events, driver) = spot::WsClient::connect_sbe(config).await.unwrap();
+    let owner = tokio::spawn(driver.run());
+    let order = client
+        .order_place(
+            &spot::ws_requests::OrderPlace::new()
+                .symbol(Symbol::new("BTCUSDT").unwrap())
+                .side("BUY")
+                .type_value("MARKET")
+                .quantity("0.01".parse().unwrap())
+                .new_client_order_id(spot::ClientOrderId::new("audit-1").unwrap()),
+            RequestId::new("order-request").unwrap(),
+            tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+        )
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(order.client_order_id.as_str(), "audit-1");
+    assert_eq!(order.orig_qty, Some("0.01".parse().unwrap()));
+    client.close().await.unwrap();
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Established(_))
+    ));
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Retired(_))
+    ));
+    owner.await.unwrap().unwrap();
+    server.await.unwrap();
+}
+
+/// The pinned amend reply (template 317) with two entries in its `listStatus` group, where
+/// the JSON APIs document one object. Every byte of it reads.
+fn amend_reply_with_two_list_statuses() -> Vec<u8> {
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();
+    let case = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "api_317_populated")
+        .unwrap();
+    let hex = case["hex"].as_str().unwrap();
+    let mut reply: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+        .collect();
+    let word = |at: usize| usize::from(u16::from_le_bytes([reply[at], reply[at + 1]]));
+    // Header, fixed block, then the group's entry width, its count and its entries.
+    let group = 8 + word(0);
+    let entry = group + 4;
+    let orders = entry + word(group);
+    assert_eq!(word(group + 2), 1);
+    // The first entry's fixed fields and order width, with no orders and two empty texts.
+    let mut second = reply[entry..orders + 2].to_vec();
+    second.extend([0; 4]);
+    reply[group + 2] = 2;
+    reply.splice(entry..entry, second);
+    reply
+}
+
+/// A reply the client reads but cannot express is lost like any other SBE reply: one
+/// record loss, a later request answered on the same socket, and an amend left unknown.
+#[tokio::test]
+async fn an_amend_reply_with_two_list_statuses_is_a_record_loss_on_a_socket_that_stays() {
+    use binance_client::{Credentials, Error, Outcome, RequestId, Symbol, spot};
+    use tokio_websockets::Message;
+    let mut time = [8_u16, 102, 3, 6].map(u16::to_le_bytes).concat();
+    time.extend_from_slice(&1_790_471_000_123_456_i64.to_le_bytes());
+    let amended = amend_reply_with_two_list_statuses();
+    let (endpoint, server) = answer_in_turn(vec![
+        (
+            "order.amend.keepPriority",
+            Box::new(move |id| Message::binary(api_reply(id, &amended))),
+        ),
+        (
+            "time",
+            Box::new(move |id| Message::binary(api_reply(id, &time))),
+        ),
+    ])
+    .await;
+    let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+        .unwrap()
+        .websocket_url(&endpoint)
+        .unwrap()
+        .credentials(Credentials::hmac("synthetic-key", "synthetic-secret").unwrap());
+    let (client, mut events, driver) = spot::WsClient::connect_sbe(config).await.unwrap();
+    let owner = tokio::spawn(driver.run());
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Established(_))
+    ));
+    let deadline = || tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    let caller = client.clone();
+    let amend = tokio::spawn(async move {
+        caller
+            .order_amend_keep_priority(
+                &spot::ws_requests::OrderAmendKeepPriority::new()
+                    .symbol(Symbol::new("BTCUSDT").unwrap())
+                    .orig_client_order_id(spot::ClientOrderId::new("amended-order").unwrap())
+                    .new_client_order_id(spot::ClientOrderId::new("amend-itself").unwrap())
+                    .new_qty("0.125".parse().unwrap()),
+                RequestId::new("amend-request").unwrap(),
+                deadline(),
+            )
+            .await
+    });
+    let event = events.recv().await;
+    let Some(spot::ApiEvent::RecordLoss { generation, error }) = event else {
+        panic!("the reply must be a record loss: {event:?}")
+    };
+    assert_eq!(generation, client.generation());
+    assert!(
+        matches!(
+            error,
+            Error::BinaryDecode {
+                schema_id: Some(3),
+                version: Some(6),
+                template_id: Some(317),
+                reason: "amend list-status cardinality",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    let time = client
+        .time(
+            &spot::ws_requests::Time::new(),
+            RequestId::new("time-request").unwrap(),
+            deadline(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(time.data.server_time, Some(1_790_471_000_123_456));
+    assert!(!amend.is_finished(), "the loss settles no request");
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(5)).await;
+    tokio::time::resume();
+    let Err(Error::Transport {
+        client_order_ids,
+        outcome,
+        failure,
+        ..
+    }) = amend.await.unwrap()
+    else {
+        panic!("transport evidence required")
+    };
+    assert_eq!(outcome, Outcome::Unknown);
+    assert_eq!(client_order_ids["origClientOrderId"], "amended-order");
+    assert_eq!(client_order_ids["newClientOrderId"], "amend-itself");
+    assert_eq!(failure, None);
+    client.close().await.unwrap();
+    assert!(matches!(
+        events.recv().await,
+        Some(spot::ApiEvent::Retired(_))
+    ));
     owner.await.unwrap().unwrap();
     server.await.unwrap();
 }

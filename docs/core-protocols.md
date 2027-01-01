@@ -73,21 +73,26 @@ documents. The market-data dictionary no longer defines the unused tag 25056.
 
 A request with `PegPriceType (1094)` follows the
 [pegged orders page](https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders),
-alone, in a cancel-replace and in a list. It is refused on a market or stop order, with
-`SOR (25032)`, as `MARKET_PEG` with `ExecInst (18)` `6`, and as `PRIMARY_PEG` on an order
-without a trigger whose `TimeInForce (59)` is not GTC. With `OrdType (40)` `P`, the other
+alone, in a cancel-replace and in a list. That page gives `OrdType (40)` `P` as the FIX
+form of a pegged order, so the field is refused with any other order type, and with
+`SOR (25032)`. A `LIMIT_MAKER`, which is a limit order with `ExecInst (18)` `6` and no
+trigger, is refused as `MARKET_PEG`; any other pegged order without a trigger is refused as
+`PRIMARY_PEG` when its `TimeInForce (59)` is not GTC. With `OrdType (40)` `P`, the other
 fields the [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api)
-requires of a limit or stop-limit order stay required: `TimeInForce (59)` unless
-`ExecInst (18)` is `6`, and a complete trigger once the order has any trigger field. A
-complete trigger has `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`. The FIX
-page states no limit for `PegOffsetValue (211)`, so its value is sent as given.
+requires of a limit or stop-limit order stay required: `PegMoveType (835)`,
+`TimeInForce (59)` unless the order is a `LIMIT_MAKER`, and a complete trigger once the
+order has any trigger field. A complete trigger has `TriggerPrice (1102)` or
+`TriggerTrailingDeltaBips (25009)`.
+
+`PegOffsetValue (211)` and `PegOffsetType (836)` go together and need
+`PegPriceType (1094)`, as on REST and the WebSocket API. The FIX page states no limit for
+`PegOffsetValue (211)`, so its value is sent as given.
 
 An order with `MaxFloor (111)` is an
 [iceberg](spot-coinm-coverage.md#spot-iceberg-orders), alone, in a cancel-replace and in a
 list. [Error `-1160`](https://developers.binance.com/en/docs/products/spot/errors) asks GTC
 of it, so it is refused with any other `TimeInForce (59)`, and without one. Only a
-`LIMIT_MAKER`, which is a limit order with `ExecInst (18)` `6`, priced or pegged, may leave
-the field out.
+`LIMIT_MAKER`, priced or pegged, may leave the field out.
 
 A `NewOrderList <E>` follows the pair and side rules of the
 [other Spot order lists](spot-coinm-coverage.md#spot-order-lists) and the table "Supported

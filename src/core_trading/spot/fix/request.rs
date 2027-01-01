@@ -280,7 +280,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
                 return Err(Error::Validation("FIX limit quantity uses base asset"));
             }
             require(fields, &["Price"])?;
-            if code(fields, "ExecInst") != Some("6") {
+            if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
@@ -304,7 +304,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
             if triggered(fields) {
                 trigger(fields)?;
             }
-            if code(fields, "ExecInst") != Some("6") {
+            if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
@@ -378,13 +378,23 @@ fn trigger(fields: &Fields) -> Result<(), Error> {
     }
     Ok(())
 }
-// The pegged orders page rules these out for every API. A `LIMIT_MAKER` is the order with
-// `ExecInst (18)` `6`, and a pegged order with a trigger is a stop-limit order, which takes
-// any time in force:
+// The pegged orders page rules these out for every API, and gives `OrdType (40)` `P` as the
+// FIX form of a pegged order. A pegged order with a trigger is a stop-limit order, which
+// takes either peg and any time in force:
 // https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders
+// The offset fields go together and count from the peg, as on the other transports:
+// https://developers.binance.com/en/docs/products/spot/fix-api
 fn peg(fields: &Fields) -> Result<(), Error> {
+    let offset = fields.get("PegOffsetValue").is_some();
+    if offset != fields.get("PegOffsetType").is_some() {
+        return Err(Error::Validation("FIX peg offset pair"));
+    }
     let Some(peg) = code(fields, "PegPriceType") else {
-        return Ok(());
+        return if offset {
+            Err(Error::Validation("FIX peg offset needs PegPriceType"))
+        } else {
+            Ok(())
+        };
     };
     if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
         return Err(Error::Validation("FIX SOR does not support pegged orders"));
@@ -394,8 +404,13 @@ fn peg(fields: &Fields) -> Result<(), Error> {
             "FIX market and stop orders cannot be pegged",
         ));
     }
+    if code(fields, "OrdType") != Some("P") {
+        return Err(Error::Validation(
+            "FIX PegPriceType needs the pegged order type",
+        ));
+    }
     let primary = peg == "5";
-    if code(fields, "ExecInst") == Some("6") {
+    if limit_maker(fields) {
         return if primary {
             Ok(())
         } else {

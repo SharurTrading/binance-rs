@@ -296,7 +296,8 @@ of the pegged orders page shortens them to `PRIMARY` and `MARKET`. `price` is op
 a pegged order, except `workingPrice`, which the list pages mark mandatory. SOR does not
 support pegged orders, and its requests have no peg setter. Whether a symbol allows pegs
 is the venue's `pegInstructionsAllowed`; the builders do not consult it. FIX order entry
-applies the same table, see [FIX and SBE](core-protocols.md#sources-and-pinned-facts).
+applies the same table and pairs the offset fields the same way, see
+[FIX and SBE](core-protocols.md#sources-and-pinned-facts).
 
 ## Spot iceberg orders
 

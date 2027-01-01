@@ -5108,7 +5108,8 @@
           "o": {
             "properties": {
               "caid": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "ClientOrderId"
               },
               "aid": {
                 "type": "integer",
@@ -5121,7 +5122,8 @@
                 "$ref": "#/components/schemas/OrderType"
               },
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5264,7 +5266,8 @@
           "or": {
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "i": {
                 "type": "integer",

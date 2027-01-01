@@ -861,10 +861,11 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     # into a local record loss; the catch-all retains it as unknown.
     documented={s['properties']['e']['enum'][0] for s in ss.values()
         if isinstance(s,dict) and 'e' in s.get('properties',{}) and 'enum' in s['properties'].get('e',{})}
+    # A null member states nothing, as an absent one does.
     guards=''
     for event,probe,field,expected in [
-        ('ACCOUNT_UPDATE','value.get("a").is_some_and(|a|a.is_object() && a.get("B").is_none() && a.get("P").is_none())','a','an object stating balances (B) or positions (P)'),
-        ('ACCOUNT_CONFIG_UPDATE','value.get("ac").is_none() && value.get("ai").is_none()','(event)','an object stating a symbol (ac) or account (ai) configuration'),
+        ('ACCOUNT_UPDATE','value.get("a").is_some_and(|a|a.is_object() && a.get("B").is_none_or(Value::is_null) && a.get("P").is_none_or(Value::is_null))','a','an object stating balances (B) or positions (P)'),
+        ('ACCOUNT_CONFIG_UPDATE','value.get("ac").is_none_or(Value::is_null) && value.get("ai").is_none_or(Value::is_null)','(event)','an object stating a symbol (ac) or account (ai) configuration'),
     ]:
         if event in documented:
             guards+=f'        if event=="{event}" && {probe} {{return Err(crate::core::decode::malformed("{event}","{field}","{expected}"));}}\n'

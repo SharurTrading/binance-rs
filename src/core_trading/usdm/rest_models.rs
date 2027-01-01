@@ -1127,7 +1127,7 @@ pub struct GetFuturesOrderHistoryDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -1163,7 +1163,7 @@ pub struct GetFuturesTradeDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -1199,7 +1199,7 @@ pub struct GetFuturesTransactionHistoryDownloadLinkByIdResponse {
     /// Exact `url` wire field.
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
+    pub url: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
     #[serde(rename = "notified", skip_serializing_if = "Option::is_none")]
@@ -4767,6 +4767,10 @@ pub struct QueryAlgoOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
+    /// Exact `isActivated` wire field.
+    /// Wire key: `isActivated`; optional.
+    #[serde(rename = "isActivated", skip_serializing_if = "Option::is_none")]
+    pub is_activated: Option<bool>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

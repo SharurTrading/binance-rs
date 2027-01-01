@@ -277,7 +277,7 @@ These tests establish their named invariants, not exhaustive venue conformance.
 
 The COIN-M algo request/response/quota contracts and the funding-info quota that
 [issue #11](https://github.com/SharurTrading/binance-rs/issues/11) originally
-tracked are pinned from the integration notice plus the operator-authorized demo
+tracked are pinned from their catalog pages plus the operator-authorized demo
 probe; the FIX unsubscribe question is closed by the operator's confirmation
 policy above. Execution/credential changes require human
 review. `publish = false` remains; no release or live trading is authorized.

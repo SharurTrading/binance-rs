@@ -18,7 +18,7 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             "Futures recvWindow must be integer milliseconds",
         ));
     }
-    validate_order_enums(p)?;
+    validate_order_enums(op, p)?;
     validate_batch(op, p)?;
     if op == "newOrder" {
         validate_standard_order(p)?;
@@ -120,7 +120,7 @@ fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_order_enums(p: &impl ParameterView) -> Result<(), Error> {
+fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(
         p,
         &[],
@@ -148,11 +148,16 @@ fn validate_order_enums(p: &impl ParameterView) -> Result<(), Error> {
         ],
         &[],
     )?;
+    // An algo order trails by 0.1 to 20 percent and a regular order by 0.1 to 10:
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order
     if let Some(value) = p.get("callbackRate") {
         let value =
             super::wire::parse_decimal(value).map_err(|_| Error::Validation("callbackRate"))?;
-        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::TEN {
-            return Err(Error::Validation("callbackRate must be between 0.1 and 10"));
+        let maximum = if op == "newAlgoOrder" { 20 } else { 10 };
+        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::from(maximum) {
+            return Err(Error::Validation(
+                "callbackRate outside its documented range",
+            ));
         }
     }
     Ok(())

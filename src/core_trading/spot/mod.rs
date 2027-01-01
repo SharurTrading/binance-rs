@@ -4,8 +4,12 @@
 //! Spot Trading: asset balances, order amounts, and transport semantics.
 //!
 //! JSON catalog coverage includes advanced order lists and partial cancel/replace.
-//! Native FIX/SBE protocols have separate modules; remaining evidence is tracked in
-//! [issue #11](https://github.com/SharurTrading/binance-rs/issues/11).
+//! Native FIX/SBE protocols have separate modules. The repository's `docs/core-protocols.md`
+//! says what verifies them and what does not: no live SBE message has been decoded with the
+//! current pins. The live checks of the order book weight above 5,000 levels, of a
+//! `LIMIT_MAKER` iceberg that names no time in force and of `ListTriggerAction` on FIX
+//! order lists are tracked in
+//! [issue #263](https://github.com/SharurTrading/binance-rs/issues/263).
 //!
 //! All operations use caller deadlines. The library never retries a mutation.
 //! Construct `Config` with an explicit demo/production environment; it draws on

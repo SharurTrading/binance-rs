@@ -100,7 +100,7 @@ pub enum Payload {
         let event=value.get("e").and_then(serde_json::Value::as_str).ok_or(crate::Error::Gap("native user event type required"))?;
 '''
         if product=='portfolio_margin':
-            event_text+='''        if event=="ACCOUNT_UPDATE" && value.get("a").is_some_and(|a|a.is_object()&&a.get("B").is_none()&&a.get("P").is_none()) {return Err(crate::core::decode::malformed("ACCOUNT_UPDATE","a","an object stating balances (B) or positions (P)"));}
+            event_text+='''        if event=="ACCOUNT_UPDATE" && value.get("a").is_some_and(|a|a.is_object()&&a.get("B").is_none_or(serde_json::Value::is_null)&&a.get("P").is_none_or(serde_json::Value::is_null)) {return Err(crate::core::decode::malformed("ACCOUNT_UPDATE","a","an object stating balances (B) or positions (P)"));}
         commission_evidence(event,&value)?;
 '''
         event_text+='''

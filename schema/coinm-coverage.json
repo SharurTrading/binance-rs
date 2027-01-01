@@ -394,13 +394,13 @@
       "name": "newAlgoOrder",
       "method": "POST",
       "path": "/dapi/v1/algoOrder",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order"
     },
     {
       "name": "cancelAlgoOrder",
       "method": "DELETE",
       "path": "/dapi/v1/algoOrder",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order"
     },
     {
       "name": "queryAlgoOrder",
@@ -412,7 +412,7 @@
       "name": "openAlgoOrders",
       "method": "GET",
       "path": "/dapi/v1/openAlgoOrders",
-      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders"
     }
   ],
   "ws": [

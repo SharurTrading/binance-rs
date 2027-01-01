@@ -6203,7 +6203,7 @@ impl Request for StartUserDataStream {
     }
 }
 
-/// Validated request builder for [`newAlgoOrder`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`newAlgoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct NewAlgoOrder {
     #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
@@ -6466,7 +6466,7 @@ impl Request for NewAlgoOrder {
     }
 }
 
-/// Validated request builder for [`cancelAlgoOrder`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`cancelAlgoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct CancelAlgoOrder {
     #[serde(rename = "algoId", skip_serializing_if = "Option::is_none")]
@@ -6639,7 +6639,7 @@ impl Request for QueryAlgoOrder {
     }
 }
 
-/// Validated request builder for [`openAlgoOrders`](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+/// Validated request builder for [`openAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct OpenAlgoOrders {
     #[serde(rename = "algoType", skip_serializing_if = "Option::is_none")]
@@ -7550,7 +7550,7 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -7562,7 +7562,7 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -7586,7 +7586,7 @@ impl super::RestClient {
         self.inner.execute(request, deadline).await
     }
 
-    /// [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice).
+    /// [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

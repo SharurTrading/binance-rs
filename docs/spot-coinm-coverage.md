@@ -396,8 +396,11 @@ longer takes `page`, so the setter is gone and a read is located by `startTime` 
 `endTime`. Since 2026-10-20 transaction-history download jobs share the monthly
 quota described under [product semantics](#product-semantics). The catalog now
 calls the funding information read `getFundingRateInfo`; the binding keeps its name
-`fundingInfo` and its path, shape and probed weight are unchanged. The raised
-USDⓈ-M trailing ceiling does not name COIN-M, whose algo orders keep 0.1 to 10.
+`fundingInfo` and its path, shape and probed weight are unchanged. The
+2026-10-23 entry that raised the USDⓈ-M trailing ceiling does not name COIN-M, but the
+catalog of 2027-01-01 states the same `callbackRate` of 0.1 to 20 for a
+[COIN-M algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order), so `new_algo_order` accepts it. The
+[regular order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order) still documents 0.1 to 10 and keeps it.
 
 The WebSocket API catalog lists `priceMatch` and `selfTradePreventionMode` on the
 order status reply but not on the place, modify and cancel replies. The authorized
@@ -418,7 +421,8 @@ says how long an ended order stays readable, and does not list `isActivated`; th
 recorded reply carries that field, so it is typed. The same change log entry lists
 three conditional-order calls that this client does not bind yet:
 `DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
-methods `algoOrder.place` and `algoOrder.cancel`.
+methods `algoOrder.place` and `algoOrder.cancel`
+([#250](https://github.com/SharurTrading/binance-rs/issues/250)).
 
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,
@@ -426,9 +430,8 @@ so a counted reply no longer retires the socket generation.
 
 ## COIN-M user events 2026-11-27
 
-The [2026-11-27 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
-adds two events to the COIN-M user stream. They are all the stream catalog of 2027-01-01
-adds to the facts pinned before it, and both arrive as typed `UserPayload` variants
+The COIN-M stream catalog read on 2027-01-01 at 05:27 UTC lists two user events that the
+facts pinned before it did not hold. Both arrive as typed `UserPayload` variants
 ([#215](https://github.com/SharurTrading/binance-rs/issues/215)).
 
 | Event | Variant | Evidence |
@@ -442,8 +445,16 @@ and leaves every other field optional: the recorded placement carries no `ap`, `
 or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
 the venue's strings.
 
-The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`. The 2026-11-27 entry and the
-catalog list it for COIN-M, but the user data streams page does not describe it, and the
+Both events carry the symbol as a `Symbol`, and `caid` is a `ClientOrderId`, as `c` is on
+`ORDER_TRADE_UPDATE` and `clientAlgoId` is on the REST replies. An event whose symbol is
+empty, or whose `caid` is empty or outside the documented Futures grammar (1 to 36 of
+`A-Z a-z 0-9 . - _ : /`), is therefore a `RecordLoss` that names the field. That includes an
+algo order placed outside this client under such an id.
+
+The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog
+now lists it for COIN-M. The [2026-11-27 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)
+named both events in the copy read on 2027-01-01 at 05:27 UTC; the copy read at 08:24 UTC
+names only `ALGO_UPDATE`. The user data streams page does not describe the event, and the
 [2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2025-12-10)
 names no product and says the event is deprecated from 2025-12-15 and that `ALGO_UPDATE`
 carries the reject reason. Read `rm` on `ALGO_UPDATE` and do not rely on the separate event arriving.
@@ -478,9 +489,10 @@ request and leg, and that neither transport sends a request they refuse.
 `tests/spot_strategy_type_contract.rs` checks the strategy type minimum on every
 request and leg.
 
-COIN-M's post-migration conditional surface is now bound from the integration
-notice plus an operator-authorized demo probe (2026-10-03, tracked by
-[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)): the probe
+COIN-M's post-migration conditional surface is bound from its catalog pages plus an
+operator-authorized demo probe (2026-10-03, tracked by
+[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)), except the three calls
+tracked in [#250](https://github.com/SharurTrading/binance-rs/issues/250). The probe
 placed one never-triggerable conditional order on demo-dapi, listed and
 cancelled it with owned cleanup, and observed the full request/response shapes
 and quotas first-hand. `newAlgoOrder` charges one slot on each documented order
@@ -656,10 +668,10 @@ operator-authorized mutation probes are required before live trading.
 | [exchangeInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information) | GET | `/dapi/v1/exchangeInfo` |
 | [getFundingRateHistoryOfPerpetualFutures](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-history-of-perpetual-futures) | GET | `/dapi/v1/fundingRate` |
 | [fundingInfo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-info) | GET | `/dapi/v1/fundingInfo` |
-| [newAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | POST | `/dapi/v1/algoOrder` |
-| [cancelAlgoOrder](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | DELETE | `/dapi/v1/algoOrder` |
+| [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) | POST | `/dapi/v1/algoOrder` |
+| [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order) | DELETE | `/dapi/v1/algoOrder` |
 | [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order) | GET | `/dapi/v1/algoOrder` |
-| [openAlgoOrders](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice) | GET | `/dapi/v1/openAlgoOrders` |
+| [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders) | GET | `/dapi/v1/openAlgoOrders` |
 | [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | GET | `/dapi/v1/allAlgoOrders` |
 | [indexPriceAndMarkPrice](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-and-mark-price) | GET | `/dapi/v1/premiumIndex` |
 | [indexPriceKlineCandlestickData](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-kline-candlestick-data) | GET | `/dapi/v1/indexPriceKlines` |

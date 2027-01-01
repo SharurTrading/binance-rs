@@ -112,6 +112,17 @@ fn corpus() -> Vec<(String, String, Value)> {
         .collect()
 }
 
+/// The field a refusal names when `path` is absent. Where either of two members would do,
+/// it is the object that states neither.
+fn absent_field<'a>(product: &str, event: &Value, path: &'a str) -> &'a str {
+    match (product, event["e"].as_str(), path) {
+        (_, Some("ACCOUNT_UPDATE"), "a.B" | "a.P") => "a",
+        ("usdm" | "coinm", Some("ACCOUNT_CONFIG_UPDATE"), "ac" | "ai") => "(event)",
+        ("coinm", Some("indexPriceUpdate"), "s") => "i",
+        _ => path,
+    }
+}
+
 #[test]
 fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_its_value() {
     let mut named = BTreeMap::<String, usize>::new();
@@ -161,13 +172,15 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                     panic!("{shown}");
                 };
                 assert!(!kind.is_empty(), "{shown}");
-                // A member inside the value sent may be what was refused, and an amount may
-                // be refused for the asset it now lacks.
+                // A member inside the value sent may be what was refused, an amount may be
+                // refused for the asset it now lacks, and a null may leave an object that
+                // states neither of two members.
                 let inside = field.strip_prefix(path.as_str()).unwrap_or("outside");
                 assert!(
                     inside.is_empty()
                         || inside.starts_with(['.', '['])
-                        || expected == "the asset of a nonzero commission",
+                        || expected == "the asset of a nonzero commission"
+                        || value.is_null() && field == absent_field(&product, &event, path),
                     "{shown}"
                 );
                 // What a refusal is called when its own sentence names no type.
@@ -234,13 +247,7 @@ fn every_missing_required_field_is_named() {
             let Error::MalformedEvent { field, .. } = &error else {
                 panic!("{product}/{operation} without {path}: {error:?}");
             };
-            // Where either of two members would do, the object that states neither is named.
-            let missing = match (product.as_str(), event["e"].as_str(), path.as_str()) {
-                (_, Some("ACCOUNT_UPDATE"), "a.B" | "a.P") => "a",
-                ("usdm" | "coinm", Some("ACCOUNT_CONFIG_UPDATE"), "ac" | "ai") => "(event)",
-                ("coinm", Some("indexPriceUpdate"), "s") => "i",
-                _ => &path,
-            };
+            let missing = absent_field(&product, &event, &path);
             assert_eq!(field, missing, "{product}/{operation} without {path}");
         }
     }
@@ -349,6 +356,37 @@ fn an_account_event_that_states_no_evidence_is_refused_in_every_futures_product(
         ("usdm", "", config.clone(), "(event)", configured),
         ("coinm", "", config, "(event)", configured),
     ]);
+    // A null member states nothing either.
+    let update = json!({"e":"ACCOUNT_UPDATE","E":1,"T":1,"a":{"m":SECRET,"B":null}});
+    let both = json!({"e":"ACCOUNT_UPDATE","E":1,"T":1,"a":{"m":SECRET,"B":null,"P":null}});
+    let config = json!({"e":"ACCOUNT_CONFIG_UPDATE","E":1,"T":1,"ac":null,"x":SECRET});
+    let neither = json!({"e":"ACCOUNT_CONFIG_UPDATE","E":1,"T":1,"ac":null,"ai":null,"x":SECRET});
+    assert_refusals([
+        ("usdm", "", update.clone(), "a", evidence),
+        ("coinm", "", update.clone(), "a", evidence),
+        ("portfolio_margin", "", update, "a", evidence),
+        ("usdm", "", both.clone(), "a", evidence),
+        ("coinm", "", both.clone(), "a", evidence),
+        ("portfolio_margin", "", both, "a", evidence),
+        ("usdm", "", config.clone(), "(event)", configured),
+        ("coinm", "", config, "(event)", configured),
+        ("usdm", "", neither.clone(), "(event)", configured),
+        ("coinm", "", neither, "(event)", configured),
+    ]);
+}
+
+#[test]
+fn an_account_event_with_an_empty_list_or_one_stated_member_is_delivered() {
+    let empty = json!({"e":"ACCOUNT_UPDATE","fs":"UM","E":1,"T":1,"a":{"m":"ORDER","B":[]}});
+    let one = json!({"e":"ACCOUNT_UPDATE","fs":"UM","E":1,"T":1,"a":{"m":"ORDER","B":null,"P":[]}});
+    for product in ["usdm", "coinm", "portfolio_margin"] {
+        assert!(!decode(product, "", empty.clone()).unwrap(), "{product}");
+        assert!(!decode(product, "", one.clone()).unwrap(), "{product}");
+    }
+    let config = json!({"e":"ACCOUNT_CONFIG_UPDATE","E":1,"T":1,"ac":null,"ai":{"j":true}});
+    for product in ["usdm", "coinm"] {
+        assert!(!decode(product, "", config.clone()).unwrap(), "{product}");
+    }
 }
 
 #[test]

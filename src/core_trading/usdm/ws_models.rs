@@ -2068,8 +2068,14 @@ pub struct QueryOrderResponse {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
-/// Exact response for `closeUserDataStream`.
-pub type CloseUserDataStreamResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CloseUserDataStreamResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `KeepaliveUserDataStreamResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

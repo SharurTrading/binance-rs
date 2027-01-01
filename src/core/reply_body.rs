@@ -77,20 +77,71 @@ where
         return Err(TransportFailure::ResponseBodyTooLarge);
     }
     let mut body = std::pin::pin!(body);
-    // Copied rather than kept as frames: a sender choosing tiny chunks would otherwise make
-    // each byte cost a whole frame. An unsuccessful reply issues no key, so neither the frames
-    // nor what this buffer outgrows is cleared.
-    let mut kept = Vec::new();
+    let mut kept = Kept::default();
     while let Some(frame) = body.frame().await {
         let Ok(data) = frame.map_err(read_failure)?.into_data() else {
             continue; // Trailers, which hyper bounds itself.
         };
-        if data.len() > UNSUCCESSFUL_LIMIT.saturating_sub(kept.len()) {
+        let part = Zeroizing::new(Received(data));
+        if part.len() > UNSUCCESSFUL_LIMIT.saturating_sub(kept.len()) {
             return Err(TransportFailure::ResponseBodyTooLarge);
         }
-        kept.extend_from_slice(&data);
+        kept.push(part);
     }
-    Ok(Zeroizing::new(Received(kept.into())))
+    Ok(kept.finish())
+}
+
+/// An unsuccessful reply as it arrives.
+///
+/// Its text can repeat a listen key sent to the venue, so it is cleared like any other reply.
+/// Only the latest part is held: a part can hold a whole read buffer however few bytes it has,
+/// so a sender choosing tiny chunks would otherwise make each byte cost a buffer.
+#[derive(Default)]
+struct Kept {
+    /// The bytes of every part before the last.
+    earlier: Zeroizing<Vec<u8>>,
+    last: Option<ReplyBody>,
+}
+
+impl Kept {
+    fn len(&self) -> usize {
+        let last = self.last.as_ref().map_or(0, |part| part.len());
+        self.earlier.len().saturating_add(last)
+    }
+
+    /// Hold `part`, then copy and release the one before it.
+    ///
+    /// The connection reads into one buffer at a time. By now it has left the earlier part's
+    /// buffer, which is then cleared, or `part` is a slice of that buffer and clears it later.
+    fn push(&mut self, part: ReplyBody) {
+        if let Some(earlier) = self.last.replace(part) {
+            append(&mut self.earlier, &earlier);
+        }
+    }
+
+    /// The whole reply. One that came in one part is not copied.
+    fn finish(mut self) -> ReplyBody {
+        if let Some(last) = self.last.take() {
+            if self.earlier.is_empty() {
+                return last;
+            }
+            append(&mut self.earlier, &last);
+        }
+        Zeroizing::new(Received(std::mem::take(&mut *self.earlier).into()))
+    }
+}
+
+/// Append `part` to `text`, clearing the buffer `text` outgrows. A plain `Vec` would free it
+/// with a copy of the reply in it.
+fn append(text: &mut Zeroizing<Vec<u8>>, part: &[u8]) {
+    let size = text.len().saturating_add(part.len());
+    if size > text.capacity() {
+        let capacity = size.max(text.capacity().saturating_mul(2));
+        let mut larger = Zeroizing::new(Vec::with_capacity(capacity));
+        larger.extend_from_slice(text);
+        *text = larger;
+    }
+    text.extend_from_slice(part);
 }
 
 /// Read `body` to its end, joining its parts in one buffer when there are several.
@@ -163,26 +214,28 @@ mod tests {
         (buffer.freeze(), parts)
     }
 
-    async fn read_reply(parts: Vec<Bytes>) -> ReplyBody {
+    async fn read_reply(parts: Vec<Bytes>, status: u16) -> ReplyBody {
         let frames = parts
             .into_iter()
             .map(|part| Ok::<_, std::io::Error>(hyper::body::Frame::data(part)));
         let body = http_body_util::StreamBody::new(futures_util::stream::iter(frames));
-        let body = read(body, 200).await.unwrap();
+        let body = read(body, status).await.unwrap();
         assert_eq!(&**body, REPLY.as_bytes());
         body
     }
 
     #[tokio::test]
     async fn a_reply_is_cleared_when_it_drops() {
-        for count in [1, 3] {
+        for (status, count) in [(200, 1), (200, 3), (400, 1), (400, 3)] {
             let (connection, parts) = slices(count);
             drop(connection);
-            let mut body = read_reply(parts).await;
+            let mut body = read_reply(parts, status).await;
             assert_zeroized_on_drop(&body);
             body.zeroize();
-            assert!(body.len() >= REPLY.len(), "{count}");
-            assert!(body.iter().all(|byte| *byte == 0), "{count}");
+            // A reply in one part is not copied, so this clears the connection's buffer.
+            let least = if count == 1 { HEAD.len() } else { 0 } + REPLY.len();
+            assert!(body.len() >= least, "{status} {count}");
+            assert!(body.iter().all(|byte| *byte == 0), "{status} {count}");
         }
     }
 
@@ -206,10 +259,40 @@ mod tests {
         let (connection, parts) = slices(1);
         let held = parts[0].clone();
         drop(connection);
-        let mut body = read_reply(parts).await;
+        let mut body = read_reply(parts, 200).await;
         body.zeroize();
         assert!(body.is_empty());
         assert_eq!(held, REPLY);
+    }
+
+    /// Were an earlier part released too soon, nothing could clear the buffer once the
+    /// connection leaves it; were one kept too long, the last part could not clear it.
+    #[test]
+    fn an_unsuccessful_reply_holds_its_read_buffer_through_its_latest_part_alone() {
+        let mut kept = Kept::default();
+        for _ in 0..2 {
+            let (connection, parts) = slices(3);
+            for part in parts {
+                kept.push(Zeroizing::new(Received(part)));
+            }
+            drop(connection);
+            // What dropping this part does when the next one arrives.
+            let mut last = kept.last.take().unwrap();
+            last.zeroize();
+            assert_eq!(&**last, [0; HEAD.len() + REPLY.len()]);
+        }
+    }
+
+    #[test]
+    fn an_unsuccessful_reply_in_many_parts_is_kept_in_order() {
+        let mut kept = Kept::default();
+        let sent: Vec<u8> = (0..=255).cycle().take(5_000).collect();
+        for part in sent.chunks(7) {
+            kept.push(Zeroizing::new(Received(Bytes::copy_from_slice(part))));
+        }
+        assert_eq!(kept.len(), sent.len());
+        assert_zeroized_on_drop(&kept.earlier);
+        assert_eq!(&**kept.finish(), sent);
     }
 
     #[test]

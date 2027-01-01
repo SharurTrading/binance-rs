@@ -366,7 +366,8 @@ class Models:
             additional = schema.get('additionalProperties')
             if isinstance(additional, dict):
                 return 'BTreeMap<'+schema.get('x-rust-key-type','String')+', '+self.type(additional, name+'Value', response)+'>'
-            if response and PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS]:
+            # Every reply that could name a listen key is redacted and zeroized (SECURITY.md).
+            if response and (PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS] or name=='CloseUserDataStreamResponse'):
                 self.defs[name]='\n'.join([f'/// Provider empty object receipt with retained future fields.', '#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]', '#[non_exhaustive]',f'pub struct {name} {{', '    /// Future fields; never logged implicitly.', '    #[serde(flatten)]','    pub extra:super::event_payloads::UnknownMessage,','}'])
                 return name
             return 'BTreeMap<String, serde_json::Value>'

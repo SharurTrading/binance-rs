@@ -116,3 +116,25 @@ async fn advanced_trading_keys_follow_the_configured_base_path() {
     advanced!(portfolio_margin_pro, "/pm-classic", "");
     advanced!(stocks, "/equity", "@orderReport");
 }
+
+/// Binance documents an empty reply to a close. Were one to name the key, as the start and
+/// keepalive replies do, its `Debug` output must not show it.
+#[test]
+fn a_close_reply_that_names_the_key_is_redacted() {
+    fn check<T: serde::de::DeserializeOwned + serde::Serialize + std::fmt::Debug>(product: &str) {
+        let frame = serde_json::json!({"listenKey":"synthetic-listen-key"});
+        let reply: T = serde_json::from_value(frame.clone()).unwrap();
+        let shown = format!("{reply:?}");
+        assert!(
+            !shown.contains("synthetic-listen-key"),
+            "{product}: {shown}"
+        );
+        assert_eq!(serde_json::to_value(&reply).unwrap(), frame, "{product}");
+        let empty: T = serde_json::from_str("{}").unwrap();
+        assert_eq!(serde_json::to_string(&empty).unwrap(), "{}", "{product}");
+    }
+    check::<usdm::rest_models::CloseUserDataStreamResponse>("usdm rest");
+    check::<usdm::ws_models::CloseUserDataStreamResponse>("usdm ws");
+    check::<coinm::rest_models::CloseUserDataStreamResponse>("coinm rest");
+    check::<coinm::ws_models::CloseUserDataStreamResponse>("coinm ws");
+}

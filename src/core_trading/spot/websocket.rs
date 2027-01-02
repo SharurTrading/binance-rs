@@ -352,11 +352,13 @@ pub enum ApiEvent {
         payload: UnknownMessage,
     },
     /// One complete message could not be decoded; the generation remains open, unless
-    /// the message also ends it, as a revoked API key does. A `Gap` then follows.
+    /// the message is an SBE reply that also ends it, as one that reports a revoked API
+    /// key does. A `Gap` then follows.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
-    /// The message can be the reply to a pending request, which cannot then be matched.
-    /// That request stays pending until its own deadline; a mutation's outcome is unknown.
+    /// The message can be the reply to a pending request. If it cannot be matched, that
+    /// request stays pending until its own deadline or the generation's end; a mutation's
+    /// outcome is unknown.
     RecordLoss {
         /// Source socket generation.
         generation: u64,

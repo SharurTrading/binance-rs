@@ -62,9 +62,10 @@ In a newer version:
 What a refusal ends depends on the connection. On REST it is the error of that call. On the
 WebSocket API, a reply whose status, rate limits and request ID still decode fails its own
 request at once with `TransportFailure::BinaryDecodeFailed`, as [API SBE](#api-sbe)
-describes, and there is no `RecordLoss`. Any other refused message there, and every one on
-the market streams, is one `RecordLoss`. The socket stays open in all these cases, except
-after the `401` that revokes the session. On FIX a refusal ends the session, with
+describes. Any other refused message there, and every one on the market streams, is one
+`RecordLoss`. The socket stays open in all these cases, except after
+[a reply that also ends the generation](behaviour-guide.md#sbe-replies-that-end-the-generation),
+such as the `401` for a revoked API key. On FIX a refusal ends the session, with
 `Event::Gap` and then `Event::Retired`.
 
 Refusing an empty first element has a cost. A message whose first variable data is really
@@ -231,9 +232,10 @@ code and rate evidence. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
 the same generation owner as JSON replies. A WebSocket reply states its status, rate limits
 and request ID ahead of its result. When these decode and the result does not, the request
-settles with them and `TransportFailure::BinaryDecodeFailed`, and the socket stays usable.
-A mutation's outcome is then `Unknown` whatever the status, because the refusal, if there was
-one, was not read. Any other frame that does not decode is a `RecordLoss`, as
+settles with them and `TransportFailure::BinaryDecodeFailed`. A mutation's outcome is then
+`Unknown` whatever the status, because the refusal, if there was one, was not read. The socket
+stays usable, unless the reply
+[also ends the generation](behaviour-guide.md#sbe-replies-that-end-the-generation). Any other frame that does not decode is a `RecordLoss`, as
 [the socket lifecycle](behaviour-guide.md#socket-lifecycle-and-failure-causes) describes.
 
 Ahead of the status stands only the flag for a deprecated schema. An unreadable flag fails

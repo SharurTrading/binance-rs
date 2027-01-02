@@ -258,16 +258,19 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   windows and reserve changes.
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
-  reports one malformed complete WebSocket message without closing the
-  generation. On an API socket that message can be the reply to a pending request, an
-  order included; the request then stays pending until its own deadline. On market
+  reports one malformed complete WebSocket message. The generation stays open, unless
+  that message also ends it, as an SBE reply that reports a revoked API key does; a
+  `Gap` and `Retired` then follow. On an API socket the message can be the reply to a
+  pending request, an order included. If the client cannot match it to the request, the
+  request stays pending until its own deadline, or until the generation ends. On market
   sockets `stream` is the combined-stream name the lost record's envelope carried, such
   as `btcusdt@depth@100ms`, and `None` when the frame was not JSON, named no stream, was
   binary SBE, or came from a user-data socket; the raw payload is never exposed. For a
   known event, `error` is `Error::MalformedEvent`, which names the event kind, the field
   that failed and the type expected there, never the value. Later
-  messages remain deliverable in source order without acknowledgement. Terminal
-  transport/session/control faults still report `Gap` followed by `Retired`.
+  messages on an open generation remain deliverable in source order without
+  acknowledgement. Terminal transport/session/control faults still report `Gap`
+  followed by `Retired`.
 - Market and execution connections are separate. Mixed market routes are refused.
   Spot execution events arrive through WebSocket API subscriptions; Futures use
   listen keys. Renewal and reconnect are explicit caller operations; no automatic

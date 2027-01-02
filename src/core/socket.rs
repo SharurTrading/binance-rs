@@ -870,8 +870,9 @@ impl SocketDriver {
         held
     }
     /// Settle the request of a reply whose result did not decode. Its envelope is the
-    /// venue's answer, so the socket stays usable. Only a reply that names no pending
-    /// request is a lost record, which includes one whose own ID did not decode.
+    /// venue's answer, so the socket stays usable. The reply is a lost record when it names
+    /// no pending request, which includes one whose own ID did not decode, and when it also
+    /// ends the generation.
     fn unread_response(&mut self, envelope: &Zeroized<Value>, error: Error) -> Result<(), Error> {
         let pending = envelope
             .get("id")

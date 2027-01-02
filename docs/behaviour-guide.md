@@ -173,13 +173,15 @@ clock.
 Each socket generation reports `Established`, then source-ordered data and loss
 notices, then `Retired`. `RecordLoss { generation, stream, error }` reports a
 malformed complete WebSocket message or known event. The same generation keeps accepting
-and delivering later messages; there is no acknowledgement or data-discard gate.
+and delivering later messages, unless the malformed message is an SBE reply that
+[also ends it](#sbe-replies-that-end-the-generation). There is no acknowledgement or
+data-discard gate.
 A JSON array or native SBE payload is decoded atomically as one message, so a
 malformed member does not produce a partially decoded success.
 
 | Event | What happened | What follows |
 | --- | --- | --- |
-| `RecordLoss` with malformed JSON, binary or known-event evidence | One complete message could not be decoded | Queued and later messages on the same open generation |
+| `RecordLoss` with malformed JSON, binary or known-event evidence | One complete message could not be decoded | Queued and later messages on the same open generation, or `Gap` and `Retired` after an SBE reply that [also ends it](#sbe-replies-that-end-the-generation) |
 | `Gap` with socket close, EOF or transport loss | The connection ended or broke | `Retired`; the caller owns replacement |
 | `Gap` with the documented 24-hour lifetime | The socket reached its lifetime | `Retired` |
 | `Gap` with pong or incoming-message-budget failure | The connection could not fulfil its control duties | `Retired` |
@@ -203,11 +205,13 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
-- A reply that the client can match to its API request is not a `RecordLoss`, even when the
-  client cannot read all of it. The request settles with what the reply did state, as the
-  next table shows.
-- A reply that the client cannot match to its request is a `RecordLoss`. That is text that is
-  not JSON, or an SBE frame damaged in or before its request ID. A `RecordLoss` that arrives
+- A reply that the client can match to its API request settles that request with what the
+  reply did state, even when the client cannot read all of it. The next table shows how. It
+  is not a `RecordLoss`, except for an SBE reply that
+  [also ends the generation](#sbe-replies-that-end-the-generation).
+- A damaged reply that the client cannot match to its request is a `RecordLoss`. That is text
+  that is not JSON, or an SBE frame whose header, status, rate limits or request ID does not
+  decode. An unreadable deprecation flag does not prevent the match. A `RecordLoss` that arrives
   while an order is pending can therefore be the answer to that order. The request stays
   pending until its own deadline, or until the generation ends if that is sooner. It then
   fails with `failure: None` and `Outcome::Unknown` for a mutation or `Outcome::ReadFailed`
@@ -220,7 +224,7 @@ mutation's outcome is `Unknown`, because a refusal that was not read is not a re
 | Reply | `failure` | Generation |
 | --- | --- | --- |
 | The result does not fit the operation's response type | `ResponseDecodeFailed` | Stays open |
-| The SBE envelope decodes and the result inside it does not | `BinaryDecodeFailed` | Stays open |
+| The SBE envelope decodes and the result inside it does not | `BinaryDecodeFailed` | Stays open, except as [below](#sbe-replies-that-end-the-generation) |
 | Neither a result nor an error | `ResponseDecodeFailed` | Ends with a `Gap` |
 | No usable status | `ResponseDecodeFailed`, with no `meta` | Ends with a `Gap` |
 
@@ -246,8 +250,7 @@ status, still fail their request as the table shows. Any other reply is delivere
 `Unknown` event, and its request fails with `failure: None` and no `meta`.
 
 A status 401 with code `-2015` and no request ID says that the API key is no longer valid. It
-ends the generation with a `Gap`, in JSON and in SBE. If the rest of the SBE reply does not
-decode, a `RecordLoss` comes before the `Gap`.
+ends the generation with a `Gap`, in JSON and in SBE.
 
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.
@@ -270,8 +273,8 @@ The raw payload is never retained.
 | Envelope naming a stream whose `data` is missing or does not decode | `Some(name)` |
 | Unenveloped shutdown notice, or any user-data record | `None` |
 
-A lost record cannot identify a pending request, even when it is the reply to
-one; that request retains its own deadline and ambiguity rather than receiving an
+A `RecordLoss` never names a request. When it is a reply that the client could not match,
+the request it answers retains its own deadline and ambiguity rather than receiving an
 invented answer.
 FIX framing, checksum, header, sequence and session failures remain terminal:
 there is no speculative byte resynchronization or sequence advancement.
@@ -302,6 +305,17 @@ the default for `MARKET` and `LIMIT` orders and `ACK` for the rest. Its `409` ex
 no fills, and we have not recorded such a reply. Each leg of that reply keeps the client
 order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
 and an acknowledged leg is `Unknown`. Query by the ID you sent.
+
+#### SBE replies that end the generation
+
+An SBE reply that does not fully decode is also a `RecordLoss`, followed by a `Gap` and
+`Retired`, in these cases:
+
+- It reports the revoked API key described above.
+- It answers a pending request, and the client cannot read its clock or cannot use a rate
+  limit that the reply states. The request still fails with `BinaryDecodeFailed`, before the
+  `RecordLoss`.
+- It names no pending request, its status is 418 or 429, and the client cannot read its clock.
 
 ### Shutdown
 

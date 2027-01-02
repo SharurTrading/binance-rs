@@ -308,6 +308,11 @@ fn refusal() -> Value {
     json!({"code": -2010, "msg": "denied"})
 }
 
+/// A failure that gives no error code, so only its status shows that the request failed.
+fn uncoded_failure() -> Value {
+    json!({"msg": "Unknown error"})
+}
+
 /// A cancel/replace of which only the cancel succeeded, as Binance answers it with a 409.
 fn half_done() -> Value {
     json!({"code": -2021, "msg": "Order cancel-replace partially failed.", "data": {
@@ -332,7 +337,9 @@ fn amended(status: &str, reason: Option<&str>) -> Value {
 type Answer = (u16, Value, Option<u64>);
 
 /// The weight a request leaves charged when it is the first of its minute.
-async fn charged_over_rest(operation: &str, (status, body, count): Answer) -> u64 {
+async fn charged_over_rest(operation: &str, answer: Answer) -> u64 {
+    let succeeds = succeeds(&answer);
+    let (status, body, count) = answer;
     let headers = count.map_or(String::new(), |count| {
         format!("X-MBX-USED-WEIGHT-1M: {count}\r\n")
     });
@@ -340,7 +347,7 @@ async fn charged_over_rest(operation: &str, (status, body, count): Answer) -> u6
     let config = config().rest_url(&fixture.url).unwrap();
     let client = spot::RestClient::new(config).unwrap();
     let result = send_rest(&client, operation).await;
-    assert_eq!(result.is_ok(), status == 200, "{operation}: {result:?}");
+    assert_eq!(result.is_ok(), succeeds, "{operation}: {result:?}");
     let wire = fixture.requests.recv().await.unwrap();
     let sent = wire.split(['?', ' ']).take(2).collect::<Vec<_>>().join(" ");
     assert_eq!(sent, operation);
@@ -383,7 +390,9 @@ async fn charged_over_websocket(calls: Vec<(&'static str, Answer)>) -> Vec<u64> 
         driver.run().await
     });
     let mut charged = Vec::new();
-    for (index, (method, (status, body, count))) in calls.into_iter().enumerate() {
+    for (index, (method, answer)) in calls.into_iter().enumerate() {
+        let succeeds = succeeds(&answer);
+        let (status, body, count) = answer;
         let before = used();
         let payload = if status == 200 { "result" } else { "error" };
         let mut answer = json!({"status": status, payload: body});
@@ -393,7 +402,7 @@ async fn charged_over_websocket(calls: Vec<(&'static str, Answer)>) -> Vec<u64> 
         }
         answers.send((method, answer)).unwrap();
         let result = send_websocket(&client, method, &format!("call-{index}")).await;
-        assert_eq!(result.is_ok(), status == 200, "{method}: {result:?}");
+        assert_eq!(result.is_ok(), succeeds, "{method}: {result:?}");
         charged.push(used() - before);
     }
     client.close().await.unwrap();
@@ -402,12 +411,20 @@ async fn charged_over_websocket(calls: Vec<(&'static str, Answer)>) -> Vec<u64> 
     charged
 }
 
-/// Success is free, unless Binance itself counts more. A refusal keeps its charge.
-fn answers(operation: &str) -> [(Answer, u64); 3] {
+/// Whether an answer reports success. Its status and its error code can each say that it does not.
+fn succeeds((status, body, _): &Answer) -> bool {
+    *status == 200 && body["code"].as_i64().is_none_or(|code| code >= 0)
+}
+
+/// Success is free, unless Binance itself counts more. Every failure keeps its charge, also one
+/// that only its status or only its error code shows.
+fn answers(operation: &str) -> [(Answer, u64); 5] {
     [
         ((200, success(operation), None), 0),
         ((200, success(operation), Some(3)), 3),
         ((400, refusal(), None), 1),
+        ((503, uncoded_failure(), None), 1),
+        ((200, refusal(), None), 1),
     ]
 }
 
@@ -461,6 +478,11 @@ async fn an_amendment_is_free_only_when_its_reply_shows_that_it_exhausted_the_or
             AMEND_WEIGHT,
         ),
         ((400, refusal(), None), AMEND_WEIGHT),
+        // A failure keeps its charge whatever its body says.
+        (
+            (503, amended("EXPIRED", Some("EXHAUSTED")), None),
+            AMEND_WEIGHT,
+        ),
     ];
     for (answer, expected) in cases.clone() {
         let case = format!("{answer:?}");

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::Error;
-use super::wire::refused;
-use serde::{Deserialize, Serialize};
+use super::decode::whole_part;
+use super::wire::{UnknownMessage, refused};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 /// What a [`Symbol`] expects, for refusals.
 pub(crate) const SYMBOL: &str = "a nonempty symbol without control characters";
@@ -71,6 +72,49 @@ identity!(
     "a nonempty request ID without control characters",
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
+
+/// An identity as an event states it, kept even when the venue sends a form its type refuses.
+///
+/// An order event can be the only push that reports a fill, and one balance or position row
+/// must not cost a whole account statement. A readable statement is validated as `T`. Any
+/// other JSON, such as a number, an empty string or a client order ID outside the documented
+/// grammar, stays in `Unreadable` exactly as sent, and the rest of the event is delivered with
+/// it. The consumer decides what such a statement means for that order or row alone.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum StatedIdentity<T> {
+    /// The validated identity, exactly as the venue spelled it.
+    Named(T),
+    /// Stated evidence the type refuses, retained exactly; never logged implicitly.
+    Unreadable(UnknownMessage),
+}
+impl<T> StatedIdentity<T> {
+    /// The validated identity, or `None` when the venue's statement is `Unreadable`.
+    #[must_use]
+    pub fn named(&self) -> Option<&T> {
+        match self {
+            Self::Named(identity) => Some(identity),
+            Self::Unreadable(_) => None,
+        }
+    }
+}
+impl<T: Serialize> Serialize for StatedIdentity<T> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Named(identity) => identity.serialize(s),
+            Self::Unreadable(value) => value.serialize(s),
+        }
+    }
+}
+impl<'de, T: DeserializeOwned> Deserialize<'de> for StatedIdentity<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = whole_part(d)?;
+        Ok(T::deserialize(&**value).map_or_else(
+            |_| Self::Unreadable(UnknownMessage::kept(value)),
+            Self::Named,
+        ))
+    }
+}
 
 /// A provider secret, such as a listen key or a signed download link: redacted, and
 /// zeroized when its last clone drops.

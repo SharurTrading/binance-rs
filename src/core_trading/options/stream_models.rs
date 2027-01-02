@@ -658,7 +658,7 @@ pub struct BalancePositionUpdateEventUpperBItem {
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
     #[serde(rename = "b", deserialize_with = "super::wire::decimal")]
@@ -679,7 +679,7 @@ pub struct BalancePositionUpdateEventUpperPItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::core_trading::options::Symbol,
+    pub s: crate::StatedIdentity<crate::core_trading::options::Symbol>,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c", deserialize_with = "super::wire::decimal")]
@@ -804,11 +804,11 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::core_trading::options::Symbol,
+    pub s: crate::StatedIdentity<crate::core_trading::options::Symbol>,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c")]
-    pub c: String,
+    pub c: crate::StatedIdentity<crate::core_trading::options::ClientOrderId>,
     /// Exact `S` wire field.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -860,7 +860,7 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `N` wire field.
     /// Wire key: `N`; optional.
     #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
-    pub upper_n: Option<crate::Asset>,
+    pub upper_n: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `n` wire field.
     /// Wire key: `n`; required.
     #[serde(rename = "n", deserialize_with = "super::wire::decimal")]

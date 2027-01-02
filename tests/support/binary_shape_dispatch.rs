@@ -366,7 +366,7 @@ fn check_6(model: &str, value: Value, expectation: &str) -> Result<(), String> {
             typed::<binance_client::spot::stream_models::BalanceUpdateEvent>(
                 value,
                 expectation,
-                |_| false,
+                unknown_9,
             )
         }
         "binance_client::spot::stream_models::EventStreamTerminatedEvent" => {
@@ -380,26 +380,26 @@ fn check_6(model: &str, value: Value, expectation: &str) -> Result<(), String> {
             typed::<binance_client::spot::stream_models::ExecutionReportEvent>(
                 value,
                 expectation,
-                |_| false,
+                unknown_10,
             )
         }
         "binance_client::spot::stream_models::ExternalLockUpdateEvent" => {
             typed::<binance_client::spot::stream_models::ExternalLockUpdateEvent>(
                 value,
                 expectation,
-                |_| false,
+                unknown_11,
             )
         }
         "binance_client::spot::stream_models::ListStatusEvent" => typed::<
             binance_client::spot::stream_models::ListStatusEvent,
         >(
-            value, expectation, |_| false
+            value, expectation, unknown_13
         ),
         "binance_client::spot::stream_models::OutboundAccountPositionEvent" => {
             typed::<binance_client::spot::stream_models::OutboundAccountPositionEvent>(
                 value,
                 expectation,
-                |_| false,
+                unknown_15,
             )
         }
         "binance_client::spot::ws_models::AccountCommissionResponse" => {
@@ -449,7 +449,7 @@ fn check_7(model: &str, value: Value, expectation: &str) -> Result<(), String> {
         "binance_client::spot::ws_models::ExchangeInfoResponse" => typed::<
             binance_client::spot::ws_models::ExchangeInfoResponse,
         >(
-            value, expectation, unknown_12
+            value, expectation, unknown_19
         ),
         "binance_client::spot::ws_models::ExecutionRulesResponse" => {
             typed::<binance_client::spot::ws_models::ExecutionRulesResponse>(
@@ -481,27 +481,27 @@ fn check_8(model: &str, value: Value, expectation: &str) -> Result<(), String> {
         "binance_client::spot::ws_models::MyFiltersResponse" => typed::<
             binance_client::spot::ws_models::MyFiltersResponse,
         >(
-            value, expectation, unknown_16
+            value, expectation, unknown_23
         ),
         "binance_client::spot::ws_models::MyFiltersResponseAssetFiltersItem" => {
             typed::<binance_client::spot::ws_models::MyFiltersResponseAssetFiltersItem>(
                 value,
                 expectation,
-                unknown_15,
+                unknown_22,
             )
         }
         "binance_client::spot::ws_models::MyFiltersResponseExchangeFiltersItem" => {
             typed::<binance_client::spot::ws_models::MyFiltersResponseExchangeFiltersItem>(
                 value,
                 expectation,
-                unknown_13,
+                unknown_20,
             )
         }
         "binance_client::spot::ws_models::MyFiltersResponseSymbolFiltersItem" => {
             typed::<binance_client::spot::ws_models::MyFiltersResponseSymbolFiltersItem>(
                 value,
                 expectation,
-                unknown_14,
+                unknown_21,
             )
         }
         "binance_client::spot::ws_models::MyPreventedMatchesResponse" => {
@@ -567,7 +567,7 @@ fn check_9(model: &str, value: Value, expectation: &str) -> Result<(), String> {
             typed::<binance_client::spot::ws_models::OrderCancelReplaceResponse>(
                 value,
                 expectation,
-                unknown_17,
+                unknown_24,
             )
         }
         "binance_client::spot::ws_models::OrderCancelResponse" => typed::<
@@ -843,44 +843,118 @@ fn unknown_8(
 }
 
 fn unknown_9(
+    value: &binance_client::core_trading::spot::stream_models::BalanceUpdateEvent,
+) -> bool {
+    matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
+}
+
+fn unknown_10(
+    value: &binance_client::core_trading::spot::stream_models::ExecutionReportEvent,
+) -> bool {
+    matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
+        || value
+            .c
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .upper_c
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .upper_n
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .cs
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+}
+
+fn unknown_11(
+    value: &binance_client::core_trading::spot::stream_models::ExternalLockUpdateEvent,
+) -> bool {
+    matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
+}
+
+fn unknown_12(
+    value: &binance_client::core_trading::spot::stream_models::ListStatusEventUpperOItem,
+) -> bool {
+    value
+        .s
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .c
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+}
+
+fn unknown_13(value: &binance_client::core_trading::spot::stream_models::ListStatusEvent) -> bool {
+    value
+        .s
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .upper_c
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || value
+            .upper_o
+            .as_ref()
+            .is_some_and(|item| item.iter().any(unknown_12))
+}
+
+fn unknown_14(
+    value:&binance_client::core_trading::spot::stream_models::OutboundAccountPositionEventUpperBItem,
+) -> bool {
+    matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
+}
+
+fn unknown_15(
+    value: &binance_client::core_trading::spot::stream_models::OutboundAccountPositionEvent,
+) -> bool {
+    value.upper_b.iter().any(unknown_14)
+}
+
+fn unknown_16(
     value: &binance_client::core_trading::spot::ws_models::ExchangeInfoResponseExchangeFiltersItem,
 ) -> bool {
     matches!(value, binance_client::core_trading::spot::ws_models::ExchangeInfoResponseExchangeFiltersItem::Unknown(_))
 }
 
-fn unknown_10(
+fn unknown_17(
     value:&binance_client::core_trading::spot::ws_models::ExchangeInfoResponseSymbolsItemFiltersItem,
 ) -> bool {
     matches!(value, binance_client::core_trading::spot::ws_models::ExchangeInfoResponseSymbolsItemFiltersItem::Unknown(_))
 }
 
-fn unknown_11(
+fn unknown_18(
     value: &binance_client::core_trading::spot::ws_models::ExchangeInfoResponseSymbolsItem,
 ) -> bool {
     value
         .filters
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_10))
+        .is_some_and(|item| item.iter().any(unknown_17))
 }
 
-fn unknown_12(value: &binance_client::core_trading::spot::ws_models::ExchangeInfoResponse) -> bool {
+fn unknown_19(value: &binance_client::core_trading::spot::ws_models::ExchangeInfoResponse) -> bool {
     value
         .exchange_filters
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_9))
+        .is_some_and(|item| item.iter().any(unknown_16))
         || value
             .symbols
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_11))
+            .is_some_and(|item| item.iter().any(unknown_18))
 }
 
-fn unknown_13(
+fn unknown_20(
     value: &binance_client::core_trading::spot::ws_models::MyFiltersResponseExchangeFiltersItem,
 ) -> bool {
     matches!(value, binance_client::core_trading::spot::ws_models::MyFiltersResponseExchangeFiltersItem::Unknown(_))
 }
 
-fn unknown_14(
+fn unknown_21(
     value: &binance_client::core_trading::spot::ws_models::MyFiltersResponseSymbolFiltersItem,
 ) -> bool {
     matches!(
@@ -891,7 +965,7 @@ fn unknown_14(
     )
 }
 
-fn unknown_15(
+fn unknown_22(
     value: &binance_client::core_trading::spot::ws_models::MyFiltersResponseAssetFiltersItem,
 ) -> bool {
     matches!(
@@ -902,22 +976,22 @@ fn unknown_15(
     )
 }
 
-fn unknown_16(value: &binance_client::core_trading::spot::ws_models::MyFiltersResponse) -> bool {
+fn unknown_23(value: &binance_client::core_trading::spot::ws_models::MyFiltersResponse) -> bool {
     value
         .exchange_filters
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_13))
+        .is_some_and(|item| item.iter().any(unknown_20))
         || value
             .symbol_filters
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_14))
+            .is_some_and(|item| item.iter().any(unknown_21))
         || value
             .asset_filters
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_15))
+            .is_some_and(|item| item.iter().any(unknown_22))
 }
 
-fn unknown_17(
+fn unknown_24(
     value: &binance_client::core_trading::spot::ws_models::OrderCancelReplaceResponse,
 ) -> bool {
     matches!(

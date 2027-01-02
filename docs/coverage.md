@@ -126,7 +126,7 @@ reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
 visible. Unknown user event kinds are retained; a malformed known event is a record
 loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
-Stream events carry [validated identities](behaviour-guide.md#identities-on-futures-events).
+Stream events carry [validated identities](behaviour-guide.md#identities-on-stream-events).
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows

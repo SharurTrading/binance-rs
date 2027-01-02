@@ -133,6 +133,8 @@ and joins the driver, closes it explicitly, and drains its terminal boundary.
 
 Private events are `ACCOUNT_UPDATE`, `BALANCE_POSITION_UPDATE`,
 `ORDER_TRADE_UPDATE`, `GREEK_UPDATE`, `RISK_LEVEL_CHANGE`, and `listenKeyExpired`.
+`ORDER_TRADE_UPDATE` and `BALANCE_POSITION_UPDATE` keep a symbol, asset or client order
+ID that its type refuses [as sent](behaviour-guide.md#identities-on-stream-events).
 Changed balance/position entries remain partial updates. Commission asset identity
 is retained independently. `ACCOUNT_UPDATE` exposes its documented USDT valuation
 unit; consumers retain symbol-to-settlement metadata for position-only records.

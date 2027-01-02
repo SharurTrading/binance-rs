@@ -45,10 +45,10 @@ fn announced_liability_change_routes_as_a_known_native_event() {
     assert_eq!(event.upper_e, 1_789_024_038_062);
     assert_eq!(event.t, margin::enums::LiabilityChangeType::Borrow);
     assert_eq!(event.upper_l.len(), 2);
-    assert_eq!(event.upper_l[0].a.as_str(), "USDT");
+    assert_eq!(event.upper_l[0].a.named().unwrap().as_str(), "USDT");
     assert_eq!(event.upper_l[0].p, Decimal::new(52_000_054_700, 8));
     assert_eq!(event.upper_l[0].i, Decimal::new(0, 8));
-    assert_eq!(event.upper_l[1].a.as_str(), "BNB");
+    assert_eq!(event.upper_l[1].a.named().unwrap().as_str(), "BNB");
     assert_eq!(event.upper_l[1].p, Decimal::new(0, 8));
     assert_eq!(event.upper_l[1].i, Decimal::new(568, 8));
 }
@@ -77,7 +77,7 @@ fn liability_change_kind_retains_every_documented_value_and_future_spelling() {
 }
 
 #[test]
-fn liability_array_preserves_empty_evidence_and_refuses_invalid_assets() {
+fn liability_array_preserves_empty_evidence_and_an_asset_it_cannot_read() {
     let mut value = liability_change();
     value["L"] = json!([]);
     let UserPayload::LiabilityChange(event) = user_payload(value).unwrap() else {
@@ -87,9 +87,12 @@ fn liability_array_preserves_empty_evidence_and_refuses_invalid_assets() {
     for asset in ["", "US\nDT"] {
         let mut value = liability_change();
         value["L"][1]["a"] = json!(asset);
-        assert!(
-            matches!(user_payload(value), Err(Error::MalformedEvent { field, .. }) if field == "L[1].a")
-        );
+        let UserPayload::LiabilityChange(event) = user_payload(value).unwrap() else {
+            panic!("native liability event required")
+        };
+        assert_eq!(event.upper_l[0].a.named().unwrap().as_str(), "USDT");
+        assert_eq!(event.upper_l[1].a.named(), None);
+        assert_eq!(serde_json::to_value(&event.upper_l[1].a).unwrap(), asset);
     }
 }
 

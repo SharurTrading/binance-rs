@@ -341,8 +341,10 @@ also supplies payload decoders for `marginLevelChange` and `liabilityChange`,
 effective October 14. These retain exact margin level, status, native change kind
 (`BORROW`, `REPAY`, `INTEREST`, `DEBT_CHANGE`, or unchanged future spelling), and
 ordered per-asset exact `p`/`i` amounts. The lowercase event kinds remain distinct
-from legacy uppercase risk events. Required fields, asset identities and financial
-values fail explicitly when malformed; partial liability arrays never replace an
+from legacy uppercase risk events. Required fields and financial values fail
+explicitly when malformed; a symbol, asset or client order ID that its type refuses is
+[kept as sent](behaviour-guide.md#identities-on-stream-events). Partial liability
+arrays never replace an
 account. The payload alone never says which margin account it belongs to; see
 [the account an event belongs to](#the-account-an-event-belongs-to).
 Unknown events retain original evidence; malformed known events produce an

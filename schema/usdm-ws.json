@@ -147,7 +147,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "walletBalance": {
                               "type": "string",
@@ -433,7 +434,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "walletBalance": {
                               "type": "string",
@@ -655,7 +657,8 @@
                           "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "balance": {
                           "type": "string",
@@ -804,7 +807,8 @@
                           "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "balance": {
                           "type": "string",
@@ -2910,7 +2914,8 @@
                           "x-decimal": true
                         },
                         "marginAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "isolatedWallet": {
                           "type": "string",

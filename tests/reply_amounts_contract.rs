@@ -443,6 +443,35 @@ fn portfolio_margin_replies_type_iceberg_and_attached_order_amounts() {
     assert!(!decodes::<portfolio_margin::NewUmAlgoOrderResponse>(placed));
 }
 
+/// No Portfolio Margin page prints the text "null" for the reserved `icebergQuantity`. The
+/// [USDⓈ-M catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)
+/// prints it for the same field of the same order, so it costs no reply here either.
+#[test]
+fn a_printed_null_iceberg_quantity_costs_no_portfolio_margin_algo_reply() {
+    let order = |iceberg: Value| {
+        json!({
+            "algoId": 1, "clientAlgoId": "a", "algoType": "CONDITIONAL", "orderType": "STOP",
+            "symbol": "BNBUSDT", "side": "SELL", "algoStatus": "NEW", "icebergQuantity": iceberg,
+        })
+    };
+    let amounts = |iceberg: Value| -> [Option<Decimal>; 4] {
+        fn read<T: DeserializeOwned>(reply: Value) -> T {
+            serde_json::from_value(reply).unwrap()
+        }
+        let (one, rows) = (order(iceberg.clone()), json!([order(iceberg)]));
+        [
+            read::<portfolio_margin::NewUmAlgoOrderResponse>(one.clone()).iceberg_quantity,
+            read::<portfolio_margin::QueryCurrentUmOpenAlgoOrderResponse>(one).iceberg_quantity,
+            read::<portfolio_margin::QueryAllCurrentUmOpenAlgoOrdersResponse>(rows.clone())[0]
+                .iceberg_quantity,
+            read::<portfolio_margin::QueryUmAlgoOrderHistoryResponse>(rows)[0].iceberg_quantity,
+        ]
+    };
+    assert_eq!(amounts(json!("null")), [None; 4]);
+    assert_eq!(amounts(Value::Null), [None; 4]);
+    assert_eq!(amounts(json!("0.005")), [Some(decimal("0.005")); 4]);
+}
+
 /// The catalog page shows `preventedMatchId` as the text "null" and declares text. The earlier page
 /// shows a null, and every page that shows an id shows an integer, so both forms are read.
 #[test]

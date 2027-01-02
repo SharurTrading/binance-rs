@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod fix_messages;
 use fix_messages::{Body, ENTRIES, Node, ROLES, frame, header, layouts, message, offset, render};
 
-/// No field but free text and a text enumeration may hold this value.
+/// No field but text and a text enumeration may hold this value.
 const MALFORMED: &str = "\u{2}do-not-repeat";
 
 /// The tag and byte offset of a refusal, which repeats nothing of the value at fault.
@@ -57,8 +57,12 @@ fn text_fields(role: Role) -> BTreeSet<u32> {
         .collect()
 }
 
+/// An identity is kept in any form, as `fix_delivery_contract` shows. Every other text field is
+/// free text.
 #[test]
 fn a_malformed_value_names_its_field_and_where_it_stands() {
+    /// `ExecID`, `ListID` and `TradeID`: integers in the dictionary, text on the FIX page.
+    const NUMBERED: [u32; 3] = [17, 66, 1003];
     for role in ROLES {
         let text = text_fields(role);
         let mut refused = BTreeSet::new();
@@ -73,19 +77,16 @@ fn a_malformed_value_names_its_field_and_where_it_stands() {
                 let case = format!("{role:?} {kind} {tag}");
                 let answer = decode(role, &frame);
                 if answer.is_ok() {
-                    assert!(text.contains(&tag), "{case}");
+                    assert!(text.contains(&tag) || NUMBERED.contains(&tag), "{case}");
                     continue;
                 }
+                assert!(!text.contains(&tag), "{case}");
                 let expected = (Some(tag), offset(&frame, &fields, index));
                 assert_eq!(place(answer, &case), expected, "{case}");
                 refused.insert(tag);
             }
         }
-        // Identities and symbols are text with a grammar of their own.
-        let identity = if role == Role::MarketData { 262 } else { 11 };
-        for tag in [55, 112, identity] {
-            assert!(text.contains(&tag) && refused.contains(&tag), "{tag}");
-        }
+        assert!(!refused.is_empty(), "{role:?}");
     }
 }
 
@@ -568,7 +569,8 @@ fn binary_fields(schema: &Json, wire: &[u8]) -> Vec<Placed> {
 }
 
 /// Damage one field of a whole binary message after another. The tags whose damage the
-/// decoder refuses are added to `refused`; what it accepts is free text.
+/// decoder refuses are added to `refused`; what it accepts is free text
+/// or, in the pinned schema version, an identity.
 fn damage_each_field(role: Role, wire: &[u8], case: &str, refused: &mut BTreeSet<u32>) {
     let schema = serde_json::from_str(include_str!("../schema/spot/fix-sbe.json")).unwrap();
     let mut fields = binary_fields(&schema, wire);
@@ -663,7 +665,9 @@ fn a_malformed_value_in_any_binary_entry_names_where_that_entry_stands() {
         .unwrap();
     let sent = Timestamp::from_micros(1_790_471_000_123_456).unwrap();
     let header = Header::request(CompId::new("CLIENT").unwrap(), 2, sent).unwrap();
-    let wire = request.encode_sbe(&header, &[]).unwrap();
+    let mut wire = request.encode_sbe(&header, &[]).unwrap();
+    // The low byte of the schema version. Only a newer one refuses a damaged identity.
+    wire[12] += 1;
     decode_sbe(Role::MarketData, &wire).unwrap();
     let mut refused = BTreeSet::new();
     damage_each_field(Role::MarketData, &wire, "subscription", &mut refused);
@@ -795,7 +799,7 @@ fn a_request_names_the_field_whose_value_it_refuses() {
         (
             Role::DropCopy,
             "ReqID",
-            text("do-not-repeat "),
+            text("do-not-repeat\u{e9}"),
             (6136, "malformed native FIX value"),
         ),
         (

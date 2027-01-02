@@ -216,7 +216,8 @@ single_symbol_read!(
     }),
     check: |row| {
         assert_eq!(row.symbol.as_ref().unwrap().as_str(), "BLZUSDT");
-        assert_eq!(row.margin_asset.as_deref(), Some("USDT"));
+        let margin = row.margin_asset.as_ref().and_then(|stated| stated.named());
+        assert_eq!(margin.map(binance_client::Asset::as_str), Some("USDT"));
         assert_eq!(row.contract_type, Some(usdm::enums::ContractType::Perpetual));
         let filters = row.filters.as_ref().unwrap();
         assert_eq!(filters[0].tick_size, Some(Decimal::new(1, 4)));
@@ -247,7 +248,8 @@ single_symbol_read!(
     }),
     check: |row| {
         assert_eq!(row.symbol.as_ref().unwrap().as_str(), "BTCUSD_200925");
-        assert_eq!(row.margin_asset.as_ref().unwrap().as_str(), "BTC");
+        let margin = row.margin_asset.as_ref().and_then(|stated| stated.named());
+        assert_eq!(margin.map(binance_client::Asset::as_str), Some("BTC"));
         assert_eq!(row.contract_size, Some(Decimal::ONE_HUNDRED));
         let filters = row.filters.as_ref().unwrap();
         assert_eq!(filters[0].tick_size, Some(Decimal::new(1, 1)));

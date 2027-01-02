@@ -127,7 +127,7 @@ fn portfolio_balances_keep_native_asset_and_product_components() {
     let portfolio_margin::rest_models::AccountBalanceResponse::Multiple(data) = data else {
         panic!("native balance array")
     };
-    assert_eq!(data[0].asset.as_str(), "BTC");
+    assert_eq!(data[0].asset.as_str(), Some("BTC"));
     assert_eq!(
         data[0].total_wallet_balance,
         Decimal::from_str_exact("0.123456789123456789").unwrap()
@@ -559,8 +559,24 @@ fn native_conditional_bounds_and_price_match_amendments_are_usable() {
 
     use binance_client::ClientOrderId;
     use portfolio_margin::rest_requests::{
-        ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
+        ModifyCmOrder, ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
     };
+    // The page requires a price and the change log does not, so the venue decides.
+    let amendment = ModifyCmOrder::new()
+        .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+        .side("BUY")
+        .quantity(Decimal::ONE)
+        .orig_client_order_id(ClientOrderId::new("original").unwrap());
+    assert!(amendment.clone().build().is_err());
+    assert!(amendment.clone().price(Decimal::ONE).build().is_ok());
+    assert!(amendment.clone().price_match("QUEUE").build().is_ok());
+    assert!(
+        amendment
+            .price_match("QUEUE")
+            .price(Decimal::ONE)
+            .build()
+            .is_err()
+    );
     let amendment = ModifyUmOrder::new()
         .symbol(Symbol::new("BTCUSDT").unwrap())
         .side("BUY")
@@ -953,7 +969,7 @@ async fn retail_collateral_tiers_are_a_key_only_read() {
         .await
         .unwrap()
         .data;
-    assert_eq!(tiers[0].asset.as_str(), "BNB");
+    assert_eq!(tiers[0].asset.named().unwrap().as_str(), "BNB");
     let tier = &tiers[0].collateral_info.as_ref().unwrap()[0];
     assert_eq!(
         tier.collateral_rate,

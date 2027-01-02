@@ -61,6 +61,10 @@ the path of the refused field and the row as sent. The other accounts are return
 stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
 list of accounts still fails as a whole.
 
+[Canceling every open order on a symbol](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-cancel-all-open-orders-on-asymbol)
+answers with a receipt for each order and order list. One that cannot be read arrives in its place
+as `Unknown` with the row as sent, so the other receipts are not lost.
+
 The client refuses these before sending, as the catalog states them:
 
 | Request | Limit |
@@ -220,6 +224,33 @@ An OTOCO calls its pending orders above and below, so its price rule also decide
 
 An OCO names no types. There, and in an OTOCO that states both, the client compares the limit
 price with the stop price. Where the two lie around the last price is the venue's answer.
+
+Two facts are only in the change log. The client refuses nothing because of them:
+
+- On an OTO or OTOCO, `AUTO_BORROW_REPAY` is "downgraded" to `MARGIN_BUY` since 2026-10-14
+  ([2026-09-25 entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25)).
+  So do not rely on an exit in such a list to repay the loan. Both values weigh 1,500.
+- Which read shows the open lists depends on whether Binance has migrated the account
+  ([2026-09-30 entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30)).
+  Code `-3118` from the second read means that the account is not migrated:
+
+| Account | [`query_margin_accounts_open_oco`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco) | [`query_margin_accounts_open_otootoco_order_lists`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists) |
+| --- | --- | --- |
+| Migrated, cross | Only the orders that are already working. A pending order is left out, so its absence does not show that an exit is missing | The open OTO and OTOCO lists with their working and pending orders |
+| Migrated, isolated | The same, with `isIsolated` and `symbol` | Not documented. The read has no `isIsolated`, and its page supports `symbol` for cross margin only |
+| Not migrated | The open lists | Refused with `-3118`, "The endpoint is not supported for this account." |
+
+On a migrated account, then, no open-list read is documented to show these pending orders:
+
+- those of an isolated OTO or OTOCO;
+- those of an `OPO` or `OPOCO`, which only the Binance front end creates. The second read is
+  documented for OTO and OTOCO alone.
+
+An empty answer does not prove that such an exit is missing. Before you place it again, read the
+list by its own ID with
+[`query_margin_accounts_oco`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-oco),
+and set `isIsolated` and `symbol` for an isolated account. The change log states the omission of
+pending orders for the open-list read only.
 
 What the pages leave open, and where they disagree:
 

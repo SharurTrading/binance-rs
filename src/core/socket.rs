@@ -3,8 +3,9 @@
 
 use super::{
     Budgets, Clock, Cost, Credentials, Error, MalformedField, Operation, Outcome, RateEvidence,
-    ReceiptRetry, RequestId, ResponseMeta, Security, StreamControl, TransportFailure,
+    ReceiptRetry, RequestId, ResponseMeta, Security, StreamControl, TimeUnit, TransportFailure,
     decode::{REPLY, malformed_field},
+    rate::RetryScope,
     zeroized::{Zeroized, json_text, zeroized, zeroized_bytes},
 };
 use futures_util::{SinkExt, StreamExt};
@@ -85,6 +86,12 @@ pub(crate) enum SocketEvent {
     NativeBinary {
         generation: u64,
         payload: Box<dyn std::any::Any + Send>,
+    },
+    /// A JSON frame on a connection that negotiated SBE, where Binance documents none. It has to
+    /// be delivered without being decoded.
+    WrongFormat {
+        generation: u64,
+        value: Zeroized<Value>,
     },
     Late {
         generation: u64,
@@ -193,6 +200,7 @@ impl SocketEvents {
 struct Pending {
     admitted_at: u64,
     weight: u64,
+    places_orders: bool,
     client_order_ids: BTreeMap<String, String>,
     op: Operation,
     id: RequestId,
@@ -276,9 +284,8 @@ pub(crate) struct SocketDriver {
     incoming: VecDeque<Instant>,
     next_control: u64,
     controls: BTreeMap<u64, PendingControl>,
-    time_unit: super::TimeUnit,
+    time_unit: TimeUnit,
     binary_decoder: Option<BinaryDecoder>,
-    binary_timestamps: bool,
     require_binary_success: bool,
     pending: BTreeMap<String, Pending>,
     // IDs are evidence until generation retirement, including completed and timed-out calls.
@@ -308,7 +315,7 @@ pub(crate) struct SocketPolicy {
     /// uncited limit cannot be hidden here. The ceiling's last slot is reserved
     /// for a pong, so a stream control is refused one charge early.
     pub incoming_limit: usize,
-    pub time_unit: super::TimeUnit,
+    pub time_unit: TimeUnit,
     pub binary_decoder: Option<BinaryDecoder>,
     pub api_key_header: bool,
     /// A maximum generation age only when documented by the product.
@@ -392,7 +399,6 @@ impl Socket {
             controls: BTreeMap::new(),
             time_unit: policy.time_unit,
             binary_decoder: policy.binary_decoder,
-            binary_timestamps: policy.binary_decoder.is_some(),
             require_binary_success: policy.binary_decoder.is_some() && !policy.api_key_header,
             pending: BTreeMap::new(),
             used_ids: BTreeSet::new(),
@@ -603,6 +609,7 @@ impl SocketDriver {
                             Pending {
                                 admitted_at,
                                 weight: cost.ws_weight,
+                                places_orders: cost.placements() > 0,
                                 client_order_ids,
                                 op: *op,
                                 id,
@@ -681,7 +688,7 @@ impl SocketDriver {
     }
 
     /// Charge one venue-incoming message to the connection's sliding second, or
-    /// return how long until the oldest charge leaves the window. The window's
+    /// return how long until enough charges have left the window. The window's
     /// last slot stays reserved for a pong, so a stream control is refused one
     /// charge early while a pong may still claim that slot.
     fn charge_incoming(&mut self, now: Instant, charge: IncomingCharge) -> Result<(), Duration> {
@@ -697,9 +704,12 @@ impl SocketDriver {
             IncomingCharge::Pong => self.incoming_limit,
             IncomingCharge::Control => self.incoming_limit.saturating_sub(1),
         };
-        if self.incoming.len() >= ceiling {
-            let oldest = self.incoming.front().copied().unwrap_or(now);
-            return Err(window.saturating_sub(now.duration_since(oldest)));
+        // A pong in the reserved slot leaves a control one charge over its ceiling, so the
+        // newest charge that has to leave decides, and not the oldest.
+        if let Some(excess) = self.incoming.len().checked_sub(ceiling) {
+            return Err(self.incoming.get(excess).map_or(window, |sent| {
+                window.saturating_sub(now.duration_since(*sent))
+            }));
         }
         self.incoming.push_back(now);
         Ok(())
@@ -880,15 +890,21 @@ impl SocketDriver {
         })?;
         settled
     }
+    fn retry_format(&self) -> RetryFormat {
+        RetryFormat {
+            unit: self.time_unit,
+            null_is_absent: self.binary_decoder.is_some(),
+        }
+    }
     /// A rate refusal or an IP ban holds the pool even when its reply names no request.
     fn hold_for_unmatched(&self, value: &Value) -> Result<(), Error> {
         let Some(status @ (418 | 429)) = reply_status(value) else {
             return Ok(());
         };
         let Ok(now) = self.clock.now_millis() else {
-            return self.hold_without_receipt_time(Some(status), value, 0);
+            return self.hold_without_receipt_time(Some(status), value, 0, RetryScope::Address);
         };
-        let rates = ws_rates(value, Some(now), self.binary_timestamps);
+        let rates = ws_rates(value, Some(now), self.retry_format());
         self.budgets.observe_ban(status, &rates)?;
         self.budgets.observe(&rates, now, true)
     }
@@ -898,14 +914,13 @@ impl SocketDriver {
         status: Option<u16>,
         value: &Value,
         admitted_at: u64,
+        scope: RetryScope,
     ) -> Result<(), Error> {
-        let deadline = ws_retry_deadline(value, self.binary_timestamps).map(|deadline| {
-            deadline.map(|deadline| {
-                if self.binary_timestamps {
-                    deadline.div_ceil(1000)
-                } else {
-                    deadline
-                }
+        let format = self.retry_format();
+        let deadline = ws_retry_deadline(value, format).map(|deadline| {
+            deadline.map(|deadline| match format.unit {
+                TimeUnit::Milliseconds => deadline,
+                TimeUnit::Microseconds => deadline.div_ceil(1000),
             })
         });
         let retry = match deadline {
@@ -914,7 +929,8 @@ impl SocketDriver {
             Ok(Some(_)) | Err(()) => ReceiptRetry::Unusable,
         };
         self.budgets
-            .hold_after_receipt_failure(status, retry)
+            .hold_after_receipt_failure(status, retry, scope)
+            .map(drop)
             .map_err(|_| Error::Gap("clock unavailable after response"))
     }
     /// Hand an answer to its caller, or surface it as a late answer.
@@ -946,18 +962,26 @@ impl SocketDriver {
         read: bool,
     ) -> (ResponseMeta, Result<(), Error>) {
         let now = self.clock.now_millis().ok();
-        let mut rates = ws_rates(value, now, self.binary_timestamps);
+        let mut rates = ws_rates(value, now, self.retry_format());
         let adopted = self.adopt_limits(p, status, value, read, &mut rates);
+        let scope = match value.get("error") {
+            Some(error) if read => RetryScope::of_error(p.places_orders, status, error),
+            _ => RetryScope::Address,
+        };
         // Without a receipt time the counts belong to no known window, so the pool is held and
         // the request keeps its charge.
         let applied = match now {
             Some(now) => self
                 .budgets
                 .observe_ban(status, &rates)
-                .and_then(|()| self.budgets.observe(&rates, now, true))
+                .and_then(|()| {
+                    self.budgets
+                        .observe_scoped(&rates, now, true, scope)
+                        .map(drop)
+                })
                 .and_then(|()| self.refund_success(p, status, value, read)),
             None => self
-                .hold_without_receipt_time(Some(status), value, p.admitted_at)
+                .hold_without_receipt_time(Some(status), value, p.admitted_at, scope)
                 .and(Err(Error::Gap("clock unavailable after response"))),
         };
         let meta = ResponseMeta {
@@ -978,20 +1002,19 @@ impl SocketDriver {
         value: &Value,
         read: bool,
     ) -> Result<(), Error> {
-        let succeeded = read
-            && (200..300).contains(&status)
-            && value
-                .get("result")
-                .or_else(|| value.get("error"))
-                .is_some_and(|payload| {
-                    payload
+        let succeeded = value
+            .get("result")
+            .or_else(|| value.get("error"))
+            .filter(|payload| {
+                read && (200..300).contains(&status)
+                    && payload
                         .get("code")
                         .and_then(Value::as_i64)
                         .is_none_or(|code| code >= 0)
-                });
-        match p.op.success_weight {
-            Some(success) if succeeded => {
-                let excess = p.weight.saturating_sub(success);
+            });
+        match (p.op.success_weight, succeeded) {
+            (Some(success_weight), Some(result)) => {
+                let excess = p.weight.saturating_sub(success_weight(p.weight, result));
                 self.budgets.refund_weight(excess, p.admitted_at, true)
             }
             _ => Ok(()),
@@ -1062,23 +1085,66 @@ impl SocketDriver {
         self.deliver(p, Err(error))?;
         applied
     }
-    /// Answer one correlated reply that states no usable status. Its counts and retry timing
-    /// still apply; no status is invented to report them under.
-    fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
-        let applied = match self.clock.now_millis() {
+    /// Apply the counts and retry timing of a correlated reply that states no usable status.
+    fn receive_without_status(&self, p: &Pending, value: &Value) -> Result<(), Error> {
+        match self.clock.now_millis() {
             Ok(now) => {
-                let rates = ws_rates(value, Some(now), self.binary_timestamps);
+                let rates = ws_rates(value, Some(now), self.retry_format());
                 self.budgets
                     .hold_unknown_ban(None, &rates)
                     .and_then(|_| self.budgets.observe(&rates, now, true))
             }
-            Err(_) => self.hold_without_receipt_time(None, value, p.admitted_at),
-        };
+            Err(_) => {
+                self.hold_without_receipt_time(None, value, p.admitted_at, RetryScope::Address)
+            }
+        }
+    }
+    /// Answer one correlated reply that states no usable status. Its counts and retry timing
+    /// still apply; no status is invented to report them under.
+    fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
+        let applied = self.receive_without_status(&p, value);
         let malformed = malformed_field("status", "an HTTP status code");
         let failure = TransportFailure::ResponseDecodeFailed;
         let error = unreadable(&p, failure, malformed, None);
         self.deliver(p, Err(error))?;
         applied.and(Err(Error::Gap("WebSocket response status")))
+    }
+    /// Receive a JSON frame that does not refuse a request on a connection that negotiated SBE.
+    /// Neither a result nor an account event is read from it, because Binance says that every
+    /// reply on such a connection is in SBE, and documents nothing about one that is not:
+    /// <https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq>.
+    ///
+    /// If the frame answers a request, its caller learns that the venue answered, with the status
+    /// and the rates of the reply. The whole frame follows undecoded before the generation retires.
+    fn json_fallback(&mut self, value: Zeroized<Value>) -> Result<(), Error> {
+        let pending = value
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.pending.remove(id));
+        if let Some(p) = pending {
+            // The mismatch is the reported cause, and it retires the generation anyway. Evidence
+            // that could not be applied has held the pool, or found it poisoned.
+            let meta = if let Some(status) = reply_status(&value) {
+                Some(self.receive(&p, status, &value, false).0)
+            } else {
+                let _ = self.receive_without_status(&p, &value);
+                None
+            };
+            let error = Error::Transport {
+                client_order_ids: p.client_order_ids.clone(),
+                operation: p.op.name,
+                outcome: p.op.unconfirmed(),
+                failure: Some(TransportFailure::UnexpectedContentType),
+                malformed: None,
+                meta: meta.map(Box::new),
+            };
+            self.deliver(p, Err(error))?;
+        }
+        self.emit(SocketEvent::WrongFormat {
+            generation: self.generation,
+            value,
+        })?;
+        Err(Error::Gap("SBE API successful JSON fallback"))
     }
     /// Hand one correlated answer to its caller, or surface it as a late answer.
     ///
@@ -1166,7 +1232,7 @@ impl SocketDriver {
                 frame=self.ws.next()=>match frame {
                     Some(Ok(message)) if message.is_text()=>{
                         match serde_json::from_slice(message.as_payload()).map(zeroized::<Value>) {
-                            Ok(value) if self.require_binary_success && value.get("status").and_then(Value::as_u64).is_none_or(|status|status<400)=>Err(Error::Gap("SBE API successful JSON fallback")),
+                            Ok(value) if self.require_binary_success && value.get("status").and_then(Value::as_u64).is_none_or(|status|status<400)=>self.json_fallback(value),
                             Ok(value)=>self.response(value),
                             Err(_)=>self.emit(SocketEvent::RecordLoss { generation:self.generation, error:Error::Gap("malformed JSON event") }),
                         }
@@ -1350,8 +1416,22 @@ pub(crate) fn order_query_rates(value: &Value, evidence: &mut RateEvidence) -> R
     Ok(())
 }
 
+/// How the replies of one connection state when a refused request can be sent again.
+///
+/// JSON states times in the unit that the connection asked for with
+/// [`timeUnit`](https://developers.binance.com/en/docs/products/spot/web-socket-api#general-api-information).
+/// SBE states them in microseconds
+/// [whatever that unit is](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-12-17),
+/// and the WebSocket API connection for SBE asks for microseconds too, so one unit covers both.
+#[derive(Clone, Copy)]
+struct RetryFormat {
+    unit: TimeUnit,
+    /// The null sentinel of the SBE `ErrorResponse` schema means that no time was stated.
+    null_is_absent: bool,
+}
+
 /// The rate evidence of a reply received at `now`, or at a time that could not be read.
-fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidence {
+fn ws_rates(v: &Value, now: Option<u64>, format: RetryFormat) -> RateEvidence {
     let mut e = RateEvidence::default();
     if let Some(limits) = v.get("rateLimits").and_then(Value::as_array) {
         for limit in limits {
@@ -1395,7 +1475,7 @@ fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidenc
             }
         }
     }
-    let Ok(deadline) = ws_retry_deadline(v, binary_timestamps) else {
+    let Ok(deadline) = ws_retry_deadline(v, format) else {
         e.retry_after_unusable = true;
         return e;
     };
@@ -1404,29 +1484,27 @@ fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidenc
         // to wait. Zero would silently read as "no cooldown", so the timing is reported
         // unusable instead: the refusal stands and no expiry is invented.
         let remaining = now
-            .and_then(|now| now.checked_mul(if binary_timestamps { 1000 } else { 1 }))
-            .and_then(|now| deadline.checked_sub(now));
-        match remaining {
-            Some(micros) if binary_timestamps && micros > 0 => {
-                e.retry_after = Some(Duration::from_micros(micros));
-            }
-            Some(millis) if !binary_timestamps && millis > 0 => {
-                e.retry_after = Some(Duration::from_millis(millis));
-            }
-            _ => e.retry_after_unusable = true,
-        }
+            .and_then(|now| match format.unit {
+                TimeUnit::Milliseconds => deadline.checked_sub(now).map(Duration::from_millis),
+                TimeUnit::Microseconds => deadline
+                    .checked_sub(now.checked_mul(1000)?)
+                    .map(Duration::from_micros),
+            })
+            .filter(|remaining| !remaining.is_zero());
+        e.retry_after = remaining;
+        e.retry_after_unusable = remaining.is_none();
     }
     e
 }
 
-fn ws_retry_deadline(v: &Value, binary_timestamps: bool) -> Result<Option<u64>, ()> {
+/// The stated deadline, in the unit of the connection.
+fn ws_retry_deadline(v: &Value, format: RetryFormat) -> Result<Option<u64>, ()> {
     let deadline = v.get("error").and_then(|e| {
         e.get("retryAfter")
             .or_else(|| e.get("data").and_then(|d| d.get("retryAfter")))
     });
-    // The SBE ErrorResponse schema's null sentinel means absent timing.
     deadline
-        .filter(|deadline| !(binary_timestamps && deadline.is_null()))
+        .filter(|deadline| !(format.null_is_absent && deadline.is_null()))
         .map(|deadline| deadline.as_u64().filter(|deadline| *deadline > 0).ok_or(()))
         .transpose()
 }
@@ -1448,9 +1526,18 @@ mod tests {
     #[test]
     fn optional_sbe_retry_timing_is_absent_while_malformed_json_is_unusable() {
         let error = serde_json::json!({"error":{"code":-1100,"retryAfter":null}});
-        let binary = ws_rates(&error, Some(1_700_000_000_000), true);
+        let rates = |unit, null_is_absent| {
+            let format = RetryFormat {
+                unit,
+                null_is_absent,
+            };
+            ws_rates(&error, Some(1_700_000_000_000), format)
+        };
+        let binary = rates(TimeUnit::Microseconds, true);
         assert_eq!(binary.retry_after, None);
         assert!(!binary.retry_after_unusable);
-        assert!(ws_rates(&error, Some(1_700_000_000_000), false).retry_after_unusable);
+        for unit in [TimeUnit::Milliseconds, TimeUnit::Microseconds] {
+            assert!(rates(unit, false).retry_after_unusable);
+        }
     }
 }

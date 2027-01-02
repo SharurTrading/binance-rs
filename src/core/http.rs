@@ -7,6 +7,7 @@ use super::{
     Response, ResponseMeta, Security, TransportFailure,
     decode::{REPLY, malformed_field, refused_late_reply, refused_reply},
     request,
+    response_rates::Receipt,
     zeroized::{Zeroized, zeroized, zeroized_bytes},
 };
 use serde::de::DeserializeOwned;
@@ -349,33 +350,30 @@ impl HttpClient {
             operation: op.name,
             rates,
         };
-        let observed_at = crate::core::response_rates::observe(
-            &self.budgets,
-            self.clock.as_ref(),
-            &meta,
-            outcome,
-            crate::core::response_rates::Transport::Http(cost),
-        )?;
+        let receipt = Receipt::observe(&self.budgets, clock, &meta, cost);
         let body = super::reply_body::read(reqwest::Body::from(response), status);
         let body = super::time::timeout_at(clock, attempt_deadline, body)
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
             .map_err(|failure| transport_after_response(&meta, outcome, failure))?;
-        let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
-        if (200..300).contains(&status)
+        let value = self.decode_received::<R>(&body, binary_content, &meta, &receipt)?;
+        // Without a receipt time the request keeps its whole charge.
+        if receipt.at.is_some()
+            && (200..300).contains(&status)
             && value
                 .get("code")
                 .and_then(serde_json::Value::as_i64)
                 .is_none_or(|c| c >= 0)
-            && let Some(success) = op.success_weight
+            && let Some(success_weight) = op.success_weight
         {
-            self.budgets
-                .refund_weight(cost.weight.saturating_sub(success), admitted_at, false)
-                .map_err(|_| {
-                    transport_after_response(&meta, outcome, TransportFailure::RateEvidenceFailed)
-                })?;
+            // This only fails on a poisoned pool, which refuses every later request itself. The
+            // venue has answered this one.
+            let excess = cost
+                .weight
+                .saturating_sub(success_weight(cost.weight, &value));
+            let _ = self.budgets.refund_weight(excess, admitted_at, false);
         }
-        self.decode_response(op, status, &value, meta, observed_at)
+        self.decode_response(op, status, &value, meta, receipt.at)
     }
 
     /// Enforce the unsent bound on the first poll while preserving completed response evidence.
@@ -417,11 +415,12 @@ impl HttpClient {
     fn decode_received<R: Request>(
         &self,
         body: &[u8],
-        status: u16,
         binary_content: bool,
         meta: &ResponseMeta,
+        receipt: &Receipt,
     ) -> Result<Zeroized<serde_json::Value>, Error> {
         let op = R::OP;
+        let status = meta.status;
         let outcome = op.unconfirmed();
         let decoded = if R::EMPTY_RESPONSE && (200..300).contains(&status) && body.is_empty() {
             // An explicitly documented no-data receipt, not recovery from a decode
@@ -437,6 +436,7 @@ impl HttpClient {
         let value = decoded
             .map(zeroized)
             .map_err(|(failure, malformed)| after_response(meta, outcome, failure, malformed))?;
+        receipt.settle_scope(&self.budgets, status, &value);
         if R::response_failed(&value) {
             return Err(
                 super::error::failure_for(op, status, &value, meta.rates.clone())
@@ -453,7 +453,7 @@ impl HttpClient {
         status: u16,
         value: &serde_json::Value,
         meta: ResponseMeta,
-        observed_at: u64,
+        observed_at: Option<u64>,
     ) -> Result<Response<T>, Error> {
         if op.path == "/papi/v1/rateLimit/order" && (200..300).contains(&status) {
             let mut response: Response<T> = decode(op, status, value, meta)?;
@@ -484,7 +484,10 @@ impl HttpClient {
                 let current = response.meta.rates.counters.entry(name).or_default();
                 *current = (*current).max(count);
             }
-            self.observe_query_rates(&response.meta, observed_at)?;
+            // Without a receipt time the counts belong to no known window.
+            if let Some(observed_at) = observed_at {
+                self.observe_query_rates(&response.meta, observed_at)?;
+            }
             return Ok(response);
         }
         decode(op, status, value, meta)

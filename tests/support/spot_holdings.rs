@@ -39,7 +39,9 @@ pub fn order_id(name: &str) -> ClientOrderId {
 /// The BTC of the account, free or locked; `None` where the venue stated none. This read lists
 /// every asset, those with a zero balance too.
 fn bitcoin(balances: &[GetAccountResponseBalancesItem]) -> Option<Decimal> {
-    let row = balances.iter().find(|row| row.asset.as_str() == "BTC")?;
+    let row = balances
+        .iter()
+        .find(|row| row.asset.as_str() == Some("BTC"))?;
     Some(row.free + row.locked)
 }
 

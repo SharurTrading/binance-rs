@@ -12,7 +12,8 @@ mod tests {
     use crate::support::deadline;
     use binance_client::{
         ClientOrderId, Clock, Credentials, Decimal, Error, ExitReserve, HoldCause, HoldEvent,
-        HoldObserver, Outcome, RequestId, Symbol, TransportFailure, WeightPools, spot, usdm,
+        HoldObserver, Outcome, RequestId, Response, Symbol, TransportFailure, WeightPools, spot,
+        usdm,
     };
     use futures_util::{SinkExt, StreamExt};
     use std::sync::{
@@ -208,6 +209,29 @@ mod tests {
         assert!(!format!("{error:?}").contains("synthetic-private"));
     }
 
+    /// The venue's answer and its rates reach the caller although their receipt time is unknown.
+    fn answered(
+        result: Result<Response<usdm::rest_models::CheckServerTimeResponse>, Error>,
+        status: u16,
+    ) {
+        let (stated, rates) = match result {
+            Ok(time) => {
+                assert_eq!(time.data.server_time, Some(1_700_000_041_000));
+                (time.meta.status, time.meta.rates)
+            }
+            Err(Error::Venue(refusal)) => {
+                assert_eq!(refusal.operation, "checkServerTime");
+                (refusal.status, refusal.rates)
+            }
+            Err(error) => panic!("the venue's answer was lost: {error:?}"),
+        };
+        assert_eq!(stated, status);
+        assert_eq!(rates.counters["x-mbx-used-weight-1m"], 17);
+        let delay = (status == 429).then_some(Duration::from_secs(2));
+        assert_eq!(rates.retry_after, delay);
+        assert!(!rates.retry_after_unusable);
+    }
+
     macro_rules! http_read {
         ($name:ident, $status:literal, $retry:literal) => {
             #[tokio::test]
@@ -234,8 +258,7 @@ mod tests {
                 let first = client.check_server_time(&request, deadline()).await;
                 let second = sibling.check_server_time(&request, deadline()).await;
                 assert_eq!(venue.connections(), 1);
-                let first = first.unwrap_err();
-                evidence(&first, $status, Outcome::ReadFailed, "checkServerTime");
+                answered(first, $status);
                 assert!(matches!(second, Err(Error::ReceiptClockHold)), "{second:?}");
                 assert_eq!(observer.pool_usage().unwrap().request_weight.used, 0);
                 clock.now.store(1_700_000_161_000, Ordering::SeqCst);
@@ -280,11 +303,8 @@ mod tests {
         let control = owner.hold_control();
         let client = usdm::RestClient::new(owner).unwrap();
         let request = usdm::rest_requests::CheckServerTime::new();
-        let first = client
-            .check_server_time(&request, deadline())
-            .await
-            .unwrap_err();
-        evidence(&first, 418, Outcome::ReadFailed, "checkServerTime");
+        let first = client.check_server_time(&request, deadline()).await;
+        answered(first, 418);
         let held = control.snapshot().unwrap();
         assert_eq!(held.venue().unwrap().cause(), HoldCause::Ban);
         let both_active = client.check_server_time(&request, deadline()).await;
@@ -329,11 +349,8 @@ mod tests {
         let control = owner.hold_control();
         let client = usdm::RestClient::new(owner).unwrap();
         let request = usdm::rest_requests::CheckServerTime::new();
-        let first = client
-            .check_server_time(&request, deadline())
-            .await
-            .unwrap_err();
-        evidence(&first, 429, Outcome::ReadFailed, "checkServerTime");
+        let first = client.check_server_time(&request, deadline()).await;
+        answered(first, 429);
         let released = control.release_all().unwrap();
         assert_eq!(
             released.receipt_clock().unwrap().cause(),
@@ -362,7 +379,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_mutation_receipt_clock_failure_preserves_unknown_outcome_and_caller_identity() {
+    async fn an_accepted_order_is_reported_accepted_without_a_readable_clock() {
         let clock = ReceiptClock::new();
         let venue = Venue::new(Arc::clone(&clock), Reply::Http { status: 200, body: "{\"orderId\":7,\"clientOrderId\":\"receipt-order\",\"symbol\":\"BTCUSDT\",\"status\":\"NEW\"}", retry: "" }).await;
         let owner = usdm::Config::with_pools(usdm::Environment::Demo, &WeightPools::new())
@@ -385,18 +402,14 @@ mod tests {
             .check_server_time(&usdm::rest_requests::CheckServerTime::new(), deadline())
             .await;
         assert_eq!(venue.connections(), 1);
-        let first = first.unwrap_err();
-        evidence(&first, 200, Outcome::Unknown, "newOrder");
-        let Error::Transport {
-            client_order_ids,
-            meta: Some(meta),
-            ..
-        } = first
-        else {
-            panic!("missing mutation identity")
-        };
-        assert_eq!(client_order_ids["newClientOrderId"], "receipt-order");
-        assert_eq!(meta.client_order_ids["newClientOrderId"], "receipt-order");
+        let first = first.unwrap();
+        assert_eq!(first.data.order_id, 7);
+        assert_eq!(first.meta.status, 200);
+        assert_eq!(first.meta.rates.counters["x-mbx-used-weight-1m"], 17);
+        assert_eq!(
+            first.meta.client_order_ids["newClientOrderId"],
+            "receipt-order"
+        );
         assert!(matches!(second, Err(Error::ReceiptClockHold)));
         venue.finish().await;
     }

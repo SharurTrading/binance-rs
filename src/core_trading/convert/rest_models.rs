@@ -71,7 +71,7 @@ pub struct QueryOrderQuantityPrecisionPerAssetResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `fraction` wire field.
     /// Wire key: `fraction`; optional.
     #[serde(rename = "fraction", skip_serializing_if = "Option::is_none")]
@@ -171,7 +171,7 @@ pub struct GetConvertTradeHistoryResponseListItem {
     /// Exact `fromAsset` wire field.
     /// Wire key: `fromAsset`; required.
     #[serde(rename = "fromAsset")]
-    pub from_asset: crate::Asset,
+    pub from_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `fromAmount` wire field.
     /// Wire key: `fromAmount`; required.
     #[serde(rename = "fromAmount", deserialize_with = "super::wire::decimal")]
@@ -179,7 +179,7 @@ pub struct GetConvertTradeHistoryResponseListItem {
     /// Exact `toAsset` wire field.
     /// Wire key: `toAsset`; required.
     #[serde(rename = "toAsset")]
-    pub to_asset: crate::Asset,
+    pub to_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `toAmount` wire field.
     /// Wire key: `toAmount`; required.
     #[serde(rename = "toAmount", deserialize_with = "super::wire::decimal")]
@@ -305,7 +305,7 @@ pub struct QueryLimitOpenOrdersResponseListItem {
     /// Exact `fromAsset` wire field.
     /// Wire key: `fromAsset`; required.
     #[serde(rename = "fromAsset")]
-    pub from_asset: crate::Asset,
+    pub from_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `fromAmount` wire field.
     /// Wire key: `fromAmount`; required.
     #[serde(rename = "fromAmount", deserialize_with = "super::wire::decimal")]
@@ -313,7 +313,7 @@ pub struct QueryLimitOpenOrdersResponseListItem {
     /// Exact `toAsset` wire field.
     /// Wire key: `toAsset`; required.
     #[serde(rename = "toAsset")]
-    pub to_asset: crate::Asset,
+    pub to_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `toAmount` wire field.
     /// Wire key: `toAmount`; required.
     #[serde(rename = "toAmount", deserialize_with = "super::wire::decimal")]

@@ -33,71 +33,12 @@ const NEVER_SENT: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Fields that no page or recording shows with a value, so that no message can state one: the
-/// operations with the place, and what there is instead. The audit page names them too.
-const WITHOUT_A_VALUE: &[(&[&str], &str)] = &[
-    (
-        &[
-            "usdm-rest newAlgoOrder .icebergQuantity",
-            "usdm-rest queryAlgoOrder .icebergQuantity",
-            "usdm-rest currentAllAlgoOpenOrders [].icebergQuantity",
-            "usdm-rest queryAllAlgoOrders [].icebergQuantity",
-            "coinm-rest newAlgoOrder .icebergQuantity",
-            "coinm-rest queryAlgoOrder .icebergQuantity",
-            "coinm-rest openAlgoOrders [].icebergQuantity",
-            "coinm-rest queryAllAlgoOrders [].icebergQuantity",
-            "portfolio-margin-rest newUmAlgoOrder .icebergQuantity",
-            "portfolio-margin-rest queryCurrentUmOpenAlgoOrder .icebergQuantity",
-            "portfolio-margin-rest queryAllCurrentUmOpenAlgoOrders [].icebergQuantity",
-            "portfolio-margin-rest queryUmAlgoOrderHistory [].icebergQuantity",
-            "usdm-ws newAlgoOrder .icebergQuantity",
-            "coinm-ws newAlgoOrder .icebergQuantity",
-        ],
-        "a null; the USDⓈ-M and COIN-M pages call it a reserved field to ignore",
-    ),
-    (
-        &[
-            "usdm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
-            "usdm-rest getFuturesTradeDownloadLinkById .isExpired",
-            "usdm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
-            "coinm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
-            "coinm-rest getFuturesTradeDownloadLinkById .isExpired",
-            "coinm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .s3Link",
-            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .s3Link",
-            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .s3Link",
-        ],
-        "a null, also for a completed download",
-    ),
-    (
-        &[
-            "portfolio-margin-rest accountInformation .totalAvailableBalance",
-            "portfolio-margin-rest accountInformation .totalMarginOpenLoss",
-        ],
-        "an empty text, which the model reads as no amount",
-    ),
-    (
-        &["coinm-rest fundingInfo [].updateTime"],
-        "null in the recorded reply; the page does not list it",
-    ),
-    (
-        &[
-            "usdm-rest exchangeInformation .exchangeFilters",
-            "coinm-rest exchangeInformation .exchangeFilters",
-            "coinm-rest exchangeInformation .symbols[].underlyingSubType",
-        ],
-        "an empty list",
-    ),
-];
+/// Fields that no fixture states with a value, and what there is instead. Only a field whose type
+/// no page declares belongs here. The audit page names it too.
+const WITHOUT_A_VALUE: &[(&str, &str)] = &[(
+    "coinm-rest fundingInfo [].updateTime",
+    "null in the recorded reply; the page does not list it",
+)];
 
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
@@ -311,13 +252,18 @@ fn unstated(
 /// Every message of each model in the three corpora, and the model of each operation.
 type Messages = (BTreeMap<String, Vec<Value>>, BTreeMap<[String; 3], String>);
 
-fn messages_of_each_model() -> Messages {
+/// A case whose note has one of the `left_out` words gives no message.
+fn messages_of_each_model(left_out: &[&str]) -> Messages {
     let replies = json(include_str!("fixtures/response-shapes.json"));
     let events = json(include_str!("fixtures/stream-shapes.json"));
     let binary = json(include_str!("fixtures/binary-shapes.json"));
     let text = |value: &Value| value.as_str().unwrap().to_owned();
     let named = |model: &Value| text(model).replace("::core_trading::", "::");
     let reply = |case: &Value| ["product", "transport", "operation"].map(|key| text(&case[key]));
+    let counts = |case: &Value| {
+        let note = case["note"].as_str().unwrap_or_default();
+        !left_out.iter().any(|words| note.contains(words))
+    };
 
     let (mut messages, mut models) = (BTreeMap::<_, Vec<Value>>::new(), BTreeMap::new());
     for operation in replies["operations"].as_array().unwrap() {
@@ -325,14 +271,14 @@ fn messages_of_each_model() -> Messages {
     }
     for case in replies["cases"].as_array().unwrap() {
         let stated = messages.entry(models[&reply(case)].clone()).or_default();
-        stated.push(case["response"].clone());
+        stated.extend(counts(case).then(|| case["response"].clone()));
     }
     for case in events["cases"].as_array().unwrap() {
         let model = named(&case["model"]);
         let message = case["unwrap"].as_str();
         let message = message.map_or(&case["response"], |field| &case["response"][field]);
         let stated = messages.entry(model.clone()).or_default();
-        stated.push(message.clone());
+        stated.extend(counts(case).then(|| message.clone()));
         let event = [
             text(&case["product"]),
             "streams".into(),
@@ -353,12 +299,9 @@ fn messages_of_each_model() -> Messages {
     (messages, models)
 }
 
-/// A misspelled field of a model, or one of a wrong type, fails a test only where a message states
-/// that field with a value, so this asks for a message of every field that the facts name in a
-/// reply or an event.
-#[test]
-fn every_field_the_facts_name_is_read_from_a_message() {
-    let (messages, models) = messages_of_each_model();
+/// Every field that the facts name in a reply or an event and that no message states with a value,
+/// such as `usdm-rest newAlgoOrder .icebergQuantity`, and how many fields the facts name.
+fn fields_without_a_value((messages, models): &Messages) -> (Vec<String>, usize) {
     let (mut missing, mut checked) = (Vec::new(), 0);
     for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/schema")).unwrap() {
         let path = file.unwrap().path();
@@ -395,7 +338,16 @@ fn every_field_the_facts_name_is_read_from_a_message() {
             missing.extend(places.iter().map(|place| format!("{name} {id} {place}")));
         }
     }
-    for place in WITHOUT_A_VALUE.iter().flat_map(|(places, _)| *places) {
+    (missing, checked)
+}
+
+/// A misspelled field of a model, or one of a wrong type, fails a test only where a message states
+/// that field with a value, so this asks for a message of every field that the facts name in a
+/// reply or an event.
+#[test]
+fn every_field_the_facts_name_is_read_from_a_message() {
+    let (mut missing, checked) = fields_without_a_value(&messages_of_each_model(&[]));
+    for (place, _) in WITHOUT_A_VALUE {
         match missing.iter().position(|missing| missing == place) {
             Some(listed) => drop(missing.swap_remove(listed)),
             None => missing.push(format!("{place} is listed, not needed")),
@@ -403,4 +355,59 @@ fn every_field_the_facts_name_is_read_from_a_message() {
     }
     assert!(missing.is_empty(), "{missing:#?}");
     assert!(checked > 9000, "{checked}");
+}
+
+/// The product and the name of each field in the table that `text` starts with.
+fn named_in(text: &str) -> BTreeSet<(String, String)> {
+    let mut named = BTreeSet::new();
+    for row in text.lines().skip(2).take_while(|row| row.starts_with('|')) {
+        let cells = Vec::from_iter(row.split('|'));
+        for product in cells[1].split(',') {
+            let product = match product.trim() {
+                "USDⓈ-M" => "usdm".to_owned(),
+                "COIN-M" => "coinm".to_owned(),
+                product => product.to_lowercase().replace(' ', "-"),
+            };
+            // Each name is between two backticks.
+            let fields = cells[2].split('`').skip(1).step_by(2);
+            named.extend(fields.map(|field| (product.clone(), field.to_owned())));
+        }
+    }
+    named
+}
+
+/// A synthetic value, or one of another page, tests a type that Binance was not seen to send there.
+/// So the audit page has a table of the fields that have only a synthetic value, and one of the
+/// fields that have only a value of another page. The tables leave out Spot, whose SBE messages are
+/// all synthesized and give many fields their only value.
+#[test]
+fn the_audit_page_names_every_field_without_a_value_of_its_own_page() {
+    let missing_without = |words: &[&str]| {
+        let (mut missing, _) = fields_without_a_value(&messages_of_each_model(words));
+        missing.retain(|place| {
+            let listed = WITHOUT_A_VALUE.iter().any(|(listed, _)| listed == place);
+            !listed && !place.starts_with("spot-")
+        });
+        BTreeSet::from_iter(missing)
+    };
+    let synthetic = missing_without(&["synthetic"]);
+    let of_another_page = &missing_without(&["synthetic", "another page"]) - &synthetic;
+
+    let page = include_str!("../docs/response-shape-audit.md");
+    let mut tables = page.split("| Products | Fields |").skip(1).map(named_in);
+    for places in [synthetic, of_another_page] {
+        let fields = places.iter().map(|place| {
+            let (facts, _) = place.split_once(' ').unwrap();
+            let (product, _) = facts.rsplit_once('-').unwrap();
+            let (_, field) = place.rsplit_once('.').unwrap();
+            (product.to_owned(), field.to_owned())
+        });
+        let (fields, named) = (BTreeSet::from_iter(fields), tables.next().unwrap());
+        let wrong = Vec::from_iter(named.symmetric_difference(&fields));
+        assert!(
+            wrong.is_empty(),
+            "only on the page or only in the corpora: {wrong:?}"
+        );
+    }
+    assert_eq!(tables.next(), None);
 }

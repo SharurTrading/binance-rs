@@ -145,6 +145,11 @@
       "symbol": ["ps", "o.s", "o.ps"],
       "enumeration": ["e", "o.S", "o.o", "o.f", "o.X"]
     },
+    "markPriceUpdate": {
+      "public": ["E", "p", "ap", "P", "i", "r", "T", "st"],
+      "symbol": ["s"],
+      "enumeration": ["e"]
+    },
     "listenKeyExpired": {
       "public": ["E"],
       "enumeration": ["e"],

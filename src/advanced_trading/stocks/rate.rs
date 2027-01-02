@@ -3,12 +3,16 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation, sapi::SapiCost},
+    core::{Cost, Operation, rate::reserve::ExitEligibility, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
     Ok(Cost {
+        exit: ExitEligibility::from_flag(matches!(
+            op.name,
+            "cancelEquityOrder" | "cancelAllEquityOrders"
+        )),
         sapi: Some(SapiCost::new(&op, op.weight)?),
         rolling: match op.name {
             // The redeem limit was 50 until the change log of 2026-07-30 raised it to 200, as the

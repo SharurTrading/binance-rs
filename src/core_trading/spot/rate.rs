@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-// Spot endpoint weights: the pinned catalog and the March 2026 success-weight change.
+// Spot endpoint weights: the pinned catalog and what a successful order request costs.
 use crate::{
     Error,
     core::{Cost, Operation},
@@ -113,8 +113,35 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         raw_requests: u64::from(rest),
         orders10: orders,
         orders_day: orders,
+        // "CANCEL_ONLY will always cancel the order":
+        // https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade
+        cancels_past_order_limit: op.name == "orderCancelReplace"
+            && p.get("orderRateLimitExceededMode").and_then(Value::as_str) == Some("CANCEL_ONLY"),
         ..Default::default()
     })
+}
+
+/// Binance charges nothing for a successful order request, and the documented weight for a
+/// failed one: <https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27>.
+pub(crate) fn free(_charged: u64, _result: &Value) -> u64 {
+    0
+}
+
+/// A successful amendment is free only when it makes its order expire:
+/// <https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02>.
+///
+/// `EXHAUSTED` is the one expiry reason documented for that:
+/// <https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons>. An `EXPIRED`
+/// status does not say why the order expired, so the charge stays without the reason.
+pub(crate) fn free_if_exhausted(charged: u64, result: &Value) -> u64 {
+    let reason = result
+        .get("amendedOrder")
+        .and_then(|order| order.get("expiryReason"));
+    if reason.and_then(Value::as_str) == Some("EXHAUSTED") {
+        0
+    } else {
+        charged
+    }
 }
 
 /// Hands an exchange information reply's `rateLimits` to the client's IP pool.

@@ -47,6 +47,7 @@ fn pending() -> Result<(Pending, ResponseReceiver), Error> {
         Pending {
             admitted_at: 0,
             weight: 0,
+            places_orders: false,
             client_order_ids: BTreeMap::from([("newClientOrderId".into(), "retained:1".into())]),
             op: <crate::usdm::ws_requests::NewOrder as Request>::OP,
             id: RequestId::new("correlated")?,
@@ -275,6 +276,39 @@ async fn exhausted_incoming_budget_retires_without_flushing_queued_pong()
     assert!(
         !matches!(received, Some(Ok(_))),
         "retirement flushed an unadmitted frame"
+    );
+    Ok(())
+}
+
+/// A pong may take the slot that no control may have, and then two charges have to leave before
+/// the next control fits.
+#[tokio::test]
+async fn a_refused_control_waits_until_enough_messages_have_left_the_window()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut driver, _events, _peer) = fixture().await?;
+    driver.incoming_limit = 3;
+    let start = Instant::now();
+    let at = |millis| start + Duration::from_millis(millis);
+    for (millis, charge) in [
+        (0, IncomingCharge::Control),
+        (400, IncomingCharge::Control),
+        (500, IncomingCharge::Pong),
+    ] {
+        assert_eq!(driver.charge_incoming(at(millis), charge), Ok(()));
+    }
+    let wait = Err(Duration::from_millis(800));
+    assert_eq!(
+        driver.charge_incoming(at(600), IncomingCharge::Control),
+        wait
+    );
+    assert!(
+        driver
+            .charge_incoming(at(1399), IncomingCharge::Control)
+            .is_err()
+    );
+    assert_eq!(
+        driver.charge_incoming(at(1400), IncomingCharge::Control),
+        Ok(())
     );
     Ok(())
 }

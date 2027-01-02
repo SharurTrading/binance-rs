@@ -134,56 +134,56 @@ fn every_binary_template_and_native_projection_has_the_expected_disposition() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// Add to `found` the place of every field of `schema` that only the SBE schema states, such as
-/// `.orderReports[].orderCapacity`. A field inside one is another.
-fn only_in_sbe(
+/// Whether `message` is of this alternative of a `oneOf`: a list or not, with every field that the
+/// alternative requires.
+fn is_of(alternative: &Value, message: &Value) -> bool {
+    let mut required = alternative["required"].as_array().into_iter().flatten();
+    message.is_array() == (alternative["type"] == "array")
+        && required.all(|name| message.get(name.as_str().unwrap()).is_some())
+}
+
+/// Add to `missing` the place of every field of `schema` that only the SBE schema states and that
+/// none of `messages` states, such as `.orderReports[].orderCapacity`. A field inside one is
+/// another, and each alternative of a `oneOf` needs a message of its own. Returns how many such
+/// fields there are.
+fn unstated(
     schema: &Value,
     components: &Value,
+    messages: &[&Value],
     place: &str,
     inside: bool,
-    found: &mut BTreeSet<String>,
-) {
-    const SBE: &str = "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/";
+    missing: &mut Vec<String>,
+) -> usize {
+    const SBE: &str = "/sbe/schemas/";
     if let Some(reference) = schema["$ref"].as_str() {
         let (_, name) = reference.rsplit_once('/').unwrap();
-        return only_in_sbe(&components[name], components, place, inside, found);
+        let schema = &components[name];
+        return unstated(schema, components, messages, place, inside, missing);
     }
+    let mut checked = 0;
     for option in schema["oneOf"].as_array().into_iter().flatten() {
-        only_in_sbe(option, components, place, inside, found);
+        let messages = messages.iter().copied();
+        let messages = Vec::from_iter(messages.filter(|message| is_of(option, message)));
+        checked += unstated(option, components, &messages, place, inside, missing);
     }
     for (name, field) in schema["properties"].as_object().into_iter().flatten() {
         let place = format!("{place}.{name}");
         let source = field["x-evidence"]["source"].as_str();
-        let inside = inside || source.is_some_and(|source| source.starts_with(SBE));
-        only_in_sbe(field, components, &place, inside, found);
-        if inside {
-            found.insert(place);
+        let inside = inside || source.is_some_and(|source| source.contains(SBE));
+        let messages = Vec::from_iter(messages.iter().filter_map(|message| message.get(name)));
+        checked += usize::from(inside);
+        if inside && messages.is_empty() {
+            missing.push(place.clone());
         }
+        checked += unstated(field, components, &messages, &place, inside, missing);
     }
     if schema["items"].is_object() {
-        let place = format!("{place}[]");
-        only_in_sbe(&schema["items"], components, &place, inside, found);
+        let (schema, place) = (&schema["items"], format!("{place}[]"));
+        let items = messages.iter().filter_map(|message| message.as_array());
+        let items = Vec::from_iter(items.flatten());
+        checked += unstated(schema, components, &items, &place, inside, missing);
     }
-}
-
-/// Add to `found` the place of every field that `message` states.
-fn stated(message: &Value, place: &str, found: &mut BTreeSet<String>) {
-    match message {
-        Value::Object(members) => {
-            for (name, member) in members {
-                let place = format!("{place}.{name}");
-                stated(member, &place, found);
-                found.insert(place);
-            }
-        }
-        Value::Array(items) => {
-            let place = format!("{place}[]");
-            for item in items {
-                stated(item, &place, found);
-            }
-        }
-        _ => {}
-    }
+    checked
 }
 
 /// A misspelled field of a model fails a test only where a message states that field. No JSON
@@ -195,15 +195,15 @@ fn every_field_that_only_sbe_states_is_read_from_a_message() {
     let binary = json(include_str!("fixtures/binary-shapes.json"));
     let named = |model: &Value| model.as_str().unwrap().replace("::core_trading::", "::");
 
-    // What the messages of each model state.
-    let mut messages = BTreeMap::<String, BTreeSet<String>>::new();
+    // The messages of each model.
+    let mut messages = BTreeMap::<String, Vec<Value>>::new();
     for case in binary["cases"].as_array().unwrap() {
         for check in case["native_checks"].as_array().unwrap() {
             if check["expectation"] == "decoded_known" {
                 let message = decode(case).unwrap();
                 let message = message.pointer(check["value_path"].as_str().unwrap());
-                let found = messages.entry(named(&check["model"])).or_default();
-                stated(message.unwrap(), "", found);
+                let stated = messages.entry(named(&check["model"])).or_default();
+                stated.push(message.unwrap().clone());
             }
         }
     }
@@ -214,8 +214,8 @@ fn every_field_that_only_sbe_states_is_read_from_a_message() {
     }
     for case in replies["cases"].as_array().unwrap() {
         let key = ["product", "transport", "operation"].map(|key| case[key].as_str().unwrap());
-        let found = messages.entry(models[&key].clone()).or_default();
-        stated(&case["response"], "", found);
+        let stated = messages.entry(models[&key].clone()).or_default();
+        stated.push(case["response"].clone());
     }
     for case in events["cases"].as_array().unwrap() {
         let key = ["product", "operation"].map(|key| case[key].as_str().unwrap());
@@ -223,10 +223,10 @@ fn every_field_that_only_sbe_states_is_read_from_a_message() {
     }
 
     let (mut missing, mut checked) = (Vec::new(), 0);
-    for (transport, envelope, facts) in [
-        ("rest", "", include_str!("../schema/spot-rest.json")),
-        ("ws", ".result", include_str!("../schema/spot-ws.json")),
-        ("streams", "", include_str!("../schema/spot-streams.json")),
+    for (transport, facts) in [
+        ("rest", include_str!("../schema/spot-rest.json")),
+        ("ws", include_str!("../schema/spot-ws.json")),
+        ("streams", include_str!("../schema/spot-streams.json")),
     ] {
         let facts = json(facts);
         let components = &facts["components"]["schemas"];
@@ -242,21 +242,24 @@ fn every_field_that_only_sbe_states_is_read_from_a_message() {
         let events = events
             .filter(|(_, schema)| transport == "streams" && schema["properties"]["e"].is_object());
         for (id, schema) in replies.chain(events.map(|(id, schema)| (id.as_str(), schema))) {
-            let mut fields = BTreeSet::new();
-            only_in_sbe(schema, components, "", false, &mut fields);
-            for place in fields {
-                checked += 1;
-                let model = &models[&["spot", transport, id]];
-                let place = place.strip_prefix(envelope).unwrap();
-                if !messages
-                    .get(model)
-                    .is_some_and(|found| found.contains(place))
-                {
-                    missing.push(format!("{transport} {id} {place}"));
-                }
-            }
+            let stated = models.get(&["spot", transport, id]);
+            let stated = stated.and_then(|model| messages.get(model));
+            let stated = stated.into_iter().flatten().cloned();
+            // The facts of the WebSocket API describe the envelope around each result.
+            let stated = Vec::from_iter(stated.map(|message| match transport {
+                "ws" => serde_json::json!({ "result": message }),
+                _ => message,
+            }));
+            let stated = Vec::from_iter(&stated);
+            let mut places = Vec::new();
+            checked += unstated(schema, components, &stated, "", false, &mut places);
+            missing.extend(
+                places
+                    .iter()
+                    .map(|place| format!("{transport} {id} {place}")),
+            );
         }
     }
     assert!(missing.is_empty(), "{missing:#?}");
-    assert!(checked > 70, "{checked}");
+    assert!(checked > 200, "{checked}");
 }

@@ -74,7 +74,8 @@ names, or a value kept as sent because its type refused it. Renaming a field in 
 therefore fails the test of every message that states it. For streams
 `tests/ci/test_response_shapes.py` also fails when the facts name a field that no frame
 states, and for Spot `binary_shapes_contract` fails when no fixture states a field that the
-facts take from the SBE schema alone. The fields left unread on purpose are listed
+facts take from the SBE schema alone. A cancelled order and a cancelled order list each need
+a fixture of their own there. The fields left unread on purpose are listed
 in those tests by name with the reason, and a listed field that nothing needs fails too:
 
 | Field | Reason |

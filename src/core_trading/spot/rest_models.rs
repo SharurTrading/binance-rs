@@ -1204,10 +1204,6 @@ pub struct DeleteOpenOrdersResponseItemOrderList {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
-    /// Exact `orderCapacity` wire field.
-    /// Wire key: `orderCapacity`; optional.
-    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
-    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2071,10 +2067,6 @@ pub struct DeleteOrderResponseOrderList {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
-    /// Exact `orderCapacity` wire field.
-    /// Wire key: `orderCapacity`; optional.
-    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
-    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

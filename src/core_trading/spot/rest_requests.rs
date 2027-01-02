@@ -5461,7 +5461,7 @@ impl OrderListOpoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
@@ -5592,6 +5592,7 @@ impl Request for OrderListOpoco {
                 "pendingAboveClientOrderId",
                 "pendingAboveType",
                 "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingSide",
                 "symbol",
                 "workingClientOrderId",
@@ -6444,7 +6445,7 @@ impl OrderListOtoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
@@ -6587,6 +6588,7 @@ impl Request for OrderListOtoco {
                 "pendingAboveClientOrderId",
                 "pendingAboveType",
                 "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingQuantity",
                 "pendingSide",
                 "symbol",

@@ -473,14 +473,27 @@ class Models:
 
 # Parameters that a catalog's list leaves optional and the handwritten validation always requires.
 CLIENT_REQUIRED = {
+    # These endpoints take only LIMIT and MARKET orders, and each needs a quantity. Where
+    # `closePosition` can stand in for it (`testOrder`, the algo orders) it stays optional.
+    ('usdm', 'newOrder'): ['quantity'],
+    ('coinm', 'newOrder'): ['quantity'],
+    ('portfolio_margin', 'newUmOrder'): ['quantity'],
+    ('portfolio_margin', 'newCmOrder'): ['quantity'],
+    # The page of this conditional order lists no `closePosition`.
+    ('portfolio_margin', 'newCmConditionalOrder'): ['quantity'],
     # docs/futures-modify-order-evidence.md: both are required since the COIN-M migration.
     ('coinm', 'modifyOrder'): ['quantity', 'price'],
+    # docs/spot-coinm-coverage.md: two pending orders form the pair, so both types are required.
+    ('spot', 'orderListOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListOpoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOpoco'): ['pendingBelowType'],
     ('wallet', 'dustConvert'): ['clientId', 'targetAsset'],
     ('wallet', 'queryUserWalletBalance'): ['quoteAsset'],
 }
 # The same for one member of a Futures batch, by the operation whose rules the member follows.
 MEMBER_REQUIRED = {
-    'newOrder': {'symbol', 'side', 'type', 'newClientOrderId'},
+    'newOrder': {'symbol', 'side', 'type', 'quantity', 'newClientOrderId'},
     'modifyOrder': {'symbol', 'side', 'quantity', 'price'},
 }
 

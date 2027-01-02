@@ -232,12 +232,25 @@ Two facts are only in the change log. The client refuses nothing because of them
   So do not rely on an exit in such a list to repay the loan. Both values weigh 1,500.
 - Which read shows the open lists depends on whether Binance has migrated the account
   ([2026-09-30 entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30)).
-  Migration is gradual:
+  Code `-3118` from the second read means that the account is not migrated:
 
 | Account | [`query_margin_accounts_open_oco`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco) | [`query_margin_accounts_open_otootoco_order_lists`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists) |
 | --- | --- | --- |
-| Migrated | Only the orders that are already working. A pending order is left out, so its absence does not show that an exit is missing | The open OTO and OTOCO lists with their working and pending orders |
+| Migrated, cross | Only the orders that are already working. A pending order is left out, so its absence does not show that an exit is missing | The open OTO and OTOCO lists with their working and pending orders |
+| Migrated, isolated | The same, with `isIsolated` and `symbol` | Not documented. The read has no `isIsolated`, and its page supports `symbol` for cross margin only |
 | Not migrated | The open lists | Refused with `-3118`, "The endpoint is not supported for this account." |
+
+On a migrated account, then, no open-list read is documented to show these pending orders:
+
+- those of an isolated OTO or OTOCO;
+- those of an `OPO` or `OPOCO`, which only the Binance front end creates. The second read is
+  documented for OTO and OTOCO alone.
+
+An empty answer does not prove that such an exit is missing. Before you place it again, read the
+list by its own ID with
+[`query_margin_accounts_oco`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-oco),
+and set `isIsolated` and `symbol` for an isolated account. The change log states the omission of
+pending orders for the open-list read only.
 
 What the pages leave open, and where they disagree:
 

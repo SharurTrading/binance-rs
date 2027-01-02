@@ -5571,7 +5571,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set `quantity` (optional).
+    /// Set `quantity` (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);

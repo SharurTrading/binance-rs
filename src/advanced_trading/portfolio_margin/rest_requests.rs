@@ -4147,7 +4147,7 @@ impl NewCmConditionalOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4242,7 +4242,13 @@ impl Request for NewCmConditionalOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientStrategyId", "side", "strategyType", "symbol"],
+            &[
+                "newClientStrategyId",
+                "quantity",
+                "side",
+                "strategyType",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -4573,7 +4579,7 @@ impl NewCmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4650,7 +4656,7 @@ impl Request for NewCmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -5716,7 +5722,7 @@ impl NewUmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -5805,7 +5811,7 @@ impl Request for NewUmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),

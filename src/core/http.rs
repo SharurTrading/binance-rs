@@ -367,10 +367,13 @@ impl HttpClient {
                 .get("code")
                 .and_then(serde_json::Value::as_i64)
                 .is_none_or(|c| c >= 0)
-            && let Some(success) = op.success_weight
+            && let Some(success_weight) = op.success_weight
         {
+            let excess = cost
+                .weight
+                .saturating_sub(success_weight(cost.weight, &value));
             self.budgets
-                .refund_weight(cost.weight.saturating_sub(success), admitted_at, false)
+                .refund_weight(excess, admitted_at, false)
                 .map_err(|_| {
                     transport_after_response(&meta, outcome, TransportFailure::RateEvidenceFailed)
                 })?;

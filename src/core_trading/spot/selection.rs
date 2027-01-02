@@ -9,10 +9,11 @@ use crate::{
     Error,
     core::{
         ParameterView,
-        interval::id_excludes_times,
+        interval::{Interval, id_excludes_times},
         selection::{at_least_one, at_most_one},
     },
 };
+use serde_json::Value;
 
 pub(super) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     at_most_one(p, &["symbol", "symbols"], "symbol conflicts with symbols")?;
@@ -52,6 +53,37 @@ pub(super) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
         _ => (),
     }
     id_excludes_times(p, ids_without_times(op))
+}
+
+/// The smallest time read as microseconds. As milliseconds it is in the year 5138, as microseconds
+/// in 1973. Binance does not say how it tells the two apart.
+const FIRST_IN_MICROSECONDS: i64 = 100_000_000_000_000;
+
+/// The order of the two bounds, and the `longest` range in milliseconds that the page allows.
+///
+/// Spot takes "milliseconds or microseconds" for either bound, whatever unit the client reads, so
+/// the values decide. Two bounds in different units are the venue's to compare:
+/// <https://developers.binance.com/en/docs/products/spot/rest-api#general-api-information>
+/// <https://developers.binance.com/en/docs/products/spot/web-socket-api#general-api-information>
+pub(super) fn time_range(p: &impl ParameterView, longest: Option<i64>) -> Result<(), Error> {
+    let time = |name| p.get(name).and_then(Value::as_i64);
+    let (Some(start), Some(end)) = (time("startTime"), time("endTime")) else {
+        return Ok(());
+    };
+    if start < 0 || end < 0 {
+        return Err(Error::Validation("time range"));
+    }
+    let microseconds = start >= FIRST_IN_MICROSECONDS;
+    if microseconds != (end >= FIRST_IN_MICROSECONDS) {
+        return Ok(());
+    }
+    if end < start {
+        return Err(Error::Validation("time range"));
+    }
+    if let Some(longest) = longest {
+        Interval::AtMost(longest * if microseconds { 1_000 } else { 1 }).check(p)?;
+    }
+    Ok(())
 }
 
 /// The ids that a history read does not take beside `startTime` or `endTime`. The REST page of

@@ -6989,7 +6989,7 @@ pub struct NewUmAlgoOrderResponse {
     #[serde(
         rename = "icebergQuantity",
         default,
-        deserialize_with = "super::wire::decimal_option",
+        deserialize_with = "super::wire::decimal_option_null_string",
         skip_serializing_if = "Option::is_none"
     )]
     pub iceberg_quantity: Option<Decimal>,
@@ -7174,7 +7174,7 @@ pub struct QueryCurrentUmOpenAlgoOrderResponse {
     #[serde(
         rename = "icebergQuantity",
         default,
-        deserialize_with = "super::wire::decimal_option",
+        deserialize_with = "super::wire::decimal_option_null_string",
         skip_serializing_if = "Option::is_none"
     )]
     pub iceberg_quantity: Option<Decimal>,
@@ -7351,7 +7351,7 @@ pub struct QueryAllCurrentUmOpenAlgoOrdersResponseItem {
     #[serde(
         rename = "icebergQuantity",
         default,
-        deserialize_with = "super::wire::decimal_option",
+        deserialize_with = "super::wire::decimal_option_null_string",
         skip_serializing_if = "Option::is_none"
     )]
     pub iceberg_quantity: Option<Decimal>,
@@ -7531,7 +7531,7 @@ pub struct QueryUmAlgoOrderHistoryResponseItem {
     #[serde(
         rename = "icebergQuantity",
         default,
-        deserialize_with = "super::wire::decimal_option",
+        deserialize_with = "super::wire::decimal_option_null_string",
         skip_serializing_if = "Option::is_none"
     )]
     pub iceberg_quantity: Option<Decimal>,

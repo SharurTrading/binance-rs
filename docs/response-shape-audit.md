@@ -92,7 +92,7 @@ model is tested against that type:
 
 | Products | Fields | What the pages and recordings show |
 | --- | --- | --- |
-| USDⓈ-M, COIN-M, Portfolio Margin | `icebergQuantity` | A null in the algo orders, of Portfolio Margin in the UM ones. The USDⓈ-M and COIN-M pages call it a reserved field to ignore; the Portfolio Margin pages declare no type, so theirs is the one of USDⓈ-M |
+| USDⓈ-M, COIN-M, Portfolio Margin | `icebergQuantity` | A null in the algo orders, of Portfolio Margin in the UM ones. The USDⓈ-M and COIN-M pages call it a reserved field to ignore; the Portfolio Margin pages declare no type, so theirs is the one of USDⓈ-M. The USDⓈ-M catalog prints the text "null", which all three read as no value |
 | USDⓈ-M, COIN-M, Portfolio Margin | `activatePrice`, `callbackRate` | An empty text in the REST reply to a new algo order. The COIN-M pages of the open algo orders and of all algo orders do not list them, so their type there is the one of a new order |
 | COIN-M | `actualQty`, `isActivated` | The page of all algo orders does not list them; the fixture has the values of a recorded open order |
 | USDⓈ-M, COIN-M, Portfolio Margin | `isExpired` | A null in every download link, also in the examples of a completed download |

@@ -532,7 +532,7 @@
                   },
                   "ps": {
                     "type": "string",
-                    "x-rust-type": "crate::Symbol",
+                    "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
                     "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
                   },
                   "st": {
@@ -625,7 +625,7 @@
                       },
                       "ps": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol",
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
                         "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
                       },
                       "st": {

@@ -1682,3 +1682,63 @@ async fn stale_symbol_count_authority_cannot_send_before_or_after_admission() {
     }
     fixture.finish().await;
 }
+
+/// Binance has canceled every order of this reply, so a row that cannot be read hides no other row.
+#[tokio::test]
+async fn a_cancel_of_all_orders_keeps_each_receipt_beside_an_unreadable_row() {
+    use margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItem as Row;
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/response-shapes.json")).unwrap();
+    let documented = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| {
+            case["operation"] == "marginAccountCancelAllOpenOrdersOnASymbol"
+                && case["variant"] == "official-legacy"
+        })
+        .unwrap()["response"]
+        .as_array()
+        .unwrap();
+    let mut bad_order = documented[0].clone();
+    bad_order["origClientOrderId"] = serde_json::Value::Null;
+    let mut bad_list = documented[2].clone();
+    bad_list["orderListId"] = serde_json::json!("not-a-number");
+    let odd = [
+        bad_order,
+        bad_list,
+        serde_json::json!({"code": -2011, "msg": "Unknown order sent."}),
+    ];
+    let reply = serde_json::Value::from([&odd[..], documented].concat());
+    let f = HttpFixture::new(200, "", &reply.to_string(), None, false).await;
+    let client = margin::RestClient::new(config().rest_url(&f.url).unwrap()).unwrap();
+    let request = margin::rest_requests::MarginAccountCancelAllOpenOrdersOnASymbol::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap());
+    let rows = client
+        .margin_account_cancel_all_open_orders_on_a_symbol(&request, deadline())
+        .await
+        .unwrap()
+        .data;
+    for (row, sent) in rows.iter().zip(&odd) {
+        let Row::Unknown(kept) = row else {
+            panic!("an unreadable row, got {row:?}")
+        };
+        assert_eq!(kept.as_value(), sent);
+    }
+    let receipts = &rows[odd.len()..];
+    let [
+        Row::Variant1(first),
+        Row::Variant1(second),
+        Row::Variant2(list),
+    ] = receipts
+    else {
+        panic!("two orders and a list, got {receipts:?}")
+    };
+    assert_eq!(
+        first.orig_client_order_id.as_str(),
+        "E6APeyTJvkMvLMYMqu1KQ4"
+    );
+    assert_eq!(second.status, "CANCELED");
+    assert_eq!(list.order_reports.len(), 2);
+    f.finish().await;
+}

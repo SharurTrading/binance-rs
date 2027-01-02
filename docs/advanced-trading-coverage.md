@@ -217,6 +217,14 @@ The pages leave the following open. The client sends it, and the venue answers:
 - A `price` on a `STOP_LOSS`, a `TAKE_PROFIT` or a conditional order that executes at market.
 - On an algo order, `priceMatch` with any type, and `triggerPrice` or `priceProtect` on a
   `TRAILING_STOP_MARKET`. Its pages name no types for them.
+- An amendment of a [UM](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-um-order)
+  or [CM](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-cm-order)
+  order with `priceMatch` and no `price`. The page requires a price, but the change log counts
+  `priceMatch` among the ways to amend: for UM in the entry of
+  [2024-09-06](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2024-09-06),
+  for both in that of [2025-10-21](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2025-10-21).
+  [The evidence](futures-modify-order-evidence.md#portfolio-margin)
+  has the sources. USDⓈ-M and COIN-M modifications still need a price.
 - `goodTillDate` with another time in force than `GTD`. The pages call it the cancel time for
   `GTD` and mandatory there, but do not say that the others cannot have one.
 

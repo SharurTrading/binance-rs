@@ -1491,6 +1491,8 @@ pub enum MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
     Variant1(Box<MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant1>),
     /// Wire alternative 2.
     Variant2(Box<MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant2>),
+    /// Unrecognized member, retained without discarding sibling receipts.
+    Unknown(super::event_payloads::UnknownMessage),
 }
 impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -1505,11 +1507,13 @@ impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponse
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        if is_list {
-            crate::core::decode::decode_part(&value).map(|v| Self::Variant2(Box::new(v)))
+        let decoded = if is_list {
+            crate::core::decode::part_as(&value).map(|v| Self::Variant2(Box::new(v)))
         } else {
-            crate::core::decode::decode_part(&value).map(|v| Self::Variant1(Box::new(v)))
-        }
+            crate::core::decode::part_as(&value).map(|v| Self::Variant1(Box::new(v)))
+        };
+        Ok(decoded
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 

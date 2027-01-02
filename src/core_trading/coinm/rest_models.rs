@@ -2972,13 +2972,13 @@ impl ModifyMultipleOrdersBatchOrdersInputItem {
         self.side = Some(value.into());
         self
     }
-    /// Set `quantity` (optional).
+    /// Set `quantity` (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
         self
     }
-    /// Set `price` (optional).
+    /// Set `price` (required).
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
@@ -3255,7 +3255,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.price = Some(value);
         self
     }
-    /// Set `newClientOrderId` (optional).
+    /// Set `newClientOrderId` (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);

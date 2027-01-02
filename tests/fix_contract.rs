@@ -615,6 +615,39 @@ fn buy_leg(id: &str, limit: Option<&str>) -> Vec<(&'static str, Value)> {
     fields
 }
 
+/// The page leaves `CancelClOrdID` optional. The reports name a request only by its ids, so the
+/// client asks for it, and says which field is missing.
+#[test]
+fn a_cancel_replace_without_an_id_for_its_cancel_is_refused_by_name() {
+    use binance_client::spot::fix::{ClientId, Request, RequestKind};
+    let request = |cancel: Option<&str>| {
+        let id = |id: &str| Value::ClientId(ClientId::new(id).unwrap());
+        let mut fields = buy_leg("new", None);
+        fields.push(("OrigClOrdID", id("old")));
+        fields.push((
+            "OrderCancelRequestAndNewOrderSingleMode",
+            Value::Code("1".into()),
+        ));
+        fields.extend(cancel.map(|cancel| ("CancelClOrdID", id(cancel))));
+        fields
+            .into_iter()
+            .fold(
+                Request::builder(Role::OrderEntry, RequestKind::CancelReplace),
+                |request, (name, value)| request.field(name, value).unwrap(),
+            )
+            .build()
+    };
+    assert!(request(Some("cancel")).is_ok());
+    let refusal = request(None);
+    assert!(
+        matches!(
+            refusal,
+            Err(binance_client::Error::FixField { tag: 25034, .. })
+        ),
+        "{refusal:?}"
+    );
+}
+
 /// The spending cap must reach the venue on every binary order that can carry it:
 /// an order whose cap were dropped would be accepted without one.
 #[test]

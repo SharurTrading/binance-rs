@@ -26,8 +26,8 @@ Outgoing constructors retain their native string/integer inputs and validation.
 | COIN-M algo orders | Algo status and type on algo orders and `ALGO_UPDATE` | [COIN-M user-data events](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams), [COIN-M new algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) |
 | Spot | Order/list/execution statuses and types, side, time in force, contingency, STP, permissions and nested permission sets, allocation type and working floor | [Official enum inventory](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/enums.md) |
 | Spot | Kline intervals, including distinct `1m` and `1M` | [Official streams](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/web-socket-streams.md#klinecandlestick-streams-for-utc) |
-| Wallet capital | Deposit/withdraw statuses, transfer direction, wallet type and capital deposit travel-rule status | [Deposit history](https://developers.binance.com/legacy-docs/wallet/capital/deposite-history), [withdraw history](https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history) |
-| Wallet local entities | Local travel-rule integer status and overall verification string status | [Travel-rule catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) |
+| Wallet capital | Deposit/withdraw statuses, transfer direction, wallet type and capital deposit travel-rule status | [Deposit history](https://developers.binance.com/legacy-docs/wallet/capital/deposite-history), [withdraw history](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw-history), [its earlier page](https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history) |
+| Wallet local entities | Withdrawal status, local travel-rule integer status and overall verification string status | [Travel-rule catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) |
 | Wallet | System status, cloud-mining payment/refund type and status, universal-transfer type | [System status](https://developers.binance.com/legacy-docs/wallet/others/system-status), [asset catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset) |
 | Convert | Native `orderStatus` on quote acceptance, status reads and history/open-order rows | [Convert trade catalog](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#accept-quote) |
 | Sub Account | Account type on both sides of a universal transfer | [Universal transfer](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer), [change log](https://developers.binance.com/en/docs/products/sub-account/change-log) |
@@ -48,8 +48,8 @@ Neither futures market's common definitions list `GTE_GTC`. Each market's user-d
 page names it and a [Demo recording](../tests/fixtures/demo-gte-gtc-2026-12-12.json)
 carries it, so both decode it as `GteGtc`.
 
-Wallet withdrawal status `5` has no listed meaning in the cited current/legacy
-history contract and remains `Unknown(5)`.
+The Wallet withdrawal histories list one set of status codes, so all three use
+`WithdrawStatus`. Status `5` has no listed meaning there and remains `Unknown(5)`.
 
 USD-M and COIN-M account-update reasons use their own 17-value and 13-value
 lists. USD-M-only reasons remain exact unknown values in COIN-M.
@@ -73,7 +73,7 @@ projection and preserves an unknown textual permission exactly.
 USD-M/COIN-M `underlyingType` and `underlyingSubType` remain strings: common
 definitions give examples rather than an exhaustive value inventory. Wallet daily
 snapshot response `type`, universal-transfer row `status`, delegation
-`transferType`, address-verification `status`, local-entity deposit/withdrawal
+`transferType`, address-verification `status`, local-entity deposit
 status fields and requirement-status fields retain their native string/integer
 shape where their own endpoint documents only examples. An uppercase request
 selector does not establish a lowercase response enum. Convert limit placement

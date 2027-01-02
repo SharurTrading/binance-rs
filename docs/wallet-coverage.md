@@ -5,14 +5,9 @@ SPDX-License-Identifier: MIT-0
 
 # Wallet REST coverage and protocol evidence
 
-Checked **2027-01-01** against the official catalog, which lists 52 REST operations: 43
-are executable bindings, 7 are explicitly excluded by crate scope and 2 are newer than
-this client. Those two are `GET /sapi/v1/asset/get-p2p-asset` and
-`POST /sapi/v1/capital/withdraw/cancel`. `userUniversalTransfer` also refuses the four
-P2P transfer types in force since 2026-12-31: `MAIN_P2P`, `P2P_MAIN`, `FUNDING_P2P` and
-`P2P_FUNDING`. [#251](https://github.com/SharurTrading/binance-rs/issues/251) tracks these gaps and the scope decision on the cancellation.
-That check compared the operation list; request and reply fields are those of the catalog
-of **2026-10-10**, which `schema/wallet-rest.json` pins with 50 operations.
+Checked **2027-01-02** against the official catalog of 2026-12-25. It lists 52 REST
+operations, all pinned in `schema/wallet-rest.json`: 44 are executable bindings and
+[8 are not bound](#excluded-external-wallet-withdrawal-operations).
 Bindings and synthetic transport tests establish the described JSON contracts;
 no credentialed or live mutation probe was run.
 
@@ -32,10 +27,10 @@ The provenance wrapper is not a fabricated venue response field. Fixed BTC/BNB
 valuation fields retain their documented names; the client never computes them.
 
 External-wallet withdrawal submission, withdrawal switches and withdrawal
-address discovery are outside this crate's scope. The normalized schema retains
-those seven operations as excluded evidence; the generator emits no request builders,
-response models or client methods for them. Read-only withdrawal history, quota/status and account/network evidence remain
-available, along
+address discovery are outside this crate's scope, and withdrawal cancellation is not
+bound. The normalized schema retains those operations as excluded evidence; the generator
+emits no request builders, response models or client methods for them. Read-only
+withdrawal history, quota/status and account/network evidence remain available, along
 with internal Binance transfers and deposit workflows. Historical caller-supplied
 withdrawal identities use `WithdrawalId` without enabling submission. This API
 boundary does not enforce venue account permissions: a platform withdrawal shield
@@ -47,6 +42,9 @@ venue code and quota evidence. Every mutation is attempted once, including after
 bodies, timeout, 5xx, and decode failure. Read-only POST queries report `ReadFailed`.
 `schema/wallet-error-codes.json` sorts every code of the product's error-code page
 into refusals and codes that leave the outcome open, and CI checks the client against it.
+It adds two refusals that only other Wallet pages document: `-30106`, a Travel Rule
+transaction above its limit, and `-31002`, an illegal parameter. The catalog also lists
+`-9000`, which its Chinese text calls a busy system, so that code leaves the outcome open.
 A refusal is definitive below 500, except at 408. Open codes, unknown codes, HTTP 408
 and every 5xx remain ambiguous for mutations. Sensitive addresses,
 tags, questionnaires, personal data, and unknown fields have redacted Debug.
@@ -62,6 +60,25 @@ filters. Rows preserve exact amounts, native IDs and status text. Missing page
 evidence stays absent; malformed required row fields fail decoding. A future status
 spelling is retained without inventing confirmation. POST charges UID weight 300,
 while history GET charges IP weight 1, each against its own endpoint scope.
+
+`fundingWallet` does not include the P2P Funds wallet; `p2pFundsWallet` reads that one. An
+empty reply is also what Binance returns when the wallet is not opened. Four transfer types
+move assets in and out of it: `MAIN_P2P`, `P2P_MAIN`, `FUNDING_P2P` and `P2P_FUNDING`.
+
+## Withdrawal status
+
+The capital and both Travel Rule withdrawal histories return the same status codes, typed
+as `WithdrawStatus`: `0` email sent, `1` cancelled, `2` awaiting approval, `3` rejected,
+`4` processing, `6` completed and `7` pending top-up. The
+[change log](https://developers.binance.com/en/docs/products/wallet/change-log) dates `7`
+to 2027-01-05. Such a withdrawal has passed review and waits for hot wallet funds, with
+its amount frozen. It then moves to `4`, or to `1` or `3`. The Travel Rule histories state
+the status only for withdrawals made over the API.
+
+`withdrawHistory` filters by the same codes, for example
+`status(WithdrawStatus::PendingTopUp.value())`.
+
+## Limits and configuration
 
 SAPI limits are independent per endpoint: IP **12,000/minute** or UID
 **180,000/minute**, according to the operation's documented scope. Withdrawal
@@ -95,30 +112,34 @@ rechecked immediately before sending.
 ## Dust conversion removal
 
 Binance's pages disagree on `dustConvert`, `POST /sapi/v1/asset/dust-convert/convert`.
-Checked 2027-01-01:
+Checked 2027-01-02:
 
 - The [Margin change log](https://developers.binance.com/en/docs/products/margin-trading/change-log)
   entry of 2026-10-26 removes it from 2026-10-30. Requests then return an error, and
   `POST /sapi/v1/asset/dust` replaces it.
-- The Wallet catalog still lists it with no deprecation mark, and the
-  [Wallet change log](https://developers.binance.com/en/docs/products/wallet/change-log)
+- The [Wallet catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert)
+  was republished on 2026-12-25, after that date, and still lists it with no deprecation
+  mark. The [Wallet change log](https://developers.binance.com/en/docs/products/wallet/change-log)
   does not mention the removal.
+- Binance's own [Python](https://github.com/binance/binance-connector-python/blob/master/clients/wallet/CHANGELOG.md)
+  and [JavaScript](https://github.com/binance/binance-connector-js/blob/master/clients/wallet/CHANGELOG.md)
+  clients, released 2026-12-17, still have the method.
 
-The binding stays until the removal is confirmed. The replacement is bound as
-`dustTransfer`. It is not equivalent: it converts to BNB only and takes neither
-`targetAsset` nor `clientId`, so the choice of target asset is lost.
+So Binance is not known to refuse it. The binding is kept and marked deprecated. Use its
+replacement, which is bound as `dustTransfer`. It is not equivalent: it converts to BNB
+only and takes neither `targetAsset` nor `clientId`, so the choice of target asset is lost.
 
 ## Travel Rule V2 withdrawal history weight
 
 `GET /sapi/v2/localentity/withdraw/history` is charged IP weight 1 against its own
 12,000 a minute, and nothing against the account. Binance's sources disagree on the
-scope. Checked 2027-01-01:
+scope. Checked 2027-01-02:
 
 | Source | What it says |
 | --- | --- |
 | [Change log](https://developers.binance.com/en/docs/products/wallet/change-log), 2025-01-15 | The weight description changed from IP to UID. No weight is given |
 | Change log, 2025-08-25 | The weight descriptions of this page and three other Travel Rule pages were updated. The change is not described |
-| [Endpoint page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2) (read 2026-10-13) and its [schema](https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml) | IP weight 1. The schema gives the other three pages the same |
+| [Endpoint page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2) (read 2026-10-13) and its [schema](https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml) | IP weight 1. The schema gives the other three pages the same |
 
 The endpoint's own marking decides: [general info](https://developers.binance.com/en/docs/products/wallet/general-info)
 says each SAPI endpoint is marked with an IP or a UID limit and its weight. A change-log
@@ -153,7 +174,7 @@ receipt evidence. `schema/wallet-coverage.json` and bindings regenerate offline.
 
 [Daily snapshots](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot) require explicit intervals strictly shorter than 30 days.
 [Capital histories](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital) and [Travel Rule histories](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) require explicit intervals strictly shorter than 90 days; capital and V2 Travel Rule withdrawals queried by caller ID require strictly less than 7 days.
-Dividend history allows up to and including 180 days, as specified by the [official schema notes](https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml).
+Dividend history allows up to and including 180 days, as its [page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#asset-dividend-record) notes.
 
 > [!NOTE]
 > The [V2 Travel Rule deposit history endpoint](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-v2)
@@ -177,9 +198,9 @@ Travel Rule deposit/withdrawal intervals shorter than 90 days
 (and 7 days for V2 withdrawals queried by caller ID), and withdrawal ID-list
 bounds. V2 Travel Rule withdrawal identity lists preserve the documented
 maximum of 45 records.
-It also holds the V2 Travel Rule withdrawal history to IP weight 1, shared by every
-account and never charged to one. `tests/ci/test_wallet_scope.py` checks the scopes and
-weights below, and the client's list of UID endpoints, against the pinned schema.
+It also holds the V2 Travel Rule withdrawal history and the P2P Funds read to IP weight 1,
+shared by every account and never charged to one. `tests/ci/test_wallet_scope.py` checks
+the scopes and weights below, and the client's list of UID endpoints, against the pinned schema.
 `tests/internal_transfer_contract.rs` exercises signed transfer and explicit
 history pages, exact Decimal and native identities, required evidence, ambiguous
 mutation outcomes without replay, and independent POST UID versus GET IP quotas
@@ -196,9 +217,7 @@ The [Wallet change log](https://developers.binance.com/en/docs/products/wallet/c
 adds Brazil questionnaire support on 2026-09-30 and clarifies purpose/relationship
 codes on 2026-10-01. Deposit questionnaire answers remain explicit caller-supplied
 sensitive JSON, so jurisdictional selection and requirements are never fabricated
-by this client. The pinned schema contains 50 catalog operations;
-7 are deliberately excluded. Catalog sample
-asset keys and the misplaced transfer-type enums on `fromSymbol`/`toSymbol` are
+by this client. Catalog sample asset keys and the misplaced transfer-type enums on `fromSymbol`/`toSymbol` are
 normalized into native asset maps and symbol identities, as before.
 
 ## REST operations
@@ -223,6 +242,7 @@ normalized into native asset maps and symbol identities, as before.
 | [getAssetsThatCanBeConvertedIntoBnb](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb) | POST | `/sapi/v1/asset/dust-btc` | IP | 1 |
 | [getCloudMiningPaymentAndRefundHistory](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-cloud-mining-payment-and-refund-history) | GET | `/sapi/v1/asset/ledger-transfer/cloud-mining/queryByPage` | UID | 600 |
 | [getOpenSymbolList](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-open-symbol-list) | GET | `/sapi/v1/spot/open-symbol-list` | IP | 100 |
+| [p2pFundsWallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet) | GET | `/sapi/v1/asset/get-p2p-asset` | IP | 1 |
 | [queryUserDelegationHistory](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-delegation-history) | GET | `/sapi/v1/asset/custody/transfer-history` | IP | 60 |
 | [queryUserUniversalTransferHistory](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history) | GET | `/sapi/v1/asset/transfer` | IP | 1 |
 | [userUniversalTransfer](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-universal-transfer) | POST | `/sapi/v1/asset/transfer` | UID | 300 |
@@ -256,7 +276,12 @@ normalized into native asset maps and symbol identities, as before.
 These catalog entries remain pinned for scope auditing and are absent from the
 public executable API. No feature flag or generic endpoint escape hatch restores
 them. `tests/ci/test_wallet_scope.py` checks the exclusions; compile-fail doctests
-check that the removed public request builders remain unavailable.
+check that the public request builders remain unavailable.
+
+`cancelWithdraw` stops a withdrawal in status `7` instead of sending one. Whether that
+belongs in this crate is an operator decision under **BN-WITHDRAW-01** in
+[AGENTS.md](../AGENTS.md) that has not been made. Until then it is not bound. Cancel such a
+withdrawal outside this client, and read the result in the withdrawal history.
 
 | Operation | Method | Path |
 | --- | --- | --- |
@@ -265,5 +290,6 @@ check that the removed public request builders remain unavailable.
 | `fetchWithdrawAddressList` | GET | `/sapi/v1/capital/withdraw/address/list` |
 | `fetchAddressVerificationList` | GET | `/sapi/v1/addressVerify/list` |
 | `withdraw` | POST | `/sapi/v1/capital/withdraw/apply` |
+| `cancelWithdraw` | POST | `/sapi/v1/capital/withdraw/cancel` |
 | `brokerWithdraw` | POST | `/sapi/v1/localentity/broker/withdraw/apply` |
 | `withdrawTravelRule` | POST | `/sapi/v1/localentity/withdraw/apply` |

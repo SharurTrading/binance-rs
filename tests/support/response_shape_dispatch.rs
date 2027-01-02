@@ -1734,14 +1734,17 @@ fn wallet_rest_4(operation: &str, value: Value) -> Result<(), String> {
         "depositHistoryTravelRule"=>typed::<binance_client::core_trading::wallet::rest_models::DepositHistoryTravelRuleResponse>(value,|_|false),
         "depositHistoryV2"=>typed::<binance_client::core_trading::wallet::rest_models::DepositHistoryV2Response>(value,|_|false),
         "getRegionList"=>typed::<binance_client::core_trading::wallet::rest_models::GetRegionListResponse>(value,|_|false),
+        "p2pFundsWallet"=>typed::<binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponse>(value,|_|false),
         "submitDepositQuestionnaire"=>typed::<binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireResponse>(value,|_|false),
         "submitDepositQuestionnaireTravelRule"=>typed::<binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireTravelRuleResponse>(value,|_|false),
-        "submitDepositQuestionnaireV2"=>typed::<binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireV2Response>(value,|_|false),
         _=>wallet_rest_5(operation,value),
     }
 }
 fn wallet_rest_5(operation: &str, value: Value) -> Result<(), String> {
     match operation {
+        "submitDepositQuestionnaireV2" => typed::<
+            binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireV2Response,
+        >(value, |_| false),
         "vaspList" => typed::<binance_client::core_trading::wallet::rest_models::VaspListResponse>(
             value,
             |_| false,

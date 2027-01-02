@@ -82,9 +82,12 @@ def facts(product):
     if product == 'wallet':
         deposit='https://developers.binance.com/legacy-docs/wallet/capital/deposite-history'
         withdraw='https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history'
+        # Each history page lists the same withdrawal statuses. Status 7 is announced for 2027-01-05.
+        catalog='https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/'
+        withdrawals=[catalog+page for page in ['capital#withdraw-history','travel-rule#withdraw-history-v1','travel-rule#withdraw-history-v2']]
         return {
             'DepositStatus':fact('DepositStatus',[0,1,2,6,7,8],[deposit],['Pending','Success','Rejected','CreditedNotWithdrawable','WrongDeposit','WaitingUserConfirmation']),
-            'WithdrawStatus':fact('WithdrawStatus',[0,2,3,4,6],[withdraw],['EmailSent','AwaitingApproval','Rejected','Processing','Completed']),
+            'WithdrawStatus':fact('WithdrawStatus',[0,1,2,3,4,6,7],withdrawals,['EmailSent','Cancelled','AwaitingApproval','Rejected','Processing','Completed','PendingTopUp']),
             'TransferDirection':fact('TransferDirection',[0,1],[deposit,withdraw],['External','Internal']),
             'WalletType':fact('WalletType',[0,1],[withdraw],['Spot','Funding']),
             'DepositTravelRuleStatus':fact('DepositTravelRuleStatus',[0,1],[deposit],['Ready','InformationRequired']),
@@ -92,7 +95,7 @@ def facts(product):
             'TravelRuleStatus':fact('TravelRuleStatus',[0,1,2],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-travel-rule','https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v1'],['Completed','Pending','Failed']),
             'TravelRuleVerificationStatus':fact('TravelRuleVerificationStatus',['PASSED','PENDING','REJECTED'],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-travel-rule']),
             'CloudMiningPaymentType':fact('CloudMiningPaymentType',[248,249],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-cloud-mining-payment-and-refund-history'],['Payment','Refund']),
-            'UniversalTransferType':fact('UniversalTransferType',['MAIN_UMFUTURE','MAIN_CMFUTURE','MAIN_MARGIN','UMFUTURE_MAIN','UMFUTURE_MARGIN','CMFUTURE_MAIN','CMFUTURE_MARGIN','MARGIN_MAIN','MARGIN_UMFUTURE','MARGIN_CMFUTURE','ISOLATEDMARGIN_MARGIN','MARGIN_ISOLATEDMARGIN','ISOLATEDMARGIN_ISOLATEDMARGIN','MAIN_FUNDING','FUNDING_MAIN','FUNDING_UMFUTURE','UMFUTURE_FUNDING','MARGIN_FUNDING','FUNDING_MARGIN','FUNDING_CMFUTURE','CMFUTURE_FUNDING','MAIN_OPTION','OPTION_MAIN','UMFUTURE_OPTION','OPTION_UMFUTURE','MARGIN_OPTION','OPTION_MARGIN','FUNDING_OPTION','OPTION_FUNDING','MAIN_PORTFOLIO_MARGIN','PORTFOLIO_MARGIN_MAIN'],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-universal-transfer']),
+            'UniversalTransferType':fact('UniversalTransferType',['MAIN_UMFUTURE','MAIN_CMFUTURE','MAIN_MARGIN','UMFUTURE_MAIN','UMFUTURE_MARGIN','CMFUTURE_MAIN','CMFUTURE_MARGIN','MARGIN_MAIN','MARGIN_UMFUTURE','MARGIN_CMFUTURE','ISOLATEDMARGIN_MARGIN','MARGIN_ISOLATEDMARGIN','ISOLATEDMARGIN_ISOLATEDMARGIN','MAIN_FUNDING','FUNDING_MAIN','FUNDING_UMFUTURE','UMFUTURE_FUNDING','MARGIN_FUNDING','FUNDING_MARGIN','FUNDING_CMFUTURE','CMFUTURE_FUNDING','MAIN_OPTION','OPTION_MAIN','UMFUTURE_OPTION','OPTION_UMFUTURE','MARGIN_OPTION','OPTION_MARGIN','FUNDING_OPTION','OPTION_FUNDING','MAIN_PORTFOLIO_MARGIN','PORTFOLIO_MARGIN_MAIN','MAIN_P2P','P2P_MAIN','FUNDING_P2P','P2P_FUNDING'],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-universal-transfer']),
             'CloudMiningStatus':fact('CloudMiningStatus',['S'],['https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-cloud-mining-payment-and-refund-history']),
         }
     if product == 'convert':
@@ -166,8 +169,8 @@ def apply(product, kind):
                 'systemStatus':{'status':'SystemStatus'},
                 'queryUserUniversalTransferHistory':{'type':'UniversalTransferType'},
                 'depositHistoryTravelRule':{'travelRuleStatus':'TravelRuleStatus','travelRuleStatusV2':'TravelRuleVerificationStatus'},
-                'withdrawHistoryV1':{'travelRuleStatus':'TravelRuleStatus'},
-                'withdrawHistoryV2':{'travelRuleStatus':'TravelRuleStatus'},
+                'withdrawHistoryV1':{'travelRuleStatus':'TravelRuleStatus','withdrawalStatus':'WithdrawStatus'},
+                'withdrawHistoryV2':{'travelRuleStatus':'TravelRuleStatus','withdrawalStatus':'WithdrawStatus'},
                 'getCloudMiningPaymentAndRefundHistory':{'type':'CloudMiningPaymentType','status':'CloudMiningStatus'},
             }.get(operation,{})
             for key,name in names.items():set_field(props,key,name)

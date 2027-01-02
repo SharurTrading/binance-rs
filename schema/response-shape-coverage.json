@@ -7947,6 +7947,18 @@
     {
       "product": "wallet",
       "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "model": "binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "method": "GET",
+      "path": "/sapi/v1/asset/get-p2p-asset",
+      "cases": [
+        "json-1027"
+      ]
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
       "operation": "submitDepositQuestionnaire",
       "model": "binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#submit-deposit-questionnaire",
@@ -8192,8 +8204,8 @@
       ]
     }
   ],
-  "count": 653,
-  "cases": 1026,
+  "count": 654,
+  "cases": 1027,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

@@ -622,8 +622,8 @@ account as well as by id.
   aggregate batch result, and on Spot also the FIX session and SBE encoding layer.
   COIN-M also refuses with `-5022`, a post-only order that would take, which its page
   leaves out and its Demo venue states. Margin also refuses with `-1209`, `-3086`,
-  `-3116` and `-3118`, which only its other pages document. A Futures batch member is
-  refused only on a code both Futures pages document.
+  `-3116` and `-3118`, and Wallet with `-30106` and `-31002`, which only their other pages
+  document. A Futures batch member is refused only on a code both Futures pages document.
 - Two operations can report more than their code says. A Spot cancel-replace that reports
   a result for both legs is settled by the legs, not by its own `-2021` or `-2022`, under
   the `400`, `409` and `429` its
@@ -673,6 +673,7 @@ account as well as by id.
 
 - A Convert quote is not an exchange. An accepted or processing status is not a
   completed one; confirm with status or history.
+- The Funding wallet read leaves out the P2P Funds wallet, which has its own read.
 - Wallet universal transfer has no caller transaction id. Its `tranId` receipt is not
   a booked transfer; confirm through the paginated history.
 

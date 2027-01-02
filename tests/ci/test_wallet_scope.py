@@ -15,6 +15,7 @@ class WalletScope(unittest.TestCase):
         coverage = json.loads((ROOT / 'schema/wallet-coverage.json').read_text())
         forbidden = {
             '/sapi/v1/capital/withdraw/apply',
+            '/sapi/v1/capital/withdraw/cancel',
             '/sapi/v1/localentity/withdraw/apply',
             '/sapi/v1/localentity/broker/withdraw/apply',
             '/sapi/v1/account/enableFastWithdrawSwitch',

@@ -1245,6 +1245,85 @@ impl Request for GetOpenSymbolList {
     }
 }
 
+/// Validated request builder for [`p2pFundsWallet`](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct P2pFundsWallet {
+    #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
+    asset: Option<crate::Asset>,
+    #[serde(rename = "needBtcValuation", skip_serializing_if = "Option::is_none")]
+    need_btc_valuation: Option<bool>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl P2pFundsWallet {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `asset` parameter (optional).
+    #[must_use]
+    pub fn asset(mut self, value: crate::Asset) -> Self {
+        self.asset = Some(value);
+        self
+    }
+    /// Set the provider `needBtcValuation` parameter (optional).
+    #[must_use]
+    pub fn need_btc_valuation(mut self, value: bool) -> Self {
+        self.need_btc_valuation = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for P2pFundsWallet {
+    type Response = super::rest_models::P2pFundsWalletResponse;
+    const OP: Operation = Operation {
+        name: "p2pFundsWallet",
+        path: "/sapi/v1/asset/get-p2p-asset",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("p2pFundsWallet", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
 /// Validated request builder for [`queryUserDelegationHistory`](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-delegation-history).
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct QueryUserDelegationHistory {
@@ -1615,6 +1694,10 @@ impl Request for UserUniversalTransfer {
                     "OPTION_FUNDING",
                     "MAIN_PORTFOLIO_MARGIN",
                     "PORTFOLIO_MARGIN_MAIN",
+                    "MAIN_P2P",
+                    "P2P_MAIN",
+                    "FUNDING_P2P",
+                    "P2P_FUNDING",
                 ],
             )],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
@@ -2454,7 +2537,9 @@ impl WithdrawHistory {
         self.withdraw_order_id = Some(value);
         self
     }
-    /// Set the provider `status` parameter (optional).
+    /// Return only the withdrawals in one status. The codes are those of
+    /// [`WithdrawStatus`](super::enums::WithdrawStatus), such as `WithdrawStatus::PendingTopUp.value()`.
+    /// Wire key: `status`; optional.
     #[must_use]
     pub fn status(mut self, value: i64) -> Self {
         self.status = Some(value);
@@ -3832,7 +3917,7 @@ impl super::RestClient {
     /// [dustConvert](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
     ///
     /// Binance [announced that this operation is removed](https://developers.binance.com/en/docs/products/margin-trading/change-log) from 2026-10-30,
-    /// naming [`dust_transfer`](Self::dust_transfer) as its replacement. The Wallet catalog still lists it and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost.
+    /// naming [`dust_transfer`](Self::dust_transfer) as its replacement. The Wallet catalog, republished on 2026-12-25, still lists it, and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -3965,6 +4050,21 @@ impl super::RestClient {
         request: &GetOpenSymbolList,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::GetOpenSymbolListResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [p2pFundsWallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet).
+    ///
+    /// The balances of the P2P Funds wallet, which [`funding_wallet`](Self::funding_wallet) leaves out.
+    /// Without `asset` it returns every asset. The list is empty when the wallet is not opened.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn p2p_funds_wallet(
+        &self,
+        request: &P2pFundsWallet,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::P2pFundsWalletResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 

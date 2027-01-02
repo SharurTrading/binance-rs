@@ -10,7 +10,7 @@
   },
   "general_info_source": "https://developers.binance.com/en/docs/products/sub-account/general-info",
   "general_info_checked": "2027-01-01",
-  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown.",
+  "rule": "Below HTTP 500, a reply whose venue code this page documents is a refusal of the request is a definitive rejection, unless the code is listed under never_definitive. Every code the page documents is in exactly one of definitive or never_definitive. A code this page does not document, a reply of HTTP 500 or above, a reply of a status under never_refusal_status, and every never_definitive code leave the outcome unknown. A code under never_definitive_elsewhere is on another official page and leaves the outcome unknown too.",
   "definitive": [
     -1002, -1014, -1015, -1016, -1020, -1021, -1022, -1100, -1101, -1102, -1103, -1104,
     -1105, -1106, -1111, -1112, -1114, -1115, -1116, -1117, -1118, -1119, -1120, -1121,
@@ -82,5 +82,8 @@
   ],
   "definitive_reasons": [
     {"code": -1015, "reason": "Counts orders, not requests: the new order is the one past the limit, so it is not placed. The request rate limit is -1003."}
+  ],
+  "never_definitive_elsewhere": [
+    {"code": -9000, "message": "Unsupported operation", "reason": "Binance states it only for FIX permissions of sub-account API keys, which this crate does not set. Wallet uses the same code for a busy system, and the error-code page says codes are universal.", "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/api-management#create-sub-account-api-key", "checked": "2027-01-02", "page_last_modified": "2026-12-25", "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7", "sha256_of": "the Sub Account catalog pinned in schema/sub-account-rest.json"}
   ]
 }

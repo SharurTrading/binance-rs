@@ -83,6 +83,10 @@
       "sha256": "bdad0a6ddab5a6e21fb5906c767664b99a3bc19cbae73479b29e8f9e0c6d2c1e"
     },
     {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344"
+    },
+    {
       "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
       "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7"
     }
@@ -5775,6 +5779,15 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#get-region-list",
       "method": "GET",
       "path": "/sapi/v1/localentity/region/list"
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "model": "binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "method": "GET",
+      "path": "/sapi/v1/asset/get-p2p-asset"
     },
     {
       "product": "wallet",
@@ -36068,6 +36081,24 @@
         ]
       },
       "id": "json-1026"
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "variant": "official-schema.synthetic.0",
+      "response": [
+        {
+          "asset": "USDT",
+          "free": "100",
+          "locked": "0",
+          "freeze": "0",
+          "withdrawing": "0",
+          "btcValuation": "0.001"
+        }
+      ],
+      "id": "json-1027"
     }
   ]
 }

@@ -97,6 +97,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-open-symbol-list"
     },
     {
+      "name": "p2pFundsWallet",
+      "method": "GET",
+      "path": "/sapi/v1/asset/get-p2p-asset",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet"
+    },
+    {
       "name": "queryUserDelegationHistory",
       "method": "GET",
       "path": "/sapi/v1/asset/custody/transfer-history",
@@ -288,6 +294,13 @@
       "path": "/sapi/v1/capital/withdraw/apply",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw",
       "reason": "External-wallet withdrawal submission is outside the crate scope."
+    },
+    {
+      "name": "cancelWithdraw",
+      "method": "POST",
+      "path": "/sapi/v1/capital/withdraw/cancel",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#cancel-withdraw",
+      "reason": "External-wallet withdrawal cancellation is not bound: whether it is in the crate scope awaits an operator decision."
     },
     {
       "name": "brokerWithdraw",

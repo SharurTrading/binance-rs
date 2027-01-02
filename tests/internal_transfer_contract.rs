@@ -183,6 +183,54 @@ async fn signed_transfer_and_explicit_history_pages_preserve_native_values() {
 }
 
 #[tokio::test]
+async fn p2p_funds_routes_are_sent_and_read_back_by_their_own_type() {
+    use wallet::enums::UniversalTransferType::{FundingP2p, MainP2p, P2pFunding, P2pMain};
+    let request = |route: &str| {
+        wallet::rest_requests::UserUniversalTransfer::new()
+            .type_value(route)
+            .asset(Asset::new("USDT").unwrap())
+            .amount(Decimal::new(15, 1))
+    };
+    for (route, expected) in [
+        ("MAIN_P2P", MainP2p),
+        ("P2P_MAIN", P2pMain),
+        ("FUNDING_P2P", FundingP2p),
+        ("P2P_FUNDING", P2pFunding),
+    ] {
+        let mut sent = HttpFixture::new(200, "", r#"{"tranId":13526853623}"#, None, false).await;
+        let client = wallet::RestClient::new(config().rest_url(&sent.url).unwrap()).unwrap();
+        let receipt = client
+            .user_universal_transfer(&request(route), deadline())
+            .await
+            .unwrap();
+        assert_eq!(receipt.data.tran_id, 13_526_853_623, "{route}");
+        let wire = sent.requests.recv().await.unwrap();
+        assert!(wire.starts_with("POST /sapi/v1/asset/transfer"), "{route}");
+        assert!(wire.contains(&format!("type={route}&")), "{route}: {wire}");
+        sent.finish().await;
+
+        let row = format!(
+            r#"{{"total":1,"rows":[{{"asset":"USDT","amount":"1.5","type":"{route}","status":"CONFIRMED","tranId":13526853623,"timestamp":1700000001000}}]}}"#
+        );
+        let listed = HttpFixture::new(200, "", &row, None, false).await;
+        let client = wallet::RestClient::new(config().rest_url(&listed.url).unwrap()).unwrap();
+        let history = client
+            .query_user_universal_transfer_history(
+                &wallet::rest_requests::QueryUserUniversalTransferHistory::new().type_value(route),
+                deadline(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(history.data.rows.unwrap()[0].type_value, Some(expected));
+        listed.finish().await;
+    }
+    // Binance lists no route between P2P Funds and any other wallet.
+    for route in ["P2P_UMFUTURE", "MARGIN_P2P", "P2P_P2P"] {
+        assert!(request(route).build().is_err(), "{route}");
+    }
+}
+
+#[tokio::test]
 async fn missing_receipt_and_malformed_history_cannot_confirm_transfer() {
     let missing_receipt = HttpFixture::new(200, "", "{}", None, false).await;
     let client = wallet::RestClient::new(config().rest_url(&missing_receipt.url).unwrap()).unwrap();

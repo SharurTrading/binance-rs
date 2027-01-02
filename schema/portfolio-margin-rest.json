@@ -1430,7 +1430,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1439,7 +1441,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -1577,7 +1581,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1586,7 +1592,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -1724,7 +1732,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1733,7 +1743,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2430,7 +2442,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2439,7 +2453,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2508,7 +2524,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2517,7 +2535,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2586,7 +2606,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2595,7 +2617,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -7727,7 +7751,8 @@
                   "specifyRepayAssets": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     }
                   },
                   "updateTime": {

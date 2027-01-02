@@ -7564,7 +7564,8 @@
                           "x-decimal": true
                         },
                         "commissionAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
                         },
                         "time": {
                           "type": "integer",

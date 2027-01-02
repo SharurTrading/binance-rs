@@ -4,7 +4,7 @@
 //! Product-neutral exact JSON values and retained future evidence.
 
 use crate::{
-    Decimal, StatedIdentity, Symbol,
+    Asset, Decimal, SensitiveString, StatedIdentity, Symbol,
     core::{
         decode::whole_part,
         identity::SYMBOL,
@@ -120,12 +120,16 @@ pub(crate) fn decimal_option_empty<'de, D: Deserializer<'de>>(
     }
 }
 
+/// The text that some pages print for a value the reply does not have. Only a field whose own page
+/// prints it may read it as absent: `NULL` is a possible asset, and so is any other spelling.
+const PRINTED_NULL: &str = "null";
+
 pub(crate) fn decimal_option_null_string<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<Decimal>, D::Error> {
     match Option::<Value>::deserialize(d)? {
         None => Ok(None),
-        Some(Value::String(value)) if value == "null" => Ok(None),
+        Some(Value::String(value)) if value == PRINTED_NULL => Ok(None),
         Some(value) => parse_decimal(&value)
             .map(Some)
             .map_err(serde::de::Error::custom),
@@ -225,9 +229,38 @@ pub(crate) fn integer_option_null_string<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<i64>, D::Error> {
     Option::<Value>::deserialize(d)?
-        .filter(|value| value != "null")
+        .filter(|value| value != PRINTED_NULL)
         .map(|value| integer_value(value).map_err(serde::de::Error::custom))
         .transpose()
+}
+
+/// Only a field whose page prints the text "null" for no asset uses this parser.
+pub(crate) fn asset_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<StatedIdentity<Asset>>, D::Error> {
+    let stated = Option::<StatedIdentity<Asset>>::deserialize(d)?;
+    Ok(stated.filter(|stated| stated.named().map(Asset::as_str) != Some(PRINTED_NULL)))
+}
+
+/// Only a field whose page prints the text "null" for no link uses this parser.
+pub(crate) fn sensitive_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<SensitiveString>, D::Error> {
+    let stated = Option::<SensitiveString>::deserialize(d)?;
+    Ok(stated.filter(|stated| stated.as_str() != PRINTED_NULL))
+}
+
+/// Only a yes-or-no field that its page declares as text, and prints as the text "null", uses this
+/// parser. What text says yes is not documented, so any text is kept, and a boolean as its text.
+pub(crate) fn flag_text_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    match Option::<Value>::deserialize(d)? {
+        None => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text).filter(|text| text != PRINTED_NULL)),
+        Some(Value::Bool(flag)) => Ok(Some(flag.to_string())),
+        Some(_) => Err(refused("text or a boolean")),
+    }
 }
 
 pub(crate) fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {

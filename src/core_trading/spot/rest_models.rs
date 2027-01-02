@@ -5598,7 +5598,7 @@ pub struct MyAllocationsResponseItem {
     /// Exact `commissionAsset` wire field.
     /// Wire key: `commissionAsset`; optional.
     #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
-    pub commission_asset: Option<String>,
+    pub commission_asset: Option<crate::Asset>,
     /// Exact `time` wire field.
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
@@ -7437,7 +7437,7 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValueFillsItem {
     /// Exact `commissionAsset` wire field.
     /// Wire key: `commissionAsset`; optional.
     #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
-    pub commission_asset: Option<String>,
+    pub commission_asset: Option<crate::Asset>,
     /// Exact `tradeId` wire field.
     /// Wire key: `tradeId`; optional.
     #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]

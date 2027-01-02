@@ -249,9 +249,10 @@
           },
           "N": {
             "type": "string",
-            "description": "Commission asset",
+            "description": "Commission asset. The page prints the text `null` for a report without a commission, which is\nread as `None`, as a null is.",
             "x-rust-type": "crate::StatedIdentity<crate::Asset>",
-            "nullable": true
+            "nullable": true,
+            "x-deserialize-with": "crate::core::wire::asset_option_null_string"
           },
           "T": {
             "type": "integer",

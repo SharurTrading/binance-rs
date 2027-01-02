@@ -181,6 +181,21 @@ Additional corrections from the all-product audit:
   identity as an integer. An integer made the whole reply fail. The printed text `"null"` and a null
   are both read as no identity, as they are for `preventedQuantity`, text with an integer is
   accepted, and any other text refuses the reply.
+- `isExpired` of the twelve history download links stays text, as the pages declare it, and a JSON
+  boolean is read as the text `true` or `false`. The name and the
+  [COIN-M description](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id)
+  suggest a boolean, and one made the whole reply fail. The only value the pages print, the text
+  `"null"`, is read as no state, and in Portfolio Margin's `s3Link` as no link.
+- The commission asset `N` of the Margin and Portfolio Margin `executionReport` reads the printed
+  text `"null"` as no asset. Besides these, the pages print that text only for `icebergQuantity`,
+  `preventedMatchId` and `preventedQuantity`, which were read so before.
+- The assets of USDⓈ-M, Spot, Margin and Portfolio Margin replies are validated as `Asset`. The
+  behaviour guide lists the replies that
+  [keep one that the type refuses](behaviour-guide.md#identities-on-stream-events). `assetName` of
+  Margin's [list of all assets](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-all-margin-assets)
+  is a code, such as `USDC`. `assetFullName`, `assetName` on the Wallet and Stocks pages, and
+  `cexCoinName` of Alpha are names, and `component` of the USDⓈ-M composite index says `baseAsset`,
+  so they stay text.
 - COIN-M `fundingInfo` no longer has `last_funding_rate` and `next_funding_time`. Neither its page
   nor a recorded reply states them.
 - The `ServerShutdown` events of both Spot market sockets carry the whole notice, as the one of

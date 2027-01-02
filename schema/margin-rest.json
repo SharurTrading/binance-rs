@@ -2457,7 +2457,8 @@
                     "assetNames": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "asset Names list."
                     }
@@ -2710,7 +2711,8 @@
                     },
                     "assetName": {
                       "type": "string",
-                      "description": "asset Name."
+                      "description": "asset Name.",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "isBorrowable": {
                       "type": "boolean",
@@ -2810,7 +2812,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -2936,7 +2939,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -3041,14 +3045,16 @@
                   "openLongRestrictedAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "open Long Restricted Asset list."
                   },
                   "maxCollateralExceededAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "max Collateral Exceeded Asset list."
                   }

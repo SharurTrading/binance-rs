@@ -835,7 +835,7 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 
 Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
 COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
-or `pair` that read leaves out contracts that are not in `TRADING` status, so read once per
+or `pair` that read may leave out contracts that are not in `TRADING` status, so read once per
 margin asset or pair and add 5 for each read after the first. Every account on one IP
 draws on that IP's single reserve, so an exit of several accounts pays its reads once per
 account.

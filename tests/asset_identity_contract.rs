@@ -1,0 +1,277 @@
+// SPDX-FileCopyrightText: 2026 Kevin Monaghan
+// SPDX-License-Identifier: MIT-0
+
+//! Assets that replies state, and the text "null" that some pages print for an absent value. An
+//! odd asset never costs a Futures account or listing, a Margin list or the answer to a repayment.
+//! Anywhere else it is refused. The printed text is no asset, no link and no state.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "synthetic contract assertions"
+)]
+
+use binance_client::{advanced_trading::portfolio_margin, coinm, margin, spot, usdm};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+#[path = "support/statements.rs"]
+mod statements;
+use statements::{assert_kept, event, read_as, reply, statements};
+
+macro_rules! replies_keep_an_odd_asset {
+    ($($product:ident::$models:ident::$reply:ident, $operation:literal, [$($pointer:literal),+];)+) => {$(
+        let sent = reply(stringify!($product), $operation);
+        $(assert_kept(&sent, $pointer, &statements(), read_as::<$product::$models::$reply>);)+
+    )+};
+}
+
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#account-information-v3>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#account-information>
+#[test]
+fn a_futures_account_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        usdm::rest_models::AccountInformationV2Response, "accountInformationV2", ["/assets/0/asset"];
+        usdm::rest_models::AccountInformationV3Response, "accountInformationV3", ["/assets/0/asset"];
+        usdm::ws_models::AccountInformationResponse, "accountInformation", ["/assets/0/asset"];
+        usdm::ws_models::AccountInformationV2Response, "accountInformationV2", ["/assets/0/asset"];
+        usdm::rest_models::FuturesAccountBalanceV2Response, "futuresAccountBalanceV2", ["/0/asset"];
+        usdm::rest_models::FuturesAccountBalanceV3Response, "futuresAccountBalanceV3", ["/0/asset"];
+        usdm::ws_models::FuturesAccountBalanceResponse, "futuresAccountBalance", ["/0/asset"];
+        usdm::ws_models::FuturesAccountBalanceV2Response, "futuresAccountBalanceV2", ["/0/asset"];
+        usdm::rest_models::PositionInformationV3Response, "positionInformationV3", ["/0/marginAsset"];
+        usdm::ws_models::PositionInformationV2Response, "positionInformationV3", ["/0/marginAsset"];
+        coinm::rest_models::AccountInformationResponse, "accountInformation", ["/assets/0/asset"];
+        coinm::ws_models::AccountInformationResponse, "accountInformation", ["/assets/0/asset"];
+        coinm::rest_models::FuturesAccountBalanceResponse, "futuresAccountBalance", ["/0/asset"];
+        coinm::ws_models::FuturesAccountBalanceResponse, "futuresAccountBalance", ["/0/asset"];
+    }
+}
+
+/// Neither market's exchange information can be asked for one contract:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information>
+#[test]
+fn a_futures_listing_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        usdm::rest_models::ExchangeInformationResponse, "exchangeInformation",
+            ["/assets/0/asset", "/symbols/0/baseAsset", "/symbols/0/quoteAsset", "/symbols/0/marginAsset"];
+        coinm::rest_models::ExchangeInformationResponse, "exchangeInformation",
+            ["/symbols/0/baseAsset", "/symbols/0/quoteAsset", "/symbols/0/marginAsset"];
+    }
+}
+
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-delist-schedule>
+/// and the other lists of that page.
+#[test]
+fn a_margin_list_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        margin::rest_models::GetAllMarginAssetsResponse, "getAllMarginAssets", ["/0/assetName"];
+        margin::rest_models::CrossMarginCollateralRatioResponse, "crossMarginCollateralRatio", ["/0/assetNames/0"];
+        margin::rest_models::GetDelistScheduleResponse, "getDelistSchedule", ["/0/crossMarginAssets/0"];
+        margin::rest_models::GetListScheduleResponse, "getListSchedule", ["/0/crossMarginAssets/0"];
+        margin::rest_models::GetMarginRestrictedAssetsResponse, "getMarginRestrictedAssets",
+            ["/openLongRestrictedAsset/0", "/maxCollateralExceededAsset/0"];
+    }
+}
+
+/// The repayment is done when the reply arrives, so one odd asset must not make it unknown:
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt>
+#[test]
+fn a_repayment_is_answered_with_any_repaid_asset() {
+    replies_keep_an_odd_asset! {
+        portfolio_margin::rest_models::MarginAccountRepayDebtResponse, "marginAccountRepayDebt",
+            ["/specifyRepayAssets/0"];
+    }
+}
+
+/// Binance lists assets whose names are not ASCII, and its pages show one among the restricted
+/// assets. Only a statement that the type refuses is unreadable.
+#[test]
+fn an_asset_is_named_exactly_as_listed() {
+    let mut sent = reply("margin", "getMarginRestrictedAssets");
+    let last = sent["openLongRestrictedAsset"].as_array().unwrap().len() - 1;
+    assert_eq!(
+        sent["openLongRestrictedAsset"][last],
+        "\u{5e01}\u{5b89}\u{4eba}\u{751f}"
+    );
+    sent["openLongRestrictedAsset"][0] = json!("");
+    let listed: margin::rest_models::GetMarginRestrictedAssetsResponse =
+        serde_json::from_value(sent.clone()).unwrap();
+    for (index, stated) in listed.open_long_restricted_asset.iter().enumerate() {
+        let sent = (index > 0).then(|| sent["openLongRestrictedAsset"][index].as_str().unwrap());
+        assert_eq!(stated.named().map(binance_client::Asset::as_str), sent);
+    }
+}
+
+/// A reply of a page of history, of one order or of market data refuses an asset that is no
+/// identity, as its twins on the other products do.
+#[test]
+fn every_other_reply_refuses_an_asset_without_an_identity() {
+    fn refuses<T: DeserializeOwned>(sent: &Value, pointer: &str) {
+        for (statement, read) in [
+            (json!("USDT"), true),
+            (json!("\u{5e01}\u{5b89}\u{4eba}\u{751f}"), true),
+            (json!(""), false),
+            (json!("line\nbreak"), false),
+            (json!(7), false),
+        ] {
+            let mut changed = sent.clone();
+            *changed.pointer_mut(pointer).unwrap() = statement.clone();
+            let decoded = serde_json::from_value::<T>(changed);
+            assert_eq!(decoded.is_ok(), read, "{pointer} {statement}");
+        }
+    }
+    macro_rules! refuse {
+        ($($product:ident::$models:ident::$reply:ident, $operation:literal, [$($pointer:literal),+];)+) => {$(
+            let sent = reply(stringify!($product), $operation);
+            $(refuses::<$product::$models::$reply>(&sent, $pointer);)+
+        )+};
+    }
+    refuse! {
+        usdm::rest_models::GetIncomeHistoryResponse, "getIncomeHistory", ["/0/asset"];
+        usdm::rest_models::ListAllConvertPairsResponse, "listAllConvertPairs", ["/0/fromAsset", "/0/toAsset"];
+        usdm::rest_models::OrderStatusResponse, "orderStatus", ["/fromAsset", "/toAsset"];
+        usdm::rest_models::CompositeIndexSymbolInformationResponse, "compositeIndexSymbolInformation",
+            ["/0/baseAssetList/0/baseAsset", "/0/baseAssetList/0/quoteAsset"];
+        usdm::rest_models::QueryInsuranceFundBalanceSnapshotResponse, "queryInsuranceFundBalanceSnapshot",
+            ["/assets/0/asset"];
+        usdm::rest_models::ClassicPortfolioMarginAccountInformationResponse,
+            "classicPortfolioMarginAccountInformation", ["/asset"];
+        usdm::rest_models::AccountTradeListResponse, "accountTradeList", ["/0/commissionAsset", "/0/marginAsset"];
+        usdm::rest_models::GetPositionMarginChangeHistoryResponse, "getPositionMarginChangeHistory", ["/0/asset"];
+        spot::rest_models::MyAllocationsResponse, "myAllocations", ["/0/commissionAsset"];
+        spot::ws_models::MyAllocationsResponse, "myAllocations", ["/0/commissionAsset"];
+    }
+    let mut replaced = reply("spot", "orderCancelReplace");
+    replaced["newOrderResponse"]["fills"] = json!([
+        {"price": "1", "qty": "1", "commission": "0", "commissionAsset": "BNB", "tradeId": 1}
+    ]);
+    // The refused leg of a cancel-replace stays in the reply as sent.
+    refuses::<spot::rest_models::OrderCancelReplaceResponseNewOrderResponseValue>(
+        &replaced["newOrderResponse"],
+        "/fills/0/commissionAsset",
+    );
+    replaced["newOrderResponse"]["fills"][0]["commissionAsset"] = json!("");
+    let reply: spot::rest_models::OrderCancelReplaceResponse =
+        serde_json::from_value(replaced.clone()).unwrap();
+    let Some(spot::wire::BatchResult::Unknown(leg)) = reply.new_order_response else {
+        panic!("the leg must be kept");
+    };
+    assert_eq!(*leg.as_value(), replaced["newOrderResponse"]);
+}
+
+/// The example of the page prints the commission asset of a report without a commission as text:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/ws-streams/~schemas#executionreport>
+/// and <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport>
+#[test]
+fn a_commission_asset_printed_as_null_is_absent() {
+    let margin_report = read_as::<margin::stream_models::ExecutionReportEvent>;
+    let portfolio_report = read_as::<portfolio_margin::stream_models::ExecutionReportEvent>;
+    for (product, read) in [
+        ("margin", margin_report as fn(Value) -> Value),
+        ("portfolio_margin", portfolio_report),
+    ] {
+        let sent = event(product, "executionReport");
+        let stated = |asset: Value| {
+            let mut sent = sent.clone();
+            sent["N"] = asset;
+            read(sent)["N"].clone()
+        };
+        for absent in [json!("null"), Value::Null] {
+            assert_eq!(stated(absent), Value::Null, "{product}");
+        }
+        // Only the printed text is absent. An asset of a similar name is still that asset, and
+        // what is no asset is still kept as sent.
+        for kept in ["BNB", "NULL", "Null", "nullx", ""] {
+            assert_eq!(stated(json!(kept)), json!(kept), "{product}");
+        }
+        assert_eq!(stated(json!(7)), json!(7), "{product}");
+    }
+    // The page of this event prints an asset, so the text is not read as absent there.
+    let mut futures = event("portfolio_margin", "orderTradeUpdate");
+    futures["o"]["N"] = json!("null");
+    let read = read_as::<portfolio_margin::stream_models::OrderTradeUpdateEvent>(futures);
+    assert_eq!(read["o"]["N"], "null");
+}
+
+/// The answer to a request for a download link, with one statement added.
+fn link(field: &str, statement: Value) -> Value {
+    let mut sent = json!({
+        "downloadId": "545923594199212032", "status": "completed",
+        "url": "https://example.invalid/history", "notified": true,
+        "expirationTimestamp": 1_645_009_771_000_i64,
+    });
+    sent[field] = statement;
+    sent
+}
+
+/// The pages declare text and print "null" as its only example, and the COIN-M page describes
+/// "Whether the record is expired.", so a boolean may arrive as well:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id>
+#[test]
+fn a_download_link_arrives_with_any_documented_state_of_expiry() {
+    macro_rules! states {
+        ($($product:ident::$reply:ident)+) => {$(
+            let read = |statement| {
+                serde_json::from_value::<$product::rest_models::$reply>(link("isExpired", statement))
+                    .map(|link| (link.is_expired, link.url.unwrap().as_str().to_owned()))
+            };
+            for (statement, state) in [
+                (json!("null"), None),
+                (Value::Null, None),
+                (json!(true), Some("true")),
+                (json!(false), Some("false")),
+                (json!("true"), Some("true")),
+                (json!("Expired"), Some("Expired")),
+            ] {
+                let (stated, url) = read(statement.clone()).unwrap();
+                assert_eq!(stated.as_deref(), state, "{} {statement}", stringify!($reply));
+                assert_eq!(url, "https://example.invalid/history");
+            }
+            for malformed in [json!(1), json!([true]), json!({"expired": true})] {
+                assert!(read(malformed).is_err(), stringify!($reply));
+            }
+        )+};
+    }
+    states! {
+        usdm::GetFuturesOrderHistoryDownloadLinkByIdResponse
+        usdm::GetFuturesTradeDownloadLinkByIdResponse
+        usdm::GetFuturesTransactionHistoryDownloadLinkByIdResponse
+        coinm::GetFuturesOrderHistoryDownloadLinkByIdResponse
+        coinm::GetFuturesTradeDownloadLinkByIdResponse
+        coinm::GetFuturesTransactionHistoryDownloadLinkByIdResponse
+        portfolio_margin::GetUmFuturesOrderDownloadLinkByIdResponse
+        portfolio_margin::GetUmFuturesTradeDownloadLinkByIdResponse
+        portfolio_margin::GetUmFuturesTransactionDownloadLinkByIdResponse
+        portfolio_margin::GetCmFuturesOrderDownloadLinkByIdResponse
+        portfolio_margin::GetCmFuturesTradeDownloadLinkByIdResponse
+        portfolio_margin::GetCmFuturesTransactionDownloadLinkByIdResponse
+    }
+}
+
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-futures-order-download-link-by-id>
+#[test]
+fn a_portfolio_margin_link_printed_as_null_is_absent() {
+    macro_rules! links {
+        ($($reply:ident)+) => {$(
+            let read = |statement| {
+                serde_json::from_value::<portfolio_margin::rest_models::$reply>(link("s3Link", statement))
+                    .map(|link| link.s3_link.map(|link| link.as_str().to_owned()))
+            };
+            let address = "https://example.invalid/s3";
+            assert_eq!(read(json!("null")).unwrap(), None);
+            assert_eq!(read(Value::Null).unwrap(), None);
+            assert_eq!(read(json!(address)).unwrap().as_deref(), Some(address));
+            assert!(read(json!(7)).is_err());
+        )+};
+    }
+    links! {
+        GetUmFuturesOrderDownloadLinkByIdResponse
+        GetUmFuturesTradeDownloadLinkByIdResponse
+        GetUmFuturesTransactionDownloadLinkByIdResponse
+        GetCmFuturesOrderDownloadLinkByIdResponse
+        GetCmFuturesTradeDownloadLinkByIdResponse
+        GetCmFuturesTransactionDownloadLinkByIdResponse
+    }
+}

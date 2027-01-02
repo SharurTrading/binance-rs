@@ -838,7 +838,7 @@ pub struct CrossMarginCollateralRatioResponseItem {
     /// asset Names list.
     /// Wire key: `assetNames`; required.
     #[serde(rename = "assetNames")]
-    pub asset_names: Vec<String>,
+    pub asset_names: Vec<crate::StatedIdentity<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -964,7 +964,7 @@ pub struct GetAllMarginAssetsResponseItem {
     /// asset Name.
     /// Wire key: `assetName`; required.
     #[serde(rename = "assetName")]
-    pub asset_name: String,
+    pub asset_name: crate::StatedIdentity<crate::Asset>,
     /// is Borrowable.
     /// Wire key: `isBorrowable`; required.
     #[serde(rename = "isBorrowable")]
@@ -1004,7 +1004,7 @@ pub struct GetDelistScheduleResponseItem {
     /// cross Margin Assets list.
     /// Wire key: `crossMarginAssets`; required.
     #[serde(rename = "crossMarginAssets")]
-    pub cross_margin_assets: Vec<String>,
+    pub cross_margin_assets: Vec<crate::StatedIdentity<crate::Asset>>,
     /// isolated Margin Symbols list.
     /// Wire key: `isolatedMarginSymbols`; required.
     #[serde(rename = "isolatedMarginSymbols")]
@@ -1041,7 +1041,7 @@ pub struct GetListScheduleResponseItem {
     /// cross Margin Assets list.
     /// Wire key: `crossMarginAssets`; required.
     #[serde(rename = "crossMarginAssets")]
-    pub cross_margin_assets: Vec<String>,
+    pub cross_margin_assets: Vec<crate::StatedIdentity<crate::Asset>>,
     /// isolated Margin Symbols list.
     /// Wire key: `isolatedMarginSymbols`; required.
     #[serde(rename = "isolatedMarginSymbols")]
@@ -1085,11 +1085,11 @@ pub struct GetMarginRestrictedAssetsResponse {
     /// open Long Restricted Asset list.
     /// Wire key: `openLongRestrictedAsset`; required.
     #[serde(rename = "openLongRestrictedAsset")]
-    pub open_long_restricted_asset: Vec<String>,
+    pub open_long_restricted_asset: Vec<crate::StatedIdentity<crate::Asset>>,
     /// max Collateral Exceeded Asset list.
     /// Wire key: `maxCollateralExceededAsset`; required.
     #[serde(rename = "maxCollateralExceededAsset")]
-    pub max_collateral_exceeded_asset: Vec<String>,
+    pub max_collateral_exceeded_asset: Vec<crate::StatedIdentity<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

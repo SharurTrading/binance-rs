@@ -194,9 +194,15 @@ pub struct ExecutionReportEvent {
     /// Wire key: `n`; required.
     #[serde(rename = "n", deserialize_with = "super::wire::decimal")]
     pub n: Decimal,
-    /// Commission asset
+    /// Commission asset. The page prints the text `null` for a report without a commission, which is
+    /// read as `None`, as a null is.
     /// Wire key: `N`; optional.
-    #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "N",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::asset_option_null_string"
+    )]
     pub upper_n: Option<crate::StatedIdentity<crate::Asset>>,
     /// Transaction time
     /// Wire key: `T`; required.

@@ -50,7 +50,7 @@ fn altered(product: &str, operation: &str, pointer: &str, stated: &Value) -> Val
 fn readable(product: &str, operation: &str, pointer: &str) -> Value {
     let frame = documented(product, operation);
     match frame.pointer(pointer).and_then(Value::as_str) {
-        Some(text) if !text.is_empty() => frame,
+        Some(text) if !text.is_empty() && text != "null" => frame,
         _ => altered(product, operation, pointer, &json!("BTC")),
     }
 }

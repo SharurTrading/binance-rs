@@ -11,10 +11,7 @@
 
 use crate::{
     Error, MalformedField,
-    core::{
-        exact::Exact,
-        zeroized::{Zeroized, zeroized},
-    },
+    core::{exact::Exact, whole, zeroized::Zeroized},
 };
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{
@@ -260,7 +257,7 @@ pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedFiel
 pub(crate) fn whole_part<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> Result<Zeroized<Value>, D::Error> {
-    Value::deserialize(d).map(zeroized)
+    whole::read(d)
 }
 
 /// Decode a part that its owner keeps as unknown evidence when no model takes it, so that a
@@ -1066,7 +1063,7 @@ mod replies;
 )]
 mod tests {
     use super::*;
-    use crate::core::zeroized::assert_zeroized_on_drop;
+    use crate::core::zeroized::{assert_zeroized_on_drop, zeroized};
     use serde::Deserialize;
     use zeroize::Zeroize as _;
 

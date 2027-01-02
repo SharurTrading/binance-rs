@@ -419,7 +419,13 @@ pub enum ApiEvent {
         /// Native typed subscription answer or typed provider failure.
         result: Result<Response<Subscription>, Error>,
     },
-    /// Future API evidence, retained without a continuity claim.
+    /// An API message that this client does not model, or the whole reply to a request. It makes
+    /// no claim of continuity.
+    ///
+    /// A reply that names no pending request arrives here. So can the reply to a pending
+    /// request when it ends the generation, for example because the client cannot read its clock
+    /// or cannot use a rate limit that the reply states. That request was answered first, on
+    /// time or as [`Self::Late`], so do not count such a reply a second time.
     Unknown {
         /// Source socket generation.
         generation: u64,

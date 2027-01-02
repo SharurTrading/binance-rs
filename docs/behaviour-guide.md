@@ -134,7 +134,9 @@ rechecks the original admission before writing upgrade bytes. An elapsed charged
 quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
 When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
-and report `RateEvidenceFailed` with the original mutation/read outcome. The shared
+and report `RateEvidenceFailed` with the original mutation/read outcome, because the
+client stops before it reads the body. A WebSocket API reply has arrived whole by then, so
+[its request gets the venue's answer](#replies-without-a-readable-clock). The shared
 IP pool refuses later attempts with `ReceiptClockHold` when only receipt timing
 is unresolved. `CooldownTimingUnknown` reports an unknown venue hold, including
 when it also needs a clock reading. The client leaves counters undated and
@@ -235,6 +237,13 @@ mutation's outcome is `Unknown`, because a refusal that was not read is not a re
 | Neither a result nor an error | `ResponseDecodeFailed` | Ends with a `Gap` |
 | No usable status | `ResponseDecodeFailed`, with no `meta` | Ends with a `Gap` |
 
+A reply that ends the generation as the table shows, or because the client cannot use a rate
+limit that it states, is also an `Unknown` event with the whole reply, between the answer and
+the `Gap`. Do not count it as a second answer. An SBE reply that does not fully decode is a
+`RecordLoss` instead. If the client's own rate budget fails as it applies a reply, the request
+is still answered and the generation ends, but without a `Gap`: the driver's `run` returns the
+error.
+
 A malformed answer to a stream subscribe, unsubscribe or list message also ends the
 generation with a `Gap`, and so does a successful JSON reply on an SBE connection.
 
@@ -250,11 +259,6 @@ SBE reply of either status whose retry timing does not decode holds the pool unt
 it. A reply to a pending request that has no usable status still applies the retry timing it
 states, and holds the pool until you release it when that timing cannot be used. Without a
 pending request, such a reply holds nothing.
-
-If the client cannot read its clock when a reply to a pending request arrives, the generation
-ends with a `Gap`. An SBE reply whose result does not decode, and a reply without a usable
-status, still fail their request as the table shows. Any other reply is delivered whole as an
-`Unknown` event, and its request fails with `failure: None` and no `meta`.
 
 A status 401 with code `-2015` and no request ID says that the API key is no longer valid. It
 ends the generation with a `Gap`, in JSON and in SBE.
@@ -346,6 +350,40 @@ no fills, and we have not recorded such a reply. Each leg of that reply keeps th
 order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
 and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
+#### Replies without a readable clock
+
+If the client cannot read its clock when a WebSocket API reply to a pending request arrives,
+the request still gets what the reply says, on time or late, in JSON and in SBE:
+
+- An accepted order is a normal `Response`, and a refusal is `Error::Venue` with its code and
+  outcome. A reply that cannot be fully read fails as the table above shows.
+- The status, the counters, the stated weight limit per minute and the caller order IDs are in
+  `meta`, or in the `VenueFailure`. Stated order limits are not: only their counters are. A
+  reply without a usable status has no `meta`.
+- A retry deadline is reported as `retry_after_unusable`, because the client measures the wait
+  from its own clock. The deadline itself is in the `Unknown` event described below. If it is
+  later than the time at which the request was admitted, the pool still waits for it after you
+  release the clock hold. Any other deadline adds a hold that stands until you release it.
+- The IP pool is held before the answer is delivered, so the next send by any client of the
+  pool is refused.
+- The client still adopts the limits that a reply with a usable status states: the weight limit
+  for every client of the pool, and the order limits for every client of the same account
+  owner. If one of them is malformed, it adopts none.
+- The counters are not charged to a window.
+- A successful `order.place`, `order.cancel` or `openOrders.cancelAll` on Spot keeps the weight
+  that it was charged when it was sent. With a readable clock the client gives that weight back,
+  but never below the count that the reply states: these methods
+  [cost no weight when they succeed](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27).
+  Binance says the same of `sor.order.place`, `order.cancelReplace`, `orderList.cancel`, and
+  the methods that place an order list: `orderList.place` and its `.oco`, `.oto`, `.otoco`,
+  `.opo` and `.opoco` forms. It also says it of `order.amend.keepPriority`, but only
+  [when the amendment makes the order expire](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02).
+  The client never gives the weight of these methods back, with a readable clock or without,
+  so it can count more than Binance does.
+- After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
+  `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead, which does not state
+  a retry deadline.
+
 #### SBE replies that end the generation
 
 An SBE reply that does not fully decode is also a `RecordLoss`, followed by a `Gap` and
@@ -355,7 +393,6 @@ An SBE reply that does not fully decode is also a `RecordLoss`, followed by a `G
 - It answers a pending request, and the client cannot read its clock or cannot use a rate
   limit that the reply states. The request still fails with `BinaryDecodeFailed`, before the
   `RecordLoss`.
-- It names no pending request, its status is 418 or 429, and the client cannot read its clock.
 
 ### Shutdown
 
@@ -816,9 +853,11 @@ account as well as by id.
   product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
-- A rate-evidence failure after a reply now reports `Unknown` for a mutation and
+- A rate-evidence failure after an HTTP reply reports `Unknown` for a mutation and
   `ReadFailed` for a read; before [#128](https://github.com/SharurTrading/binance-rs/pull/128)
-  a sent Spot order could wrongly report `NotSent`.
+  a sent Spot order could wrongly report `NotSent`. An order sent over the WebSocket API still
+  gets the venue's answer, accepted or refused, and the generation then ends. See
+  [Replies without a readable clock](#replies-without-a-readable-clock).
 
 ### Convert and Wallet
 

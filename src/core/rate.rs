@@ -1080,7 +1080,7 @@ fn retry_delay_millis(delay: Duration) -> u64 {
 mod capacity_tests;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::core_trading::spot;
     use crate::{
@@ -1161,7 +1161,8 @@ mod tests {
         }
     }
 
-    fn poison_ip(budgets: &Budgets) {
+    /// Make every later use of the IP budget fail.
+    pub(crate) fn poison_ip(budgets: &Budgets) {
         let owner = budgets.ip.clone();
         let poisoned = std::thread::spawn(move || {
             let _guard = owner.lock().unwrap();

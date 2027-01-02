@@ -211,9 +211,14 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
   reconciliation. A failure applying
-  rate evidence after a response now reports `Unknown` for a sent mutation or
+  rate evidence after an HTTP response now reports `Unknown` for a sent mutation or
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
-  previously surfaced as a configuration error classified `NotSent`.
+  previously surfaced as a configuration error classified `NotSent`. When the rate evidence
+  of a WebSocket API reply cannot be applied, the request still gets the venue's answer and
+  the generation then ends. It ends with a `Gap` when the client cannot read its clock or
+  cannot use a limit that the reply states. When the client's own rate budget fails, there is
+  no `Gap` before `Retired`, and the driver's `run` returns the error. Only the two Spot
+  reads named above can fail with `RateEvidenceFailed` instead.
   The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
   A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
   the body is kept or classified, the connection is not reused with bytes unread, and a
@@ -256,8 +261,10 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   `Expired("connect")` at this check. The attempt remains charged in its original
   window; no refund, repricing or retry occurs. Raw headers, URLs and server text
   are not exposed.
-  A failed receipt-clock observation returns `RateEvidenceFailed` with received
-  metadata. Later admission reports `ReceiptClockHold` when unavailable receipt
+  A failed receipt-clock observation of an HTTP or upgrade response returns
+  `RateEvidenceFailed` with received metadata. A WebSocket API reply still gives its request
+  the venue's answer, an accepted order included, and then ends the generation with a `Gap`.
+  Later admission reports `ReceiptClockHold` when unavailable receipt
   timing holds the pool. Counters and relative retry timing are never dated at
   send time. Restore valid time and resolve the received quota evidence before
   releasing the receipt-clock hold. The hold stays in force across quota

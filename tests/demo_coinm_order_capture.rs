@@ -266,7 +266,8 @@ async fn post_only_refusal(site: &Site, target: Target) -> Result<(), String> {
     let closed = run.close("SELL", site.pause).await;
     match run.end(target, closed.and(told(answer))).await? {
         Some(-5022) => Ok(()),
-        other => Err(format!("-5022 was expected, and the venue said {other:?}")),
+        Some(code) => Err(format!("-5022 was expected, and the venue said {code}")),
+        None => Err("-5022 was expected, and the venue took the order".to_owned()),
     }
 }
 
@@ -341,6 +342,8 @@ enum Conduct {
     TimesOut,
     /// Takes the order and fills it at once.
     Fills,
+    /// Takes the post-only order, which then rests.
+    Rests,
     /// Takes the order and refuses every cancel.
     Keeps,
     /// Refuses the order for another reason than the recorded one.
@@ -446,7 +449,9 @@ impl Account {
 
     fn post_only(&mut self, request: &Request) -> Reply {
         match self.conduct {
-            Conduct::Unreadable | Conduct::TimesOut | Conduct::Keeps => self.orders = 1,
+            Conduct::Unreadable | Conduct::TimesOut | Conduct::Rests | Conduct::Keeps => {
+                self.orders = 1;
+            }
             Conduct::Fills => self.position = 1,
             Conduct::RefusesOtherwise => return out_of_margin(),
             _ => {
@@ -741,12 +746,12 @@ async fn a_probe_fails_once_the_venue_answers_otherwise_than_recorded() {
         (
             Probe::PostOnly,
             Conduct::RefusesOtherwise,
-            "-5022 was expected, and the venue said Some(-2019)",
+            "-5022 was expected, and the venue said -2019",
         ),
         (
             Probe::PostOnly,
             Conduct::Fills,
-            "-5022 was expected, and the venue said None",
+            "-5022 was expected, and the venue took the order",
         ),
         (Probe::Algo, Conduct::ListsNothing, lifecycle),
         (Probe::Algo, Conduct::ListsAnother, lifecycle),
@@ -759,6 +764,21 @@ async fn a_probe_fails_once_the_venue_answers_otherwise_than_recorded() {
         assert_eq!(written.get("note"), None, "{conduct:?}");
         assert_eq!(offline.holds(), (0, 0, 0), "{conduct:?}");
     }
+}
+
+/// The ask can rise above the price of the order before that arrives. The venue then takes the
+/// order, and its answer is as clear as a refusal, but the order is there.
+#[tokio::test]
+async fn a_post_only_order_that_the_venue_leaves_open_is_cancelled() {
+    let offline = Offline::new(Conduct::Rests).await;
+    let (ended, written) = Probe::PostOnly.run(&offline, "rests").await;
+    let taken = "-5022 was expected, and the venue took the order";
+    assert_eq!(ended, Err(taken.to_owned()));
+    let written = written.expect("a recording");
+    assert_eq!(written.get("note"), None);
+    assert_eq!(heard(&written).0, ["POST order", "DELETE order"]);
+    assert_eq!(offline.holds(), (0, 0, 0));
+    assert_eq!(offline.closes(), []);
 }
 
 /// Without its events a recording is not the complete one that the operator may commit.

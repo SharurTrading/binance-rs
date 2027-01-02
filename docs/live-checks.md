@@ -109,6 +109,17 @@ part, the rest can be worth less than Binance lets a market order
 `not proven empty` and how much BTC is left. Sell that together with other BTC of the Demo account,
 or keep it: it does not stop another run.
 
+The last three check what Binance answered only after their cleanup. These errors say that it
+differs from the recording. They answer the question, and another run does not change them:
+
+- `-5022 was expected`, and what Binance said instead. Where it says that Binance took the order,
+  the market may also have risen by a tenth of a percent just before. Run that probe once more.
+- `the venue did not list and cancel the one order that it had taken`.
+- `the reports on the stop changed`, and how. `no report that names its end` means that the target
+  filled, and that the report on the end of the stop did not come or did not name its order.
+- `the stop is CANCELED`: the stop was still open after the target had filled, and the cleanup
+  cancelled it.
+
 All but the first two write a scrubbed recording to `tests/fixtures`;
 [CONTRIBUTING.md](../CONTRIBUTING.md#recordings) says how to check and compare it. A run that
 failed writes one too, and its `note` says so if something may be missing. No probe replaces a

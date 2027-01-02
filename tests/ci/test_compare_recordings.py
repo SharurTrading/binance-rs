@@ -252,7 +252,7 @@ class CompareTests(unittest.TestCase):
         self.assertIn("events changed order", compare([listed, done], [done, listed])[1][0])
 
     def test_the_committed_spot_reports_lack_only_the_envelope_of_a_newer_recording(self):
-        path = next((Path(comparer.__file__).parents[2] / "tests/fixtures").glob("demo-spot-execution-reports-*.json"))
+        path = Path(comparer.__file__).parents[2] / "tests/fixtures/demo-spot-execution-reports-2026-12-26.json"
         text = path.read_text(encoding="utf-8")
         newer = json.loads(text)
         for event in newer["events"]:

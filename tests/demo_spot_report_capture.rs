@@ -233,9 +233,9 @@ impl Pair {
             .pending_below_stop_price(terms.stop)
     }
 
-    /// Takes one report in. True once the target has filled and the stop has expired, in either
-    /// order; an error once that can no longer happen.
-    fn hear(&mut self, report: &ExecutionReportEvent) -> Result<bool, String> {
+    /// Takes one report in. An error once the target can no longer fill, or the stop ends
+    /// otherwise than by expiring.
+    fn hear(&mut self, report: &ExecutionReportEvent) -> Result<(), String> {
         let status = &report.upper_x;
         let over = matches!(
             status,
@@ -265,12 +265,12 @@ impl Pair {
         } else if order == Some(&self.entry) && over {
             return Err(format!("the entry is {}", status.as_str()));
         }
-        Ok(self.sold && self.expiry.is_some())
+        Ok(())
     }
 
     /// Takes one event in, as [`Self::hear`] does a report. An event that the client cannot read
     /// is recorded, so the run goes on, and [`Self::all_read`] fails it at its end.
-    fn take(&mut self, event: Option<ApiEvent>) -> Result<bool, String> {
+    fn take(&mut self, event: Option<ApiEvent>) -> Result<(), String> {
         match event {
             Some(ApiEvent::UserData {
                 payload: UserPayload::ExecutionReport(report),
@@ -278,26 +278,30 @@ impl Pair {
             }) => self.hear(&report),
             Some(ApiEvent::RecordLoss { error, .. }) => {
                 self.unread.push(error);
-                Ok(false)
+                Ok(())
             }
-            Some(ApiEvent::Established(_) | ApiEvent::Unknown { .. }) => Ok(false),
+            Some(ApiEvent::Established(_) | ApiEvent::Unknown { .. }) => Ok(()),
             Some(ApiEvent::UserData { payload, .. })
                 if !matches!(payload, UserPayload::EventStreamTerminated(_)) =>
             {
-                Ok(false)
+                Ok(())
             }
             other => Err(format!("the connection is no use any more: {other:?}")),
         }
     }
 
-    /// Places the list and listens until the pair is over. It must not panic: the caller cleans
-    /// up.
+    /// Places the list and listens until the target has filled and the stop has expired. It must
+    /// not panic: the caller cleans up.
+    ///
+    /// The venue ends the stop because the target fills, so after that fill this waits for `quiet`
+    /// only. A cleanup that came sooner could cancel the stop first. If no report names the end of
+    /// the stop by then, the run is over all the same, and [`Self::as_recorded`] fails it.
     async fn run(
         &mut self,
         client: &spot::WsClient,
         events: &mut ApiEvents,
         terms: &Terms,
-        patience: Duration,
+        site: &Site,
     ) -> Result<(), String> {
         // A request ID is scrubbed, so it may not be a part of any other text in the recording.
         let subscribe = UserDataStreamSubscribeSignature::new();
@@ -313,18 +317,24 @@ impl Pair {
                 .order_list_place_opoco(&self.order(terms), id, deadline())
                 .await,
         )?;
-        let end = Instant::now() + patience;
-        loop {
+        let end = Instant::now() + site.patience;
+        while !self.sold {
             let Ok(event) = tokio::time::timeout_at(end, events.recv()).await else {
                 let unread = &self.unread;
                 return Err(format!(
-                    "the target did not fill in time; unread: {unread:?}"
+                    "no report said in time that the target had filled; unread: {unread:?}"
                 ));
             };
-            if self.take(event)? {
-                return Ok(());
-            }
+            self.take(event)?;
         }
+        let end = Instant::now() + site.quiet;
+        while self.expiry.is_none() {
+            let Ok(event) = tokio::time::timeout_at(end, events.recv()).await else {
+                break;
+            };
+            self.take(event)?;
+        }
+        Ok(())
     }
 
     /// Takes in what is still on its way, such as the reports on the orders of the cleanup, until
@@ -334,7 +344,7 @@ impl Pair {
         let mut heard = Ok(());
         while let Ok(event) = tokio::time::timeout(quiet, events.recv()).await {
             let over = event.is_none();
-            heard = heard.and(self.take(event).map(drop));
+            heard = heard.and(self.take(event));
             if over {
                 break;
             }
@@ -361,9 +371,13 @@ impl Pair {
         if unsized_while_pending && self.expiry.as_ref() == Some(&expiry) {
             return Ok(());
         }
+        let ended = match &self.expiry {
+            Some(expiry) => format!("{expiry:?}"),
+            None => "no report that names its end".to_owned(),
+        };
         Err(format!(
-            "the reports on the stop changed: pending with sizes {:?}, then {:?}",
-            self.pending, self.expiry
+            "the reports on the stop changed: pending with sizes {:?}, then {ended}",
+            self.pending
         ))
     }
 }
@@ -378,7 +392,7 @@ async fn record_pair(site: &Site, target: Target) -> Result<(), String> {
     let (client, mut events, driver) = told(spot::WsClient::connect(config).await)?;
     let driver = tokio::spawn(driver.run());
     let mut pair = Pair::new();
-    let ran = pair.run(&client, &mut events, &terms, site.patience).await;
+    let ran = pair.run(&client, &mut events, &terms, site).await;
     let closed = owned_cleanup(&rest, start, site.pause).await;
     let settled = pair.settle(&mut events, site.quiet).await;
     // This fails only if the connection has ended. `settled` says so if that was too soon.
@@ -414,6 +428,12 @@ enum Conduct {
     SkipsThePendingStop,
     /// As `AsRecorded`, but the end of the stop has a client order ID of its own.
     NamesTheExpiry,
+    /// As `AsRecorded`, but the end of the stop has no client order ID at all.
+    LeavesTheExpiryUnnamed,
+    /// As `AsRecorded`, without a report on the end of the stop.
+    SkipsTheExpiry,
+    /// As `AsRecorded`, with an order ID of the wrong type in the end of the stop.
+    GarblesTheExpiry,
     /// As `AsRecorded`, with an order ID of the wrong type in one report.
     GarblesAReport,
     /// As `AsRecorded`, with a list ID of the wrong type in the last event.
@@ -427,6 +447,8 @@ enum Conduct {
     LeavesTheEntry,
     /// The entry fills. The venue refuses the target and ends the stop.
     RefusesTheTarget,
+    /// The entry fills, then the target, and the stop stays open.
+    KeepsTheStop,
     /// The entry fills, then the stop.
     StopsOut,
     /// The entry fills and the pair rests.
@@ -445,7 +467,8 @@ enum Conduct {
 struct Account {
     conduct: Conduct,
     bitcoin: Decimal,
-    /// The client order ID of each open order.
+    /// The client order ID of each open order. A stop that the venue ends stays here until that
+    /// report is sent, so that a cleanup which comes sooner cancels it.
     open: Vec<String>,
     /// The parameters of the list, once it came.
     list: Option<Value>,
@@ -659,8 +682,11 @@ impl Account {
         }
         self.push(&pending);
         let mut expired = report(1, stop, "STOP_LOSS");
-        if self.conduct == Conduct::NamesTheExpiry {
-            expired["c"] = json!("venue-1");
+        match self.conduct {
+            Conduct::NamesTheExpiry => expired["c"] = json!("venue-1"),
+            Conduct::LeavesTheExpiryUnnamed => expired["C"] = json!(""),
+            Conduct::GarblesTheExpiry => expired["i"] = json!("1005"),
+            _ => {}
         }
         if self.conduct == Conduct::LeavesTheEntry {
             return self.tell(entry, "LIMIT", size, "EXPIRED");
@@ -690,7 +716,15 @@ impl Account {
             | Conduct::Keeps => self.open = vec![stop.to_owned(), target.to_owned()],
             _ => {
                 self.fill(target, "LIMIT_MAKER", exit, price, -exit);
-                self.push(&expired);
+                if self.conduct != Conduct::SkipsTheExpiry {
+                    self.open = vec![stop.to_owned()];
+                }
+                if !matches!(
+                    self.conduct,
+                    Conduct::SkipsTheExpiry | Conduct::KeepsTheStop
+                ) {
+                    self.push(&expired);
+                }
                 if self.conduct == Conduct::HangsUpBeforeTheLastEvent {
                     let _ = self.frames.send(None);
                 }
@@ -756,6 +790,10 @@ impl Offline {
                         let Some(frame) = frame else { return sent.close() };
                         // REST answers sooner than the connection reports.
                         tokio::time::sleep(Duration::from_millis(10)).await;
+                        if frame.contains("OCO_TRIGGER") {
+                            let open = &mut shared.lock().unwrap().open;
+                            open.retain(|id| !id.starts_with("stop"));
+                        }
                         peer.send(Message::text(frame)).await.unwrap();
                     }
                     request = peer.next() => {
@@ -892,15 +930,19 @@ async fn the_probe_records_both_reports_on_the_stop_of_a_pair_that_sold() {
 /// the probe says what changed.
 #[tokio::test]
 async fn the_probe_fails_once_the_venue_reports_the_stop_otherwise_than_recorded() {
-    let recorded = r#"Some(Expiry { names_a_client_order: false, reason: Some("OCO_TRIGGER") })"#;
+    let recorded = r#"Expiry { names_a_client_order: false, reason: Some("OCO_TRIGGER") }"#;
     let named = recorded.replace("false", "true");
+    let unnamed = "no report that names its end";
     for (conduct, sizes, expiry) in [
         (Conduct::SizesThePendingStop, "[Some(0.00011000)]", recorded),
         (Conduct::SkipsThePendingStop, "[]", recorded),
         (Conduct::NamesTheExpiry, "[None]", &named),
+        (Conduct::LeavesTheExpiryUnnamed, "[None]", unnamed),
+        (Conduct::SkipsTheExpiry, "[None]", unnamed),
     ] {
         let offline = Offline::new(conduct).await;
-        let (ended, written) = offline.run("changed").await;
+        let ended = tokio::time::timeout_at(deadline(), offline.run("changed")).await;
+        let (ended, written) = ended.expect("no wait for a target that has filled");
         let change =
             format!("the reports on the stop changed: pending with sizes {sizes}, then {expiry}");
         assert_eq!(ended, Err(change), "{conduct:?}");
@@ -945,15 +987,16 @@ async fn the_probe_names_what_a_target_that_filled_in_part_left_unsellable() {
     assert_eq!(offline.holds(), (0, decimal("1.00007988")));
 }
 
-/// Each of these ends the run early, and what the entry had bought is sold again.
+/// Each of these ends the run early, and the cleanup cancels and sells what is then left.
 #[tokio::test]
-async fn a_pair_that_cannot_sell_ends_the_run_and_leaves_nothing() {
+async fn a_pair_that_does_not_end_as_recorded_ends_the_run_and_leaves_nothing() {
     for (conduct, reason, sold) in [
         (Conduct::RefusesTheList, "code: Some(-1013)", 0),
         (Conduct::LeavesTheEntry, "the entry is EXPIRED", 0),
         (Conduct::RefusesTheTarget, "the target is REJECTED", 1),
+        (Conduct::KeepsTheStop, "the stop is CANCELED", 0),
         (Conduct::StopsOut, "the stop is FILLED", 0),
-        (Conduct::Waits, "did not fill in time", 1),
+        (Conduct::Waits, "no report said in time", 1),
         (Conduct::EndsTheEvents, "is no use any more", 1),
     ] {
         let offline = Offline::new(conduct).await;
@@ -994,7 +1037,11 @@ async fn a_list_whose_reply_cannot_be_read_is_recorded_cancelled_and_sold() {
 /// comes after the pair is over counts too.
 #[tokio::test]
 async fn an_event_that_cannot_be_read_fails_the_run_only_at_its_end() {
-    for conduct in [Conduct::GarblesAReport, Conduct::GarblesTheLastEvent] {
+    for conduct in [
+        Conduct::GarblesAReport,
+        Conduct::GarblesTheExpiry,
+        Conduct::GarblesTheLastEvent,
+    ] {
         let offline = Offline::new(conduct).await;
         let (ended, written) = offline.run("event").await;
         let unread = ended.unwrap_err();
@@ -1067,10 +1114,13 @@ fn the_pair_is_over_once_both_of_its_ends_are_reported() {
         if !stop_first {
             reports.reverse();
         }
-        assert_eq!(pair.hear(&about(0, &pair.stop, "PENDING_NEW")), Ok(false));
-        assert_eq!(pair.hear(&reports[0]), Ok(false), "{stop_first}");
-        assert_eq!(pair.hear(&reports[1]), Ok(true), "{stop_first}");
-        assert_eq!(pair.as_recorded(), Ok(()));
+        assert_eq!(pair.hear(&about(0, &pair.stop, "PENDING_NEW")), Ok(()));
+        for report in reports {
+            assert!(!(pair.sold && pair.expiry.is_some()), "{stop_first}");
+            assert_eq!(pair.hear(&report), Ok(()), "{stop_first}");
+        }
+        assert!(pair.sold, "{stop_first}");
+        assert_eq!(pair.as_recorded(), Ok(()), "{stop_first}");
     }
 }
 
@@ -1081,9 +1131,10 @@ fn a_report_belongs_to_the_order_that_it_was_placed_as() {
     let mut pair = Pair::new();
     let other = order_id("other");
     for status in ["EXPIRED", "CANCELED", "FILLED"] {
-        assert_eq!(pair.hear(&about(0, &other, status)), Ok(false), "{status}");
-        assert_eq!(pair.hear(&about(1, &other, status)), Ok(false), "{status}");
+        assert_eq!(pair.hear(&about(0, &other, status)), Ok(()), "{status}");
+        assert_eq!(pair.hear(&about(1, &other, status)), Ok(()), "{status}");
     }
+    assert!(!pair.sold && pair.expiry.is_none());
     let mut cancelled = about(1, &pair.target, "CANCELED");
     cancelled.c = Some(StatedIdentity::Named(other));
     let refusal = pair.hear(&cancelled).unwrap_err();
@@ -1101,7 +1152,7 @@ fn a_changed_report_fails_the_probe_after_it_was_recorded() {
         expired.c = named.then(|| StatedIdentity::Named(order_id("venue")));
         expired.e_r = reason.map(str::to_owned);
         for report in [pending, expired] {
-            assert_eq!(pair.hear(&report), Ok(false));
+            assert_eq!(pair.hear(&report), Ok(()));
         }
         pair.as_recorded()
     };

@@ -571,6 +571,54 @@ async fn an_sbe_reply_that_revokes_the_session_ends_it() {
     }
 }
 
+/// Only a reply without a request ID reports a revoked key. The same status and code under the
+/// ID of a sent request refuse that request alone, and the session goes on.
+#[tokio::test]
+async fn a_refused_key_under_the_id_of_a_request_answers_that_request_alone() {
+    for sbe in [true, false] {
+        let session = Session::open(&WeightPools::new(), sbe).await;
+        session.reply(move |id| {
+            if sbe {
+                let error = sbe_error(-2015);
+                Message::binary(sbe_reply(id, 401, error.len(), &error))
+            } else {
+                let error = json!({"code": -2015, "msg": "denied"});
+                Message::text(json!({"id": id, "status": 401, "error": error}).to_string())
+            }
+        });
+        let refused = session.order("order").await.unwrap_err();
+        let Error::Venue(refused) = refused else {
+            panic!("the refusal must answer its request: {refused:?}")
+        };
+        assert_eq!((refused.status, refused.code), (401, Some(-2015)));
+        assert_eq!(refused.client_order_ids["newClientOrderId"], "caller-order");
+
+        session.reply(move |id| {
+            if sbe {
+                let time = sbe_time();
+                Message::binary(sbe_reply(id, 200, time.len(), &time))
+            } else {
+                let time = json!({"serverTime": 1_790_471_000_123_456_i64});
+                Message::text(json!({"id": id, "status": 200, "result": time}).to_string())
+            }
+        });
+        let time = session.time("time").await.unwrap();
+        assert_eq!(time.data.server_time, Some(1_790_471_000_123_456));
+        session.finish().await;
+    }
+
+    // The same holds when the SBE refusal is damaged after its code.
+    let session = Session::open(&WeightPools::new(), true).await;
+    session.reply(|id| {
+        let error = sbe_error(-2015);
+        Message::binary(sbe_reply(id, 401, error.len(), &error[..30]))
+    });
+    let refused = evidence(session.order("order").await);
+    assert_eq!(refused.outcome, Outcome::Unknown);
+    assert_eq!(refused.meta.unwrap().status, 401);
+    session.finish().await;
+}
+
 /// An answer after the caller stopped waiting carries the same evidence.
 #[tokio::test]
 async fn a_late_reply_that_does_not_decode_names_its_field() {

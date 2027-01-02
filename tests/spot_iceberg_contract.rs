@@ -23,15 +23,21 @@ struct Iceberg {
 }
 
 /// What building the request refuses once the named setters make one order of it the
-/// iceberg. `$limit` is the type it has there when it is no `LIMIT_MAKER`.
+/// iceberg. `$limit` is the type it has there when it is no `LIMIT_MAKER`, and the last
+/// setter gives that type its trigger.
 macro_rules! refusal {
     ($request:expr, $iceberg:expr, $limit:literal: $kind:ident $time_in_force:ident
-        $price:ident $visible:ident) => {{
+        $price:ident $visible:ident $($stop_price:ident)?) => {{
         let iceberg: Iceberg = $iceberg;
         let request = $request
             .$kind(if iceberg.maker { "LIMIT_MAKER" } else { $limit })
             .$price(Decimal::from(50))
             .$visible(Decimal::new(1, 1));
+        $(let request = if iceberg.maker {
+            request
+        } else {
+            request.$stop_price(Decimal::from(45))
+        };)?
         match iceberg.time_in_force {
             Some(value) => request.$time_in_force(value).build().err(),
             None => request.build().err(),
@@ -50,15 +56,7 @@ macro_rules! single {
     };
 }
 
-/// The types above and below in a pair on this side, neither of which is an iceberg.
-fn pair(side: &str) -> (&'static str, &'static str) {
-    if side == "BUY" {
-        ("STOP_LOSS", "TAKE_PROFIT")
-    } else {
-        ("TAKE_PROFIT", "STOP_LOSS")
-    }
-}
-
+/// An OCO without the types of its two orders.
 macro_rules! oco {
     ($list:ident, $side:literal) => {
         $list::new()
@@ -66,11 +64,7 @@ macro_rules! oco {
             .list_client_order_id(id("list"))
             .side($side)
             .quantity(Decimal::ONE)
-            .above_type(pair($side).0)
-            .above_stop_price(Decimal::from(60))
             .above_client_order_id(id("above"))
-            .below_type(pair($side).1)
-            .below_stop_price(Decimal::from(40))
             .below_client_order_id(id("below"))
     };
 }
@@ -98,15 +92,12 @@ macro_rules! then_one {
     };
 }
 
+/// The pair has no types yet.
 macro_rules! then_pair {
     ($list:ident, $working_side:literal, $side:literal) => {
         triggering!($list, $working_side)
             .pending_side($side)
-            .pending_above_type(pair($side).0)
-            .pending_above_stop_price(Decimal::from(60))
             .pending_above_client_order_id(id("above"))
-            .pending_below_type(pair($side).1)
-            .pending_below_stop_price(Decimal::from(40))
             .pending_below_client_order_id(id("below"))
     };
 }
@@ -141,12 +132,39 @@ macro_rules! placements {
                 ($request:expr) => {
                     refusal!($request, iceberg, "TAKE_PROFIT_LIMIT":
                         pending_above_type pending_above_time_in_force
-                        pending_above_price pending_above_iceberg_qty)
+                        pending_above_price pending_above_iceberg_qty pending_above_stop_price)
+                };
+            }
+            macro_rules! stop_loss_below {
+                ($request:expr) => {
+                    $request
+                        .pending_below_type("STOP_LOSS")
+                        .pending_below_stop_price(Decimal::from(40))
+                };
+            }
+            macro_rules! profit_above {
+                ($request:expr) => {
+                    $request
+                        .pending_above_type("TAKE_PROFIT")
+                        .pending_above_stop_price(Decimal::from(60))
                 };
             }
             let oto = || then_one!($oto).pending_quantity(Decimal::ONE);
-            let sells = || then_pair!($otoco, "BUY", "SELL").pending_quantity(Decimal::ONE);
-            let buys = then_pair!($otoco, "SELL", "BUY").pending_quantity(Decimal::ONE);
+            let sells = || {
+                let list = then_pair!($otoco, "BUY", "SELL").pending_quantity(Decimal::ONE);
+                stop_loss_below!(list)
+            };
+            let buys = then_pair!($otoco, "SELL", "BUY")
+                .pending_quantity(Decimal::ONE)
+                .pending_above_type("STOP_LOSS")
+                .pending_above_stop_price(Decimal::from(60));
+            let opoco = || stop_loss_below!(then_pair!($opoco, "BUY", "SELL"));
+            let oco_sells = oco!($oco, "SELL")
+                .below_type("STOP_LOSS")
+                .below_stop_price(Decimal::from(40));
+            let oco_buys = oco!($oco, "BUY")
+                .above_type("STOP_LOSS")
+                .above_stop_price(Decimal::from(60));
             let replacement = single!(OrderCancelReplace)
                 .cancel_replace_mode("STOP_ON_FAILURE")
                 .cancel_order_id(7)
@@ -157,28 +175,30 @@ macro_rules! placements {
                 ("cancel-replace", single_order!(replacement)),
                 (
                     "OCO above",
-                    refusal!(oco!($oco, "SELL"), iceberg, "TAKE_PROFIT_LIMIT":
-                        above_type above_time_in_force above_price above_iceberg_qty),
+                    refusal!(oco_sells, iceberg, "TAKE_PROFIT_LIMIT":
+                        above_type above_time_in_force above_price above_iceberg_qty
+                        above_stop_price),
                 ),
                 (
                     "OCO below",
-                    refusal!(oco!($oco, "BUY"), iceberg, "TAKE_PROFIT_LIMIT":
-                        below_type below_time_in_force below_price below_iceberg_qty),
+                    refusal!(oco_buys, iceberg, "TAKE_PROFIT_LIMIT":
+                        below_type below_time_in_force below_price below_iceberg_qty
+                        below_stop_price),
                 ),
                 ("OTO working", working!(oto())),
                 ("OTO pending", pending!(oto())),
-                ("OTOCO working", working!(sells())),
+                ("OTOCO working", working!(profit_above!(sells()))),
                 ("OTOCO above", pending_above!(sells())),
                 (
                     "OTOCO below",
                     refusal!(buys, iceberg, "TAKE_PROFIT_LIMIT":
                         pending_below_type pending_below_time_in_force
-                        pending_below_price pending_below_iceberg_qty),
+                        pending_below_price pending_below_iceberg_qty pending_below_stop_price),
                 ),
                 ("OPO working", working!(then_one!($opo))),
                 ("OPO pending", pending!(then_one!($opo))),
-                ("OPOCO working", working!(then_pair!($opoco, "BUY", "SELL"))),
-                ("OPOCO above", pending_above!(then_pair!($opoco, "BUY", "SELL"))),
+                ("OPOCO working", working!(profit_above!(opoco()))),
+                ("OPOCO above", pending_above!(opoco())),
             ]
         }
     };
@@ -249,106 +269,6 @@ fn an_iceberg_that_names_a_time_in_force_names_gtc() {
                 refusal,
             );
         }
-    }
-}
-
-/// The place of an order that names no time in force, what building it refuses, and what that
-/// refuses once the named setter makes the order an iceberg.
-macro_rules! untimed {
-    ($place:literal, $visible:ident, $request:expr) => {
-        (
-            $place,
-            $request.build().err(),
-            $request.$visible(Decimal::new(1, 1)).build().err(),
-        )
-    };
-}
-
-/// Orders of one transport that execute at market, each sent by itself.
-macro_rules! untimed_orders {
-    ($requests:ident, $new:ident, $sor:ident) => {{
-        use spot::$requests::{OrderCancelReplace, OrderTest, SorOrderTest, $new, $sor};
-        let market = || single!($new).type_value("MARKET");
-        let stop = |kind| single!($new).type_value(kind).stop_price(Decimal::from(40));
-        let test = || single!(OrderTest).type_value("MARKET");
-        let routed = || single!($sor).type_value("MARKET");
-        let routed_test = || single!(SorOrderTest).type_value("MARKET");
-        let replacement = || {
-            single!(OrderCancelReplace)
-                .type_value("MARKET")
-                .cancel_replace_mode("STOP_ON_FAILURE")
-                .cancel_order_id(7)
-                .cancel_new_client_order_id(id("cancel"))
-        };
-        [
-            untimed!("MARKET", iceberg_qty, market()),
-            untimed!("STOP_LOSS", iceberg_qty, stop("STOP_LOSS")),
-            untimed!("TAKE_PROFIT", iceberg_qty, stop("TAKE_PROFIT")),
-            untimed!("order test", iceberg_qty, test()),
-            untimed!("SOR", iceberg_qty, routed()),
-            untimed!("SOR test", iceberg_qty, routed_test()),
-            untimed!("cancel-replace", iceberg_qty, replacement()),
-        ]
-    }};
-}
-
-/// List legs of one transport that execute at market. `pair` names their types.
-macro_rules! untimed_legs {
-    ($requests:ident, $oco:ident, $oto:ident, $otoco:ident, $opo:ident, $opoco:ident) => {{
-        use spot::$requests::{$oco, $opo, $opoco, $oto, $otoco};
-        let sells = || oco!($oco, "SELL");
-        let buys = || oco!($oco, "BUY");
-        let oto = || then_one!($oto).pending_quantity(Decimal::ONE);
-        let otoco = || then_pair!($otoco, "BUY", "SELL").pending_quantity(Decimal::ONE);
-        let opo = || then_one!($opo);
-        let opoco = || then_pair!($opoco, "BUY", "SELL");
-        [
-            untimed!("OCO sell above", above_iceberg_qty, sells()),
-            untimed!("OCO sell below", below_iceberg_qty, sells()),
-            untimed!("OCO buy above", above_iceberg_qty, buys()),
-            untimed!("OCO buy below", below_iceberg_qty, buys()),
-            untimed!("OTO pending", pending_iceberg_qty, oto()),
-            untimed!("OTOCO above", pending_above_iceberg_qty, otoco()),
-            untimed!("OTOCO below", pending_below_iceberg_qty, otoco()),
-            untimed!("OPO pending", pending_iceberg_qty, opo()),
-            untimed!("OPOCO above", pending_above_iceberg_qty, opoco()),
-            untimed!("OPOCO below", pending_below_iceberg_qty, opoco()),
-        ]
-    }};
-}
-
-/// A market order, and a stop order that becomes one, needs no time in force until it is an
-/// iceberg. Only a `LIMIT_MAKER` is `GTC` without saying so.
-#[test]
-fn an_iceberg_that_executes_at_market_cannot_leave_its_time_in_force_out() {
-    let rest = untimed_orders!(rest_requests, NewOrder, SorOrder)
-        .into_iter()
-        .chain(untimed_legs!(
-            rest_requests,
-            OrderListOco,
-            OrderListOto,
-            OrderListOtoco,
-            OrderListOpo,
-            OrderListOpoco
-        ));
-    let socket = untimed_orders!(ws_requests, OrderPlace, SorOrderPlace)
-        .into_iter()
-        .chain(untimed_legs!(
-            ws_requests,
-            OrderListPlaceOco,
-            OrderListPlaceOto,
-            OrderListPlaceOtoco,
-            OrderListPlaceOpo,
-            OrderListPlaceOpoco
-        ));
-    let rest = rest.map(|answer| ("REST", answer));
-    let socket = socket.map(|answer| ("WebSocket", answer));
-    for (transport, (place, whole, iceberg)) in rest.chain(socket) {
-        assert!(whole.is_none(), "{transport} {place}: {whole:?}");
-        assert!(
-            matches!(iceberg, Some(Error::Validation("iceberg requires GTC"))),
-            "{transport} {place}: {iceberg:?}"
-        );
     }
 }
 
@@ -424,7 +344,6 @@ fn the_deprecated_oco_asks_gtc_only_of_its_stop_loss_iceberg() {
                 (timed("GTC"), true),
                 (timed("IOC"), false),
                 (timed("FOK"), false),
-                (stop.build().err(), false),
             ]
         }};
     }

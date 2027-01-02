@@ -24,6 +24,7 @@ pub mod event_payloads;
 mod exit_reads;
 pub mod fix;
 mod identity;
+mod order_fields;
 mod order_lists;
 mod rate;
 mod recovery_reads;

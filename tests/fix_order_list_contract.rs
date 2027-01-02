@@ -239,12 +239,6 @@ fn a_pair_of_anything_but_one_stop_loss_and_one_profit_is_refused() {
                 &stop_loss,
                 "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
             ),
-            // `LIMIT_MAKER` is a limit order and `ExecInst (18)` `6`, never one of them alone.
-            (
-                &stop_loss,
-                &post_only(&plain(side, MARKET)),
-                "a FIX pair takes LIMIT_MAKER, stop-loss and take-profit orders",
-            ),
             (
                 &stop_loss,
                 // Without its trigger this is a pegged limit order.
@@ -480,6 +474,20 @@ fn placed_outside_a_pair(order: &Fields) -> [Result<Request, Error>; 5] {
     ]
 }
 
+/// Every order message gives this answer about an order that sells, alone and in a list.
+fn assert_everywhere(order: &Fields, refusal: Option<&str>) {
+    let stop_loss = triggered(SELL, STOP, "D");
+    let answers = placed_outside_a_pair(order)
+        .into_iter()
+        .chain(lists_of_pair(SELL, &stop_loss, order));
+    for answer in answers {
+        match refusal {
+            None => assert!(answer.is_ok(), "{order:?}: {answer:?}"),
+            Some(reason) => assert_refused(&answer, reason),
+        }
+    }
+}
+
 /// The same order with a tenth of its quantity on show.
 fn iceberg(order: &Fields) -> Fields {
     order
@@ -514,39 +522,133 @@ fn an_iceberg_that_names_a_time_in_force_names_gtc_alone_and_in_a_list() {
 }
 
 /// With `ExecInst (18)` `6` a limit order is a `LIMIT_MAKER`, which is GTC without
-/// `TimeInForce (59)`. The FIX page asks the field of no market or stop order either, but
-/// none of those is GTC by itself, so as an iceberg it has to say so.
+/// `TimeInForce (59)`. Every other limit or stop-limit order has to state the field.
 #[test]
 fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
     const MISSING: Option<&str> = Some("missing conditional FIX field");
-    const NOT_GTC: Option<&str> = Some("FIX iceberg requires GTC");
-    let stop_loss = triggered(SELL, STOP, "D");
     for (order, refusal) in [
         (plain(SELL, LIMIT_MAKER), None),
         (plain(SELL, PEGGED_LIMIT_MAKER), None),
         (plain(SELL, LIMIT), MISSING),
         (triggered(SELL, STOP_LIMIT, "U"), MISSING),
-        (plain(SELL, MARKET), NOT_GTC),
-        (triggered(SELL, STOP, "U"), NOT_GTC),
-        (trailing(SELL, STOP, None), NOT_GTC),
-        // `ExecInst (18)` `6` makes a `LIMIT_MAKER` of a limit order only.
-        (post_only(&plain(SELL, MARKET)), NOT_GTC),
-        (post_only(&triggered(SELL, STOP, "U")), NOT_GTC),
-        (post_only(&trailing(SELL, STOP, None)), NOT_GTC),
         (post_only(&triggered(SELL, STOP_LIMIT, "U")), MISSING),
         // Its trigger makes a pegged order a stop-limit order, whatever else it says.
         (triggered(SELL, PEGGED_LIMIT_MAKER, "U"), MISSING),
     ] {
-        let order = iceberg(&without(&order, "TimeInForce"));
-        let answers = placed_outside_a_pair(&order)
-            .into_iter()
-            .chain(lists_of_pair(SELL, &stop_loss, &order));
-        for answer in answers {
-            match refusal {
-                None => assert!(answer.is_ok(), "{order:?}: {answer:?}"),
-                Some(reason) => assert_refused(&answer, reason),
-            }
+        assert_everywhere(&iceberg(&without(&order, "TimeInForce")), refusal);
+    }
+}
+
+/// The order types other APIs call `MARKET`, `STOP_LOSS` and `TAKE_PROFIT`.
+fn orders_at_market() -> [Fields; 4] {
+    [
+        plain(SELL, MARKET),
+        triggered(SELL, STOP, "D"),
+        triggered(SELL, STOP, "U"),
+        trailing(SELL, STOP, None),
+    ]
+}
+
+/// The FIX page lists `ExecInst (18)` `6` only with `OrdType (40)` `2`, as a `LIMIT_MAKER`, and
+/// `P` is the pegged form of it. Were the instruction dropped, the order could take:
+/// <https://developers.binance.com/en/docs/products/spot/fix-api>.
+#[test]
+fn only_a_limit_order_without_a_trigger_is_post_only() {
+    const REFUSAL: &str = "FIX ExecInst 6 needs a limit order without a trigger";
+    for maker in [LIMIT_MAKER, PEGGED_LIMIT_MAKER] {
+        assert_everywhere(&plain(SELL, maker), None);
+    }
+    let stop_limits = [
+        triggered(SELL, STOP_LIMIT, "D"),
+        triggered(SELL, STOP_LIMIT, "U"),
+        trailing(SELL, STOP_LIMIT, None),
+        triggered(SELL, PEGGED_STOP_LIMIT, "D"),
+        triggered(SELL, PEGGED_STOP_LIMIT, "U"),
+        trailing(SELL, PEGGED_STOP_LIMIT, None),
+    ];
+    for order in orders_at_market().iter().chain(&stop_limits) {
+        assert_everywhere(&post_only(order), Some(REFUSAL));
+    }
+}
+
+/// `MaxFloor (111)` is the quantity on show on the book, where an order that executes at market
+/// never rests: <https://developers.binance.com/en/docs/products/spot/fix-api>.
+#[test]
+fn a_fix_order_that_executes_at_market_is_no_iceberg_whatever_its_time_in_force() {
+    for order in orders_at_market() {
+        let gtc = order.clone().with("TimeInForce", code("1")).unwrap();
+        for order in [order, gtc] {
+            assert_everywhere(
+                &iceberg(&order),
+                Some("an order that executes at market cannot be an iceberg"),
+            );
         }
+    }
+    for terms in [STOP_LIMIT, PEGGED_STOP_LIMIT] {
+        let order = iceberg(&triggered(SELL, terms, "U"));
+        // Only a limit order can be the working order of a list, the last of the five.
+        let outside_a_pair = placed_outside_a_pair(&order).into_iter().take(4);
+        let in_a_pair = lists_of_pair(SELL, &triggered(SELL, STOP, "D"), &order);
+        for answer in outside_a_pair.chain(in_a_pair) {
+            assert!(answer.is_ok(), "{order:?}: {answer:?}");
+        }
+    }
+}
+
+/// "Supported Order Types" gives the trigger fields to the stop types, and `Price (44)` to the
+/// limit types: <https://developers.binance.com/en/docs/products/spot/fix-api>.
+#[test]
+fn a_fix_order_states_only_the_price_and_trigger_of_its_type() {
+    for order in orders_at_market() {
+        let priced = order
+            .with("Price", Value::Price("30".parse().unwrap()))
+            .unwrap();
+        assert_everywhere(&priced, Some("FIX market and stop orders have no price"));
+    }
+    for terms in [MARKET, LIMIT, LIMIT_MAKER] {
+        for (name, value) in [
+            ("TriggerType", code("4")),
+            ("TriggerAction", code("1")),
+            ("TriggerPriceType", code("2")),
+            ("TriggerPriceDirection", code("U")),
+            ("TriggerPrice", Value::Price("29".parse().unwrap())),
+            ("TriggerTrailingDeltaBips", Value::Integer(100)),
+        ] {
+            let order = plain(SELL, terms).with(name, value).unwrap();
+            assert_everywhere(&order, Some("FIX trigger needs a stop order type"));
+        }
+        assert_everywhere(
+            &triggered(SELL, terms, "U"),
+            Some("FIX trigger needs a stop order type"),
+        );
+    }
+}
+
+/// The FIX page does not say which types may state a time in force that they do not require, nor
+/// which take `SOR (25032)`, so the venue answers that.
+#[test]
+fn what_no_fix_page_rules_out_is_sent_as_given() {
+    let alone = |order: Fields| {
+        let [answer, ..] = placed_outside_a_pair(&order);
+        assert!(answer.is_ok(), "{order:?}: {answer:?}");
+    };
+    for order in orders_at_market() {
+        for time_in_force in ["1", "3", "4"] {
+            alone(
+                order
+                    .clone()
+                    .with("TimeInForce", code(time_in_force))
+                    .unwrap(),
+            );
+        }
+    }
+    let others = [
+        plain(SELL, LIMIT),
+        plain(SELL, LIMIT_MAKER),
+        triggered(SELL, STOP_LIMIT, "D"),
+    ];
+    for order in orders_at_market().into_iter().chain(others) {
+        alone(order.with("SOR", Value::Boolean(true)).unwrap());
     }
 }
 

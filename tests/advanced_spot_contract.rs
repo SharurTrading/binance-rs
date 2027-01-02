@@ -336,52 +336,65 @@ async fn otoco_sends_a_pending_limit_maker_leg_below_its_stop_and_takes_three_or
     fixture.finish().await;
 }
 
-/// An OCO of the given side and leg types, with every field a leg might need.
+/// The request with one of its legs: the type of the leg and the fields that type requires.
+macro_rules! with_leg {
+    ($request:expr, $kind:expr, $at:expr,
+        $type:ident $price:ident $stop_price:ident $time_in_force:ident) => {{
+        let kind: &str = $kind;
+        let mut request = $request.$type(kind);
+        if kind.contains("LIMIT") {
+            request = request.$price(Decimal::from($at));
+        }
+        if kind.ends_with("_LIMIT") {
+            request = request.$time_in_force("GTC");
+        }
+        if kind.starts_with("STOP_LOSS") || kind.starts_with("TAKE_PROFIT") {
+            request = request.$stop_price(Decimal::from($at));
+        }
+        request
+    }};
+}
+
+/// What building an OCO of the given side and leg types refuses.
 macro_rules! oco {
-    ($request:ty, $side:expr, $above:expr, $below:expr) => {
-        <$request>::new()
+    ($request:ty, $side:expr, $above:expr, $below:expr) => {{
+        let request = <$request>::new()
             .symbol(Symbol::new("BTCUSDT").unwrap())
             .side($side)
             .quantity(Decimal::ONE)
-            .above_type($above)
-            .above_price(Decimal::from(110))
-            .above_stop_price(Decimal::from(110))
-            .above_time_in_force("GTC")
-            .below_type($below)
-            .below_price(Decimal::from(90))
-            .below_stop_price(Decimal::from(90))
-            .below_time_in_force("GTC")
             .list_client_order_id(id("list"))
             .above_client_order_id(id("above"))
-            .below_client_order_id(id("below"))
-            .build()
-            .err()
-    };
+            .below_client_order_id(id("below"));
+        let request = with_leg!(request, $above, 110,
+            above_type above_price above_stop_price above_time_in_force);
+        with_leg!(request, $below, 90,
+            below_type below_price below_stop_price below_time_in_force)
+        .build()
+        .err()
+    }};
 }
 
 /// A list whose filled working order places a pair of the given side and leg types.
 macro_rules! triggered_pair {
-    ($request:ty, $working_side:expr, $pending_side:expr, $above:expr, $below:expr) => {
-        <$request>::new()
+    ($request:ty, $working_side:expr, $pending_side:expr, $above:expr, $below:expr) => {{
+        let request = <$request>::new()
             .symbol(Symbol::new("BTCUSDT").unwrap())
             .working_type("LIMIT_MAKER")
             .working_side($working_side)
             .working_price(Decimal::from(100))
             .working_quantity(Decimal::ONE)
             .pending_side($pending_side)
-            .pending_above_type($above)
-            .pending_above_price(Decimal::from(110))
-            .pending_above_stop_price(Decimal::from(110))
-            .pending_above_time_in_force("GTC")
-            .pending_below_type($below)
-            .pending_below_price(Decimal::from(90))
-            .pending_below_stop_price(Decimal::from(90))
-            .pending_below_time_in_force("GTC")
             .list_client_order_id(id("list"))
             .working_client_order_id(id("working"))
             .pending_above_client_order_id(id("above"))
-            .pending_below_client_order_id(id("below"))
-    };
+            .pending_below_client_order_id(id("below"));
+        let request = with_leg!(request, $above, 110,
+            pending_above_type pending_above_price
+            pending_above_stop_price pending_above_time_in_force);
+        with_leg!(request, $below, 90,
+            pending_below_type pending_below_price
+            pending_below_stop_price pending_below_time_in_force)
+    }};
 }
 
 /// What building the pair refuses, for OCO and then OTOCO after each working side, over

@@ -3,7 +3,9 @@
 
 use crate::{
     Decimal, Error,
-    advanced_trading::validation::{Parameters, common, either, forbidden, required, text},
+    advanced_trading::validation::{
+        Parameters, common, either, forbidden, required, text, together,
+    },
 };
 pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     common(p)?;
@@ -18,6 +20,12 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     }
     if op == "equityOrderDetail" {
         either(p, "orderId", "clientOrderId")?;
+    }
+    if matches!(
+        op,
+        "corporateActionRecords" | "bstocksCorporateActionRecords"
+    ) {
+        together(p, "lastTime", "lastId")?;
     }
     if op == "placeEquityOrder" {
         if text(p, "timeInForce") == Some("GTC") && text(p, "orderType") != Some("LIMIT") {

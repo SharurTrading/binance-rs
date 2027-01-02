@@ -5,11 +5,9 @@ SPDX-License-Identifier: MIT-0
 
 # Advanced Trading coverage
 
-Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01** and the other
-products on **2026-10-17** against the [official catalog](https://developers.binance.com/en/docs/catalog).
-Binance has since added two Stocks reads, a settlement-wallet parameter and two
-price-stream fields, in the [change log](https://developers.binance.com/en/docs/products/stocks/change-log)
-entries of November 2026. They are not bound or typed yet; [#252](https://github.com/SharurTrading/binance-rs/issues/252) tracks them.
+Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01**, Stocks on
+**2027-01-02** and the other products on **2026-10-17** against the
+[official catalog](https://developers.binance.com/en/docs/catalog).
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
@@ -21,7 +19,7 @@ and synthetic fixtures do not establish live execution readiness.
 | `algo` | 12 | — | — |
 | `copy_trading` | 2 | — | — |
 | `alpha` | 6 | 13 | — |
-| `stocks` | 16 | 6 | 1 |
+| `stocks` | 18 | 6 | 1 |
 
 Institutional Loan is excluded from the retail trading scope. External-wallet
 withdrawal submission and destination configuration are excluded crate-wide;
@@ -155,14 +153,17 @@ caller must separately accept the venue's disclaimer; the client never accepts
 it automatically. Trading and tokenization submissions require caller IDs.
 Mint/redeem are internal venue conversions and expose no withdrawal destination.
 
-SAPI endpoint weight and additional UID request caps both bind: 200 orders/minute
-and 50 mint and 50 redeem requests/minute, conservatively enforced as rolling windows.
-Binance's pages disagree on the redeem limit, checked 2027-01-01. The
-[general info](https://developers.binance.com/en/docs/products/stocks/general-info) says 50.
-The [change log](https://developers.binance.com/en/docs/products/stocks/change-log) of
-2026-07-30 and the [endpoint's catalog page](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api)
-say 200. The client holds the lower figure, which is safe under either, until
-[#252](https://github.com/SharurTrading/binance-rs/issues/252) settles it.
+SAPI endpoint weight and additional UID request caps both bind: 200 order, 200 redeem
+and 50 mint requests/minute, conservatively enforced as rolling windows.
+Binance's pages disagree on the redeem limit, checked 2027-01-02. The
+[change log of 2026-07-30](https://developers.binance.com/en/docs/products/stocks/change-log#2026-07-30)
+raises it from 50 to 200, and the
+[endpoint's catalog page](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-redeem)
+says 200. The [general info](https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits)
+still says 50, the limit of the first release. That page has fallen behind before: it puts
+`fee` in the trade history, which the
+[change log of 2026-08-12](https://developers.binance.com/en/docs/products/stocks/change-log#2026-08-12)
+removed. So 200 is the later statement, and the client holds it.
 Latest quote's documented empty HTTP body returns `None`; a malformed nonempty
 quote fails explicitly. Native failed submission statuses become typed venue
 errors. Accepted `S` receipts and in-flight `P` conversions remain native evidence
@@ -198,6 +199,18 @@ Both setters are gone. The catalog's notes now fix the source instead: the bankr
 loan is repaid with USDT moved from the Spot account to the Cross Margin account, and a
 Futures negative balance is repaid from the Cross Margin account.
 
+## Stocks change log 2026-10-17 to 2027-01-02
+
+| Entry | What the venue changed | In this client |
+| --- | --- | --- |
+| [2026-11-25](https://developers.binance.com/en/docs/products/stocks/change-log#2026-11-25) | `GET /sapi/v1/equity/corp-action/history` and `GET /sapi/v1/bstocks/corp-action/history` list the balance changes corporate actions made | Bound as `corporateActionRecords` and `bstocksCorporateActionRecords`. `limit` is required, and one of `lastTime` and `lastId` without the other is refused before sending. Binance calls the two reads equivalent, yet documents `EQ_AAPL` as an asset code on one and `AAPLB` on the other. Whether one returns the records of the other is not established, so do not add them together |
+| [2026-11-24](https://developers.binance.com/en/docs/products/stocks/change-log#2026-11-24) | `tokenizedAssetSettleWalletType` chooses the wallet a tokenized asset settles in: `MAIN` (Spot) or `CARD` (Funding) | `placeEquityOrder`, `tokenizedMint` and `tokenizedRedeem` take it. Unless the caller sets it, it is not sent and Binance uses `CARD`. The mint and redeem replies, the conversion status and the conversion history state the wallet as an optional field |
+| [2026-11-18](https://developers.binance.com/en/docs/products/stocks/change-log#2026-11-18) | The order history returns `limitPrice` and `avgFilledPrice` as the broker reports them, for every order type | Both were already separate optional decimals, and the order type is the venue's text, so the stop-limit types decode |
+| [2026-11-12](https://developers.binance.com/en/docs/products/stocks/change-log#2026-11-12) | The price stream states `lrc`, the latest completed regular close, and `prc`, the one before it | Both are typed as exact optional decimals. `prc` is absent beside `lrc` when a symbol has completed one regular trading day only |
+
+The rest of the catalog checked on 2027-01-02 states the operations, parameters and reply
+fields it stated on 2026-10-17.
+
 ## Transport, ownership and verification
 
 Every REST call uses a caller deadline. Mutations are attempted once, with safe
@@ -222,8 +235,8 @@ native evidence. Raw frames carry no fabricated combined-stream identity. A
 none for a raw or execution frame. For a known event it also names the event or stream
 kind, the field that failed and the type expected there.
 
-`tests/advanced_trading_contract.rs`, `tests/advanced_streams_contract.rs` and
-`core::rate::rolling` fixtures cover native routes, exact financial parsing,
+`tests/advanced_trading_contract.rs`, `tests/advanced_streams_contract.rs`,
+`tests/stocks_contract.rs` and `core::rate::rolling` fixtures cover native routes, exact financial parsing,
 caller identities, conditional orders, empty quotes, rolling quota boundaries,
 all-symbol authority expiry, subscription correlation and joined retirement.
 All ordinary verification is synthetic and credential-free. No live trading,

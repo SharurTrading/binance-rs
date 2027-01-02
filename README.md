@@ -53,7 +53,7 @@ Advanced Trading clients are available under `binance_client::advanced_trading`:
 | Algo Trading (Spot/Futures TWAP and VP) | 12 | — | — |
 | Copy Trading | 2 | — | — |
 | Alpha Trading | 6 | 13 | — |
-| Stocks Trading | 16 | 6 | 1 |
+| Stocks Trading | 18 | 6 | 1 |
 
 [Advanced Trading coverage](docs/advanced-trading-coverage.md) records the native
 routes, protocol sources, quota rules and synthetic verification limits.

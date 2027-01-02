@@ -85,6 +85,18 @@
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history"
     },
     {
+      "name": "corporateActionRecords",
+      "method": "GET",
+      "path": "/sapi/v1/equity/corp-action/history",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records"
+    },
+    {
+      "name": "bstocksCorporateActionRecords",
+      "method": "GET",
+      "path": "/sapi/v1/bstocks/corp-action/history",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records"
+    },
+    {
       "name": "signUsEquityDisclaimer",
       "method": "POST",
       "path": "/sapi/v1/equity/account/disclaimer",

@@ -65,6 +65,8 @@ class EvidenceChecks:
                 if wrapper == 'Vec': return f'{receiver}.iter().any({predicate})'
                 if wrapper == 'Option': return f'{receiver}.as_ref().is_some_and({predicate})'
                 return self.expression(typ[4:-1], value, scope)
+        if 'StatedIdentity<' in typ:
+            return f'matches!({value}, {self.absolute(typ.split("<", 1)[0], scope)}::Unreadable(_))'
         if 'BatchResult<' in typ:
             outer, inner = typ.split('<', 1)
             outer = self.absolute(outer, scope)

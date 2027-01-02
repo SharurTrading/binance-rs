@@ -120,6 +120,8 @@ def apply(product, kind):
     def set_field(properties,key,name):
         value=properties.get(key)
         if not value or name not in definitions: return
+        # A field that states an identity is not an enumeration: `ps` is the pair of a liquidation.
+        if 'x-rust-type' in value: return
         if value.get('type') not in [None,'string','integer']: return
         properties[key]=reference(name,value); used.add(name)
 

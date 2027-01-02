@@ -73,7 +73,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "a": {
                     "type": "integer",
@@ -138,7 +139,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "a": {
                         "type": "integer",
@@ -257,7 +259,8 @@
                   "o": {
                     "properties": {
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -299,7 +302,8 @@
                     "type": "object"
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -334,7 +338,8 @@
                       "o": {
                         "properties": {
                           "s": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -376,7 +381,8 @@
                         "type": "object"
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -464,7 +470,8 @@
                       "format": "int64"
                     },
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "c": {
                       "type": "string",
@@ -491,7 +498,8 @@
                       "x-decimal": true
                     },
                     "ps": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "st": {
                       "type": "integer"
@@ -528,7 +536,8 @@
                           "format": "int64"
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "c": {
                           "type": "string",
@@ -555,7 +564,8 @@
                           "x-decimal": true
                         },
                         "ps": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "st": {
                           "type": "integer"
@@ -644,7 +654,8 @@
                       "format": "int64"
                     },
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "p": {
                       "type": "string",
@@ -707,7 +718,8 @@
                       "format": "int64"
                     },
                     "ps": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "st": {
                       "type": "integer"
@@ -744,7 +756,8 @@
                           "format": "int64"
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "p": {
                           "type": "string",
@@ -807,7 +820,8 @@
                           "format": "int64"
                         },
                         "ps": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "st": {
                           "type": "integer"
@@ -902,7 +916,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "p": {
                     "type": "string",
@@ -916,10 +931,12 @@
                     "items": {
                       "properties": {
                         "b": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
                         },
                         "q": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
                         },
                         "w": {
                           "type": "string",
@@ -966,7 +983,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "p": {
                         "type": "string",
@@ -980,10 +998,12 @@
                         "items": {
                           "properties": {
                             "b": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
                             },
                             "q": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
                             },
                             "w": {
                               "type": "string",
@@ -1130,7 +1150,8 @@
                     "format": "int64"
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "ct": {
                     "$ref": "#/components/schemas/ContractType"
@@ -1229,7 +1250,8 @@
                         "format": "int64"
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "ct": {
                         "$ref": "#/components/schemas/ContractType"
@@ -1381,7 +1403,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "ct": {
                     "$ref": "#/components/schemas/ContractType"
@@ -1473,7 +1496,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "ct": {
                         "$ref": "#/components/schemas/ContractType"
@@ -1621,7 +1645,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "c": {
                     "type": "string",
@@ -1648,7 +1673,8 @@
                     "x-decimal": true
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -1682,7 +1708,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "c": {
                         "type": "string",
@@ -1709,7 +1736,8 @@
                         "x-decimal": true
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -1803,7 +1831,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "p": {
                     "type": "string",
@@ -1866,7 +1895,8 @@
                     "format": "int64"
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -1900,7 +1930,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "p": {
                         "type": "string",
@@ -1963,7 +1994,8 @@
                         "format": "int64"
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -2082,7 +2114,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "k": {
                     "properties": {
@@ -2095,7 +2128,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "i": {
                         "$ref": "#/components/schemas/KlineInterval"
@@ -2182,7 +2216,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "k": {
                         "properties": {
@@ -2195,7 +2230,8 @@
                             "format": "int64"
                           },
                           "s": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "i": {
                             "$ref": "#/components/schemas/KlineInterval"
@@ -2344,7 +2380,8 @@
                   "o": {
                     "properties": {
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -2415,7 +2452,8 @@
                       "o": {
                         "properties": {
                           "s": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -2556,7 +2594,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "p": {
                     "type": "string",
@@ -2615,7 +2654,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "p": {
                         "type": "string",
@@ -2744,7 +2784,8 @@
                       "format": "int64"
                     },
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "p": {
                       "type": "string",
@@ -2806,7 +2847,8 @@
                           "format": "int64"
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "p": {
                           "type": "string",
@@ -2925,7 +2967,8 @@
                       "format": "int64"
                     },
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "i": {
                       "type": "string",
@@ -2995,7 +3038,8 @@
                           "format": "int64"
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "i": {
                           "type": "string",
@@ -3252,7 +3296,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "string",
@@ -3271,7 +3316,8 @@
                     "x-decimal": true
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -3313,7 +3359,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "b": {
                         "type": "string",
@@ -3332,7 +3379,8 @@
                         "x-decimal": true
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -3442,7 +3490,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "U": {
                     "type": "integer",
@@ -3532,7 +3581,8 @@
                     }
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -3575,7 +3625,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "U": {
                         "type": "integer",
@@ -3665,7 +3716,8 @@
                         }
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -3767,10 +3819,12 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "string",
@@ -3828,10 +3882,12 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "b": {
                         "type": "string",
@@ -3970,7 +4026,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "U": {
                     "type": "integer",
@@ -4070,7 +4127,8 @@
                     }
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -4113,7 +4171,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "U": {
                         "type": "integer",
@@ -4203,7 +4262,8 @@
                         }
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -4301,7 +4361,8 @@
                     "format": "int64"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "U": {
                     "type": "integer",
@@ -4391,7 +4452,8 @@
                     }
                   },
                   "ps": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "st": {
                     "type": "integer"
@@ -4434,7 +4496,8 @@
                         "format": "int64"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "U": {
                         "type": "integer",
@@ -4524,7 +4587,8 @@
                         }
                       },
                       "ps": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "st": {
                         "type": "integer"
@@ -4612,7 +4676,8 @@
                       "format": "int64"
                     },
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "i": {
                       "type": "string",
@@ -4682,7 +4747,8 @@
                           "format": "int64"
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "i": {
                           "type": "string",
@@ -4762,7 +4828,8 @@
           "ac": {
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "l": {
                 "type": "integer",
@@ -4813,7 +4880,8 @@
                 "items": {
                   "properties": {
                     "a": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "wb": {
                       "type": "string",
@@ -4847,7 +4915,8 @@
                 "items": {
                   "properties": {
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
                     },
                     "pa": {
                       "type": "string",
@@ -4952,7 +5021,8 @@
           "o": {
             "properties": {
               "caid": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer",
@@ -4965,7 +5035,8 @@
                 "$ref": "#/components/schemas/OrderType"
               },
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5108,7 +5179,8 @@
           "or": {
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "i": {
                 "type": "integer",
@@ -5163,7 +5235,8 @@
                 "type": "string"
               },
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "r": {
                 "type": "string",
@@ -5257,7 +5330,8 @@
             "items": {
               "properties": {
                 "s": {
-                  "type": "string"
+                  "type": "string",
+                  "x-rust-type": "crate::Symbol"
                 },
                 "ps": {
                   "$ref": "#/components/schemas/PositionSide"
@@ -5332,10 +5406,12 @@
           "o": {
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "c": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5388,7 +5464,8 @@
                 "x-decimal": true
               },
               "N": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "super::wire::StatedIdentity<crate::Asset>"
               },
               "n": {
                 "type": "string",
@@ -5522,7 +5599,8 @@
                 "type": "string"
               },
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "ut": {
                 "type": "integer",
@@ -5566,7 +5644,8 @@
             "format": "int64"
           },
           "s": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
           },
           "q": {
             "type": "string",
@@ -5580,7 +5659,8 @@
             "type": "boolean"
           },
           "c": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
           },
           "S": {
             "$ref": "#/components/schemas/OrderSide"

@@ -43,16 +43,11 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     {
         return Err(Error::Validation("ticker symbol selection required"));
     }
-    if let Some(symbols) = p.get("symbols") {
-        let symbols = symbols
-            .as_array()
-            .ok_or(Error::Validation("symbols array"))?;
-        if symbols.is_empty() {
-            return Err(Error::Validation("empty symbols"));
-        }
-        for s in symbols {
-            crate::Symbol::new(s.as_str().ok_or(Error::Validation("symbol identity"))?)?;
-        }
+    if p.get("symbols")
+        .and_then(Value::as_array)
+        .is_some_and(Vec::is_empty)
+    {
+        return Err(Error::Validation("empty symbols"));
     }
     if p.get("limit")
         .is_some_and(|v| v.as_i64().is_none_or(|v| v < 1))

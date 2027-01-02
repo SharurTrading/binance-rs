@@ -183,10 +183,10 @@ fn check_6(model: &str, value: Value) -> Result<(), String> {
     match model{
         "binance_client::core_trading::coinm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AccountUpdateEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::AggregateTradeStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AggregateTradeStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent>(value,|_|false),
+        "binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent>(value,unknown_1),
         "binance_client::core_trading::coinm::stream_models::AllBookTickersStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AllBookTickersStreamEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent>(value,|_|false),
+        "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_3),
         "binance_client::core_trading::coinm::stream_models::ContinuousContractKlineCandlestickStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ContinuousContractKlineCandlestickStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::ContractInfoStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ContractInfoStreamEvent>(value,|_|false),
         _=>check_7(model,value),
@@ -212,7 +212,7 @@ fn check_8(model: &str, value: Value) -> Result<(), String> {
         "binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent>(value,|_|false),
+        "binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent>(value,unknown_5),
         "binance_client::core_trading::coinm::stream_models::PartialBookDepthStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::PartialBookDepthStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::StrategyUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::StrategyUpdateEvent>(value,|_|false),
         _=>check_9(model,value),
@@ -223,11 +223,11 @@ fn check_9(model: &str, value: Value) -> Result<(), String> {
         "binance_client::core_trading::usdm::stream_models::AccountConfigUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AccountConfigUpdateEvent>(value,|_|false),
         "binance_client::core_trading::usdm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AccountUpdateEvent>(value,|_|false),
         "binance_client::core_trading::usdm::stream_models::AggregateTradeStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AggregateTradeStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent>(value,|_|false),
+        "binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent>(value,unknown_7),
         "binance_client::core_trading::usdm::stream_models::AllBookTickersStreamEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AllBookTickersStreamEvent>(value,|_|false),
         "binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,|_|false),
         "binance_client::core_trading::usdm::stream_models::CompositeIndexSymbolInformationStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::CompositeIndexSymbolInformationStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent>(value,|_|false),
+        "binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_9),
         _=>check_10(model,value),
     }
 }
@@ -271,8 +271,7 @@ fn check_11(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent>(
-                value,
-                |_| false,
+                value, unknown_11,
             )
         }
         "binance_client::core_trading::usdm::stream_models::PartialBookDepthStreamsEvent" => {
@@ -298,11 +297,11 @@ fn check_11(model: &str, value: Value) -> Result<(), String> {
 }
 fn check_12(model: &str, value: Value) -> Result<(), String> {
     match model {
-        "binance_client::core_trading::usdm::stream_models::TradeLiteEvent" => typed::<
-            binance_client::core_trading::usdm::stream_models::TradeLiteEvent,
-        >(
-            value, |_| false
-        ),
+        "binance_client::core_trading::usdm::stream_models::TradeLiteEvent" => {
+            typed::<binance_client::core_trading::usdm::stream_models::TradeLiteEvent>(
+                value, unknown_12,
+            )
+        }
         "binance_client::core_trading::usdm::stream_models::TradingSessionStreamEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::TradingSessionStreamEvent>(
                 value,
@@ -312,7 +311,7 @@ fn check_12(model: &str, value: Value) -> Result<(), String> {
         "binance_client::margin::event_payloads::UserPayload" => known(
             &binance_client::margin::event_payloads::user_payload(value)
                 .map_err(|e| e.to_string())?,
-            unknown_0,
+            unknown_13,
         ),
         "binance_client::margin::stream_models::BalanceUpdateEvent" => {
             typed::<binance_client::margin::stream_models::BalanceUpdateEvent>(value, |_| false)
@@ -489,7 +488,121 @@ fn check_17(model: &str, value: Value) -> Result<(), String> {
     }
 }
 
-fn unknown_0(value: &binance_client::core_trading::margin::event_payloads::UserPayload) -> bool {
+fn unknown_0(value: &binance_client::core_trading::coinm::stream_models::AlgoUpdateEventO) -> bool {
+    matches!(
+        &value.caid,
+        binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+    ) || matches!(
+        &value.s,
+        binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+    )
+}
+
+fn unknown_1(value: &binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent) -> bool {
+    unknown_0(&value.o)
+}
+
+fn unknown_2(
+    value:&binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEventOr,
+) -> bool {
+    matches!(
+        &value.s,
+        binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+    )
+}
+
+fn unknown_3(
+    value: &binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent,
+) -> bool {
+    unknown_2(&value.or)
+}
+
+fn unknown_4(
+    value: &binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEventO,
+) -> bool {
+    matches!(
+        &value.s,
+        binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+    ) || matches!(
+        &value.c,
+        binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+    ) || value.upper_n.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::coinm::wire::StatedIdentity::Unreadable(_)
+        )
+    })
+}
+
+fn unknown_5(
+    value: &binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent,
+) -> bool {
+    unknown_4(&value.o)
+}
+
+fn unknown_6(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEventO) -> bool {
+    matches!(
+        &value.caid,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    ) || matches!(
+        &value.s,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    )
+}
+
+fn unknown_7(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent) -> bool {
+    unknown_6(&value.o)
+}
+
+fn unknown_8(
+    value: &binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEventOr,
+) -> bool {
+    matches!(
+        &value.s,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    )
+}
+
+fn unknown_9(
+    value: &binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent,
+) -> bool {
+    unknown_8(&value.or)
+}
+
+fn unknown_10(
+    value: &binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEventO,
+) -> bool {
+    matches!(
+        &value.s,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    ) || matches!(
+        &value.c,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    ) || value.upper_n.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+        )
+    })
+}
+
+fn unknown_11(
+    value: &binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent,
+) -> bool {
+    unknown_10(&value.o)
+}
+
+fn unknown_12(value: &binance_client::core_trading::usdm::stream_models::TradeLiteEvent) -> bool {
+    matches!(
+        &value.s,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    ) || matches!(
+        &value.c,
+        binance_client::core_trading::usdm::wire::StatedIdentity::Unreadable(_)
+    )
+}
+
+fn unknown_13(value: &binance_client::core_trading::margin::event_payloads::UserPayload) -> bool {
     matches!(
         value,
         binance_client::core_trading::margin::event_payloads::UserPayload::Unknown(_)

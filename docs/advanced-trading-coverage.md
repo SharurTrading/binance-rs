@@ -75,6 +75,9 @@ remain separate evidence. Empty unavailable financial fields remain `None`;
 reported zero remains exact zero. There is no fabricated position or portfolio
 valuation. Account and balance updates remain partial native updates.
 
+`marginAccountRepayDebt` takes `specifyRepayAssets` as a list of `Asset` and sends it as one
+comma-separated value. An empty list and a member that holds a comma are refused.
+
 Order/list submissions require caller IDs for every native leg. Conditional
 orders validate their native trigger/quantity/price combinations, hedge-mode
 restrictions, close-position rules and GTD timing without supplying defaults.

@@ -563,7 +563,7 @@ pub struct ExchangeInfo {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "permissions", skip_serializing_if = "Option::is_none")]
     permissions: Option<Vec<String>>,
     #[serde(rename = "showPermissionSets", skip_serializing_if = "Option::is_none")]
@@ -585,7 +585,7 @@ impl ExchangeInfo {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -658,7 +658,7 @@ pub struct ExecutionRules {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -676,7 +676,7 @@ impl ExecutionRules {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1082,7 +1082,7 @@ pub struct Ticker {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     type_value: Option<String>,
     #[serde(rename = "windowSize", skip_serializing_if = "Option::is_none")]
@@ -1104,7 +1104,7 @@ impl Ticker {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1194,7 +1194,7 @@ pub struct Ticker24hr {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     type_value: Option<String>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
@@ -1214,7 +1214,7 @@ impl Ticker24hr {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1284,7 +1284,7 @@ pub struct TickerBook {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -1302,7 +1302,7 @@ impl TickerBook {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1363,7 +1363,7 @@ pub struct TickerPrice {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -1381,7 +1381,7 @@ impl TickerPrice {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1442,7 +1442,7 @@ pub struct TickerTradingDay {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "timeZone", skip_serializing_if = "Option::is_none")]
     time_zone: Option<String>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
@@ -1464,7 +1464,7 @@ impl TickerTradingDay {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }

@@ -485,8 +485,8 @@
                         "x-rust-type": "crate::Symbol"
                       },
                       "ps": {
-                        "x-rust-type": "crate::Symbol",
-                        "$ref": "#/components/schemas/PositionSide"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -569,8 +569,8 @@
                             "x-rust-type": "crate::Symbol"
                           },
                           "ps": {
-                            "x-rust-type": "crate::Symbol",
-                            "$ref": "#/components/schemas/PositionSide"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -3710,8 +3710,8 @@
                         "x-rust-type": "crate::Symbol"
                       },
                       "ps": {
-                        "x-rust-type": "crate::Symbol",
-                        "$ref": "#/components/schemas/PositionSide"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -3791,8 +3791,8 @@
                             "x-rust-type": "crate::Symbol"
                           },
                           "ps": {
-                            "x-rust-type": "crate::Symbol",
-                            "$ref": "#/components/schemas/PositionSide"
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -5205,7 +5205,7 @@
             "properties": {
               "caid": {
                 "type": "string",
-                "x-rust-type": "ClientOrderId"
+                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer",
@@ -5219,7 +5219,7 @@
               },
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5363,7 +5363,7 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "i": {
                 "type": "integer",
@@ -5575,11 +5575,11 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "ClientOrderId"
+                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5638,7 +5638,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "crate::Asset"
+                "x-rust-type": "super::wire::StatedIdentity<crate::Asset>"
               },
               "n": {
                 "type": "string",

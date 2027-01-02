@@ -83,57 +83,58 @@ impl Serialize for PriceLevel {
     }
 }
 
-/// A position row's stated margin asset (`ma`), retained even when the
-/// venue's statement is not readable asset text.
+/// An identity as an event states it, kept even when the venue sends a form its type refuses.
 ///
-/// A readable statement is validated as an [`Asset`](crate::Asset). Any
-/// other JSON — a number, an empty or control-bearing string, a structured
-/// value — is kept exactly as sent in `Unreadable`, so one row's unreadable
-/// margin asset can never refuse the whole partial account statement or
-/// lose its valid balances and positions. Consumers decide what an
-/// unreadable statement means for that row alone.
+/// An order event can be the only push that reports a fill, and one position row must not
+/// cost a whole account statement. A readable statement is validated as `T`. Any other JSON,
+/// such as a number, an empty string or a client order ID outside the documented grammar,
+/// stays in `Unreadable` exactly as sent, and the rest of the event is delivered with it.
+/// The consumer decides what such a statement means for that order or row alone.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum MarginAsset {
-    /// The stated asset identity, exactly as the venue spelled it.
-    Named(crate::Asset),
-    /// Stated evidence that is not asset identity text, retained exactly;
-    /// never logged implicitly.
+pub enum StatedIdentity<T> {
+    /// The validated identity, exactly as the venue spelled it.
+    Named(T),
+    /// Stated evidence the type refuses, retained exactly; never logged implicitly.
     Unreadable(UnknownMessage),
 }
-impl MarginAsset {
-    /// The stated asset, when the venue stated readable asset text.
+impl<T> StatedIdentity<T> {
+    /// The validated identity, or `None` when the venue's statement is `Unreadable`.
     #[must_use]
-    pub fn as_asset(&self) -> Option<&crate::Asset> {
+    pub fn named(&self) -> Option<&T> {
         match self {
-            Self::Named(asset) => Some(asset),
+            Self::Named(identity) => Some(identity),
             Self::Unreadable(_) => None,
         }
     }
-    /// The stated asset's spelling, when it is readable asset text.
-    #[must_use]
-    pub fn as_str(&self) -> Option<&str> {
-        self.as_asset().map(crate::Asset::as_str)
-    }
 }
-impl Serialize for MarginAsset {
+impl<T: Serialize> Serialize for StatedIdentity<T> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         match self {
-            Self::Named(asset) => s.serialize_str(asset.as_str()),
+            Self::Named(identity) => identity.serialize(s),
             Self::Unreadable(value) => value.serialize(s),
         }
     }
 }
-impl<'de> Deserialize<'de> for MarginAsset {
+impl<'de, T: DeserializeOwned> Deserialize<'de> for StatedIdentity<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = Value::deserialize(d)?;
-        Ok(match &value {
-            Value::String(text) => match crate::Asset::new(text.clone()) {
-                Ok(asset) => Self::Named(asset),
-                Err(_) => Self::Unreadable(value.into()),
-            },
-            _ => Self::Unreadable(value.into()),
-        })
+        Ok(T::deserialize(&value).map_or_else(|_| Self::Unreadable(value.into()), Self::Named))
+    }
+}
+
+/// A position row's margin asset (`ma`), as the venue states it.
+pub type MarginAsset = StatedIdentity<crate::Asset>;
+impl MarginAsset {
+    /// The stated asset, when the venue stated readable asset text.
+    #[must_use]
+    pub fn as_asset(&self) -> Option<&crate::Asset> {
+        self.named()
+    }
+    /// The stated asset's spelling, when it is readable asset text.
+    #[must_use]
+    pub fn as_str(&self) -> Option<&str> {
+        self.named().map(crate::Asset::as_str)
     }
 }
 

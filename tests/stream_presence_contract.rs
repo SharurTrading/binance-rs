@@ -64,7 +64,7 @@ fn usdm_contract_info_listing_without_brackets_decodes() {
         "dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"PENDING_TRADING","st":1
     }))
     .unwrap();
-    assert_eq!(event.s, "BTCUSDT_261225");
+    assert_eq!(event.s.as_str(), "BTCUSDT_261225");
     assert_eq!(event.ct, usdm::enums::ContractType::CurrentQuarter);
     assert_eq!(event.dt, 1_798_185_600_000);
     assert_eq!(event.ot, 1_782_979_200_000);

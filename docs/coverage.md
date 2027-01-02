@@ -71,6 +71,17 @@ need several symbols.
 
 Both errors keep the reply's status, operation and rate counters.
 
+## Batch cancels
+
+`cancelMultipleOrders` takes a list of order ids or a list of client order ids, each of one
+to ten, on [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders)
+and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders).
+The English note in both catalogs only says that one of the two lists must be sent; the
+Chinese note adds that both must not be sent together. The client refuses both lists, an
+empty list and an eleventh member before sending. Client order ids are `ClientOrderId`
+values. Each one is in the reply's metadata, and in the error when the venue refuses the
+request or its answer is lost, as `origClientOrderIdList[0]` and so on.
+
 ## Verification boundary
 
 Deterministic synthetic tests exercise identity validation, signature payloads and
@@ -112,6 +123,7 @@ reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
 visible. Unknown user event kinds are retained; a malformed known event is a record
 loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
+Stream events carry [validated identities](behaviour-guide.md#identities-on-futures-events).
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows

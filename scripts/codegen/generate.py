@@ -84,6 +84,9 @@ def wire_shape(schema):
 
 def setter_summary(key, schema, presence):
     """Document a request setter; a caveat its caller must read replaces the stock line."""
+    if schema.get('x-comma-separated'):
+        return (f'Set the provider `{key}` parameter ({presence}), sent as one comma-separated value.'
+                '\n    /// `build` and dispatch refuse an empty list and an identity that holds a comma.')
     if schema.get('x-setter-doc'):
         return description_docs(schema['x-setter-doc'])+f'\n    /// Wire key: `{key}`; {presence}.'
     return f'Set the provider `{key}` parameter ({presence}).'
@@ -492,6 +495,9 @@ def request_enum(schema, operation, field):
 
 
 def request_type(models, schema, name, field):
+    # One documented string that lists identities: callers pass the typed list.
+    if schema.get('x-comma-separated'):
+        return f'crate::core::CommaSeparated<{schema["x-comma-separated"]}>'
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
     if schema.get('enum'):
@@ -536,6 +542,7 @@ def generate(kind):
         setters=[]
         enums=[]
         bounds=[]
+        lists=[]
         for key,s in props.items():
             typ = request_type(models,s,name+pascal(key)+'Input',key)
             setter = snake(key)
@@ -544,8 +551,11 @@ def generate(kind):
             if PRODUCT == 'wallet' and name == 'OneClickArrivalDepositApply':
                 field = {'depositId':'deposit','txId':'transaction','subAccountId':'sub_account','subUserId':'sub_user'}[key]
             fields += [f'    #[serde(rename = {lit(key)}, skip_serializing_if = "Option::is_none")]',f'    {field}: Option<{typ}>,']
-            arg = 'impl Into<String>' if typ=='String' else typ
-            val = 'value.into()' if typ=='String' else 'value'
+            members = s.get('x-comma-separated')
+            arg = 'impl Into<String>' if typ=='String' else f'Vec<{members}>' if members else typ
+            val = 'value.into()' if typ=='String' or members else 'value'
+            if members:
+                lists.append(field)
             if PRODUCT == 'wallet' and op['operationId'] == 'depositHistoryV2' and key == 'depositId':
                 setters += ['    /// Set one numeric provider `depositId` without changing its wire spelling.',
                     '    #[must_use]',
@@ -594,7 +604,8 @@ def generate(kind):
         definitive = 'super::validation::definitive' + ('_repayment' if op.get('x-repayment') else '')
         op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
         required_rust='&['+', '.join(lit(v) for v in sorted(required))+']'
-        validation=f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
+        list_checks=''.join(f'if let Some(list) = &self.{field} {{ list.validate()?; }} ' for field in lists)
+        validation=list_checks+f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
         # The weight admission charges, reported before sending; the venue's pools only.
         weight_fn = ['    /// The weight admission charges this request against its pool\'s minute weight',
             '    /// window, as the venue documents it for these parameters; read before sending.',

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
+mod comma_separated;
 pub(crate) mod control;
 mod credentials;
 pub(crate) mod decode;
@@ -23,6 +24,7 @@ mod venue_message;
 pub(crate) mod wire;
 pub(crate) mod zeroized;
 
+pub(crate) use comma_separated::CommaSeparated;
 pub use control::StreamControl;
 pub use credentials::{Credentials, Signer};
 pub use error::{

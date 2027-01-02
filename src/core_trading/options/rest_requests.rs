@@ -1529,7 +1529,7 @@ impl Request for QueryBlockTradeOrder {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct AutoCancelAllOpenOrders {
     #[serde(rename = "underlyings", skip_serializing_if = "Option::is_none")]
-    underlyings: Option<String>,
+    underlyings: Option<crate::core::CommaSeparated<crate::Symbol>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -1539,9 +1539,10 @@ impl AutoCancelAllOpenOrders {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `underlyings` parameter (required).
+    /// Set the provider `underlyings` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn underlyings(mut self, value: impl Into<String>) -> Self {
+    pub fn underlyings(mut self, value: Vec<crate::Symbol>) -> Self {
         self.underlyings = Some(value.into());
         self
     }
@@ -1580,6 +1581,9 @@ impl Request for AutoCancelAllOpenOrders {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.underlyings {
+            list.validate()?;
+        }
         validate_parameters(p, &["underlyings"], &[], &[])?;
         super::validation::validate("autoCancelAllOpenOrders", p)
     }

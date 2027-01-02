@@ -42,7 +42,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
         assert_eq!(decoded.a.m, usdm::enums::AccountUpdateReason::Order);
         let raw_balance = &raw["a"]["B"][0];
         let balances = decoded.a.balances.as_ref().unwrap();
-        assert_eq!(balances[0].a, "USDT");
+        assert_eq!(balances[0].a.as_str(), "USDT");
         for (field, decoded_balance) in [
             ("wb", balances[0].wb),
             ("cw", balances[0].cw),
@@ -56,7 +56,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
         }
         let raw_position = &raw["a"]["P"][0];
         let position = &decoded.a.positions.as_ref().unwrap()[0];
-        assert_eq!(position.s, "BTCUSDT");
+        assert_eq!(position.s.as_str(), "BTCUSDT");
         assert_eq!(position.mt, "cross");
         assert_eq!(position.ps, usdm::enums::PositionSide::Both);
         assert_eq!(position.iw, Some(binance_client::Decimal::ZERO));

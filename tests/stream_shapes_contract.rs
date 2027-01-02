@@ -81,3 +81,59 @@ fn a_documented_number_that_is_not_a_number_is_refused_in_every_event() {
         dispatch::check(case["model"].as_str().unwrap(), event)
     });
 }
+
+/// Pointers of every symbol (`s`) and pair (`ps`) an event states. `ps` is a position side
+/// on account and order events.
+fn symbols(value: &serde_json::Value, path: &str, found: &mut Vec<String>) {
+    use serde_json::Value;
+    match value {
+        Value::Object(members) => {
+            for (key, member) in members {
+                let path = format!("{path}/{key}");
+                match member {
+                    Value::String(text) if key == "s" || key == "ps" => {
+                        if !matches!(text.as_str(), "LONG" | "SHORT" | "BOTH") {
+                            found.push(path);
+                        }
+                    }
+                    _ => symbols(member, &path, found),
+                }
+            }
+        }
+        Value::Array(members) => {
+            for (index, member) in members.iter().enumerate() {
+                symbols(member, &format!("{path}/{index}"), found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// No Futures event reads an empty symbol as a symbol: it is refused, or kept as unreadable
+/// evidence where the event reports an order.
+#[test]
+fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    for product in ["usdm", "coinm"] {
+        let mut checked = 0;
+        for case in corpus["cases"].as_array().unwrap() {
+            if case["product"] != product || case["provenance"] != "current-schema-field-examples" {
+                continue;
+            }
+            let mut pointers = Vec::new();
+            symbols(&case["response"], "", &mut pointers);
+            for pointer in pointers {
+                let mut event = case["response"].clone();
+                *event.pointer_mut(&pointer).unwrap() = "".into();
+                assert!(
+                    dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
+                    "{product}/{} reads an empty {pointer}",
+                    case["operation"]
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 30, "{product}: {checked}");
+    }
+}

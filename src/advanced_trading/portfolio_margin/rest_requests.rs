@@ -6525,7 +6525,7 @@ pub struct MarginAccountRepayDebt {
     #[serde(rename = "amount", skip_serializing_if = "Option::is_none")]
     amount: Option<Decimal>,
     #[serde(rename = "specifyRepayAssets", skip_serializing_if = "Option::is_none")]
-    specify_repay_assets: Option<String>,
+    specify_repay_assets: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -6547,9 +6547,10 @@ impl MarginAccountRepayDebt {
         self.amount = Some(value);
         self
     }
-    /// Set the provider `specifyRepayAssets` parameter (optional).
+    /// Set the provider `specifyRepayAssets` parameter (optional), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn specify_repay_assets(mut self, value: impl Into<String>) -> Self {
+    pub fn specify_repay_assets(mut self, value: Vec<crate::Asset>) -> Self {
         self.specify_repay_assets = Some(value.into());
         self
     }
@@ -6591,6 +6592,9 @@ impl Request for MarginAccountRepayDebt {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.specify_repay_assets {
+            list.validate()?;
+        }
         validate_parameters(p, &["asset"], &[], &[])?;
         super::validation::validate("marginAccountRepayDebt", p)
     }

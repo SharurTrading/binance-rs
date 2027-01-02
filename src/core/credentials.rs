@@ -72,14 +72,13 @@ impl Credentials {
     /// # Errors
     /// Refuses empty credentials or an invalid API key header.
     pub fn hmac(api_key: impl Into<String>, secret: impl Into<String>) -> Result<Self, Error> {
+        let api_key = api_key_header(api_key)?;
         let secret = Zeroizing::new(secret.into());
         if secret.is_empty() {
             return Err(Error::Validation("empty signing key"));
         }
-        Self::external(
-            api_key,
-            Arc::new(Key::Hmac(Zeroizing::new(secret.as_bytes().to_vec()))),
-        )
+        let key = Key::Hmac(Zeroizing::new(secret.as_bytes().to_vec()));
+        Ok(Self::new(api_key, Arc::new(key), false))
     }
     /// RSA PKCS#8 DER authentication, using PKCS#1 v1.5 with SHA-256.
     ///
@@ -89,9 +88,10 @@ impl Credentials {
         api_key: impl Into<String>,
         private_key: Zeroizing<Vec<u8>>,
     ) -> Result<Self, Error> {
+        let api_key = api_key_header(api_key)?;
         let key = signature::RsaKeyPair::from_pkcs8(&private_key).map_err(|_| Error::Signing)?;
         drop(private_key);
-        Self::external(api_key, Arc::new(Key::Rsa(key)))
+        Ok(Self::new(api_key, Arc::new(Key::Rsa(key)), false))
     }
     /// Ed25519 PKCS#8 DER authentication.
     ///
@@ -101,29 +101,18 @@ impl Credentials {
         api_key: impl Into<String>,
         private_key: Zeroizing<Vec<u8>>,
     ) -> Result<Self, Error> {
+        let api_key = api_key_header(api_key)?;
         let key =
             signature::Ed25519KeyPair::from_pkcs8(&private_key).map_err(|_| Error::Signing)?;
         drop(private_key);
-        Self::external_ed25519(api_key, Arc::new(Key::Ed25519(key)))
+        Ok(Self::new(api_key, Arc::new(Key::Ed25519(key)), true))
     }
     /// Attach an externally owned signer, such as an HSM.
     ///
     /// # Errors
     /// Refuses an empty or invalid API key header.
     pub fn external(api_key: impl Into<String>, signer: Arc<dyn Signer>) -> Result<Self, Error> {
-        let text = zeroized_bytes(Zeroizing::new(api_key.into()));
-        let mut api_key = HeaderValue::from_maybe_shared(text)
-            .map_err(|_| Error::Validation("API key header"))?;
-        api_key.set_sensitive(true);
-        let credentials = Self {
-            api_key,
-            signer,
-            ed25519: false,
-        };
-        if credentials.api_key()?.is_empty() {
-            return Err(Error::Validation("API key header"));
-        }
-        Ok(credentials)
+        Ok(Self::new(api_key_header(api_key)?, signer, false))
     }
     /// Attach an external Ed25519 signer, permitting WebSocket session authentication.
     /// The caller guarantees the signer's algorithm; payloads are still signed explicitly.
@@ -134,9 +123,14 @@ impl Credentials {
         api_key: impl Into<String>,
         signer: Arc<dyn Signer>,
     ) -> Result<Self, Error> {
-        let mut credentials = Self::external(api_key, signer)?;
-        credentials.ed25519 = true;
-        Ok(credentials)
+        Ok(Self::new(api_key_header(api_key)?, signer, true))
+    }
+    fn new(api_key: HeaderValue, signer: Arc<dyn Signer>, ed25519: bool) -> Self {
+        Self {
+            api_key,
+            signer,
+            ed25519,
+        }
     }
     pub(crate) fn is_ed25519(&self) -> bool {
         self.ed25519
@@ -146,9 +140,7 @@ impl Credentials {
     }
     /// The API key, refused unless it is visible ASCII.
     pub(crate) fn api_key(&self) -> Result<&str, Error> {
-        self.api_key
-            .to_str()
-            .map_err(|_| Error::Validation("API key header"))
+        visible_text(&self.api_key)
     }
     pub(crate) fn sign(&self, payload: &[u8]) -> Result<Zeroizing<String>, Error> {
         self.signer
@@ -156,6 +148,27 @@ impl Credentials {
             .map(Zeroizing::new)
             .map_err(|_| Error::Signing)
     }
+}
+
+/// The header of `api_key`, whose text is zeroized when its last clone drops.
+///
+/// A constructor calls this before it checks anything else, so that a key it was given is cleared
+/// even when the signing key is refused.
+fn api_key_header(api_key: impl Into<String>) -> Result<HeaderValue, Error> {
+    let text = zeroized_bytes(Zeroizing::new(api_key.into()));
+    let mut header =
+        HeaderValue::from_maybe_shared(text).map_err(|_| Error::Validation("API key header"))?;
+    header.set_sensitive(true);
+    if visible_text(&header)?.is_empty() {
+        return Err(Error::Validation("API key header"));
+    }
+    Ok(header)
+}
+
+fn visible_text(header: &HeaderValue) -> Result<&str, Error> {
+    header
+        .to_str()
+        .map_err(|_| Error::Validation("API key header"))
 }
 
 #[cfg(test)]
@@ -221,5 +234,23 @@ mod tests {
                 "{key:?}"
             );
         }
+    }
+
+    /// No test can read a freed key. The API key being refused first shows that it was in its
+    /// zeroizing header before the signing key was looked at.
+    #[test]
+    fn the_api_key_is_held_before_the_signing_key_is_checked() {
+        let der = || Zeroizing::new(vec![1, 2, 3]);
+        for refused in [
+            Credentials::hmac("", ""),
+            Credentials::rsa_pkcs8("", der()),
+            Credentials::ed25519_pkcs8("", der()),
+        ] {
+            assert!(matches!(refused, Err(Error::Validation("API key header"))));
+        }
+        assert!(matches!(
+            Credentials::hmac("synthetic", ""),
+            Err(Error::Validation("empty signing key"))
+        ));
     }
 }

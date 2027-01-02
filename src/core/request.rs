@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Cost, Error, Outcome,
+    Cost, Credentials, Error, Outcome,
     zeroized::{Zeroized, append, written, zeroized},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -271,13 +271,29 @@ const SIGNATURE: &[u8] = b"&signature=";
 /// one escaped. HMAC and Ed25519 signatures are shorter.
 const SIGNATURE_ROOM: usize = SIGNATURE.len() + 3 * 684;
 
-/// The form encoding of `params`, zeroized on drop, with room for [`append_signature`] when
-/// `signed`.
-pub(crate) fn encode(
+/// The form encoding of `params`, zeroized on drop.
+pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<Zeroizing<Vec<u8>>, Error> {
+    encode_with_room(params, 0)
+}
+
+/// The form encoding of `params` followed by its signature, zeroized on drop.
+///
+/// The signer sees the same buffer that is sent, and room for the signature is reserved before
+/// anything is written to it, so a signature that fits leaves no second copy.
+pub(crate) fn encode_signed(
     params: &BTreeMap<String, Value>,
-    signed: bool,
+    credentials: &Credentials,
 ) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let spare = if signed { SIGNATURE_ROOM } else { 0 };
+    let mut query = encode_with_room(params, SIGNATURE_ROOM)?;
+    let signature = credentials.sign(&query)?;
+    drop(append_signature(&mut query, &signature)?);
+    Ok(query)
+}
+
+fn encode_with_room(
+    params: &BTreeMap<String, Value>,
+    spare: usize,
+) -> Result<Zeroizing<Vec<u8>>, Error> {
     written(spare, |out| {
         write_pairs(out, params, |out, value| {
             write_text(&mut FormEncoded(out), value)
@@ -288,7 +304,7 @@ pub(crate) fn encode(
 /// Put `signature` last in the form encoding it signs, which always holds a timestamp.
 ///
 /// Returns the buffer that a signature longer than the room left for it made the text outgrow.
-pub(crate) fn append_signature(
+fn append_signature(
     query: &mut Zeroizing<Vec<u8>>,
     signature: &str,
 ) -> Result<Option<Zeroizing<Vec<u8>>>, Error> {
@@ -381,7 +397,11 @@ pub(crate) fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::zeroized::assert_zeroized_on_drop;
+    use crate::core::{Signer, zeroized::assert_zeroized_on_drop};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicPtr, Ordering},
+    };
     use zeroize::Zeroize as _;
 
     #[test]
@@ -406,12 +426,10 @@ mod tests {
                 ("count".to_owned(), serde_json::json!(7)),
                 ("listenKey".to_owned(), serde_json::json!(key)),
             ]);
-            for (signed, room) in [(false, 0), (true, SIGNATURE_ROOM)] {
-                let query = encode(&params, signed)?;
-                assert_eq!(*query, format!("count=7&listenKey={sent}").into_bytes());
-                assert_zeroized_on_drop(&query);
-                assert_eq!(query.capacity(), query.len() + room);
-            }
+            let query = encode(&params)?;
+            assert_eq!(*query, format!("count=7&listenKey={sent}").into_bytes());
+            assert_zeroized_on_drop(&query);
+            assert_eq!(query.capacity(), query.len());
         }
         Ok(())
     }
@@ -436,34 +454,68 @@ mod tests {
             .append_pair("text", &every_character)
             .append_pair("signature", "a+/=")
             .finish();
-        let mut query = encode(&params, true)?;
-        append_signature(&mut query, "a+/=")?;
+        let (query, _) = signed(&params, "a+/=")?;
         assert_eq!(*query, expected.into_bytes());
         Ok(())
     }
 
-    /// An HMAC, Ed25519 or 4096-bit RSA signature fits in the room left for it. A longer one moves
-    /// the text, and its old buffer comes back to be cleared.
+    /// Returns `signature`, and records where the text it was asked to sign is held.
+    struct Recorder {
+        signature: String,
+        address: AtomicPtr<u8>,
+    }
+    impl Signer for Recorder {
+        fn sign(&self, payload: &[u8]) -> Result<String, Error> {
+            self.address
+                .store(payload.as_ptr().cast_mut(), Ordering::Relaxed);
+            Ok(self.signature.clone())
+        }
+    }
+
+    /// The signed form of `params`, and the address at which its text was signed.
+    fn signed(
+        params: &BTreeMap<String, Value>,
+        signature: &str,
+    ) -> Result<(Zeroizing<Vec<u8>>, *const u8), Error> {
+        let signer = Arc::new(Recorder {
+            signature: signature.to_owned(),
+            address: AtomicPtr::default(),
+        });
+        let credentials = Credentials::external("synthetic", Arc::<Recorder>::clone(&signer))?;
+        let query = encode_signed(params, &credentials)?;
+        Ok((query, signer.address.load(Ordering::Relaxed).cast_const()))
+    }
+
+    /// An HMAC, Ed25519 or 4096-bit RSA signature fits in the room left for it, so the text that
+    /// was signed is sent from where it is.
     #[test]
-    fn a_signature_never_leaves_a_copy_of_the_parameters_it_signs() -> Result<(), Error> {
+    fn a_signed_form_is_written_without_moving() -> Result<(), Error> {
         let params = BTreeMap::from([("apiKey".to_owned(), serde_json::json!("synthetic"))]);
-        for (signature, fits) in [
-            ("0".repeat(64), true),
-            ("+".repeat(88), true),
-            ("+".repeat(684), true),
-            ("+".repeat(685), false),
-        ] {
-            let mut query = encode(&params, true)?;
-            let (address, unsigned) = (query.as_ptr(), query.clone());
-            let outgrown = append_signature(&mut query, &signature)?;
-            assert_eq!(query.as_ptr() == address, fits);
-            assert_eq!(outgrown.is_none(), fits);
-            if let Some(outgrown) = outgrown {
-                assert_zeroized_on_drop(&outgrown);
-                assert_eq!((outgrown.as_ptr(), &outgrown), (address, &unsigned));
-            }
+        for signature in ["0".repeat(64), "+".repeat(88), "+".repeat(684)] {
+            let (query, address) = signed(&params, &signature)?;
+            assert_eq!(query.as_ptr(), address);
+            assert_eq!(query.capacity(), "apiKey=synthetic".len() + SIGNATURE_ROOM);
+            assert_zeroized_on_drop(&query);
             assert!(query.starts_with(b"apiKey=synthetic&signature="));
         }
+        Ok(())
+    }
+
+    /// A longer signature moves the text, and its old buffer comes back to be cleared.
+    #[test]
+    fn a_signature_that_does_not_fit_hands_over_the_buffer_it_leaves() -> Result<(), Error> {
+        let params = BTreeMap::from([("apiKey".to_owned(), serde_json::json!("synthetic"))]);
+        let signature = "+".repeat(685);
+        let mut query = encode_with_room(&params, SIGNATURE_ROOM)?;
+        let (address, unsigned) = (query.as_ptr(), query.clone());
+        let outgrown = append_signature(&mut query, &signature)?
+            .ok_or(Error::Validation("the signature fitted"))?;
+        assert_zeroized_on_drop(&outgrown);
+        assert_eq!((outgrown.as_ptr(), &outgrown), (address, &unsigned));
+        let (query, address) = signed(&params, &signature)?;
+        assert_ne!(query.as_ptr(), address);
+        assert!(query.starts_with(b"apiKey=synthetic&signature=%2B"));
+        assert!(query.ends_with(b"%2B"));
         Ok(())
     }
 

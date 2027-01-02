@@ -188,15 +188,11 @@ impl HttpClient {
         }
         let mut url = self.base.clone();
         url.set_path(op.path);
-        let signed = op.security == Security::Signed;
-        let mut query = request::encode(params, signed)?;
-        // Append to the exact buffer the signer saw; signature must be last.
-        if signed {
-            let signature = credentials
-                .ok_or(Error::CredentialsRequired)?
-                .sign(&query)?;
-            drop(request::append_signature(&mut query, &signature)?);
-        }
+        let query = if op.security == Security::Signed {
+            request::encode_signed(params, credentials.ok_or(Error::CredentialsRequired)?)?
+        } else {
+            request::encode(params)?
+        };
         let method = reqwest::Method::from_bytes(op.method.as_bytes())
             .map_err(|_| Error::Configuration("HTTP method"))?;
         let mut builder = self.client.request(method, url);

@@ -692,24 +692,49 @@ account, list or answer:
   and Wallet's [daily snapshot](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot),
   [user assets](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-asset),
   [funding wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#funding-wallet),
-  [P2P wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet) and
-  [wallet balances](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-wallet-balance);
-- the margin asset of each USDⓈ-M position;
+  [P2P wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet),
+  [wallet balances](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-wallet-balance) and
+  [coin list](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#all-coins-information),
+  which states your balance of each coin: there the `coin` of each network is kept as well;
+- the margin asset of each USDⓈ-M position and the quote asset of each
+  [Options position](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade#option-position-information);
+- the other statements of what you owe or hold whose requests name no asset: Margin's
+  [liquidation loan](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan)
+  and [small liabilities](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-coin-list),
+  Portfolio Margin Pro's [bankruptcy loan](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-amount),
+  and Wallet's dust that can be converted, [to any asset](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convertible-assets)
+  or [to BNB](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb);
 - the exchange information of [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information),
   [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information),
   [Options](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/market-data#exchange-information)
   and [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#get-exchange-info),
   which cannot be asked for one contract;
 - Margin's [lists of assets](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-all-margin-assets):
-  all margin assets, the collateral ratios, the listing and delisting schedules and the
-  restricted assets;
-- the answers to a repayment, a manual liquidation and a dust conversion, because the money has
-  moved by then and there is no order to look up: `asset` and `specifyRepayAssets` of Portfolio
-  Margin's [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt),
+  all margin assets, the collateral ratios, the risk-based liquidation ratios, the listing and
+  delisting schedules and the restricted assets;
+- the other lists whose requests can name neither an asset nor a contract: Convert's
+  [precision of each asset](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/market-data#query-order-quantity-precision-per-asset)
+  and [open limit orders](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#query-limit-open-orders),
+  Copy Trading's [lead symbols](https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/future-copy-trading#get-futures-lead-trading-symbol-whitelist),
+  Portfolio Margin Pro's [leverage](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-asset-leverage)
+  and three [collateral rate](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#portfolio-margin-collateral-rate)
+  lists, the [tokenized assets](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets)
+  and [open orders](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders)
+  of Stocks, and Wallet's [asset tags](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-spot-asset-tags);
+- the answers to a repayment, a manual liquidation and a dust conversion, because the venue has
+  answered the request by then and refusing the reply would hide what it says: `asset` and
+  `specifyRepayAssets` of Portfolio Margin's
+  [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt),
   `asset` of Margin's [liquidation loan repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay),
   `asset` and `liabilityAsset` of its [manual liquidation](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-manual-liquidation),
   and each `fromAsset` of Wallet's [dust transfer](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-transfer)
   and [dust conversion](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
+  An `Ok` is not yet a settled debt. Read `status` of a liquidation loan repayment: it can still
+  be `PENDING`, and the [repayment history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
+  lists it by the same `repayId`. Read `success` of `margin/repay-debt`.
+
+Only assets are kept this way. Another identity in these replies, such as the symbol of an
+Options position or the `network` of a coin, still refuses the reply when its type refuses it.
 
 Any other reply, such as a page of trades, is refused for such an asset, and the error names the
 field. So is the answer to a new order, which leaves its outcome
@@ -726,6 +751,10 @@ exceptions are:
   client order id before you send another;
 - Margin's [isolated accounts](margin-coverage.md), where only the account with that asset is
   unreadable.
+
+Margin's [available inventory](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#query-margin-available-inventory)
+has no filter by asset either, but it is a map whose keys are the assets, and a name that is no
+`Asset` refuses it.
 
 `named()` returns the validated identity, or `None` for an `Unreadable` one. Treat `None` as
 an order you cannot match by that field, not as an order without one: book the fill by its

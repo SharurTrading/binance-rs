@@ -76,8 +76,8 @@ identity!(
 /// An identity as the venue states it, kept even in a form that its type refuses.
 ///
 /// An order event can be the only push that reports a fill, one balance or position row must
-/// not cost a whole account statement, one token not a whole list, and one asset not the answer
-/// to a repayment that is already done. A readable statement is
+/// not cost a whole account statement, one row not a whole list, and one asset not the answer
+/// that the venue has given to a repayment. A readable statement is
 /// validated as `T`. Any other JSON, such as a number, an empty string or a client order ID
 /// outside the documented grammar, stays in `Unreadable` exactly as sent, and the rest of the
 /// message is delivered with it. The consumer decides what such a statement means for that

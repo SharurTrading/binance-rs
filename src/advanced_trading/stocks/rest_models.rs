@@ -153,7 +153,7 @@ pub struct TokenizedAssetsResponseItem {
     /// Exact `assetCode` wire field.
     /// Wire key: `assetCode`; optional.
     #[serde(rename = "assetCode", skip_serializing_if = "Option::is_none")]
-    pub asset_code: Option<crate::Asset>,
+    pub asset_code: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `assetName` wire field.
     /// Wire key: `assetName`; optional.
     #[serde(rename = "assetName", skip_serializing_if = "Option::is_none")]
@@ -284,7 +284,7 @@ pub struct CurrentOpenOrdersResponseItem {
     /// Exact `quote` wire field.
     /// Wire key: `quote`; optional.
     #[serde(rename = "quote", skip_serializing_if = "Option::is_none")]
-    pub quote: Option<crate::Asset>,
+    pub quote: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `side` wire field.
     /// Wire key: `side`; optional.
     #[serde(rename = "side", skip_serializing_if = "Option::is_none")]

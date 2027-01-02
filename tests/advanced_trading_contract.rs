@@ -953,7 +953,7 @@ async fn retail_collateral_tiers_are_a_key_only_read() {
         .await
         .unwrap()
         .data;
-    assert_eq!(tiers[0].asset.as_str(), "BNB");
+    assert_eq!(tiers[0].asset.named().unwrap().as_str(), "BNB");
     let tier = &tiers[0].collateral_info.as_ref().unwrap()[0];
     assert_eq!(
         tier.collateral_rate,

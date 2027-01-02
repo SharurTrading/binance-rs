@@ -880,7 +880,7 @@
                 "properties": {
                   "asset": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "amount": {
                     "type": "string",
@@ -1416,7 +1416,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "leverage": {
                       "type": "integer"
@@ -1454,7 +1454,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "collateralRate": {
                       "type": "string",
@@ -1511,7 +1511,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "collateralInfo": {
                       "type": "array",
@@ -1570,7 +1570,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "collateralInfo": {
                       "type": "array",

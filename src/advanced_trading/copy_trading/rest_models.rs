@@ -82,11 +82,11 @@ pub struct GetFuturesLeadTradingSymbolWhitelistResponseDataItem {
     /// Exact `baseAsset` wire field.
     /// Wire key: `baseAsset`; required.
     #[serde(rename = "baseAsset")]
-    pub base_asset: crate::Asset,
+    pub base_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

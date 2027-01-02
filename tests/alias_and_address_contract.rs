@@ -123,6 +123,7 @@ fn an_alpha_token_list_arrives_with_any_token_name() {
     );
 }
 
+/// An empty code names no asset, and the list, which has no filter, still arrives:
 /// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets>
 #[test]
 fn a_tokenized_asset_has_a_validated_code() {
@@ -131,7 +132,10 @@ fn a_tokenized_asset_has_a_validated_code() {
     assert_eq!(read_as::<Assets>(listed.clone()), listed);
     let mut unnamed = listed;
     unnamed[0]["assetCode"] = json!("");
-    assert!(serde_json::from_value::<Assets>(unnamed).is_err());
+    let assets: Assets = serde_json::from_value(unnamed).unwrap();
+    let named = |index: usize| assets[index].asset_code.as_ref().unwrap().named();
+    assert_eq!(named(0), None);
+    assert!(named(1).is_some());
 }
 
 /// The pages state a contract as `address@chain`, and nothing more about either part:

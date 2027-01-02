@@ -4337,7 +4337,7 @@
                     },
                     "quoteAsset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "time": {
                       "type": "integer",

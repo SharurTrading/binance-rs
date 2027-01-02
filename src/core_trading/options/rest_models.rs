@@ -2468,7 +2468,7 @@ pub struct OptionPositionInformationResponseItem {
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `time` wire field.
     /// Wire key: `time`; required.
     #[serde(rename = "time")]

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Assets that replies state, and the text "null" that some pages print for an absent value. An
-//! odd asset never costs an account or balance statement, a listing that cannot be asked for one
-//! contract, a Margin list, or the answer to a repayment, a manual liquidation or a dust conversion.
-//! Anywhere else it is refused. The printed text is no asset, no link and no state.
+//! odd asset never costs a statement of what the account holds or owes, a list whose request can
+//! name neither an asset nor a contract, or the answer to a repayment, a manual liquidation or a
+//! dust conversion. Anywhere else it is refused, and so is an odd name in Margin's available
+//! inventory, which is a map by asset. The printed text is no asset, no link and no state.
 
 #![allow(
     clippy::unwrap_used,
@@ -13,8 +14,8 @@
 )]
 
 use binance_client::{
-    advanced_trading::{alpha, portfolio_margin, portfolio_margin_pro},
-    coinm, margin, options, spot, sub_account, usdm, wallet,
+    advanced_trading::{alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks},
+    coinm, convert, margin, options, spot, sub_account, usdm, wallet,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -55,7 +56,7 @@ fn a_futures_account_arrives_with_any_asset() {
 }
 
 /// The accounts of the other products state the same kind of rows:
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#account-information>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#get-account>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-margin-account-details>
 /// and <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-account-detail>
 #[test]
@@ -67,6 +68,7 @@ fn every_other_account_arrives_with_any_asset() {
             ["/userAssets/0/asset"];
         options::rest_models::OptionMarginAccountInformationResponse, "optionMarginAccountInformation",
             ["/asset/0/asset"];
+        options::rest_models::OptionPositionInformationResponse, "optionPositionInformation", ["/0/quoteAsset"];
         portfolio_margin::rest_models::AccountBalanceResponse, "accountBalance", ["/0/asset", "/asset"];
         portfolio_margin::rest_models::GetUmAccountDetailResponse, "getUmAccountDetail", ["/assets/0/asset"];
         portfolio_margin::rest_models::GetUmAccountDetailV2Response, "getUmAccountDetailV2", ["/assets/0/asset"];
@@ -78,6 +80,8 @@ fn every_other_account_arrives_with_any_asset() {
         sub_account::rest_models::QuerySubAccountAssetsV4Response, "querySubAccountAssetsV4", ["/balances/0/asset"];
         sub_account::rest_models::QuerySubAccountFuturesAccountV2Response, "querySubAccountFuturesAccountV2",
             ["/futureAccountResp/assets/0/asset", "/deliveryAccountResp/assets/0/asset"];
+        wallet::rest_models::AllCoinsInformationResponse, "allCoinsInformation",
+            ["/0/coin", "/0/networkList/0/coin"];
         wallet::rest_models::DailyAccountSnapshotResponse, "dailyAccountSnapshot",
             ["/snapshotVos/0/data/balances/0/asset", "/snapshotVos/0/data/userAssets/0/asset",
              "/snapshotVos/0/data/assets/0/asset"];
@@ -102,6 +106,26 @@ fn every_other_account_arrives_with_any_asset() {
         &statements(),
         read_as::<spot::ws_models::AccountStatusResponse>,
     );
+}
+
+/// These state what the account holds or owes, and their requests name no asset either:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-coin-list>,
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-amount>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convertible-assets>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb>
+#[test]
+fn a_debt_or_a_dust_balance_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        margin::rest_models::QueryLiquidationLoanResponse, "queryLiquidationLoan", ["/asset"];
+        margin::rest_models::GetSmallLiabilityExchangeCoinListResponse, "getSmallLiabilityExchangeCoinList",
+            ["/0/asset", "/0/liabilityAsset"];
+        portfolio_margin_pro::rest_models::QueryPortfolioMarginProBankruptcyLoanAmountResponse,
+            "queryPortfolioMarginProBankruptcyLoanAmount", ["/asset"];
+        wallet::rest_models::DustConvertibleAssetsResponse, "dustConvertibleAssets", ["/details/0/asset"];
+        wallet::rest_models::GetAssetsThatCanBeConvertedIntoBnbResponse, "getAssetsThatCanBeConvertedIntoBnb",
+            ["/details/0/asset"];
+    }
 }
 
 /// This exchange information cannot be asked for one contract:
@@ -134,11 +158,45 @@ fn a_margin_list_arrives_with_any_asset() {
         margin::rest_models::GetListScheduleResponse, "getListSchedule", ["/0/crossMarginAssets/0"];
         margin::rest_models::GetMarginRestrictedAssetsResponse, "getMarginRestrictedAssets",
             ["/openLongRestrictedAsset/0", "/maxCollateralExceededAsset/0"];
+        margin::rest_models::GetMarginAssetRiskBasedLiquidationRatioResponse,
+            "getMarginAssetRiskBasedLiquidationRatio", ["/0/asset"];
     }
 }
 
-/// The money has moved when the reply arrives, and there is no order to look up, so one odd asset
-/// must not make the outcome unknown:
+/// The requests of these lists can name neither an asset nor a contract:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/market-data#query-order-quantity-precision-per-asset>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#query-limit-open-orders>,
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/future-copy-trading#get-futures-lead-trading-symbol-whitelist>,
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#portfolio-margin-collateral-rate>,
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets>,
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-spot-asset-tags>
+#[test]
+fn every_other_list_without_a_filter_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        convert::rest_models::QueryOrderQuantityPrecisionPerAssetResponse,
+            "queryOrderQuantityPrecisionPerAsset", ["/0/asset"];
+        convert::rest_models::QueryLimitOpenOrdersResponse, "queryLimitOpenOrders",
+            ["/list/0/fromAsset", "/list/0/toAsset"];
+        copy_trading::rest_models::GetFuturesLeadTradingSymbolWhitelistResponse,
+            "getFuturesLeadTradingSymbolWhitelist", ["/data/0/baseAsset", "/data/0/quoteAsset"];
+        portfolio_margin_pro::rest_models::GetPortfolioMarginAssetLeverageResponse,
+            "getPortfolioMarginAssetLeverage", ["/0/asset"];
+        portfolio_margin_pro::rest_models::PortfolioMarginCollateralRateResponse,
+            "portfolioMarginCollateralRate", ["/0/asset"];
+        portfolio_margin_pro::rest_models::PortfolioMarginProTieredCollateralRateResponse,
+            "portfolioMarginProTieredCollateralRate", ["/0/asset"];
+        portfolio_margin_pro::rest_models::GetPortfolioMarginTieredCollateralRatesResponse,
+            "getPortfolioMarginTieredCollateralRates", ["/0/asset"];
+        stocks::rest_models::TokenizedAssetsResponse, "tokenizedAssets", ["/0/assetCode"];
+        stocks::rest_models::CurrentOpenOrdersResponse, "currentOpenOrders", ["/0/quote"];
+        wallet::rest_models::GetSpotAssetTagsResponse, "getSpotAssetTags", ["/0/assetCode"];
+    }
+}
+
+/// The venue has answered the request by then, and refusing the reply would hide its receipt, so
+/// one odd asset must not make the outcome unknown. A liquidation loan repayment can still be
+/// `PENDING`, and `success` states the result of a Portfolio Margin repayment:
 /// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay>
 /// and <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-transfer>
@@ -212,6 +270,14 @@ fn every_other_reply_refuses_an_asset_without_an_identity() {
         usdm::rest_models::GetPositionMarginChangeHistoryResponse, "getPositionMarginChangeHistory", ["/0/asset"];
         spot::rest_models::MyAllocationsResponse, "myAllocations", ["/0/commissionAsset"];
         spot::ws_models::MyAllocationsResponse, "myAllocations", ["/0/commissionAsset"];
+    }
+    // This list is a map by asset, and a name without an identity is no key.
+    for (name, read) in [("USDT", true), ("", false), ("line\nbreak", false)] {
+        let sent = json!({"assets": {"BTC": "1", name: "2"}, "updateTime": 1});
+        let inventory = serde_json::from_value::<
+            margin::rest_models::QueryMarginAvailableInventoryResponse,
+        >(sent);
+        assert_eq!(inventory.is_ok(), read, "{name:?}");
     }
     let mut replaced = reply("spot", "orderCancelReplace");
     replaced["newOrderResponse"]["fills"] = json!([

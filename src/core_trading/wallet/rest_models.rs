@@ -668,7 +668,7 @@ pub struct DustConvertibleAssetsResponseDetailsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `assetFullName` wire field.
     /// Wire key: `assetFullName`; optional.
     #[serde(rename = "assetFullName", skip_serializing_if = "Option::is_none")]
@@ -962,7 +962,7 @@ pub struct GetSpotAssetTagsResponseItem {
     /// Exact `assetCode` wire field.
     /// Wire key: `assetCode`; optional.
     #[serde(rename = "assetCode", skip_serializing_if = "Option::is_none")]
-    pub asset_code: Option<crate::Asset>,
+    pub asset_code: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `assetName` wire field.
     /// Wire key: `assetName`; optional.
     #[serde(rename = "assetName", skip_serializing_if = "Option::is_none")]
@@ -1030,7 +1030,7 @@ pub struct GetAssetsThatCanBeConvertedIntoBnbResponseDetailsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `assetFullName` wire field.
     /// Wire key: `assetFullName`; optional.
     #[serde(rename = "assetFullName", skip_serializing_if = "Option::is_none")]
@@ -1513,7 +1513,7 @@ pub struct AllCoinsInformationResponseItem {
     /// Exact `coin` wire field.
     /// Wire key: `coin`; required.
     #[serde(rename = "coin")]
-    pub coin: crate::Asset,
+    pub coin: crate::StatedIdentity<crate::Asset>,
     /// Exact `depositAllEnable` wire field.
     /// Wire key: `depositAllEnable`; optional.
     #[serde(rename = "depositAllEnable", skip_serializing_if = "Option::is_none")]
@@ -1607,7 +1607,7 @@ pub struct AllCoinsInformationResponseItemNetworkListItem {
     /// Exact `coin` wire field.
     /// Wire key: `coin`; required.
     #[serde(rename = "coin")]
-    pub coin: crate::Asset,
+    pub coin: crate::StatedIdentity<crate::Asset>,
     /// Exact `withdrawIntegerMultiple` wire field.
     /// Wire key: `withdrawIntegerMultiple`; optional.
     #[serde(

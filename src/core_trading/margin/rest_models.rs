@@ -1061,7 +1061,7 @@ pub struct GetMarginAssetRiskBasedLiquidationRatioResponseItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// risk Based Liquidation Ratio.
     /// Wire key: `riskBasedLiquidationRatio`; required.
     #[serde(
@@ -1397,7 +1397,7 @@ pub struct GetSmallLiabilityExchangeCoinListResponseItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// interest.
     /// Wire key: `interest`; required.
     #[serde(rename = "interest", deserialize_with = "super::wire::decimal")]
@@ -1409,7 +1409,7 @@ pub struct GetSmallLiabilityExchangeCoinListResponseItem {
     /// liability Asset.
     /// Wire key: `liabilityAsset`; required.
     #[serde(rename = "liabilityAsset")]
-    pub liability_asset: crate::Asset,
+    pub liability_asset: crate::StatedIdentity<crate::Asset>,
     /// liability Qty.
     /// Wire key: `liabilityQty`; required.
     #[serde(rename = "liabilityQty", deserialize_with = "super::wire::decimal")]
@@ -3474,7 +3474,7 @@ pub struct QueryLiquidationLoanResponse {
     /// The asset of the liquidation loan (USDC by default)
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Total liquidation loan amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]

@@ -70,7 +70,8 @@ mod tests {
     #[ignore = "explicit read-only network probe; never runs in normal CI"]
     async fn demo_routed_market_depth() {
         let stream =
-            Stream::diff_book_depth_streams(&Symbol::new("BTCUSDT").unwrap(), "100ms").unwrap();
+            Stream::diff_book_depth_streams(&Symbol::new("BTCUSDT").unwrap(), Some("100ms"))
+                .unwrap();
         let (mut streams, driver) = Streams::connect(
             Config::new(Environment::Demo).unwrap(),
             Route::Public,

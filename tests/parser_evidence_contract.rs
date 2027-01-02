@@ -428,3 +428,20 @@ fn ticker_last_prices_refuse_non_decimal_evidence() {
         coinm::stream_models::AllMarketMiniTickersStreamEventItem,
     >(&coinm_mini);
 }
+
+#[test]
+fn a_session_reply_states_the_settings_of_its_connection() {
+    let session = json!({
+        "apiKey": null, "authorizedSince": null, "connectedSince": 1, "serverTime": 2,
+        "returnRateLimits": false, "userDataStream": true
+    });
+    let spot: binance_client::spot::event_payloads::SessionStatus =
+        serde_json::from_value(session.clone()).unwrap();
+    assert_eq!(spot.return_rate_limits, Some(false));
+    assert_eq!(spot.user_data_stream, Some(true));
+    let usdm: binance_client::usdm::event_payloads::SessionStatus =
+        serde_json::from_value(session.clone()).unwrap();
+    assert_eq!(usdm.return_rate_limits, Some(false));
+    let coinm: coinm::event_payloads::SessionStatus = serde_json::from_value(session).unwrap();
+    assert_eq!(coinm.return_rate_limits, Some(false));
+}

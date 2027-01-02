@@ -391,7 +391,7 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
         ),
         (
             identified().pending_below_iceberg_qty(Decimal::new(1, 1)),
-            "Margin iceberg requires GTC",
+            "a Margin order that executes at market cannot be an iceberg",
         ),
         (
             identified().pending_below_trailing_delta(Decimal::ONE),
@@ -533,7 +533,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
     let margin::event_payloads::UserPayload::UserLiabilityChange(value) = payload else {
         panic!("liability")
     };
-    assert_eq!(value.a.as_str(), "ETH");
+    assert_eq!(value.a.named().unwrap().as_str(), "ETH");
     assert_eq!(value.p, Decimal::new(1, 3));
     assert_eq!(value.i, Decimal::new(1, 5));
     assert!(
@@ -547,7 +547,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
         panic!("partial balances")
     };
     assert_eq!(value.upper_b.len(), 1);
-    assert_eq!(value.upper_b[0].a.as_str(), "BTC");
+    assert_eq!(value.upper_b[0].a.named().unwrap().as_str(), "BTC");
     assert_eq!(value.upper_b[0].f, Decimal::ONE);
 }
 fn issued_token() -> margin::ListenToken {
@@ -885,7 +885,7 @@ mod sockets {
             matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::UserLiabilityChange(_),})if g==generation)
         );
         assert!(
-            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated{event_time:124},})if g==generation)
+            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated(event),})if g==generation&&event.upper_e==124)
         );
         client.close().await.unwrap();
         assert!(matches!(events.recv().await,Some(margin::ApiEvent::Retired(g))if g==generation));
@@ -1031,7 +1031,7 @@ mod sockets {
             assert_eq!(g, generation);
             assert_eq!(value.upper_e, event_time);
             assert_eq!(value.p, principal);
-            assert_eq!(value.a.as_str(), "ETH");
+            assert_eq!(value.a.named().unwrap().as_str(), "ETH");
         }
         assert!(
             matches!(risk.recv().await,Some(margin::RiskEvent::RecordLoss{generation:g,error:Error::MalformedEvent{kind,..},})if g==generation && kind=="USER_LIABILITY_CHANGE")
@@ -1438,14 +1438,26 @@ fn pending_trailing_deltas_preserve_native_decimals() {
             .pending_above_client_order_id(id("otoco-above"))
             .pending_below_client_order_id(id("otoco-below"))
     };
+    // The stop price of the list above would stay on the LIMIT_MAKER leg, so start without it.
     let trailing_above = |delta| {
-        identified()
+        margin::rest_requests::MarginAccountNewOtoco::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .working_type("LIMIT")
             .working_side("SELL")
+            .working_price(Decimal::new(100, 0))
+            .working_quantity(Decimal::ONE)
+            .working_time_in_force("GTC")
             .pending_side("BUY")
+            .pending_quantity(Decimal::ONE)
             .pending_above_type("STOP_LOSS")
+            .pending_above_price(Decimal::new(120, 0))
             .pending_above_trailing_delta(delta)
             .pending_below_type("LIMIT_MAKER")
             .pending_below_price(Decimal::new(80, 0))
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
     };
     let trailing_below = |delta| {
         identified()

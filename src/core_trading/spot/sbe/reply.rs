@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 pub(crate) fn decode(bytes: &[u8]) -> Result<BinaryPayload, Error> {
     let schema = api_schema()?;
     match decode_value(bytes, schema) {
-        Ok(value) => Ok(BinaryPayload::Json(value)),
+        Ok(mut value) => Ok(BinaryPayload::Json(value.take())),
         Err(error @ Error::BinaryDecode { .. }) => match envelope(bytes, schema) {
             Some(envelope) => Ok(BinaryPayload::Unread { envelope, error }),
             None => Err(error),
@@ -49,10 +49,10 @@ fn envelope(bytes: &[u8], schema: &Schema) -> Option<Value> {
             let (mut reader, block, _) = open(bytes, schema, Vec::new()).ok()?;
             reader.skip(flag).ok()?;
             let block = block.checked_sub(flag)?;
-            let read = reader.body(known, block, &mut Vec::new(), false).ok()?;
+            let mut read = reader.body(known, block, &mut Vec::new(), false).ok()?;
             // The result follows the whole envelope and nothing less.
             let whole = known.len() == stated.len();
-            Some((read, whole.then(|| reader.rest())))
+            Some((read.take(), whole.then(|| reader.rest())))
         })?;
     // The result follows its length, which a damaged reply need not honour.
     let error = || stated_error(rest?.get(size_of::<u32>()..)?, schema);
@@ -84,5 +84,6 @@ fn stated_error(bytes: &[u8], schema: &Schema) -> Option<Value> {
     }
     let texts = node.children.iter().position(|n| n.kind != "field")?;
     let fixed = node.children.get(..texts)?;
-    reader.body(fixed, block, &mut Vec::new(), false).ok()
+    let mut error = reader.body(fixed, block, &mut Vec::new(), false).ok()?;
+    Some(error.take())
 }

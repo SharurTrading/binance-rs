@@ -37,7 +37,7 @@ fn recorded_usdm_close_position_echo_decodes_as_gte_gtc() {
             .map(usdm::enums::TimeInForce::as_str),
         Some("GTE_GTC")
     );
-    assert!(placed.extra.is_empty(), "{:?}", placed.extra);
+    assert_eq!(placed.extra.as_value(), &json!({}));
     let queried: usdm::rest_models::QueryAlgoOrderResponse =
         serde_json::from_value(usdm_fixture["algoQueryResponse"].clone()).unwrap();
     assert_eq!(
@@ -46,12 +46,12 @@ fn recorded_usdm_close_position_echo_decodes_as_gte_gtc() {
     );
     // No page documents this field; it is typed from this recording, as on COIN-M.
     assert_eq!(queried.is_activated, Some(false));
-    assert!(queried.extra.is_empty(), "{:?}", queried.extra);
+    assert_eq!(queried.extra.as_value(), &json!({}));
     let update: usdm::stream_models::AlgoUpdateEvent =
         serde_json::from_value(usdm_fixture["algoUpdate"].clone()).unwrap();
     assert_eq!(update.o.f, Some(usdm::enums::TimeInForce::GteGtc));
     assert_eq!(update.o.upper_s.as_str(), "SELL");
-    assert!(update.o.extra.is_empty(), "{:?}", update.o.extra);
+    assert_eq!(update.o.extra.as_value(), &json!({}));
 }
 
 #[test]

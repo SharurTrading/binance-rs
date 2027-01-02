@@ -260,7 +260,7 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -300,7 +300,7 @@
                       },
                       "ps": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol",
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
                         "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                       },
                       "st": {
@@ -312,7 +312,7 @@
                   },
                   "ps": {
                     "type": "string",
-                    "x-rust-type": "crate::Symbol"
+                    "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                   },
                   "st": {
                     "type": "integer"
@@ -348,7 +348,7 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -388,7 +388,7 @@
                           },
                           "ps": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol",
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
                             "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                           },
                           "st": {
@@ -400,7 +400,7 @@
                       },
                       "ps": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "st": {
                         "type": "integer"
@@ -1424,6 +1424,11 @@
                     "type": "string",
                     "x-rust-type": "crate::Symbol"
                   },
+                  "ps": {
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol",
+                    "x-evidence": "The COIN-M page documents this field, and since the integration of the two markets this stream sends the rows of both. The USD-M page does not show it."
+                  },
                   "ct": {
                     "$ref": "#/components/schemas/ContractType"
                   },
@@ -1516,6 +1521,11 @@
                       "s": {
                         "type": "string",
                         "x-rust-type": "crate::Symbol"
+                      },
+                      "ps": {
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol",
+                        "x-evidence": "The COIN-M page documents this field, and since the integration of the two markets this stream sends the rows of both. The USD-M page does not show it."
                       },
                       "ct": {
                         "$ref": "#/components/schemas/ContractType"
@@ -2399,7 +2409,7 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -2471,7 +2481,7 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -2562,7 +2572,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3s"
         }
       ],
       "requestBody": {
@@ -2750,7 +2761,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3s"
         }
       ],
       "requestBody": {
@@ -3454,7 +3466,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -3990,7 +4003,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -4899,7 +4913,7 @@
                   "properties": {
                     "a": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "wb": {
                       "type": "string",
@@ -4934,7 +4948,7 @@
                   "properties": {
                     "s": {
                       "type": "string",
-                      "x-rust-type": "crate::Symbol"
+                      "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                     },
                     "pa": {
                       "type": "string",
@@ -5003,7 +5017,8 @@
                 ]
               },
               "S": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               }
             },
             "type": "object",
@@ -5040,7 +5055,7 @@
             "properties": {
               "caid": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer",
@@ -5054,7 +5069,7 @@
               },
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5133,7 +5148,7 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
                 }
               },
               "spv": {
@@ -5143,8 +5158,9 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               },
               "splv": {
                 "type": "string",
@@ -5153,8 +5169,9 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               }
             },
             "type": "object",
@@ -5198,7 +5215,7 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "i": {
                 "type": "integer",
@@ -5349,7 +5366,7 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                 },
                 "ps": {
                   "$ref": "#/components/schemas/PositionSide"
@@ -5425,11 +5442,11 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5483,7 +5500,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Asset>"
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
               },
               "n": {
                 "type": "string",
@@ -5663,7 +5680,7 @@
           },
           "s": {
             "type": "string",
-            "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "q": {
             "type": "string",
@@ -5678,7 +5695,7 @@
           },
           "c": {
             "type": "string",
-            "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
+            "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
           },
           "S": {
             "$ref": "#/components/schemas/OrderSide"

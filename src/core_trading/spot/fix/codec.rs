@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{ClientId, CompId, Timestamp, WireId};
-use crate::core::zeroized::zeroized;
 use crate::core_trading::spot::sbe::schema::Node;
 use crate::{Asset, Decimal, Error, Outcome, SensitiveString, Symbol};
 use serde::Deserialize;
@@ -877,9 +876,8 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     // A binary Logon contains API key and signature fields, so the projection is zeroized as
     // well as the raw framing buffer, including on an early error while projecting it. The
     // offsets that the schema reader gives do not count the framing header.
-    let (value, starts) =
+    let (mut value, starts) =
         crate::core_trading::spot::sbe::schema::decode_fix_value(&bytes[FRAMING..])?;
-    let mut value = zeroized(value);
     let map = value
         .as_object_mut()
         .ok_or_else(|| failure(None, FRAMING, "FIX SBE body"))?;

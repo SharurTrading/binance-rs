@@ -3,9 +3,9 @@
 
 //! Shared Futures wire shapes with identical provider semantics.
 
-use crate::core::exact::Exact;
+use crate::core::decode::{part_as, whole_part};
 use crate::core::wire::{UnknownMessage, decimal, refused};
-use crate::{Decimal, Error, Outcome, SensitiveString};
+use crate::{Decimal, Error, Outcome, SensitiveString, StatedIdentity};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -83,47 +83,7 @@ impl Serialize for PriceLevel {
     }
 }
 
-/// An identity as an event states it, kept even when the venue sends a form its type refuses.
-///
-/// An order event can be the only push that reports a fill, and one position row must not
-/// cost a whole account statement. A readable statement is validated as `T`. Any other JSON,
-/// such as a number, an empty string or a client order ID outside the documented grammar,
-/// stays in `Unreadable` exactly as sent, and the rest of the event is delivered with it.
-/// The consumer decides what such a statement means for that order or row alone.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum StatedIdentity<T> {
-    /// The validated identity, exactly as the venue spelled it.
-    Named(T),
-    /// Stated evidence the type refuses, retained exactly; never logged implicitly.
-    Unreadable(UnknownMessage),
-}
-impl<T> StatedIdentity<T> {
-    /// The validated identity, or `None` when the venue's statement is `Unreadable`.
-    #[must_use]
-    pub fn named(&self) -> Option<&T> {
-        match self {
-            Self::Named(identity) => Some(identity),
-            Self::Unreadable(_) => None,
-        }
-    }
-}
-impl<T: Serialize> Serialize for StatedIdentity<T> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Named(identity) => identity.serialize(s),
-            Self::Unreadable(value) => value.serialize(s),
-        }
-    }
-}
-impl<'de, T: DeserializeOwned> Deserialize<'de> for StatedIdentity<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(d)?;
-        Ok(T::deserialize(&value).map_or_else(|_| Self::Unreadable(value.into()), Self::Named))
-    }
-}
-
-/// A position row's margin asset (`ma`), as the venue states it.
+/// The margin asset (`ma`) of a position row, or of a COIN-M order row, as the venue states it.
 pub type MarginAsset = StatedIdentity<crate::Asset>;
 impl MarginAsset {
     /// The stated asset, when the venue stated readable asset text.
@@ -153,19 +113,16 @@ pub enum BatchResult<T> {
 }
 impl<'de, T: DeserializeOwned> Deserialize<'de> for BatchResult<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(d)?;
-        if value
+        let value = whole_part(d)?;
+        let refused = value
             .get("code")
             .and_then(Value::as_i64)
-            .is_some_and(|code| code < 0)
-        {
-            return Ok(serde::Deserialize::deserialize(Exact(&value))
-                .map_or_else(|_| Self::Unknown(value.into()), Self::Failure));
-        }
-        Ok(serde::Deserialize::deserialize(Exact(&value))
+            .is_some_and(|code| code < 0);
+        let success = if refused { None } else { part_as(&value) };
+        Ok(success
             .map(Self::Success)
-            .or_else(|_| serde::Deserialize::deserialize(Exact(&value)).map(Self::Failure))
-            .unwrap_or_else(|_| Self::Unknown(value.into())))
+            .or_else(|| part_as(&value).map(Self::Failure))
+            .unwrap_or_else(|| Self::Unknown(UnknownMessage::kept(value))))
     }
 }
 
@@ -193,5 +150,88 @@ impl BatchFailure {
         } else {
             Outcome::Unknown
         }
+    }
+}
+
+/// A REST index price, mark price or premium index candlestick, which has no volume.
+///
+/// The pages document the remaining columns as ignored, except that COIN-M calls column 8 of an
+/// index or mark price candle the number of basic data. No column is a volume or a trade count.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct PriceKline {
+    /// Opening timestamp in milliseconds.
+    pub open_time: i64,
+    /// Opening price or premium.
+    pub open: Decimal,
+    /// Highest price or premium.
+    pub high: Decimal,
+    /// Lowest price or premium.
+    pub low: Decimal,
+    /// Closing price or premium.
+    pub close: Decimal,
+    /// Closing timestamp in milliseconds.
+    pub close_time: i64,
+    /// The columns at indices 5, 7, 8, 9, 10 and 11, retained exactly.
+    pub ignored_columns: [Value; 6],
+}
+impl Serialize for PriceKline {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeTuple;
+        let mut tuple = s.serialize_tuple(12)?;
+        tuple.serialize_element(&self.open_time)?;
+        for price in [self.open, self.high, self.low, self.close] {
+            tuple.serialize_element(&price.to_string())?;
+        }
+        tuple.serialize_element(&self.ignored_columns[0])?;
+        tuple.serialize_element(&self.close_time)?;
+        for value in &self.ignored_columns[1..] {
+            tuple.serialize_element(value)?;
+        }
+        tuple.end()
+    }
+}
+/// The columns as sent, decoded in place so that a refusal names the column.
+#[derive(Deserialize)]
+#[serde(expecting = "twelve kline columns")]
+struct PriceKlineRow(
+    i64,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    Value,
+    i64,
+    Value,
+    Value,
+    Value,
+    Value,
+    Value,
+);
+impl<'de> Deserialize<'de> for PriceKline {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let PriceKlineRow(
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            fifth,
+            close_time,
+            seventh,
+            eighth,
+            ninth,
+            tenth,
+            eleventh,
+        ) = PriceKlineRow::deserialize(d)?;
+        Ok(Self {
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            close_time,
+            ignored_columns: [fifth, seventh, eighth, ninth, tenth, eleventh],
+        })
     }
 }

@@ -11,7 +11,6 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
-    fmt::Write as _,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -260,29 +259,6 @@ enum CloseHandshake {
     IncomingRateExhausted,
 }
 
-/// WebSocket signatures sort parameters without HTTP form encoding.
-fn signing_payload(params: &BTreeMap<String, Value>) -> Result<String, Error> {
-    let mut payload = String::with_capacity(
-        params
-            .iter()
-            .map(|(name, value)| name.len() + 2 + value.as_str().map_or(0, str::len))
-            .sum(),
-    );
-    for (name, value) in params {
-        if !payload.is_empty() {
-            payload.push('&');
-        }
-        payload.push_str(name);
-        payload.push('=');
-        match value {
-            Value::String(text) => payload.push_str(text),
-            _ => write!(&mut payload, "{value}")
-                .map_err(|_| Error::Validation("parameter encoding"))?,
-        }
-    }
-    Ok(payload)
-}
-
 pub(crate) struct SocketDriver {
     ws: crate::core::socket_handshake::SocketStream,
     commands: mpsc::UnboundedReceiver<Command>,
@@ -360,7 +336,7 @@ impl Socket {
             if !credentials.is_ed25519() {
                 return Err(Error::Validation("SBE streams require Ed25519 credentials"));
             }
-            Some(credentials.header()?)
+            Some(credentials.header())
         } else {
             None
         };
@@ -584,14 +560,16 @@ impl SocketDriver {
                         if op.name == "sessionLogon" && !credentials.is_ed25519() {
                             return Err(Error::Validation("session.logon requires Ed25519"));
                         }
-                        params.insert("apiKey".into(), credentials.api_key().into());
+                        params.insert("apiKey".into(), credentials.api_key()?.into());
                         if op.security == Security::Signed {
                             params.insert(
                                 "timestamp".into(),
                                 self.time_unit.timestamp(self.clock.as_ref())?.into(),
                             );
-                            let payload = signing_payload(&params)?;
-                            params.insert("signature".into(), credentials.sign(&payload)?.into());
+                            let payload = super::request::signing_payload(&params)?;
+                            let mut signature = credentials.sign(&payload)?;
+                            params
+                                .insert("signature".into(), std::mem::take(&mut *signature).into());
                         }
                     }
                     let message = call_message(&id, &op, &params)?;

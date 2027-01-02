@@ -59,7 +59,7 @@ impl EventAccount {
             | UserPayload::ExecutionReport(_)
             | UserPayload::ListStatus(_)
             | UserPayload::ListenKeyExpired(_)
-            | UserPayload::EventStreamTerminated { .. }
+            | UserPayload::EventStreamTerminated(_)
             | UserPayload::Unknown(_) => Self::Unknown,
         }
     }

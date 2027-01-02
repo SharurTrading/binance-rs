@@ -4,8 +4,9 @@
 //! Product-neutral exact JSON values and retained future evidence.
 
 use crate::{
-    Decimal, Symbol,
+    Decimal, StatedIdentity, Symbol,
     core::{
+        decode::whole_part,
         identity::SYMBOL,
         zeroized::{Zeroized, zeroized},
     },
@@ -174,7 +175,7 @@ impl serde::Serialize for UnknownMessage {
 }
 impl<'de> Deserialize<'de> for UnknownMessage {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Value::deserialize(d).map(Self::from)
+        whole_part(d).map(Self)
     }
 }
 
@@ -227,6 +228,18 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
         .filter(|s| !s.is_empty())
         .map(|s| Symbol::new(s).map_err(|_| refused(SYMBOL)))
         .transpose()
+}
+
+/// Only a field whose page shows an empty value for an absent identity uses this parser.
+pub(crate) fn stated_option_empty<'de, D, T>(d: D) -> Result<Option<StatedIdentity<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let stated = Option::<StatedIdentity<T>>::deserialize(d)?;
+    Ok(stated.filter(|stated| {
+        !matches!(stated, StatedIdentity::Unreadable(value) if value.as_value().as_str() == Some(""))
+    }))
 }
 
 #[cfg(test)]

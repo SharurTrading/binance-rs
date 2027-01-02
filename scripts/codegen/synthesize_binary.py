@@ -161,6 +161,10 @@ def targeted(api, fix):
         'api_100_partial_outer_error':partial,
         'api_307_cancel_failure_new_notattempted':refused,
         'api_100_cancel_failure_outer_error':refusal(-2022, refused),
+        # The short acknowledgement is the plain form; these legs hold a whole new order.
+        'api_307_cancel_success_new_full':api.message(307, True, {'newOrderResponse':api.message(302, True)}),
+        'api_307_cancel_failure_new_result':api.message(307, True, {
+            'cancelResult':1, 'cancelResponse':refusal(-2011), 'newOrderResponse':api.message(301, True)}),
         'api_50_ws_partial_error':api.message(50, False, {'status':409, 'result':partial}),
         'api_306_mixed_cancel_receipts':api.message(306, True, {
             'responses':[{'response':receipt}, {'response':api.message(312, True)}]}),

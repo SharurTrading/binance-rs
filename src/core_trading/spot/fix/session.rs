@@ -473,7 +473,7 @@ impl SessionDriver {
             self.config.component.as_str(),
             header.sending_time.wire()?
         ));
-        let signature = Zeroizing::new(self.config.credentials.sign(&payload)?);
+        let signature = self.config.credentials.sign(payload.as_bytes())?;
         let mut fields = Fields::new(self.config.role)
             .with("EncryptMethod", Value::Code("0".into()))?
             .with(
@@ -490,7 +490,7 @@ impl SessionDriver {
             .with("ResetSeqNumFlag", Value::Boolean(true))?
             .with(
                 "Username",
-                Value::Text(SensitiveString::new(self.config.credentials.api_key())),
+                Value::Text(SensitiveString::new(self.config.credentials.api_key()?)),
             )?
             .with("MessageHandling", Value::Code("2".into()))?;
         // Binary data carries its own length prefix; only text states it as a field.

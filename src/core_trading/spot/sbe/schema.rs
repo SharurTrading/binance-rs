@@ -5,6 +5,7 @@
 //! newer version that the pinned one describes.
 use super::extension::Version;
 use crate::core::decode::{REPLY, malformed_field, push_index, push_key, refused_reply};
+use crate::core::zeroized::{Zeroized, zeroized};
 use crate::{Decimal, Error, MalformedField};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -469,17 +470,19 @@ impl<'a> Reader<'a> {
         );
         Ok(Value::Array(names))
     }
+    /// Read one message or group entry. A session logon reply names the API key, so what was
+    /// read is zeroized when the rest is refused.
     pub(super) fn body(
         &mut self,
         nodes: &'a [Node],
         block: usize,
         scope: &mut Vec<(&'a str, Option<i8>)>,
         entry: bool,
-    ) -> Result<Value, Error> {
+    ) -> Result<Zeroized<Value>, Error> {
         let start = self.offset;
         let inherited = scope.len();
         let depth = self.path.len();
-        let mut output = Value::Object(Map::new());
+        let mut output = zeroized(Value::Object(Map::new()));
         for field in nodes.iter().filter(|n| n.kind == "field") {
             self.enter(field);
             let value = self.value(field, scope)?;
@@ -601,9 +604,9 @@ impl<'a> Reader<'a> {
         (0..count)
             .map(|index| {
                 self.path.push(Step::Entry(index));
-                let entry = self.body(&field.children, block, scope, true)?;
+                let mut entry = self.body(&field.children, block, scope, true)?;
                 self.path.pop();
-                Ok(entry)
+                Ok(entry.take())
             })
             .collect::<Result<Vec<_>, _>>()
             .map(Value::Array)
@@ -639,6 +642,7 @@ impl<'a> Reader<'a> {
             return match unlisted_filter(field, bytes, self.schema) {
                 Some(value) => Ok(value),
                 None => decode_nested(bytes, self.schema, None, self.ancestors.clone())
+                    .map(|mut message| message.take())
                     .map_err(|error| self.within(error)),
             };
         }
@@ -786,7 +790,7 @@ fn insert(schema: &Schema, output: &mut Value, node: &Node, mut value: Value) ->
     }
     Ok(())
 }
-pub(super) fn decode_value(bytes: &[u8], schema: &Schema) -> Result<Value, Error> {
+pub(super) fn decode_value(bytes: &[u8], schema: &Schema) -> Result<Zeroized<Value>, Error> {
     decode_nested(bytes, schema, None, vec![])
 }
 /// Read a message's header: the reader behind it, the stated block length and the message's
@@ -861,7 +865,7 @@ fn decode_nested(
     schema: &Schema,
     starts: Option<&mut Vec<usize>>,
     ancestors: Vec<u16>,
-) -> Result<Value, Error> {
+) -> Result<Zeroized<Value>, Error> {
     let (mut r, block, node) = open(bytes, schema, ancestors)?;
     let fix = starts.is_some();
     let (seq, time) = if fix {
@@ -1038,11 +1042,11 @@ fn project_amend(
     Ok(())
 }
 pub(crate) fn decode_api_value(bytes: &[u8]) -> Result<Value, Error> {
-    decode_value(bytes, api_schema()?)
+    decode_value(bytes, api_schema()?).map(|mut value| value.take())
 }
 /// Decode a FIX message, and say where each of its fields starts. The offsets stand in the
 /// order of the schema, group entry by group entry, and count from the message header.
-pub(crate) fn decode_fix_value(bytes: &[u8]) -> Result<(Value, Vec<usize>), Error> {
+pub(crate) fn decode_fix_value(bytes: &[u8]) -> Result<(Zeroized<Value>, Vec<usize>), Error> {
     let mut starts = Vec::new();
     let value = decode_nested(bytes, fix_schema()?, Some(&mut starts), vec![])?;
     Ok((value, starts))
@@ -1072,7 +1076,7 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
     let schema = api_schema()?;
     let value = decode_value(bytes, schema)?;
-    T::deserialize(&value).or_else(|_| {
+    T::deserialize(&**value).or_else(|_| {
         let (mut reader, ..) = open(bytes, schema, Vec::new())?;
         reader.offset = bytes.len();
         let mut error = reader.error("native API model mismatch");
@@ -1097,6 +1101,42 @@ mod tests {
             API_SCHEMA_PIN,
             format!("{API_SCHEMA_ID}:{API_SCHEMA_VERSION}")
         );
+    }
+
+    /// The key is the last field, so bytes that do not belong there refuse the reply once the key
+    /// is read.
+    #[test]
+    fn a_session_logon_reply_is_held_in_zeroizing_storage() {
+        use crate::core::zeroized::assert_zeroized_on_drop;
+        use zeroize::Zeroize as _;
+        let schema = api_schema().unwrap();
+        let mut bytes: Vec<u8> = [26_u16, 51, 3, 6]
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        bytes.extend_from_slice(&1_i64.to_le_bytes());
+        bytes.extend_from_slice(&1_i64.to_le_bytes());
+        bytes.push(0);
+        bytes.extend_from_slice(&1_i64.to_le_bytes());
+        bytes.push(0);
+        bytes.extend_from_slice(&7_u16.to_le_bytes());
+        bytes.extend_from_slice(b"api-key");
+        let mut reply = decode_value(&bytes, schema).unwrap();
+        assert_eq!(reply["apiKey"], "api-key");
+        assert_zeroized_on_drop(&reply);
+        reply.zeroize();
+        assert_eq!(reply["apiKey"], "");
+        let (mut reader, block, node) = open(&bytes, schema, Vec::new()).unwrap();
+        let read = reader.body(&node.children, block, &mut Vec::new(), false);
+        assert_zeroized_on_drop(&read.unwrap());
+        bytes.push(0);
+        assert!(matches!(
+            decode_value(&bytes, schema),
+            Err(Error::BinaryDecode {
+                reason: "trailing binary bytes",
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -1139,7 +1179,7 @@ mod tests {
         bytes.extend_from_slice(&1_u16.to_le_bytes());
         bytes.extend_from_slice(&1234_i64.to_le_bytes());
         assert_eq!(
-            decode_value(&bytes, &schema).unwrap(),
+            **decode_value(&bytes, &schema).unwrap(),
             serde_json::json!({
                 "children": [{"price":"1.234"}, {"price":"123.4"}],
                 "siblings": [{"price":"12.34"}]
@@ -1166,7 +1206,7 @@ mod tests {
         bytes.push(i8::MIN.cast_unsigned());
         bytes.extend_from_slice(&i64::MIN.to_le_bytes());
         assert_eq!(
-            decode_value(&bytes, &schema).unwrap(),
+            **decode_value(&bytes, &schema).unwrap(),
             serde_json::json!({"price":null})
         );
         bytes[9..].copy_from_slice(&1_i64.to_le_bytes());
@@ -1211,7 +1251,7 @@ mod tests {
             let mut bytes = [11_u16, 1, 3, 7].map(u16::to_le_bytes).concat();
             bytes.extend([status, side, flag]);
             bytes.extend(modes.to_le_bytes());
-            decode_value(&bytes, &schema)
+            decode_value(&bytes, &schema).map(|mut value| value.take())
         };
         assert_eq!(
             decode(0, b'1', 1, 0b10).unwrap(),

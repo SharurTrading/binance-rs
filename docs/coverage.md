@@ -126,7 +126,7 @@ reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
 visible. Unknown user event kinds are retained; a malformed known event is a record
 loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
-Stream events carry [validated identities](behaviour-guide.md#identities-on-futures-events).
+Stream events carry [validated identities](behaviour-guide.md#identities-on-stream-events).
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows
@@ -174,15 +174,17 @@ example provides no evidence for an empty-rate sentinel. See
 [USD-M trade reference](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade).
 
 The `!contractInfo` push matches COIN-M: `ct`, `dt`, `ot` and `cs` are required,
-while `bks`, sent only on a bracket update, and `st` stay optional. A `ps` field,
-which the USD-M page does not document, is retained with unknown fields. See the
-[USD-M contract info stream](https://developers.binance.info/docs/derivatives/usds-margined-futures/websocket-market-streams/Contract-Info-Stream).
+while `bks`, sent only on a bracket update, and `st` stay optional. So does the pair `ps`.
+The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream)
+does not show it and the
+[COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream)
+does, and both streams carry the contracts of both markets.
 
 Both markets' `!forceOrder@arr` sent the pair `ps` and the market `st` inside `o` on 2027-01-02.
 The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams)
 puts both outside it, and the
 [COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams)
-`st`. Each place has its own optional field, so read `o` first. `ps` is a pair such as
+`st`. Each place has its own optional field in the models of both markets, so read `o` first. `ps` is a pair such as
 `BTCUSDT`, not a position side.
 
 ## Catalogs of 2027-01-02
@@ -260,12 +262,10 @@ favour of `ALGO_UPDATE`, while the stream catalog and the
 still describe it. It stays a typed variant, so one that does arrive is not lost.
 
 The stream catalog now lists `spt`, `spv` and `splv` on `ALGO_UPDATE` for a
-`CHASE` order. The current official ws-streams schema (fetched 2026-12-12)
-documents each field's meaning — sub price type, sub price value, and sub price
-limit value, meaningful only for a CHASE order — with wire type string and no
-numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
-exactly as sent, and no builder places a CHASE order, since no request page
-documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
+`CHASE` order: the sub price type, such as `ChaseRatio`, the sub price value and the
+sub price limit value. The two values are optional exact decimals. No page states
+their unit, so read them together with `spt`. No builder places a CHASE order, since
+no request page documents one.
 
 `GTE_GTC` is a time in force that the common definitions and the catalog do not
 list. The [user data stream page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
@@ -427,6 +427,9 @@ connect. Control messages and pongs share the connection's documented ceiling of
 subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is a
 `StreamEvent::LateControl`. Nothing is resubscribed after a reconnect.
 
+`update_speed` is optional. `None` subscribes at Binance's default, 250 ms for depth and
+3 s for mark prices, under the name without a suffix.
+
 | Stream | Route | Name template |
 | --- | --- | --- |
 | AggregateTradeStreams | market | `{symbol}@aggTrade` |
@@ -440,12 +443,12 @@ subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is 
 | IndividualSymbolTickerStreams | market | `{symbol}@ticker` |
 | KlineCandlestickStreams | market | `{symbol}@kline_{interval}` |
 | LiquidationOrderStreams | market | `{symbol}@forceOrder` |
-| MarkPriceStream | market | `{symbol}@markPrice@{updateSpeed}` |
-| MarkPriceStreamForAllMarket | market | `!markPrice@arr@{updateSpeed}` |
+| MarkPriceStream | market | `{symbol}@markPrice` or `{symbol}@markPrice@{updateSpeed}` |
+| MarkPriceStreamForAllMarket | market | `!markPrice@arr` or `!markPrice@arr@{updateSpeed}` |
 | AssetIndex | market | `!assetIndex@arr` |
 | TradingSessionStream | market | `tradingSession` |
 | AllBookTickersStream | public | `!bookTicker` |
-| DiffBookDepthStreams | public | `{symbol}@depth@{updateSpeed}` |
+| DiffBookDepthStreams | public | `{symbol}@depth` or `{symbol}@depth@{updateSpeed}` |
 | IndividualSymbolBookTickerStreams | public | `{symbol}@bookTicker` |
-| PartialBookDepthStreams | public | `{symbol}@depth{levels}@{updateSpeed}` |
+| PartialBookDepthStreams | public | `{symbol}@depth{levels}` or `{symbol}@depth{levels}@{updateSpeed}` |
 | RpiDiffBookDepthStreams | public | `{symbol}@rpiDepth@500ms` |

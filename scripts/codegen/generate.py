@@ -271,10 +271,10 @@ class Models:
                         '    /// Future filter facts, retained with redacted Debug.\n    Unknown(super::event_payloads::UnknownMessage),', '}',
                         f"impl<'de> Deserialize<'de> for {name} {{",
                         "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
-                        '        let value=serde_json::Value::deserialize(d)?;',
+                        '        let value=crate::core::decode::whole_part(d)?;',
                         '        Ok(match crate::core::decode::part_tag(&value,"filterType")? {',
                         *[f'            {lit(tags[i][0])} => Self::{variant_names[i]}(Box::new(crate::core::decode::decode_part(&value)?)),' for i in range(len(types))],
-                        '            _ => Self::Unknown(value.into()),',
+                        '            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),',
                         '        })', '    }', '}'])
                     return name
                 names = schema.get('x-variant-names', ['Variant'+str(i+1) for i in range(len(types))])
@@ -294,17 +294,17 @@ class Models:
                     code = self.defs[name].replace('Serialize, Deserialize', 'Serialize')
                     code += f"\nimpl<'de> Deserialize<'de> for {name} {{\n"
                     code += "    fn deserialize<D:serde::Deserializer<'de>>(d:D)->Result<Self,D::Error>{\n"
-                    code += '        let value=serde_json::Value::deserialize(d)?;\n'
+                    code += '        let value=crate::core::decode::whole_part(d)?;\n'
                     keys = ['orders','orderReports','contingencyType','listStatusType','listOrderStatus','listClientOrderId']
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
                     # A member that stays readable as unknown evidence refuses nothing to name.
                     keep = schema.get('x-unknown-variant')
-                    decode = 'serde::Deserialize::deserialize(crate::core::exact::Exact(&value))' if keep else 'crate::core::decode::decode_part(&value)'
+                    decode = 'crate::core::decode::part_as(&value)' if keep else 'crate::core::decode::decode_part(&value)'
                     code += '        let decoded=if is_list {\n' if keep else '        if is_list {\n'
                     code += f'            {decode}.map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
                     code += f'            {decode}.map(|v|Self::{names[order_index]}(Box::new(v)))\n'
-                    code += ('        };\n        Ok(decoded.unwrap_or_else(|_|Self::Unknown(value.into())))\n'
+                    code += ('        };\n        Ok(decoded.unwrap_or_else(||Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))\n'
                              if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'
                 elif response and len(types) == 2 and [t.startswith('Vec<') for t in types].count(True) == 1:
@@ -386,8 +386,8 @@ class Models:
             additional = schema.get('additionalProperties')
             if isinstance(additional, dict):
                 return 'BTreeMap<'+schema.get('x-rust-key-type','String')+', '+self.type(additional, name+'Value', response)+'>'
-            # Every reply that could name a listen key is redacted and zeroized (SECURITY.md).
-            if response and (PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS] or name=='CloseUserDataStreamResponse'):
+            # A field nobody documented could name a credential: redacted and zeroized (SECURITY.md).
+            if response:
                 self.defs[name]='\n'.join([f'/// Provider empty object receipt with retained future fields.', '#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]', '#[non_exhaustive]',f'pub struct {name} {{', '    /// Future fields; never logged implicitly.', '    #[serde(flatten)]','    pub extra:super::event_payloads::UnknownMessage,','}'])
                 return name
             return 'BTreeMap<String, serde_json::Value>'
@@ -434,10 +434,8 @@ class Models:
                 docs += f'\n    /// Wire key: `{key}`; '+('optional.' if optional else 'required.')
                 fields += [docs, *explanation, '    '+serde_attr,
                     f'    pub {field_name(key, s)}: '+(f'Option<{t}>' if optional else t)+',']
-            extra = 'BTreeMap<String, serde_json::Value>' if PRODUCT == 'usdm' else 'super::event_payloads::UnknownMessage'
             fields += ['    /// Unknown future wire fields, retained without inventing defaults; avoid logging.',
-                '    #[serde(flatten)]', f'    pub extra: {extra},'] if PRODUCT != 'usdm' else ['    /// Unknown future wire fields, retained without inventing defaults.',
-                '    #[serde(flatten)]', '    pub extra: BTreeMap<String, serde_json::Value>,']
+                '    #[serde(flatten)]', '    pub extra: super::event_payloads::UnknownMessage,']
             bool_exception=['#[allow(clippy::struct_excessive_bools, reason = "independent provider wire flags must retain their native meaning")]'] if PRODUCT in ['margin','options',*ADVANCED_PRODUCTS] and sum(self.type(v,name+pascal(k),response)=='bool' for k,v in props.items()) > 3 else []
             self.defs[name] = '\n'.join([f'/// Provider-native `{name}` payload.',
                 '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]', '#[non_exhaustive]', *bool_exception,
@@ -502,7 +500,7 @@ def request_type(models, schema, name, field):
         return f'crate::core::CommaSeparated<{schema["x-comma-separated"]}>'
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
-    if schema.get('enum'):
+    if schema.get('enum') and schema.get('type') != 'boolean':
         # Open response enums are strings; outgoing enum values are validated.
         return 'String'
     if field in ['symbol', 'pair', 'fromSymbol', 'toSymbol']:
@@ -585,7 +583,8 @@ def generate(kind):
                 summary = setter_summary(key, s, presence)
                 setters += [f'    /// {summary}',
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
-            if s.get('enum'):
+            # A boolean's two values need no list.
+            if s.get('enum') and typ != 'bool':
                 enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
             # The USD-M catalog states the maximum of a list as `maxLength`.
             longest = s.get('maxItems', s.get('maxLength')) if s.get('type')=='array' else None
@@ -744,6 +743,24 @@ def generate(kind):
     return coverage
 
 
+def optional_suffix(path, param):
+    """An optional path parameter ends its stream name: the name without it, the code that adds it, and its docs."""
+    key, field, schema = param['name'], snake(param['name']), param.get('schema', {})
+    base = path.removesuffix('{'+key+'}')
+    if base == path or schema.get('type') != 'string':
+        raise ValueError(('optional stream parameter is no text at the end of the name', PRODUCT, path))
+    choices = schema.get('enum', [])
+    refused = f'![{", ".join(lit(v) for v in choices)}].contains(&{field})' if choices else f'{field}.is_empty()'
+    separator = "name.push('@'); " if base.endswith('@') else ''
+    code = f'if let Some({field}) = {field} {{ if {refused} {{ return Err(Error::Validation("stream parameter")); }} {separator}name.push_str({field}); }}'
+    default = param.get('x-default-speed')
+    if key == 'updateSpeed' and not default:
+        raise ValueError(('optional update speed without its default', PRODUCT, path))
+    docs = (f'`{field}` may be {" or ".join(f"`{v}`" for v in choices)}.\n    /// `None` subscribes at the default of {default}, which the name does not state.'
+            if default else f'`{field}` is optional. `None` leaves it out of the name.')
+    return base.removesuffix('@'), code, docs
+
+
 def generate_streams():
     snap=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())
     models=Models(snap['components']['schemas'])
@@ -756,24 +773,29 @@ def generate_streams():
         typ=models.type(schema,name+'Event')
         names.append((name,op['path'],op['tags'][0],typ))
         params=[p for p in op.get('parameters',[]) if '{'+p['name']+'}' in op['path']]
-        args=[]; replacements=[]
+        args=[]; replacements=[]; path=op['path'].lstrip('/'); suffix=[]; suffix_docs=[]
         for param in params:
             key=param['name'];field=snake(key)
+            if not param.get('required'):
+                path, code, docs = optional_suffix(path, param)
+                args.append(f'{field}: Option<&str>')
+                suffix.append(code); suffix_docs += ['    ///', f'    /// {docs}']
+                continue
             typ='&Symbol' if key in ['symbol','pair'] else '&crate::Asset' if key == 'assetSymbol' else '&crate::Symbol' if PRODUCT == 'options' and key == 'underlying' else '&str'
             args.append(f'{field}: {typ}')
             value=f'{field}.as_str()' if typ in ['&Symbol','&crate::Symbol','&crate::Asset'] else field
             if key in ['symbol','pair','underlying','assetSymbol']: value+=' .to_lowercase().as_str()'
-            if PRODUCT == 'options' and typ == '&str' and param.get('required',False):
+            if PRODUCT == 'options' and typ == '&str':
                 replacements.append(f'if {field}.is_empty() {{ return Err(Error::Validation("required stream parameter")); }}')
             replacements.append(f'name=name.replace({lit("{"+key+"}")}, {value});')
             choices=param.get('schema',{}).get('enum')
             if choices:
                 replacements.insert(0,f'if ![{", ".join(lit(str(x)) for x in choices)}].contains(&{field}) {{ return Err(Error::Validation("stream parameter")); }}')
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).',
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *suffix_docs,
             '    ///', '    /// # Errors', '    /// Refuses an invalid documented stream parameter.',
             f'    pub fn {snake(op["operationId"])}({", ".join(args)}) -> Result<Self,Error> {{',
-            f'        let mut name={lit(op["path"].lstrip("/"))}.to_owned();' if params else f'        let name={lit(op["path"].lstrip("/"))}.to_owned();',
-            *['        '+r for r in replacements],
+            f'        let {"mut " if params else ""}name={lit(path)}.to_owned();',
+            *['        '+r for r in [*replacements, *suffix]],
             f'        Self::new(name, Route::{pascal(op["tags"][0])}, {lit(op["operationId"])})','    }']))
     for name,s in snap['components']['schemas'].items():
         if name!='User Data Stream Events' and 'e' in s.get('properties',{}):models.type(s,pascal(name)+'Event')
@@ -848,7 +870,16 @@ def generate_events(coverage):
         /// Current server timestamp.
         #[serde(rename="serverTime")]
         pub server_time:Option<i64>,
-        /// Authenticated API key; redacted by default.
+        /// Whether responses on this connection state their rate limits by default.
+        #[serde(rename="returnRateLimits")]
+        pub return_rate_limits:Option<bool>,
+    '''
+    if PRODUCT=='spot':
+        text+='''    /// Whether the connection has an active user data stream subscription.
+        #[serde(rename="userDataStream")]
+        pub user_data_stream:Option<bool>,
+    '''
+    text+='''        /// Authenticated API key; redacted by default.
         #[serde(rename="apiKey")]
         pub api_key:Option<SensitiveString>,
         /// Unknown future session fields.
@@ -950,7 +981,7 @@ def main():
     check='--check' in sys.argv
     files=['rest_models.rs','rest_requests.rs','ws_models.rs','ws_requests.rs','stream_models.rs','stream_names.rs','event_payloads.rs','enums.rs']
     paths=[*(product_root(p)/f for p in ['usdm','spot','coinm'] for f in files), ROOT/'schema/coverage.json', ROOT/'schema/spot-coverage.json', ROOT/'schema/coinm-coverage.json']
-    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'schema/response-shape-coverage.json']
+    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'tests/support/unread_models.rs',ROOT/'schema/response-shape-coverage.json']
     before={p:p.read_bytes() if p.exists() else None for p in paths}
     rest_products = ['wallet','convert','margin','options','sub_account',*ADVANCED_PRODUCTS]
     paths += [*(product_root(p)/f for p in rest_products for f in ['rest_models.rs','rest_requests.rs']),*(product_root(p)/'enums.rs' for p in rest_products),*(ROOT/'schema'/f'{fact_name(p)}-coverage.json' for p in rest_products),*(CORE_TRADING/'options'/f for f in ['stream_models.rs','stream_names.rs']),CORE_TRADING/'margin/stream_models.rs']

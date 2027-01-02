@@ -84,12 +84,17 @@ and [Spot reference price streams](https://github.com/binance/binance-spot-api-d
 
 An `executionReport` may name no client order ID: `c` is JSON `null` when the venue
 itself ends one side of an OCO because the other side filled. The order's own ID is then
-in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; an empty string is still
-refused. The official pages do not document the `null`. It was recorded on Spot Demo on
-2026-12-26 for a filled stop and a filled target
-(`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and replays in
-`tests/spot_order_list_wire_contract.rs`. Margin documents the same report, so its model
-follows without a recording of its own.
+in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`, as it does when a report leaves
+it out; any other value the type refuses, an empty one included, is [kept as
+sent](behaviour-guide.md#identities-on-stream-events). The official pages do not
+document the `null`. It was recorded on Spot Demo on 2026-12-26 for a filled stop and a
+filled target (`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and
+replays in `tests/spot_order_list_wire_contract.rs`. Margin and Portfolio Margin
+document the same report, so their models follow without recordings of their own.
+
+In a `listStatus` event, the list's own `c` is its contingency type, and the `c` of each
+order in `O` is that order's
+[client order ID](https://developers.binance.com/en/docs/products/spot/user-data-stream).
 
 COIN-M single-symbol and pair mark-price streams retain required exact index
 prices (`i`). Their required funding-rate field (`r`) decodes the documented empty
@@ -193,8 +198,16 @@ Spot diff-depth events keep `U` and `u`; COIN-M diff and partial depth events al
 `pu`. Spot partial depth events and the depth replies of both keep `lastUpdateId`. Every
 level is an exact `PriceLevel`. Bridging a snapshot to the update stream is the consumer's;
 neither product builds a local book, and every finite snapshot remains partial.
-Price-only COIN-M candles retain ignored columns without inventing contract volume.
-Neither computes portfolio equity or normalizes unlike settlement assets.
+The REST index price, mark price and premium index candles of both futures products are a
+`PriceKline`, which keeps the ignored columns and names none of them a volume. The two
+COIN-M candle streams of an
+[index price](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-kline-candlestick-streams)
+and a [mark price](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-kline-candlestick-streams)
+keep Binance's one-letter fields instead. The mark price page documents `f`, `L`, `v`,
+`q`, `V`, `Q` and `B` as ignored, so read no volume from them. The index price page
+ignores only `f` and `L`; it names the others as volumes and a quantity, and shows each
+as `0`.
+Neither Spot nor COIN-M computes portfolio equity or normalizes unlike settlement assets.
 
 Spot budgets share REST/WebSocket weight, account ten-second/daily order counts,
 REST raw requests, and connection attempts. Successful ordinary submits/cancels
@@ -292,7 +305,7 @@ entries dated after the previous review, and what each changed here:
 | 2026-11-11 | `preventedMatches[]` of a `FULL` response and `eV` on `executionReport` state the [self-trade prevention mode applied](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md) when it differs from the order's own | `prevented_matches` is typed on `newOrder`, `orderPlace`, both SOR placements, the cancel-replace new-order leg and every order-list placement's `orderReports`, with exact prices and quantities and the applied mode as `SelfTradePreventionMode`; `executionReport` gains `Qq` and `eV` |
 | 2026-11-11 | [Expiry reasons](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#expiry-reasons) `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` and `EXHAUSTED` | `expiryReason` and `eR` stay exact strings, so both arrive unchanged. REST `newOrder`, `deleteOpenOrders`, `sorOrder` and the OCO and legacy OCO reports now type the field as the other order responses did, and the WebSocket API cancel-replace new-order leg types its `fills` as REST does |
 | 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are `Symbol` and `Asset` values, so an empty one or one with a control character is refused before there is a filter; whether the venue lists it is the venue's answer (`-1121` or `-1108`) |
-| 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. The WebSocket API event also retains the whole notice |
+| 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. Each event retains the whole notice in `payload` |
 | 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500, except at `408`, is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
 | 2026-11-11 | New `-1015` message text; BUY limit orders release surplus lock when they rest; SBE order-list cancel replies carry the original `listClientOrderId` | No wire change. Error text is never matched, balances arrive as the venue pushes them, and identities are decoded as sent |
 | 2026-11-11 | FIX order entry gains `QuoteNotionalLimit (25057)`, `EffectiveSelfTradePreventionMode (25058)` and two `ExpiryReason (25056)` values | See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
@@ -651,12 +664,12 @@ facts pinned before it did not hold. Both arrive as typed `UserPayload` variants
 The catalog gives `ALGO_UPDATE` the same fields and types on COIN-M as on USDⓈ-M. The
 client requires the order's ids, symbol, side, position side, type, quantity and status,
 and leaves every other field optional: the recorded placement carries no `ap`, `aq`, `act`
-or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
-the venue's strings.
+or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders. `spv` and `splv` are exact
+decimals without a documented unit, so read them together with `spt`.
 
 Both events carry the symbol, and `ALGO_UPDATE` the client order ID `caid`, as
 `ORDER_TRADE_UPDATE` carries its own: validated when readable, and otherwise
-[kept as sent](behaviour-guide.md#identities-on-futures-events). An algo order placed outside
+[kept as sent](behaviour-guide.md#identities-on-stream-events). An algo order placed outside
 this client under an id that no request may carry still reports its updates.
 
 The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog
@@ -838,6 +851,9 @@ operator-authorized mutation probes are required before live trading.
 
 ## Spot market streams
 
+`update_speed` is optional. `None` subscribes at Binance's default of 1000 ms, under the
+name without a suffix.
+
 | Definition | Stream | Route |
 | --- | --- | --- |
 | AggTrade | `/{symbol}@aggTrade` | market |
@@ -845,11 +861,11 @@ operator-authorized mutation probes are required before live trading.
 | AllMiniTicker | `/!miniTicker@arr` | market |
 | AvgPrice | `/{symbol}@avgPrice` | market |
 | BookTicker | `/{symbol}@bookTicker` | market |
-| DiffBookDepth | `/{symbol}@depth@{updateSpeed}` | market |
+| DiffBookDepth | `/{symbol}@depth` or `/{symbol}@depth@{updateSpeed}` | market |
 | Kline | `/{symbol}@kline_{interval}` | market |
 | KlineOffset | `/{symbol}@kline_{interval}@+08:00` | market |
 | MiniTicker | `/{symbol}@miniTicker` | market |
-| PartialBookDepth | `/{symbol}@depth{levels}@{updateSpeed}` | market |
+| PartialBookDepth | `/{symbol}@depth{levels}` or `/{symbol}@depth{levels}@{updateSpeed}` | market |
 | ReferencePrice | `/{symbol}@referencePrice` | market |
 | RollingWindowTicker | `/{symbol}@ticker_{windowSize}` | market |
 | Ticker | `/{symbol}@ticker` | market |
@@ -950,6 +966,16 @@ operator-authorized mutation probes are required before live trading.
 
 ## COIN-M market streams
 
+`update_speed` is optional. `None` subscribes at Binance's default, 250 ms for depth and
+3000 ms for mark prices, under the name without a suffix.
+
+The sources disagree about the index price stream. The
+[2026-06-30 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-06-30)
+removes `<pair>@indexPrice@1s` and leaves `<pair>@indexPrice` at 1000 ms, while the
+[catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream)
+still lists both names. The client follows the change log, so `index_price_stream` takes
+no speed.
+
 | Definition | Stream | Route |
 | --- | --- | --- |
 | AggregateTradeStreams | `/{symbol}@aggTrade` | market |
@@ -959,15 +985,15 @@ operator-authorized mutation probes are required before live trading.
 | AllMarketTickersStreams | `/!ticker@arr` | market |
 | ContinuousContractKlineCandlestickStreams | `/{pair}_{contractType}@continuousKline_{interval}` | market |
 | ContractInfoStream | `/!contractInfo` | market |
-| DiffBookDepthStreams | `/{symbol}@depth@{updateSpeed}` | market |
+| DiffBookDepthStreams | `/{symbol}@depth` or `/{symbol}@depth@{updateSpeed}` | market |
 | IndexKlineCandlestickStreams | `/{pair}@indexPriceKline_{interval}` | market |
-| IndexPriceStream | `/{pair}@indexPrice@{updateSpeed}` | market |
+| IndexPriceStream | `/{pair}@indexPrice` | market |
 | IndividualSymbolBookTickerStreams | `/{symbol}@bookTicker` | market |
 | IndividualSymbolMiniTickerStream | `/{symbol}@miniTicker` | market |
 | IndividualSymbolTickerStreams | `/{symbol}@ticker` | market |
 | KlineCandlestickStreams | `/{symbol}@kline_{interval}` | market |
 | MarketLiquidationOrderStreams | `/{symbol}@forceOrder` | market |
 | MarkPriceKlineCandlestickStreams | `/{symbol}@markPriceKline_{interval}` | market |
-| MarkPriceOfAllSymbolsOfAPair | `/{pair}@markPrice@{updateSpeed}` | market |
-| MarkPriceStream | `/{symbol}@markPrice@{updateSpeed}` | market |
-| PartialBookDepthStreams | `/{symbol}@depth{levels}@{updateSpeed}` | market |
+| MarkPriceOfAllSymbolsOfAPair | `/{pair}@markPrice` or `/{pair}@markPrice@{updateSpeed}` | market |
+| MarkPriceStream | `/{symbol}@markPrice` or `/{symbol}@markPrice@{updateSpeed}` | market |
+| PartialBookDepthStreams | `/{symbol}@depth{levels}` or `/{symbol}@depth{levels}@{updateSpeed}` | market |

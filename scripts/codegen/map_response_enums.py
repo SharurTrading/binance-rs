@@ -120,8 +120,6 @@ def apply(product, kind):
     def set_field(properties,key,name):
         value=properties.get(key)
         if not value or name not in definitions: return
-        # A field that states an identity is not an enumeration: `ps` is the pair of a liquidation.
-        if 'x-rust-type' in value: return
         if value.get('type') not in [None,'string','integer']: return
         # A field with a stated type of its own keeps it: `ps` is the pair in a liquidation row.
         if 'x-rust-type' in value: return
@@ -156,7 +154,8 @@ def apply(product, kind):
                 for key,name in {'at':'AlgoType','X':'AlgoStatus','act':'OrderType'}.items():set_field(props,key,name)
             if product=='spot' and context=='executionReport':
                 for key,name in {'S':'OrderSide','o':'OrderType','f':'TimeInForce','x':'ExecutionType','X':'OrderStatus','V':'SelfTradePreventionMode','b':'AllocationType','k':'WorkingFloor'}.items():set_field(props,key,name)
-            if product=='spot' and context=='listStatus':
+            # Only the list states a contingency type. The `c` of each of its orders is a client order ID.
+            if product=='spot' and context=='listStatus' and 'O' in props:
                 for key,name in {'c':'ContingencyType','l':'ListStatusType','L':'ListOrderStatus'}.items():set_field(props,key,name)
             if 'ps' in props and 'pa' in props:set_field(props,'ps','PositionSide')
             if {'i','o','c','h','l'} <= props.keys():set_field(props,'i','KlineInterval')

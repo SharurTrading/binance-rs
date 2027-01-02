@@ -9,10 +9,10 @@ use super::{
     },
     order_fields, order_lists,
 };
-use crate::{Decimal, Error};
+use crate::{Decimal, Error, core::zeroized::written};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
+    io::Write,
 };
 use zeroize::Zeroizing;
 
@@ -533,7 +533,7 @@ fn fields_wire(
     dict: &Dictionary,
     rules: &Rules,
     fields: &Fields,
-    output: &mut Zeroizing<String>,
+    output: &mut dyn Write,
 ) -> Result<(), Error> {
     for rule in &rules.entries {
         let Some(value) = fields.get(&rule.name) else {
@@ -545,10 +545,9 @@ fn fields_wire(
             .and_then(|m| m.attr("number"))
             .ok_or(Error::Configuration("FIX field tag"))?;
         let text = Zeroizing::new(wire_value(value)?);
-        output.push_str(tag);
-        output.push('=');
-        output.push_str(&text);
-        output.push('\x01');
+        for part in [tag, "=", &text, "\x01"] {
+            put(output, part.as_bytes())?;
+        }
         if let Value::Group(entries) = value {
             let nested = rule
                 .group
@@ -585,21 +584,88 @@ pub(super) fn encode(
         .get(kind)
         .ok_or(Error::Validation("unsupported outbound FIX message"))?;
     validate_fields(dict, rules, fields)?;
-    let mut body = Zeroizing::new(format!(
+    let start = format!(
         "35={kind}\x0134={}\x0149={}\x0152={}\x0156={}\x01",
         header.sequence,
         sender.as_str(),
         header.sending_time.wire()?,
         target.as_str()
-    ));
-    if let Some(window) = recv_window {
-        write!(body, "25000={window}\x01")
-            .map_err(|_| Error::Validation("FIX receive window encoding"))?;
+    );
+    let window = recv_window.map_or_else(String::new, |window| format!("25000={window}\x01"));
+    // A Logon holds the API key and its signature, so each buffer is allocated at its full size:
+    // one that grew would leave a copy of them behind.
+    let body = written(0, |output| {
+        put(output, start.as_bytes())?;
+        put(output, window.as_bytes())?;
+        fields_wire(dict, rules, fields, output)
+    })?;
+    let prefix = format!("8=FIX.4.4\x019={}\x01", body.len());
+    let sum = |bytes: &[u8]| bytes.iter().fold(0_u8, |sum, b| sum.wrapping_add(*b));
+    let checksum = sum(prefix.as_bytes()).wrapping_add(sum(&body));
+    let trailer = format!("10={checksum:03}\x01");
+    written(0, |output| {
+        [prefix.as_bytes(), &body, trailer.as_bytes()]
+            .into_iter()
+            .try_for_each(|part| put(output, part))
+    })
+}
+/// Write one part of a message.
+pub(super) fn put(output: &mut dyn Write, bytes: &[u8]) -> Result<(), Error> {
+    output
+        .write_all(bytes)
+        .map_err(|_| Error::Validation("FIX message encoding"))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "synthetic Logon values")]
+mod tests {
+    use super::*;
+    use crate::{
+        SensitiveString,
+        core::zeroized::assert_zeroized_on_drop,
+        core_trading::spot::fix::{CompId, Message, Timestamp, binary, decode, decode_sbe},
+    };
+
+    /// Growing would free a buffer with the API key and the signature still in it.
+    #[test]
+    fn a_logon_is_written_without_moving() {
+        let (key, signature) = ("k".repeat(64), "s".repeat(88));
+        let logon = |text: bool| {
+            let mut fields = Fields::new(Role::OrderEntry)
+                .with("EncryptMethod", Value::Code("0".into()))
+                .and_then(|fields| fields.with("HeartBtInt", Value::Integer(30)))
+                .and_then(|fields| {
+                    fields.with("RawData", Value::Text(SensitiveString::new(&*signature)))
+                })
+                .and_then(|fields| fields.with("ResetSeqNumFlag", Value::Boolean(true)))
+                .and_then(|fields| {
+                    fields.with("Username", Value::Text(SensitiveString::new(&*key)))
+                })
+                .and_then(|fields| fields.with("MessageHandling", Value::Code("2".into())))
+                .unwrap();
+            if text {
+                fields = fields.with("RawDataLength", Value::Unsigned(88)).unwrap();
+            }
+            fields
+        };
+        let header = Header::request(
+            CompId::new("CLIENT").unwrap(),
+            1,
+            Timestamp::from_micros(1_790_471_000_123_456).unwrap(),
+        )
+        .unwrap();
+        let window = Some(Decimal::from(5_000));
+        let text = encode(Role::OrderEntry, "A", &logon(true), &header, window).unwrap();
+        let native = binary::encode("A", &logon(false), &header, &[], window).unwrap();
+        let check = |bytes: &Zeroizing<Vec<u8>>, message: Message| {
+            assert_zeroized_on_drop(bytes);
+            assert_eq!(bytes.capacity(), bytes.len());
+            for (name, sent) in [("Username", &key), ("RawData", &signature)] {
+                let sent = Value::Text(SensitiveString::new(sent.as_str()));
+                assert_eq!(message.field(name), Some(&sent));
+            }
+        };
+        check(&text, decode(Role::OrderEntry, &text).unwrap());
+        check(&native, decode_sbe(Role::OrderEntry, &native).unwrap());
     }
-    fields_wire(dict, rules, fields, &mut body)?;
-    let mut output = Zeroizing::new(format!("8=FIX.4.4\x019={}\x01", body.len()).into_bytes());
-    output.extend_from_slice(body.as_bytes());
-    let checksum = output.iter().fold(0_u8, |sum, b| sum.wrapping_add(*b));
-    output.extend_from_slice(format!("10={checksum:03}\x01").as_bytes());
-    Ok(output)
 }

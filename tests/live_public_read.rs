@@ -240,7 +240,7 @@ async fn options_test_hosts_answer() -> Result<(), Error> {
         Stream::diff_book_depth_streams(&symbol(), "500ms")?,
         Stream::partial_book_depth_streams(&symbol(), "10", "500ms")?,
         Stream::individual_symbol_book_ticker_streams(&symbol())?,
-        Stream::hour24_ticker(&symbol(), "")?,
+        Stream::hour24_ticker(&symbol(), None)?,
         Stream::trade_streams(&symbol())?,
     ];
     listen(config, &public).await

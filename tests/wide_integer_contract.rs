@@ -129,8 +129,8 @@ async fn a_spot_socket_keeps_wide_numbers_in_events_and_replies() {
         panic!("execution report required");
     };
     assert_eq!(
-        report.c.as_ref().map(spot::ClientOrderId::as_str),
-        Some("mUvoqJxFIILMdfAW5iGSOW")
+        report.c.as_ref().unwrap().named().unwrap().as_str(),
+        "mUvoqJxFIILMdfAW5iGSOW"
     );
     assert_eq!(report.extra.as_value(), &future());
 

@@ -3061,7 +3061,7 @@ pub enum CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
 }
 impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -3073,13 +3073,12 @@ impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            serde::Deserialize::deserialize(crate::core::exact::Exact(&value))
-                .map(|v| Self::OrderList(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            serde::Deserialize::deserialize(crate::core::exact::Exact(&value))
-                .map(|v| Self::Order(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::Order(Box::new(v)))
         };
-        Ok(decoded.unwrap_or_else(|_| Self::Unknown(value.into())))
+        Ok(decoded
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 

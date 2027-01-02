@@ -7,33 +7,44 @@ import subprocess
 import re
 
 
-# Types with nothing inside that could be unknown evidence: values, validated
-# identities, and future fields a model keeps on purpose.
-LEAVES = {'String', 'bool', 'i64', 'u64', 'Value', 'Decimal', 'WideDecimal', 'Symbol', 'SensitiveString', 'Asset',
-          'UnknownMessage', 'PriceLevel', 'Kline', 'MarginAsset', 'AssetInventory', 'Subscription',
-          'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId', 'RecordId',
-          'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
+# Types that read a whole value: numbers, texts, validated identities, and rows, where the
+# only columns kept as sent are those the documentation says to ignore.
+LEAVES = {'String', 'bool', 'i64', 'u64', 'Decimal', 'WideDecimal', 'Symbol', 'SensitiveString', 'Asset',
+          'PriceLevel', 'Kline', 'PriceKline', 'AssetInventory', 'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId',
+          'RecordId', 'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
           'Network', 'BlockTradeSettlementKey', 'AccountEmail'}
+# Types that tests/support/unread.rs checks by hand.
+CHECKED = {'UnknownMessage', 'StatedIdentity', 'MarginAsset', 'BatchResult', 'Subscription',
+           'UnreadableIsolatedAccount'}
 
 
-class EvidenceChecks:
-    """Generate structural unknown-evidence checks from the emitted Rust types."""
+class UnreadModels:
+    """List the members that can keep something unread, for each Rust model that a fixture decodes to."""
     def __init__(self, g):
+        self.g = g
         self.defs = {}
-        self.functions = {}
-        self.rendered = []
+        self.lines = {}
         for path in (g.ROOT/'src').rglob('*.rs'):
             scope = 'binance_client::'+'::'.join(path.relative_to(g.ROOT/'src').with_suffix('').parts)
             source = path.read_text()
             for match in re.finditer(r'pub (struct|enum) (\w+)(?:<[^\n]+>)? \{\n(.*?)^\}', source, re.M|re.S):
                 kind, name, body = match.groups()
-                if kind == 'struct':
-                    members = [(name, ' '.join(inner.split())) for name, inner in re.findall(r'^    pub (\w+):\s(.*?),$(?=\n {4}[^\s>]|\n?\Z)', body, re.M|re.S)]
-                else:
-                    members = [(name, ' '.join(inner.split()).removesuffix(',')) for name, inner in re.findall(r'^    (\w+)\((.*?)\),$', body, re.M|re.S)]
-                self.defs[scope+'::'+name] = (kind, members, scope)
+                self.defs[scope+'::'+name] = (kind, self.members(kind, body), scope)
             for name, typ in re.findall(r'^pub type (\w+) =\s*([^;]+);$', source, re.M):
                 self.defs[scope+'::'+name] = ('alias', ' '.join(typ.split()), scope)
+
+    @staticmethod
+    def members(kind, body):
+        """The name, wire key and type of each field, or the name and type of each alternative."""
+        if kind == 'enum':
+            return [(name, None, ' '.join(inner.split()).removesuffix(','))
+                    for name, inner in re.findall(r'^    (\w+)(?:\((.*?)\))?,$', body, re.M|re.S)]
+        members, start = [], 0
+        for match in re.finditer(r'^    pub (\w+):\s(.*?),$(?=\n {4}[^\s>]|\n?\Z)', body, re.M|re.S):
+            key = re.search(r'\brename = "([^"]+)"', body[start:match.start()])
+            members.append((match[1], key[1] if key else match[1], ' '.join(match[2].split())))
+            start = match.end()
+        return members
 
     @staticmethod
     def absolute(typ, scope):
@@ -47,134 +58,89 @@ class EvidenceChecks:
             typ = scope+'::'+typ
         return typ
 
-    def expression(self, typ, value, scope=''):
+    def holds(self, typ, scope=''):
+        """Whether a decoded `typ` can keep something unread. Lists each model it reaches."""
         # Undo rustfmt's line breaks inside a long generic type.
         typ = re.sub(r',?\s*>', '>', re.sub(r'<\s+', '<', typ.strip()))
-        if typ.startswith('BTreeMap<'):
-            inner = self.expression(typ[len('BTreeMap<'):-1].split(',', 1)[1], 'item', scope)
-            return 'false' if inner == 'false' else f'{value.removeprefix("&")}.values().any(|item|{inner})'
+        outer, _, inner = typ.partition('<')
+        name = outer.rsplit('::', 1)[-1]
         if typ.startswith('['):
-            inner = self.expression(typ[1:].rsplit(';', 1)[0], 'item', scope)
-            return 'false' if inner == 'false' else f'{value.removeprefix("&")}.iter().any(|item|{inner})'
-        for wrapper in ['Vec','Option','Box']:
-            if typ.startswith(wrapper+'<') and typ.endswith('>'):
-                inner = self.expression(typ[len(wrapper)+1:-1], 'item', scope)
-                if inner == 'false': return 'false'
-                predicate = (inner[:-6] if re.fullmatch(r'unknown_\d+\(item\)', inner) and not typ[len(wrapper)+1:].startswith('Box<') else '|item|'+inner)
-                receiver = value.removeprefix('&')
-                if wrapper == 'Vec': return f'{receiver}.iter().any({predicate})'
-                if wrapper == 'Option': return f'{receiver}.as_ref().is_some_and({predicate})'
-                return self.expression(typ[4:-1], value, scope)
-        if 'StatedIdentity<' in typ:
-            return f'matches!({value}, {self.absolute(typ.split("<", 1)[0], scope)}::Unreadable(_))'
-        if 'BatchResult<' in typ:
-            outer, inner = typ.split('<', 1)
-            outer = self.absolute(outer, scope)
-            check = self.expression(inner[:-1], 'item', scope)
-            if check == 'false': return f'matches!({value}, {outer}::Unknown(_))'
-            return (f'match {value} {{ {outer}::Unknown(_)=>true, '
-                    + (f'{outer}::Success(item)=>{check}, ' if check != 'false' else '')
-                    + '_=>false }')
+            return self.holds(typ[1:].rsplit(';', 1)[0], scope)
+        if name in {'Vec', 'Option', 'Box', 'BTreeMap', 'BatchResult'}:
+            value = inner[:-1].split(',', 1)[1] if name == 'BTreeMap' else inner[:-1]
+            return self.holds(value, scope)
+        if name in CHECKED: return True
         typ = self.absolute(typ, scope)
-        if typ in self.functions:
-            name = self.functions[typ]
-            return 'false' if name is None else f'{name}({value})'
-        definition = self.defs.get(typ)
-        if definition is None:
-            if typ.rsplit('::', 1)[-1] in LEAVES: return 'false'
+        if typ in self.lines: return self.lines[typ] != ''
+        if typ not in self.defs:
+            if name in LEAVES: return False
             raise ValueError(('response type the shape check cannot find', typ))
-        kind, members, local = definition
-        if kind == 'alias': return self.expression(members, value, local)
-        self.functions[typ] = None
+        kind, members, local = self.defs[typ]
+        if kind == 'alias': return self.holds(members, local)
+        if name in LEAVES: return False
+        # A model can hold itself, so it is listed before its members are read.
+        self.lines[typ] = None
         if kind == 'struct':
-            checks = [self.expression(field_type, '&value.'+name, local) for name,field_type in members]
-            expression = ' || '.join(check for check in checks if check != 'false') or 'false'
+            # Without a map of unknown fields serde would drop them, and no check could see it.
+            if not any(field == 'extra' for field, _, _ in members):
+                raise ValueError(('response model drops the fields it does not know', typ))
+            held = [f'{field} {self.g.lit(key)}' for field, key, inner in members if field != 'extra' and self.holds(inner, local)]
         else:
-            arms = []
-            for variant, inner in members:
-                check = 'true' if variant == 'Unreadable' or variant == 'Unknown' and inner.endswith('UnknownMessage') else self.expression(inner, 'item', local)
-                if check != 'false': arms.append(f'{typ}::{variant}('+('_' if check == 'true' else 'item')+f')=>{check},')
-            expression = (f'matches!(value, {arms[0].removesuffix("=>true,")})' if len(arms) == 1 and arms[0].endswith('(_)=>true,')
-                          else 'match value {'+' '.join(arms)+' _=>false }' if arms else 'false')
-        if expression == 'false': return 'false'
-        name = f'unknown_{len(self.rendered)}'
-        self.functions[typ] = name
-        self.rendered.append(f'fn {name}(value:&{typ})->bool{{{expression}}}\n')
-        return f'{name}({value})'
+            held = [name for name, _, inner in members if inner and self.holds(inner, local)]
+            if not held:
+                # Each alternative is one value of a field, such as an order side.
+                self.lines[typ] = ''
+                return False
+            if len(held) != len(members):
+                raise ValueError(('response alternative that keeps nothing unread', typ))
+        self.lines[typ] = f'{typ} {{{" ".join(held)}}}'
+        return True
 
-    def predicate(self, typ):
-        expression = self.expression(typ, 'decoded')
-        if expression == 'false': return '|_|false'
-        if re.fullmatch(r'unknown_\d+\(decoded\)', expression): return expression[:-9]
-        return '|decoded|'+expression
-
-    def code(self):
-        return '\n'.join(self.rendered)
-
-
-def binary_dispatch(g):
-    corpus = json.loads((g.ROOT/'tests/fixtures/binary-shapes.json').read_text())
-    models = sorted({check['model'] for case in corpus['cases'] for check in case['native_checks']})
-    evidence = EvidenceChecks(g)
-    code = '''//! Generated native binary response checks, independent wire corpus.
-use serde_json::Value;
-fn typed<T:serde::de::DeserializeOwned>(value:Value,expectation:&str,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
-    let decoded=serde_json::from_value::<T>(value);
-    if expectation=="refused_missing_subscription_identity" {
-        return if decoded.is_err(){Ok(())}else{Err("null subscription identity accepted".into())};
-    }
-    let decoded=decoded.map_err(|e|e.to_string())?;
-    let unknown=unknown(&decoded);
-    if unknown != (expectation=="decoded_unknown_evidence") {
-        return Err("native known/unknown evidence disposition mismatch".into());
-    }
-    Ok(())
-}
-pub(super) fn check(model:&str,value:Value,expectation:&str)->Result<(),String>{
-    check_0(model,value,expectation)
-}
+    def write(self):
+        code = '''//! Each model that a documented message decodes to, and its members that can keep something
+//! unread. A structure without a map of unknown fields does not compile here.
+use super::{Unread,enumerations,fields,structures};
 '''
+        for macro, kind in [('structures', 'struct'), ('enumerations', 'enum')]:
+            lines = sorted(line for typ, line in self.lines.items() if line and self.defs[typ][0] == kind)
+            code += f'\n{macro}! {{\n'+'\n'.join('    '+line for line in lines)+'\n}\n'
+        path = self.g.ROOT/'tests/support/unread_models.rs'
+        self.g.write(path, self.g.HEADER+code)
+        subprocess.run(['rustfmt','--edition','2024',str(path)],check=True)
+
+
+# The test that includes a dispatch says what `typed` checks of a message and its model.
+IMPORTS = 'use super::{Checked,typed};\nuse serde_json::Value;\n'
+
+
+def model_dispatch(g, unread, name, summary, models):
+    """Write tests/support/{name}.rs, which checks a value as the Rust model a fixture names."""
+    code = f'//! {summary}\n{IMPORTS}pub(super) fn check(model:&str,value:Value)->Checked{{check_0(model,value)}}\n'
+    models = sorted(models)
     chunks = [models[i:i+8] for i in range(0,len(models),8)]
     for i, chunk in enumerate(chunks):
-        code += f'fn check_{i}(model:&str,value:Value,expectation:&str)->Result<(),String>{{\n    match model{{\n'
+        code += f'fn check_{i}(model:&str,value:Value)->Checked{{\n    match model{{\n'
         for model in chunk:
-            code += f'        {g.lit(model)}=>typed::<{model}>(value,expectation,{evidence.predicate(model)}),\n'
-        code += (f'        _=>check_{i+1}(model,value,expectation),\n' if i+1<len(chunks)
-                 else '        _=>Err("missing binary native model".into()),\n')
-        code += '    }\n}\n'
-    path = g.ROOT/'tests/support/binary_shape_dispatch.rs'
-    g.write(path, g.HEADER+code+'\n'+evidence.code())
-    subprocess.run(['rustfmt','--edition','2024',str(path)],check=True)
-
-
-def stream_dispatch(g):
-    corpus = json.loads((g.ROOT/'tests/fixtures/stream-shapes.json').read_text())
-    models = sorted({case['model'] for case in corpus['cases']})
-    evidence = EvidenceChecks(g)
-    code = '''//! Generated native event checks, independent stream corpus.
-use serde_json::Value;
-fn known<T>(decoded:&T,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
-    if unknown(decoded) { return Err("documented event became unknown".into()); }
-    Ok(())
-}
-fn typed<T:serde::de::DeserializeOwned>(value:Value,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
-    known(&serde_json::from_value::<T>(value).map_err(|e|e.to_string())?,unknown)
-}
-pub(super) fn check(model:&str,value:Value)->Result<(),String>{check_0(model,value)}
-'''
-    chunks = [models[i:i+8] for i in range(0,len(models),8)]
-    for i, chunk in enumerate(chunks):
-        code += f'fn check_{i}(model:&str,value:Value)->Result<(),String>{{\n    match model{{\n'
-        for model in chunk:
-            expr = ('known(&binance_client::margin::event_payloads::user_payload(value).map_err(|e|e.to_string())?, '+evidence.predicate(model)+')'
-                    if model=='binance_client::margin::event_payloads::UserPayload' else f'typed::<{model}>(value,{evidence.predicate(model)})')
-            code += f'        {g.lit(model)}=>{expr},\n'
+            unread.holds(model)
+            code += f'        {g.lit(model)}=>typed::<{model}>(value),\n'
         code += (f'        _=>check_{i+1}(model,value),\n' if i+1<len(chunks)
-                 else '        _=>Err("missing native stream model".into()),\n')
+                 else '        _=>Err("no such native model".into()),\n')
         code += '    }\n}\n'
-    path = g.ROOT/'tests/support/stream_shape_dispatch.rs'
-    g.write(path, g.HEADER+code+'\n'+evidence.code())
+    path = g.ROOT/'tests/support'/f'{name}.rs'
+    g.write(path, g.HEADER+code)
     subprocess.run(['rustfmt','--edition','2024',str(path)],check=True)
+
+
+def binary_dispatch(g, unread):
+    corpus = json.loads((g.ROOT/'tests/fixtures/binary-shapes.json').read_text())
+    model_dispatch(g, unread, 'binary_shape_dispatch', 'Generated native binary response checks, independent wire corpus.',
+                   {check['model'] for case in corpus['cases'] for check in case['native_checks']})
+
+
+def stream_dispatch(g, unread):
+    corpus = json.loads((g.ROOT/'tests/fixtures/stream-shapes.json').read_text())
+    model_dispatch(g, unread, 'stream_shape_dispatch', 'Generated native event checks, independent stream corpus.',
+                   {case['model'] for case in corpus['cases']})
     return {'fixture':'tests/fixtures/stream-shapes.json',
             'operations':[{**op,'cases':[c['id'] for c in corpus['cases']
                            if (c['product'],c['operation'])==(op['product'],op['operation'])]}
@@ -205,12 +171,8 @@ def generate(g):
         key = (op['product'], op['transport'], op['operation'])
         groups.setdefault(key[:2], []).append(op)
         ledger.append({**op, 'cases': cases[key]})
-    evidence = EvidenceChecks(g)
-    # The test that includes the dispatch says what to check of a reply and its model.
-    code = '''//! Generated response-fixture dispatch; fixtures come from independent references.
-use super::typed;
-use serde_json::Value;
-pub(super) fn check(product:&str,transport:&str,operation:&str,value:Value)->Result<(),String>{
+    unread = UnreadModels(g)
+    code = '//! Generated response-fixture dispatch; fixtures come from independent references.\n'+IMPORTS+'''pub(super) fn check(product:&str,transport:&str,operation:&str,value:Value)->Checked{
     match (product,transport){
 '''
     for product, transport in groups:
@@ -219,22 +181,24 @@ pub(super) fn check(product:&str,transport:&str,operation:&str,value:Value)->Res
     for (product, transport), rows in groups.items():
         chunks = [rows[i:i+8] for i in range(0,len(rows),8)]
         for i, chunk in enumerate(chunks):
-            code += f'fn {product}_{transport}_{i}(operation:&str,value:Value)->Result<(),String>{{\n    match operation{{\n'
+            code += f'fn {product}_{transport}_{i}(operation:&str,value:Value)->Checked{{\n    match operation{{\n'
             arms = {}
             for op in chunk:
                 arms.setdefault(op['model'], []).append(op['operation'])
             for model, names in arms.items():
                 patterns = '|'.join(g.lit(name) for name in names)
-                code += f'        {patterns}=>typed::<{model}>(value,{evidence.predicate(model)}),\n'
+                unread.holds(model)
+                code += f'        {patterns}=>typed::<{model}>(value),\n'
             code += (f'        _=>{product}_{transport}_{i+1}(operation,value),\n' if i+1<len(chunks)
                      else '        _=>Err("response fixture dispatch missing operation".into()),\n')
             code += '    }\n}\n'
     path = g.ROOT/'tests/support/response_shape_dispatch.rs'
-    g.write(path, g.HEADER+code+'\n'+evidence.code())
+    g.write(path, g.HEADER+code)
     subprocess.run(['rustfmt','--edition','2024',str(path)],check=True)
-    streams = stream_dispatch(g)
+    streams = stream_dispatch(g, unread)
     g.write(g.ROOT/'schema/response-shape-coverage.json',json.dumps({
         'checked':corpus['checked'], 'fixture':'tests/fixtures/response-shapes.json',
         'operations':ledger, 'count':len(ledger), 'cases':len(corpus['cases']),
         'streams':streams, 'binary':{'fixture':'tests/fixtures/binary-shapes.json'}},indent=2)+'\n')
-    binary_dispatch(g)
+    binary_dispatch(g, unread)
+    unread.write()

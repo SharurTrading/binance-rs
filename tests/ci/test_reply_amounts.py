@@ -33,8 +33,6 @@ NOT_AMOUNTS = {
     'takerCommission': 'whole basis points in the Spot account',
     'total': 'a count of rows',
 }
-# Bodies assembled from a page that lists the fields of two filters as one object.
-MERGED = {'json-0760'}
 
 
 def snapshots():
@@ -141,7 +139,7 @@ class ReplyAmounts(unittest.TestCase):
         for case in json.loads((ROOT/'tests/fixtures/response-shapes.json').read_text())['cases']:
             key = case['product'], case['transport']
             body = bodies.get(key, {}).get(case['operation'])
-            if body is None or case['id'] in MERGED:
+            if body is None:
                 continue
             checked += 1
             found += [f'{case["id"]} {case["product"]} {case["operation"]} {name}'

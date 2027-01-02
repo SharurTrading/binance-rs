@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
+use super::orders;
 use crate::{
     Error,
-    advanced_trading::validation::{
-        Parameters, common, either, forbidden, range, required, text, together, truth,
-    },
+    advanced_trading::validation::{Parameters, common, either, forbidden, range, text, together},
 };
 use serde_json::Value;
 pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
@@ -18,7 +17,7 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
         ));
     }
     if matches!(op, "newUmOrder" | "newCmOrder" | "newMarginOrder") {
-        standard_order(op, p)?;
+        orders::standard(op, p)?;
     }
     if matches!(
         op,
@@ -41,7 +40,7 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
         op,
         "newCmConditionalOrder" | "newCmAlgoOrder" | "newUmAlgoOrder"
     ) {
-        conditional_order(op, p)?;
+        orders::conditional(op, p)?;
     }
     if matches!(
         op,
@@ -69,8 +68,8 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     if matches!(op, "queryMarginLoanRecord" | "queryMarginRepayRecord") {
         either(p, "txId", "startTime")?;
     }
-    if op == "marginAccountNewOco" && p.contains_key("stopLimitPrice") {
-        required(p, &["stopLimitTimeInForce"])?;
+    if op == "marginAccountNewOco" {
+        orders::oco(p)?;
     }
     if op == "fundCollectionByAsset" {
         if text(p, "asset") == Some("BNB") {
@@ -143,105 +142,6 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
         range(p, days * 86_400_000, strict)?;
     }
     Ok(())
-}
-fn standard_order(op: &str, p: &Parameters) -> Result<(), Error> {
-    let margin = op == "newMarginOrder";
-    match text(p, "type") {
-        Some("LIMIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
-            required(p, &["quantity", "timeInForce"])?;
-            if !p.contains_key("priceMatch") {
-                required(p, &["price"])?;
-            }
-        }
-        Some("LIMIT_MAKER") if margin => required(p, &["quantity", "price"])?,
-        Some("MARKET") => {
-            if margin {
-                either(p, "quantity", "quoteOrderQty")?;
-            } else {
-                required(p, &["quantity"])?;
-            }
-        }
-        Some("STOP_LOSS" | "TAKE_PROFIT") if margin => required(p, &["quantity", "stopPrice"])?,
-        _ => return Err(Error::Validation("Portfolio Margin native order type")),
-    }
-    if margin
-        && matches!(
-            text(p, "type"),
-            Some("STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT")
-        )
-    {
-        required(p, &["stopPrice"])?;
-    }
-    if p.contains_key("priceMatch") {
-        forbidden(p, &["price"])?;
-    }
-    if p.contains_key("quoteOrderQty") && p.contains_key("quantity") {
-        return Err(Error::Validation(
-            "base quantity conflicts with quote spend",
-        ));
-    }
-    hedge(p)?;
-    if text(p, "timeInForce") == Some("GTD") {
-        required(p, &["goodTillDate"])?;
-    }
-    Ok(())
-}
-fn hedge(p: &Parameters) -> Result<(), Error> {
-    if text(p, "positionSide").is_some_and(|s| s != "BOTH") && p.contains_key("reduceOnly") {
-        return Err(Error::Validation(
-            "Portfolio Margin reduceOnly in Hedge Mode",
-        ));
-    }
-    if truth(p, "closePosition") {
-        forbidden(p, &["quantity", "reduceOnly"])?;
-        if matches!(
-            (text(p, "positionSide"), text(p, "side")),
-            (Some("LONG"), Some("BUY")) | (Some("SHORT"), Some("SELL"))
-        ) {
-            return Err(Error::Validation("Portfolio Margin hedge close direction"));
-        }
-    }
-    Ok(())
-}
-fn conditional_order(op: &str, p: &Parameters) -> Result<(), Error> {
-    let kind = text(
-        p,
-        if op == "newCmConditionalOrder" {
-            "strategyType"
-        } else {
-            "type"
-        },
-    );
-    let trigger = if op == "newCmConditionalOrder" {
-        "stopPrice"
-    } else {
-        "triggerPrice"
-    };
-    match kind {
-        Some("STOP" | "TAKE_PROFIT") => {
-            required(p, &["quantity", trigger])?;
-            if !p.contains_key("priceMatch") {
-                required(p, &["price"])?;
-            }
-        }
-        Some("STOP_MARKET" | "TAKE_PROFIT_MARKET") => {
-            required(p, &[trigger])?;
-            if !truth(p, "closePosition") {
-                required(p, &["quantity"])?;
-            }
-        }
-        Some("TRAILING_STOP_MARKET") => required(p, &["quantity", "callbackRate"])?,
-        _ => return Err(Error::Validation("Portfolio Margin conditional order type")),
-    }
-    if p.contains_key("priceMatch") {
-        forbidden(p, &["price"])?;
-    }
-    if truth(p, "closePosition") && !matches!(kind, Some("STOP_MARKET" | "TAKE_PROFIT_MARKET")) {
-        return Err(Error::Validation(
-            "Portfolio Margin closePosition order type",
-        ));
-    }
-    hedge(p)
 }
 pub(crate) fn validate_time(p: &Parameters, now: u64) -> Result<(), Error> {
     if text(p, "timeInForce") == Some("GTD") {

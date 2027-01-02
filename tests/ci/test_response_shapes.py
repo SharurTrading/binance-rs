@@ -2,50 +2,24 @@
 # SPDX-License-Identifier: MIT-0
 
 """Adding an exposed JSON method requires independent response evidence."""
-import json
+from collections import Counter
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-# tests/binary_shapes_contract.rs asks for a message of each field that only the SBE schema states.
-SBE = 'https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/'
+# The products whose name in the audit differs from their name here.
+PRODUCTS = {'USDⓈ-M': 'usdm', 'COIN-M': 'coinm', 'Algo Trading': 'algo', 'Alpha Trading': 'alpha',
+            'Stocks Trading': 'stocks'}
 SPEC = importlib.util.spec_from_file_location('synthesize_binary', ROOT / 'scripts/codegen/synthesize_binary.py')
 SYNTHESIZE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SYNTHESIZE)
 
 
-def named(schema, components, place=''):
-    """The place of every field the facts name in a message, such as `.a.P[].ma`."""
-    while '$ref' in schema:
-        schema = components[schema['$ref'].rsplit('/', 1)[-1]]
-    for choice in ('allOf', 'oneOf', 'anyOf'):
-        for option in schema.get(choice, []):
-            yield from named(option, components, place)
-    for name, field in schema.get('properties', {}).items():
-        evidence = field.get('x-evidence')
-        if not (isinstance(evidence, dict) and evidence['source'].startswith(SBE)):
-            yield f'{place}.{name}'
-        yield from named(field, components, f'{place}.{name}')
-    if isinstance(schema.get('items'), dict):
-        yield from named(schema['items'], components, f'{place}[]')
-
-
-def stated(value, place=''):
-    """The place of every field a message states."""
-    if isinstance(value, dict):
-        for name, member in value.items():
-            yield f'{place}.{name}'
-            yield from stated(member, f'{place}.{name}')
-    elif isinstance(value, list):
-        for member in value:
-            yield from stated(member, f'{place}[]')
-
-
 class ResponseShapes(unittest.TestCase):
-    maxDiff = None
-
     def test_every_executable_method_has_response_evidence(self):
         corpus = json.loads((ROOT / 'tests/fixtures/response-shapes.json').read_text())
         expected = set()
@@ -68,7 +42,6 @@ class ResponseShapes(unittest.TestCase):
         cases = {(case['product'], case['transport'], case['operation'])
                  for case in corpus['cases']}
         self.assertEqual(actual, cases)
-        self.assertEqual(len(corpus['cases']), len({c['id'] for c in corpus['cases']}))
         self.assertTrue(all(c['source'].startswith('https://') for c in corpus['cases']))
 
     def test_every_stream_route_and_private_dto_has_evidence(self):
@@ -80,7 +53,6 @@ class ResponseShapes(unittest.TestCase):
             expected = {(product, op['operationId']) for op in snapshot['operations']}
             self.assertFalse(expected - actual)
         # Public user-event alternatives are another inventory, outside route snapshots.
-        import re
         for path in (ROOT / 'src').glob('*_trading/*/event_payloads.rs'):
             text = path.read_text()
             if 'pub enum UserPayload {' not in text:
@@ -90,30 +62,6 @@ class ResponseShapes(unittest.TestCase):
                               if case['product'] == path.parent.name)
             for model in re.findall(r'stream_models::(\w+)', enum):
                 self.assertIn(model, models, (path, model))
-
-    def test_every_field_of_a_stream_model_is_stated_by_a_frame(self):
-        # stream_shapes_contract.rs fails when a field of a frame has no type. Without a frame
-        # that states it, a field could be misspelled in the facts and no test would fail.
-        frames = {}
-        for case in json.loads((ROOT / 'tests/fixtures/stream-shapes.json').read_text())['cases']:
-            message = case['response'][case['unwrap']] if 'unwrap' in case else case['response']
-            frames.setdefault((case['product'], case['operation']), set()).update(stated(message))
-        missing, checked = [], 0
-        for path in (ROOT / 'schema').glob('*-streams.json'):
-            product, snapshot = path.stem[:-8].replace('-', '_'), json.loads(path.read_text())
-            components = snapshot.get('components', {}).get('schemas', {})
-            messages = {name: schema for name, schema in components.items()
-                        if 'e' in schema.get('properties', {})}
-            for operation in snapshot['operations']:
-                [body] = operation['responses']['Raw Stream']['content'].values()
-                messages[operation['operationId']] = body['schema']
-            for name, schema in messages.items():
-                fields = set(named(schema, components))
-                checked += len(fields)
-                missing += [f'{product} {name} {field}'
-                            for field in sorted(fields-frames.get((product, name), set()))]
-        self.assertEqual(missing, [])
-        self.assertGreater(checked, 1000)
 
     def test_every_pinned_binary_definition_has_wire_evidence(self):
         corpus = json.loads((ROOT / 'tests/fixtures/binary-shapes.json').read_text())
@@ -141,6 +89,39 @@ class ResponseShapes(unittest.TestCase):
     def test_binary_corpus_is_what_the_pinned_schemas_synthesize(self):
         current, wanted = SYNTHESIZE.render()
         self.assertTrue(current == wanted, 'run scripts/codegen/synthesize_binary.py')
+
+    def test_fixture_ids_are_unique_and_the_audit_states_the_totals(self):
+        replies, events, binary = (json.loads((ROOT / f'tests/fixtures/{name}-shapes.json').read_text())
+                                   for name in ('response', 'stream', 'binary'))
+        for corpus in (replies, events, binary):
+            ids = Counter(case['id'] for case in corpus['cases'])
+            self.assertEqual([name for name, count in ids.items() if count > 1], [])
+        checks = [(case['source'], case.get('template_id'), check['model'])
+                  for case in binary['cases'] for check in case['native_checks']]
+        methods = Counter((op['product'], op['transport']) for op in replies['operations'])
+        rest = sum(count for (_, transport), count in methods.items() if transport == 'rest')
+        sessions = sum(count for (_, transport), count in methods.items() if transport == 'session')
+        # Margin's listen-token subscription is the one WebSocket method that no catalog has.
+        catalog = len(replies['operations'])-rest-sessions-1
+        audit = (ROOT / 'docs/response-shape-audit.md').read_text()
+        prose = ' '.join(audit.split())
+        totals = (
+            f'**{len(replies["operations"])} methods**: {rest} REST, {catalog} catalog WebSocket methods,',
+            f'**{len(replies["cases"])} JSON method cases**',
+            f'**{len(events["cases"])} stream cases covering {len(events["operations"])} routes/event kinds**',
+            f'**{len(binary["cases"])} binary cases**',
+            f'{len(checks)} native decoding checks across {len(set(checks))} template/model associations '
+            f'and {sum(len(case["assertions"]) for case in binary["cases"])} explicit projection assertions')
+        self.assertEqual([total for total in totals if total not in prose], [])
+        rows = {}
+        for name, *counts in re.findall(r'^\| (.+?) \| (\d+) \| (\d+) \| (\d+)', audit, re.M):
+            product = PRODUCTS.get(name, name.lower().replace(' ', '_'))
+            rows[product] = [int(count) for count in counts]
+        self.assertEqual(rows, {product: [
+            methods[product, 'rest'],
+            methods[product, 'ws']-(product == 'margin'),
+            methods[product, 'session']+(product == 'margin'),
+        ] for product, _ in methods})
 
 
 if __name__ == '__main__':

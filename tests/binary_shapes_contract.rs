@@ -134,69 +134,110 @@ fn every_binary_template_and_native_projection_has_the_expected_disposition() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// Whether `message` is of this alternative of a `oneOf`: a list or not, with every field that the
-/// alternative requires.
-fn is_of(alternative: &Value, message: &Value) -> bool {
-    let mut required = alternative["required"].as_array().into_iter().flatten();
-    message.is_array() == (alternative["type"] == "array")
-        && required.all(|name| message.get(name.as_str().unwrap()).is_some())
+/// The schema itself, which the facts may name by reference.
+fn resolved<'a>(schema: &'a Value, components: &'a Value) -> &'a Value {
+    schema["$ref"].as_str().map_or(schema, |reference| {
+        let (_, name) = reference.rsplit_once('/').unwrap();
+        resolved(&components[name], components)
+    })
 }
 
-/// Add to `missing` the place of every field of `schema` that only the SBE schema states and that
-/// none of `messages` states, such as `.orderReports[].orderCapacity`. A field inside one is
-/// another, and each alternative of a `oneOf` needs a message of its own. Returns how many such
-/// fields there are.
+/// The result of a WebSocket API reply, whose facts describe the envelope around it too.
+fn result(reply: &Value, components: &Value) -> Value {
+    if let Some(alternatives) = reply["oneOf"].as_array() {
+        let results = alternatives.iter().map(|reply| result(reply, components));
+        return serde_json::json!({ "oneOf": Vec::from_iter(results) });
+    }
+    let result = &resolved(reply, components)["properties"]["result"];
+    assert!(result.is_object(), "{reply} names no result");
+    result.clone()
+}
+
+/// Whether `message` is of this alternative of a `oneOf`: a list or not, with every field that the
+/// alternative requires and its one value of each field that has only one, such as `filterType`.
+fn is_of(alternative: &Value, message: &Value) -> bool {
+    let mut required = alternative["required"].as_array().into_iter().flatten();
+    let mut fields = alternative["properties"].as_object().into_iter().flatten();
+    message.is_array() == (alternative["type"] == "array")
+        && required.all(|name| message.get(name.as_str().unwrap()).is_some())
+        && fields.all(|(name, field)| match field["enum"].as_array() {
+            Some(only) if only.len() == 1 => message.get(name) == only.first(),
+            _ => true,
+        })
+}
+
+/// Add to `missing` the place of every field of `schema` that none of `messages` states, such as
+/// `.orderReports[].orderCapacity`. Each alternative of a `oneOf` needs a message of its own.
+/// Returns how many fields there are.
 fn unstated(
     schema: &Value,
     components: &Value,
     messages: &[&Value],
     place: &str,
-    inside: bool,
     missing: &mut Vec<String>,
 ) -> usize {
-    const SBE: &str = "/sbe/schemas/";
-    if let Some(reference) = schema["$ref"].as_str() {
-        let (_, name) = reference.rsplit_once('/').unwrap();
-        let schema = &components[name];
-        return unstated(schema, components, messages, place, inside, missing);
-    }
+    let schema = resolved(schema, components);
     let mut checked = 0;
     for option in schema["oneOf"].as_array().into_iter().flatten() {
+        let option = resolved(option, components);
         let messages = messages.iter().copied();
         let messages = Vec::from_iter(messages.filter(|message| is_of(option, message)));
-        checked += unstated(option, components, &messages, place, inside, missing);
+        checked += unstated(option, components, &messages, place, missing);
     }
     for (name, field) in schema["properties"].as_object().into_iter().flatten() {
         let place = format!("{place}.{name}");
-        let source = field["x-evidence"]["source"].as_str();
-        let inside = inside || source.is_some_and(|source| source.contains(SBE));
         let messages = Vec::from_iter(messages.iter().filter_map(|message| message.get(name)));
-        checked += usize::from(inside);
-        if inside && messages.is_empty() {
+        if messages.is_empty() {
             missing.push(place.clone());
         }
-        checked += unstated(field, components, &messages, &place, inside, missing);
+        checked += 1 + unstated(field, components, &messages, &place, missing);
     }
     if schema["items"].is_object() {
-        let (schema, place) = (&schema["items"], format!("{place}[]"));
         let items = messages.iter().filter_map(|message| message.as_array());
-        let items = Vec::from_iter(items.flatten());
-        checked += unstated(schema, components, &items, &place, inside, missing);
+        let (items, place) = (Vec::from_iter(items.flatten()), format!("{place}[]"));
+        checked += unstated(&schema["items"], components, &items, &place, missing);
+    }
+    let values = &schema["additionalProperties"];
+    if values.is_object() {
+        let members = messages.iter().filter_map(|message| message.as_object());
+        let members = Vec::from_iter(members.flat_map(|members| members.values()));
+        checked += unstated(values, components, &members, &format!("{place}.*"), missing);
     }
     checked
 }
 
-/// A misspelled field of a model fails a test only where a message states that field. No JSON
-/// page shows the fields that only the SBE schema states, so this asks for a message of each.
-#[test]
-fn every_field_that_only_sbe_states_is_read_from_a_message() {
+/// Every message of each model in the three corpora, and the model of each operation.
+type Messages = (BTreeMap<String, Vec<Value>>, BTreeMap<[String; 3], String>);
+
+fn messages_of_each_model() -> Messages {
     let replies = json(include_str!("fixtures/response-shapes.json"));
     let events = json(include_str!("fixtures/stream-shapes.json"));
     let binary = json(include_str!("fixtures/binary-shapes.json"));
-    let named = |model: &Value| model.as_str().unwrap().replace("::core_trading::", "::");
+    let text = |value: &Value| value.as_str().unwrap().to_owned();
+    let named = |model: &Value| text(model).replace("::core_trading::", "::");
+    let reply = |case: &Value| ["product", "transport", "operation"].map(|key| text(&case[key]));
 
-    // The messages of each model.
-    let mut messages = BTreeMap::<String, Vec<Value>>::new();
+    let (mut messages, mut models) = (BTreeMap::<_, Vec<Value>>::new(), BTreeMap::new());
+    for operation in replies["operations"].as_array().unwrap() {
+        models.insert(reply(operation), named(&operation["model"]));
+    }
+    for case in replies["cases"].as_array().unwrap() {
+        let stated = messages.entry(models[&reply(case)].clone()).or_default();
+        stated.push(case["response"].clone());
+    }
+    for case in events["cases"].as_array().unwrap() {
+        let model = named(&case["model"]);
+        let message = case["unwrap"].as_str();
+        let message = message.map_or(&case["response"], |field| &case["response"][field]);
+        let stated = messages.entry(model.clone()).or_default();
+        stated.push(message.clone());
+        let event = [
+            text(&case["product"]),
+            "streams".into(),
+            text(&case["operation"]),
+        ];
+        models.insert(event, model);
+    }
     for case in binary["cases"].as_array().unwrap() {
         for check in case["native_checks"].as_array().unwrap() {
             if check["expectation"] == "decoded_known" {
@@ -207,59 +248,50 @@ fn every_field_that_only_sbe_states_is_read_from_a_message() {
             }
         }
     }
-    let mut models = BTreeMap::new();
-    for operation in replies["operations"].as_array().unwrap() {
-        let key = ["product", "transport", "operation"].map(|key| operation[key].as_str());
-        models.insert(key.map(Option::unwrap), named(&operation["model"]));
-    }
-    for case in replies["cases"].as_array().unwrap() {
-        let key = ["product", "transport", "operation"].map(|key| case[key].as_str().unwrap());
-        let stated = messages.entry(models[&key].clone()).or_default();
-        stated.push(case["response"].clone());
-    }
-    for case in events["cases"].as_array().unwrap() {
-        let key = ["product", "operation"].map(|key| case[key].as_str().unwrap());
-        models.insert([key[0], "streams", key[1]], named(&case["model"]));
-    }
+    (messages, models)
+}
 
+/// A misspelled field of a model fails a test only where a message states that field, so this asks
+/// for a message of every field that the facts name in a reply or an event.
+#[test]
+fn every_field_the_facts_name_is_read_from_a_message() {
+    let (messages, models) = messages_of_each_model();
     let (mut missing, mut checked) = (Vec::new(), 0);
-    for (transport, facts) in [
-        ("rest", include_str!("../schema/spot-rest.json")),
-        ("ws", include_str!("../schema/spot-ws.json")),
-        ("streams", include_str!("../schema/spot-streams.json")),
-    ] {
-        let facts = json(facts);
+    for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/schema")).unwrap() {
+        let path = file.unwrap().path();
+        let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let Some((product, transport @ ("rest" | "ws" | "streams"))) = name.rsplit_once('-') else {
+            continue;
+        };
+        let facts = json(&std::fs::read_to_string(&path).unwrap());
         let components = &facts["components"]["schemas"];
-        let replies = facts["operations"].as_array().unwrap().iter();
-        let replies = replies.flat_map(|operation| {
-            let bodies = operation["responses"].as_object().unwrap().values();
-            bodies.map(|body| {
-                let id = operation["operationId"].as_str().unwrap();
-                (id, &body["content"]["application/json"]["schema"])
-            })
+        let operations = facts["operations"].as_array().unwrap().iter();
+        let operations = operations.filter(|operation| operation["x-excluded-reason"].is_null());
+        let bodies = operations.flat_map(|operation| {
+            let id = operation["operationId"].as_str().unwrap();
+            // The combined form of a stream is its raw form in an envelope.
+            let replies = operation["responses"].as_object().unwrap().iter();
+            let replies = replies.filter(|(name, _)| *name != "Combined Stream");
+            // An empty reply has no content.
+            let contents = replies.filter_map(|(_, reply)| reply["content"].as_object());
+            let bodies = contents.flat_map(serde_json::Map::values);
+            bodies.map(move |body| (id, &body["schema"]))
         });
-        let events = components.as_object().unwrap().iter();
+        let events = components.as_object().into_iter().flatten();
         let events = events
             .filter(|(_, schema)| transport == "streams" && schema["properties"]["e"].is_object());
-        for (id, schema) in replies.chain(events.map(|(id, schema)| (id.as_str(), schema))) {
-            let stated = models.get(&["spot", transport, id]);
-            let stated = stated.and_then(|model| messages.get(model));
-            let stated = stated.into_iter().flatten().cloned();
-            // The facts of the WebSocket API describe the envelope around each result.
-            let stated = Vec::from_iter(stated.map(|message| match transport {
-                "ws" => serde_json::json!({ "result": message }),
-                _ => message,
-            }));
-            let stated = Vec::from_iter(&stated);
+        for (id, schema) in bodies.chain(events.map(|(id, schema)| (id.as_str(), schema))) {
+            let model = &models[&[product.replace('-', "_"), transport.into(), id.into()]];
+            let schema = match transport {
+                "ws" => result(schema, components),
+                _ => schema.clone(),
+            };
+            let stated = Vec::from_iter(&messages[model]);
             let mut places = Vec::new();
-            checked += unstated(schema, components, &stated, "", false, &mut places);
-            missing.extend(
-                places
-                    .iter()
-                    .map(|place| format!("{transport} {id} {place}")),
-            );
+            checked += unstated(&schema, components, &stated, "", &mut places);
+            missing.extend(places.iter().map(|place| format!("{name} {id} {place}")));
         }
     }
     assert!(missing.is_empty(), "{missing:#?}");
-    assert!(checked > 200, "{checked}");
+    assert!(checked > 9000, "{checked}");
 }

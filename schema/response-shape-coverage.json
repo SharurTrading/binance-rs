@@ -484,7 +484,8 @@
       "method": "GET",
       "path": "/dapi/v1/fundingInfo",
       "cases": [
-        "json-0189"
+        "json-0189",
+        "json-1060"
       ]
     },
     {
@@ -1071,7 +1072,8 @@
       "method": "GET",
       "path": "/dapi/v1/algoOrder",
       "cases": [
-        "json-1008"
+        "json-1008",
+        "json-1056"
       ]
     },
     {
@@ -1084,7 +1086,8 @@
       "path": "/dapi/v1/openAlgoOrders",
       "cases": [
         "json-0955",
-        "json-1015"
+        "json-1015",
+        "json-1061"
       ]
     },
     {
@@ -1096,7 +1099,8 @@
       "method": "GET",
       "path": "/dapi/v1/allAlgoOrders",
       "cases": [
-        "json-0982"
+        "json-0982",
+        "json-1062"
       ]
     },
     {
@@ -1132,7 +1136,8 @@
       "method": "POST",
       "path": "/order.cancel",
       "cases": [
-        "json-0207"
+        "json-0207",
+        "json-1059"
       ]
     },
     {
@@ -1156,7 +1161,8 @@
       "method": "POST",
       "path": "/order.modify",
       "cases": [
-        "json-0208"
+        "json-0208",
+        "json-1058"
       ]
     },
     {
@@ -1168,7 +1174,8 @@
       "method": "POST",
       "path": "/order.place",
       "cases": [
-        "json-0161"
+        "json-0161",
+        "json-1057"
       ]
     },
     {
@@ -2309,7 +2316,8 @@
       "path": "/eapi/v1/exchangeInfo",
       "cases": [
         "json-0477",
-        "json-0760"
+        "json-0760",
+        "json-1063"
       ]
     },
     {
@@ -4583,7 +4591,9 @@
       "method": "DELETE",
       "path": "/api/v3/openOrders",
       "cases": [
-        "json-0039"
+        "json-0039",
+        "json-1032",
+        "json-1051"
       ]
     },
     {
@@ -4607,7 +4617,8 @@
       "method": "DELETE",
       "path": "/api/v3/order",
       "cases": [
-        "json-0038"
+        "json-0038",
+        "json-1053"
       ]
     },
     {
@@ -4623,7 +4634,8 @@
         "json-0034",
         "json-0035",
         "json-0980",
-        "json-0981"
+        "json-0981",
+        "json-1031"
       ]
     },
     {
@@ -4956,7 +4968,8 @@
       "method": "DELETE",
       "path": "/api/v3/orderList",
       "cases": [
-        "json-0049"
+        "json-0049",
+        "json-1033"
       ]
     },
     {
@@ -5073,7 +5086,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/oco",
       "cases": [
-        "json-0044"
+        "json-0044",
+        "json-1035"
       ]
     },
     {
@@ -5085,7 +5099,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/opo",
       "cases": [
-        "json-0047"
+        "json-0047",
+        "json-1038"
       ]
     },
     {
@@ -5097,7 +5112,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/opoco",
       "cases": [
-        "json-0048"
+        "json-0048",
+        "json-1039"
       ]
     },
     {
@@ -5109,7 +5125,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/oto",
       "cases": [
-        "json-0045"
+        "json-0045",
+        "json-1036"
       ]
     },
     {
@@ -5121,7 +5138,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/otoco",
       "cases": [
-        "json-0046"
+        "json-0046",
+        "json-1037"
       ]
     },
     {
@@ -5133,7 +5151,8 @@
       "method": "POST",
       "path": "/api/v3/order/oco",
       "cases": [
-        "json-0043"
+        "json-0043",
+        "json-1034"
       ]
     },
     {
@@ -5145,7 +5164,8 @@
       "method": "POST",
       "path": "/api/v3/sor/order",
       "cases": [
-        "json-0050"
+        "json-0050",
+        "json-1040"
       ]
     },
     {
@@ -5257,7 +5277,8 @@
         "json-0069",
         "json-0850",
         "json-0851",
-        "json-0852"
+        "json-0852",
+        "json-1054"
       ]
     },
     {
@@ -5496,7 +5517,9 @@
       "method": "POST",
       "path": "/openOrders.cancelAll",
       "cases": [
-        "json-0107"
+        "json-0107",
+        "json-1042",
+        "json-1052"
       ]
     },
     {
@@ -5509,7 +5532,8 @@
       "path": "/order.cancel",
       "cases": [
         "json-0102",
-        "json-0103"
+        "json-0103",
+        "json-1041"
       ]
     },
     {
@@ -5725,7 +5749,8 @@
       "method": "POST",
       "path": "/orderList.cancel",
       "cases": [
-        "json-0114"
+        "json-0114",
+        "json-1049"
       ]
     },
     {
@@ -5737,7 +5762,8 @@
       "method": "POST",
       "path": "/orderList.place",
       "cases": [
-        "json-0108"
+        "json-0108",
+        "json-1043"
       ]
     },
     {
@@ -5749,7 +5775,8 @@
       "method": "POST",
       "path": "/orderList.place.oco",
       "cases": [
-        "json-0109"
+        "json-0109",
+        "json-1044"
       ]
     },
     {
@@ -5761,7 +5788,8 @@
       "method": "POST",
       "path": "/orderList.place.opo",
       "cases": [
-        "json-0112"
+        "json-0112",
+        "json-1047"
       ]
     },
     {
@@ -5773,7 +5801,8 @@
       "method": "POST",
       "path": "/orderList.place.opoco",
       "cases": [
-        "json-0113"
+        "json-0113",
+        "json-1048"
       ]
     },
     {
@@ -5785,7 +5814,8 @@
       "method": "POST",
       "path": "/orderList.place.oto",
       "cases": [
-        "json-0110"
+        "json-0110",
+        "json-1045"
       ]
     },
     {
@@ -5797,7 +5827,8 @@
       "method": "POST",
       "path": "/orderList.place.otoco",
       "cases": [
-        "json-0111"
+        "json-0111",
+        "json-1046"
       ]
     },
     {
@@ -5810,7 +5841,8 @@
       "path": "/sor.order.place",
       "cases": [
         "json-0115",
-        "json-1030"
+        "json-1030",
+        "json-1050"
       ]
     },
     {
@@ -6909,7 +6941,8 @@
       "path": "/fapi/v1/algoOrder",
       "cases": [
         "json-0249",
-        "json-0901"
+        "json-0901",
+        "json-1055"
       ]
     },
     {
@@ -8208,7 +8241,7 @@
     }
   ],
   "count": 654,
-  "cases": 1030,
+  "cases": 1063,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

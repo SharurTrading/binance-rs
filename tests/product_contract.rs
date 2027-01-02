@@ -177,7 +177,6 @@ fn coinm_conditional_algo_and_funding_evidence_decode_from_observed_wire() {
     );
     assert_eq!(funding[0].update_time, None);
     assert_eq!(funding[0].disclaimer, Some(true));
-    assert!(funding[0].last_funding_rate.is_none());
 }
 
 #[test]

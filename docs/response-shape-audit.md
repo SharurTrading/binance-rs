@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **1030 JSON method cases**, **257 stream cases covering 140 routes/event
+There are **1063 JSON method cases**, **257 stream cases covering 140 routes/event
 kinds**, and **330 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded: from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced, or from its public production market streams with
@@ -66,17 +66,18 @@ the times replaced. Authentication samples and download URLs are replaced.
 
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding
-a method, route, private DTO or binary definition without evidence fails CI.
+a method, route, private DTO or binary definition without evidence fails CI. So does a
+repeated fixture ID, or a total on this page that is not the one of the fixtures.
 
 `response_shapes_contract`, `stream_shapes_contract` and `binary_shapes_contract` decode each
 fixture and fail when its model leaves anything unread at any depth: a field that no type
 names, or a value kept as sent because its type refused it. Renaming a field in the facts
-therefore fails the test of every message that states it. For streams
-`tests/ci/test_response_shapes.py` also fails when the facts name a field that no frame
-states, and for Spot `binary_shapes_contract` fails when no fixture states a field that the
-facts take from the SBE schema alone. A cancelled order and a cancelled order list each need
-a fixture of their own there. The fields left unread on purpose are listed
-in those tests by name with the reason, and a listed field that nothing needs fails too:
+therefore fails the test of every message that states it. `binary_shapes_contract` also fails
+when the facts of any product name a field of a reply or an event that no fixture of its model
+states, in JSON or in SBE. Each alternative needs a fixture of its own there, such as a
+cancelled order, a cancelled order list or one symbol filter. The fields left unread on purpose
+are listed in those tests by name with the reason, and a listed field that nothing needs fails
+too:
 
 | Field | Reason |
 | --- | --- |
@@ -125,6 +126,8 @@ Additional corrections from the all-product audit:
 - USDⓈ-M `!contractInfo` types the pair `ps`, and COIN-M `!forceOrder@arr` also outside `o`,
   because each stream carries the rows of both markets.
 - The new order of a Spot WebSocket cancel-replace types `workingTime`, as the REST reply does.
+- COIN-M `fundingInfo` no longer has `last_funding_rate` and `next_funding_time`. Neither its page
+  nor a recorded reply states them.
 - The `ServerShutdown` events of both Spot market sockets carry the whole notice, as the one of
   the WebSocket API does, so a field it gains is kept.
 - Spot types the fields that only the [SBE schema states](core-protocols.md#api-sbe), such as
@@ -191,6 +194,14 @@ The catalog pages of the Futures batch order methods show one row that merges an
 order with the `code` and `msg` of a refused one, and the Options `exchangeInformation` page one
 filter that merges a price filter with a lot size filter. The fixtures state each by itself.
 
+The catalog pages of the Spot methods that cancel all open orders list the fields of a cancelled
+order and of a cancelled order list as one object. The Markdown examples of those methods show
+them apart, but the one of WebSocket
+[`order.cancel`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade)
+shows one reply with both. The models of a cancelled list therefore have the fields of an order as
+optional fields, and a fixture states each form. The REST page of the same request shows no
+cancelled list, so its fixture is the WebSocket example.
+
 The migrated catalog omits some whole-body unions and misplaces USDⓈ-M WS book
 levels. Legacy official pages supply the missing examples. Both documented
 representations are accepted when sources disagree, including SOR scalar/array,
@@ -204,8 +215,11 @@ first modelled from the integration notice. The catalog of 2027-01-01 has a
 [page for each](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order),
 and every reply field it states was compared with the models. Each method has one fixture
 built from its page's examples beside the earlier one. The open-order page does not list
-`activatePrice`, `callbackRate`, `actualQty` or `isActivated`, which the model keeps as
-optional fields. PM declares ACK/RESULT/FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
+`activatePrice`, `callbackRate`, `actualQty` or `isActivated`, and neither does the page of
+`queryAllAlgoOrders`. Demo sent the last two on an open order, and the first two are in the reply to
+a new order. Both models keep the four as optional fields.
+
+PM declares ACK/RESULT/FULL but illustrates FULL; the minimal ACK evidence is cross-referenced with its
 official Margin sibling. A single-asset asset-index route has the documented array
 payload; an undocumented object form is not inferred. Documentation of a blank
 response is represented by the existing transport-normalized empty receipt, not

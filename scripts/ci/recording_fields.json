@@ -130,6 +130,11 @@
       "identifier": ["i"],
       "amount": ["cw", "p.pa", "p.iw", "p.up", "p.mm"]
     },
+    "forceOrder": {
+      "public": ["E", "st", "o", "o.q", "o.p", "o.ap", "o.l", "o.z", "o.T", "o.st"],
+      "symbol": ["ps", "o.s", "o.ps"],
+      "enumeration": ["e", "o.S", "o.o", "o.f", "o.X"]
+    },
     "listenKeyExpired": {
       "public": ["E"],
       "enumeration": ["e"],

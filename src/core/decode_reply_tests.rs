@@ -30,12 +30,15 @@ fn refusal<T: DeserializeOwned>(reply: &Value) -> Option<MalformedField> {
         .then(|| refused_reply::<T>(reply))
 }
 
+/// The fields of a reply whose refusal hides them.
+type Checked = Result<(), String>;
+
 /// What the dispatch checks of each documented reply and its model.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "the dispatch hands over each reply, which its other user decodes by value"
 )]
-fn typed<T: DeserializeOwned>(value: Value, _: impl FnOnce(&T) -> bool) -> Result<(), String> {
+fn typed<T: DeserializeOwned>(value: Value) -> Checked {
     check(&value, refusal::<T>)
 }
 

@@ -6,7 +6,9 @@ use crate::core::{
     Socket, SocketEvent,
     socket::{QueueStats, SocketEvents, SocketPolicy},
 };
-use crate::core_trading::spot::{Config, ConnectionDriver, Environment};
+use crate::core_trading::spot::{
+    Config, ConnectionDriver, Environment, event_payloads::UnknownMessage,
+};
 use crate::{Budgets, Clock, Credentials, Error, Symbol, TimeUnit};
 use serde::Deserialize;
 use std::{collections::BTreeSet, sync::Arc, time::Duration};
@@ -151,6 +153,8 @@ pub enum StreamEvent {
         /// A stated time that is not an integer is `Err(Error::MalformedEvent)`; the notice
         /// itself is still delivered.
         shutdown_time: Result<Option<i64>, Error>,
+        /// Exact shutdown notice, with the envelope of a combined stream if it came in one.
+        payload: UnknownMessage,
     },
     /// One complete message could not be decoded; the generation remains open.
     ///
@@ -282,6 +286,7 @@ impl MarketStreams {
                             generation,
                             event_time,
                             shutdown_time,
+                            payload: UnknownMessage::kept(value),
                         },
                         Err(error) => StreamEvent::RecordLoss {
                             generation,

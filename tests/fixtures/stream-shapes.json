@@ -6525,7 +6525,7 @@
       "product": "margin",
       "transport": "streams",
       "operation": "eventStreamTerminated",
-      "model": "binance_client::margin::event_payloads::UserPayload",
+      "model": "binance_client::margin::stream_models::EventStreamTerminatedEvent",
       "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated",
       "variant": "official-token-termination-event",
       "response": {
@@ -6538,7 +6538,7 @@
       "product": "margin",
       "transport": "streams",
       "operation": "eventStreamTerminated",
-      "model": "binance_client::margin::event_payloads::UserPayload",
+      "model": "binance_client::margin::stream_models::EventStreamTerminatedEvent",
       "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated",
       "variant": "official-subscription-event-envelope",
       "response": {
@@ -8821,6 +8821,195 @@
       "operation": "priceStream",
       "transport": "streams",
       "id": "stream-0252"
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "allMarketLiquidationOrderStreams",
+      "model": "binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
+      "route": "/!forceOrder@arr",
+      "id": "stream-0253",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      ],
+      "note": "A row as both markets sent it on 2027-01-02, with its pair and market inside `o`; the times are replaced.",
+      "response": {
+        "e": "forceOrder",
+        "E": 2,
+        "o": {
+          "s": "API3USDT",
+          "S": "SELL",
+          "o": "LIMIT",
+          "f": "IOC",
+          "q": "1091.6",
+          "p": "0.1322",
+          "ap": "0.1340",
+          "X": "FILLED",
+          "l": "591.7",
+          "z": "1091.6",
+          "T": 1,
+          "ps": "API3USDT",
+          "st": 1
+        }
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "allMarketLiquidationOrderStreams",
+      "model": "binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
+      "route": "/!forceOrder@arr",
+      "id": "stream-0254",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      ],
+      "note": "A row as both markets sent it on 2027-01-02, with its pair and market inside `o`; the times are replaced.",
+      "response": {
+        "e": "forceOrder",
+        "E": 2,
+        "o": {
+          "s": "API3USDT",
+          "S": "SELL",
+          "o": "LIMIT",
+          "f": "IOC",
+          "q": "1091.6",
+          "p": "0.1322",
+          "ap": "0.1340",
+          "X": "FILLED",
+          "l": "591.7",
+          "z": "1091.6",
+          "T": 1,
+          "ps": "API3USDT",
+          "st": 1
+        }
+      }
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "accountUpdate",
+      "model": "binance_client::core_trading::usdm::stream_models::AccountUpdateEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+      "event": "ACCOUNT_UPDATE",
+      "id": "stream-0255",
+      "provenance": "recorded-demo-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams"
+      ],
+      "note": "The opening update recorded in tests/fixtures/usdm-cross-margin-account-update-2026-10-11.json, which states the margin asset `ma` of a cross position.",
+      "response": {
+        "E": 1791669961689,
+        "T": 1791669961689,
+        "a": {
+          "B": [
+            {
+              "a": "USDT",
+              "bc": "0",
+              "cw": "9999.99999999",
+              "wb": "9999.99999999"
+            }
+          ],
+          "P": [
+            {
+              "bep": "99999.99999999999",
+              "cr": "-0.0999",
+              "ep": "99999.9",
+              "iw": "0",
+              "ma": "USDT",
+              "mt": "cross",
+              "pa": "0.001",
+              "ps": "BOTH",
+              "s": "BTCUSDT",
+              "up": "0"
+            }
+          ],
+          "m": "ORDER"
+        },
+        "e": "ACCOUNT_UPDATE"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "accountUpdate",
+      "model": "binance_client::core_trading::coinm::stream_models::AccountUpdateEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+      "event": "ACCOUNT_UPDATE",
+      "id": "stream-0256",
+      "provenance": "recorded-demo-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+      ],
+      "note": "The opening update recorded in tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json, which states the margin asset `ma` of a cross position.",
+      "response": {
+        "E": 1791669971626,
+        "T": 1791669971625,
+        "a": {
+          "B": [
+            {
+              "a": "BTC",
+              "bc": "0",
+              "cw": "0.00999999",
+              "wb": "0.00999999"
+            }
+          ],
+          "P": [
+            {
+              "bep": "99999.99999999",
+              "cr": "-0.00000099",
+              "ep": "99999.9",
+              "iw": "0",
+              "ma": "BTC",
+              "mt": "cross",
+              "pa": "1",
+              "ps": "BOTH",
+              "s": "BTCUSD_PERP",
+              "up": "-0.00000098"
+            }
+          ],
+          "m": "ORDER"
+        },
+        "e": "ACCOUNT_UPDATE"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "markPriceOfAllSymbolsOfAPair",
+      "model": "Vec<binance_client::core_trading::coinm::stream_models::MarkPriceOfAllSymbolsOfAPairEventItem>",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair",
+      "route": "/{pair}@markPrice@{updateSpeed}",
+      "id": "stream-0257",
+      "provenance": "current-schema-field-examples",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair"
+      ],
+      "note": "The documented row with the moving average `ap`, which the page omits and the public stream was seen to send on 2026-10-10.",
+      "response": [
+        {
+          "e": "markPriceUpdate",
+          "E": 1596095725000,
+          "s": "BTCUSD_201225",
+          "p": "10934.62615417",
+          "P": "10962.17178236",
+          "i": "10933.62615417",
+          "r": "",
+          "T": 0,
+          "st": 1,
+          "ap": "10934.62615417"
+        }
+      ]
     }
   ]
 }

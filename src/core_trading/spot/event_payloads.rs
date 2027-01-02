@@ -140,6 +140,12 @@ pub struct SessionStatus {
     /// Current server timestamp.
     #[serde(rename = "serverTime")]
     pub server_time: Option<i64>,
+    /// Whether responses on this connection state their rate limits by default.
+    #[serde(rename = "returnRateLimits")]
+    pub return_rate_limits: Option<bool>,
+    /// Whether the connection has an active user data stream subscription.
+    #[serde(rename = "userDataStream")]
+    pub user_data_stream: Option<bool>,
     /// Authenticated API key; redacted by default.
     #[serde(rename = "apiKey")]
     pub api_key: Option<SensitiveString>,

@@ -52,6 +52,11 @@ fn a_row_as_the_pages_show_it_keeps_its_pair_and_market() {
         serde_json::from_str(row).unwrap();
     assert_eq!(name(usdm.ps.as_ref()), Some("BTCUSDT"));
     assert_eq!(usdm.st, Some(1));
+    // Both streams carry the rows of both markets, so the COIN-M stream can send that row too.
+    let both: coinm::stream_models::AllMarketLiquidationOrderStreamsEvent =
+        serde_json::from_str(row).unwrap();
+    assert_eq!(both.ps.as_ref().map(Symbol::as_str), Some("BTCUSDT"));
+    assert_eq!(both.o.ps, None);
 }
 
 /// A liquidation is reported once, so a name the type refuses stays on it as it was sent.

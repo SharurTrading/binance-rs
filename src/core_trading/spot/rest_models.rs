@@ -399,6 +399,10 @@ pub struct AllOrdersResponseItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -478,6 +482,14 @@ pub struct GetAccountResponse {
     /// Wire key: `uid`; optional.
     #[serde(rename = "uid", skip_serializing_if = "Option::is_none")]
     pub uid: Option<i64>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Exact `reduceOnlyAssets` wire field.
+    /// Wire key: `reduceOnlyAssets`; optional.
+    #[serde(rename = "reduceOnlyAssets", skip_serializing_if = "Option::is_none")]
+    pub reduce_only_assets: Option<Vec<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -742,6 +754,10 @@ pub struct GetOpenOrdersResponseItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -966,6 +982,10 @@ pub struct DeleteOpenOrdersResponseItemOrder {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1395,6 +1415,10 @@ pub struct DeleteOpenOrdersResponseItemOrderListOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1596,6 +1620,10 @@ pub struct GetOrderResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1817,6 +1845,10 @@ pub struct DeleteOrderResponseOrder {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2246,6 +2278,10 @@ pub struct DeleteOrderResponseOrderListOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2444,6 +2480,14 @@ pub struct NewOrderResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2543,6 +2587,14 @@ pub struct NewOrderResponseFillsItem {
     /// Wire key: `tradeId`; optional.
     #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
     pub trade_id: Option<i64>,
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5474,6 +5526,10 @@ pub struct DeleteOrderListResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5559,6 +5615,18 @@ pub struct MyAllocationsResponseItem {
     /// Wire key: `isAllocator`; optional.
     #[serde(rename = "isAllocator", skip_serializing_if = "Option::is_none")]
     pub is_allocator: Option<bool>,
+    /// Exact `sourceTradeId` wire field.
+    /// Wire key: `sourceTradeId`; optional.
+    #[serde(rename = "sourceTradeId", skip_serializing_if = "Option::is_none")]
+    pub source_trade_id: Option<i64>,
+    /// Exact `sourceAllocationId` wire field.
+    /// Wire key: `sourceAllocationId`; optional.
+    #[serde(rename = "sourceAllocationId", skip_serializing_if = "Option::is_none")]
+    pub source_allocation_id: Option<i64>,
+    /// Exact `sourceSymbol` wire field.
+    /// Wire key: `sourceSymbol`; optional.
+    #[serde(rename = "sourceSymbol", skip_serializing_if = "Option::is_none")]
+    pub source_symbol: Option<crate::Symbol>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6672,6 +6740,10 @@ pub struct OrderAmendKeepPriorityResponseAmendedOrder {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7115,6 +7187,10 @@ pub struct OrderCancelReplaceResponseCancelResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7314,6 +7390,14 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValue {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7358,6 +7442,14 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValueFillsItem {
     /// Wire key: `tradeId`; optional.
     #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
     pub trade_id: Option<i64>,
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7677,6 +7769,14 @@ pub struct OrderListOcoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8048,6 +8148,14 @@ pub struct OrderListOpoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8419,6 +8527,14 @@ pub struct OrderListOpocoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8790,6 +8906,14 @@ pub struct OrderListOtoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -9161,6 +9285,14 @@ pub struct OrderListOtocoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -9523,6 +9655,14 @@ pub struct OrderOcoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -9819,6 +9959,14 @@ pub struct SorOrderResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

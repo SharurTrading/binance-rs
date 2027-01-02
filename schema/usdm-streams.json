@@ -1424,6 +1424,11 @@
                     "type": "string",
                     "x-rust-type": "crate::Symbol"
                   },
+                  "ps": {
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol",
+                    "x-evidence": "The COIN-M page documents this field, and since the integration of the two markets this stream sends the rows of both. The USD-M page does not show it."
+                  },
                   "ct": {
                     "$ref": "#/components/schemas/ContractType"
                   },
@@ -1516,6 +1521,11 @@
                       "s": {
                         "type": "string",
                         "x-rust-type": "crate::Symbol"
+                      },
+                      "ps": {
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol",
+                        "x-evidence": "The COIN-M page documents this field, and since the integration of the two markets this stream sends the rows of both. The USD-M page does not show it."
                       },
                       "ct": {
                         "$ref": "#/components/schemas/ContractType"

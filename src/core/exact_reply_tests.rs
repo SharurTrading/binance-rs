@@ -16,6 +16,9 @@ use serde_json::{Value, json};
     reason = "the decode diagnostics run the same dispatch with their own check of each reply"
 )]
 mod dispatch;
+#[path = "../../tests/support/unread.rs"]
+#[allow(dead_code, reason = "this check decodes each reply as a client does")]
+mod unread;
 
 /// Integers beyond 64 and beyond 128 bits, and decimals that no float holds.
 const NUMBERS: [&str; 6] = [
@@ -28,6 +31,11 @@ const NUMBERS: [&str; 6] = [
 ];
 /// What the check below says of a number that the decoded reply does not show in its place.
 const LOST: &str = "a number is not kept where it was sent";
+/// The fields that a test adds to each object of a reply.
+const ADDED: [&str; 2] = [".futureField", ".futureObject"];
+/// The fields of a documented reply that no type reads: a synthetic one that no page documents,
+/// and the member of the Portfolio Margin Pro account that its page says to ignore.
+const UNTYPED: [&str; 2] = [".futureSessionField", ".totalAvailableBalance"];
 /// Objects whose members are named by an asset or a symbol, so that each has a documented type.
 const KEYED: [(&str, &str); 4] = [
     ("queryMarginAvailableInventory", "/assets"),
@@ -78,18 +86,21 @@ macro_rules! session {
 }
 session! { spot usdm coinm }
 
+/// What is wrong with a decoded reply, if anything.
+type Checked = Result<(), String>;
+
 /// What the dispatch checks of each reply and its model. A client decodes a reply the same way.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "the dispatch hands over each reply, which its other user decodes by value"
 )]
-fn typed<T: DeserializeOwned + Shown>(
-    sent: Value,
-    unknown: impl FnOnce(&T) -> bool,
-) -> Result<(), String> {
+fn typed<T: DeserializeOwned + Shown + unread::Unread>(sent: Value) -> Checked {
     let decoded = T::deserialize(Exact(&sent)).map_err(|error| error.to_string())?;
-    if unknown(&decoded) {
-        return Err("a documented member is kept only as unknown evidence".to_owned());
+    let documented = |place: &String| {
+        !UNTYPED.contains(&place.as_str()) && !ADDED.iter().any(|added| place.ends_with(added))
+    };
+    if let Some(place) = unread::places(&decoded).into_iter().find(documented) {
+        return Err(format!("{place} is documented and no type reads it"));
     }
     let kept = decoded.shown();
     let numbers: Vec<_> = numbers().collect();
@@ -142,7 +153,7 @@ fn replies(corpus: &Value) -> Vec<([&str; 3], &Value)> {
 /// Change each object of every documented reply in turn, and collect what the check says.
 fn check_each_object(
     change: impl Fn(&mut Value, Value),
-    is_failure: impl Fn((&str, &str), &Result<(), String>) -> bool,
+    is_failure: impl Fn((&str, &str), &Checked) -> bool,
 ) -> Vec<String> {
     let corpus =
         serde_json::from_str(include_str!("../../tests/fixtures/response-shapes.json")).unwrap();

@@ -444,3 +444,37 @@ fn portfolio_algo_updates_name_their_coin_margined_orders() {
     assert_eq!(event.ao.s.named().unwrap().as_str(), "BTCUSD_PERP");
     assert_eq!(event.ao.q, Decimal::from(3));
 }
+
+#[test]
+fn portfolio_algo_updates_state_why_an_order_failed_and_what_it_became() {
+    use advanced_trading::portfolio_margin::event_payloads::{Payload, decode};
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    let read = |frame: &serde_json::Value| {
+        let Payload::AlgoOrderUpdate(event) = decode(None, frame.clone()).unwrap() else {
+            panic!("native algo update")
+        };
+        event
+    };
+    let mut markets = Vec::new();
+    for case in corpus["cases"].as_array().unwrap() {
+        if case["operation"] != "algoOrderUpdate" {
+            continue;
+        }
+        let documented = read(&case["response"]);
+        assert_eq!(documented.ao.rm.as_deref(), Some("Reduce Only reject"));
+        assert_eq!(documented.ao.ap, Some(Decimal::ZERO));
+        assert_eq!(documented.ao.aq, Some(Decimal::ZERO));
+        markets.push(documented.fs);
+
+        // Average price and quantity of the resulting order, with a value each so that
+        // neither can stand in for the other.
+        let mut filled = case["response"].clone();
+        filled["ao"]["ap"] = "41973.10000001".into();
+        filled["ao"]["aq"] = "0.01000000".into();
+        let filled = read(&filled);
+        assert_eq!(filled.ao.ap, Some("41973.10000001".parse().unwrap()));
+        assert_eq!(filled.ao.aq, Some("0.01000000".parse().unwrap()));
+    }
+    assert_eq!(markets, ["UM", "CM"]);
+}

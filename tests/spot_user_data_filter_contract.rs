@@ -211,11 +211,15 @@ async fn signature_subscription_signs_its_filter_with_sorted_keys_and_no_whitesp
 #[tokio::test]
 async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
     let (l, url) = listener().await;
+    // The documented notice, and one with a field that this client does not know.
+    let documented = json!({"stream":"!serverShutdown","data":{"e":"serverShutdown","E":1_770_123_456_789_i64,"T":1_770_124_000_000_i64}});
+    let grown = json!({"e":"serverShutdown","E":5,"futureField":"kept"});
+    let sent = [documented.clone(), grown.clone()];
     let server = tokio::spawn(async move {
         let mut peer = accept(l).await;
         for notice in [
-            json!({"stream":"!serverShutdown","data":{"e":"serverShutdown","E":1_770_123_456_789_i64,"T":1_770_124_000_000_i64}}),
-            json!({"e":"serverShutdown","E":5}),
+            documented,
+            grown,
             json!({"e":"serverShutdown","E":6,"T":"soon"}),
             json!({"e":"serverShutdown","T":7}),
             json!({"stream":"!serverShutdown","data":{"e":"serverShutdown","T":8}}),
@@ -242,7 +246,8 @@ async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
             generation: g,
             event_time: 1_770_123_456_789,
             shutdown_time: Ok(Some(1_770_124_000_000)),
-        }) if g == generation
+            payload,
+        }) if g == generation && *payload.as_value() == sent[0]
     ));
     assert!(matches!(
         events.recv().await,
@@ -250,7 +255,8 @@ async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
             generation: g,
             event_time: 5,
             shutdown_time: Ok(None),
-        }) if g == generation
+            payload,
+        }) if g == generation && *payload.as_value() == sent[1]
     ));
     // A shutdown time that cannot be read does not hide the shutdown itself.
     assert!(matches!(
@@ -259,7 +265,8 @@ async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
             generation: g,
             event_time: 6,
             shutdown_time: Err(Error::MalformedEvent { field, .. }),
-        }) if g == generation && field == "T"
+            payload,
+        }) if g == generation && field == "T" && payload.as_value()["T"] == "soon"
     ));
     // An unenveloped notice names no stream; an enveloped one names its own.
     assert!(matches!(

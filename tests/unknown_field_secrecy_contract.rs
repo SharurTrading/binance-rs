@@ -4,49 +4,28 @@
 //! A field that no model names never appears in the `Debug` output of the reply or event that
 //! holds it, in any product. It could name a credential or an account.
 #![allow(clippy::unwrap_used, reason = "synthetic protocol assertions")]
+#[path = "support/objects.rs"]
+mod objects;
 #[path = "support/response_shape_dispatch.rs"]
 mod replies;
 #[path = "support/stream_shape_dispatch.rs"]
 mod streams;
 
+use objects::objects;
 use serde_json::Value;
 use std::fmt::Debug;
 
 const SECRET: &str = "synthetic-secret";
 
-/// What both dispatches check: the secret is in the message, and not in what logging prints.
-fn known<T: Debug>(decoded: &T, _unknown: impl FnOnce(&T) -> bool) -> Result<(), String> {
+/// Whether a message that holds the secret keeps it out of what logging prints.
+type Checked = Result<(), String>;
+
+fn typed<T: serde::de::DeserializeOwned + Debug>(value: Value) -> Checked {
+    let decoded: T = serde_json::from_value(value).map_err(|error| error.to_string())?;
     if format!("{decoded:?}").contains(SECRET) {
         return Err("an unknown field is shown".into());
     }
     Ok(())
-}
-
-fn typed<T: serde::de::DeserializeOwned + Debug>(
-    value: Value,
-    unknown: impl FnOnce(&T) -> bool,
-) -> Result<(), String> {
-    let decoded: T = serde_json::from_value(value).map_err(|error| error.to_string())?;
-    known(&decoded, unknown)
-}
-
-/// Pointers of `value` and everything in it that is an object.
-fn objects(value: &Value, path: String, found: &mut Vec<String>) {
-    match value {
-        Value::Object(members) => {
-            for (name, member) in members {
-                let name = name.replace('~', "~0").replace('/', "~1");
-                objects(member, format!("{path}/{name}"), found);
-            }
-            found.push(path);
-        }
-        Value::Array(members) => {
-            for (index, member) in members.iter().enumerate() {
-                objects(member, format!("{path}/{index}"), found);
-            }
-        }
-        _ => {}
-    }
 }
 
 /// Maps whose names are data, such as symbols. They have no unknown field, and refuse the secret.
@@ -55,16 +34,14 @@ fn is_map(operation: &str, pointer: &str) -> bool {
 }
 
 /// Put the secret in each object of each message in turn, and decode it.
-fn check(corpus: &str, check: impl Fn(&Value, Value) -> Result<(), String>) {
+fn check(corpus: &str, check: impl Fn(&Value, Value) -> Checked) {
     let corpus: Value = serde_json::from_str(corpus).unwrap();
     let mut failures = Vec::new();
     for case in corpus["cases"].as_array().unwrap() {
         let message = case["unwrap"]
             .as_str()
             .map_or(&case["response"], |field| &case["response"][field]);
-        let mut pointers = Vec::new();
-        objects(message, String::new(), &mut pointers);
-        for pointer in pointers {
+        for (pointer, _) in objects(message) {
             let mut message = message.clone();
             message.pointer_mut(&pointer).unwrap()["futureField"] = SECRET.into();
             let operation = case["operation"].as_str().unwrap();

@@ -11,6 +11,10 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 #[path = "../../tests/support/response_shape_dispatch.rs"]
+#[allow(
+    clippy::duplicate_mod,
+    reason = "the decode diagnostics run the same dispatch with their own check of each reply"
+)]
 mod dispatch;
 
 /// Integers beyond 64 and beyond 128 bits, and decimals that no float holds.

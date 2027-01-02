@@ -257,6 +257,23 @@ class StandInTests(unittest.TestCase):
             found = problems(recording([json.dumps(case["response"])]))
             self.assertEqual([one for one in found if "not classified" in one], [], case["operation"])
 
+    def test_every_account_value_of_a_reply_is_replaced(self):
+        # Named here and not read from recording_fields.json, so that a field moved to another class fails.
+        values = {
+            "id": "probe-7Kq2", "orderId": 8389765519, "clientOrderId": "web_K7pQ2mXv9", "modifyId": 4420917,
+            "algoId": 1234567890123, "clientAlgoId": "algo_Zt81xYw", "actualOrderId": "8389765523",
+            "orderListId": 730912, "listClientOrderId": "list_Qm4v7Rb", "preventedMatchId": 90517, "strategyId": 48213,
+            "avgPrice": "63402.7", "actualPrice": "63417.2", "cumQuote": "18273.64", "cumBase": "0.02881734",
+            "cummulativeQuoteQty": "5.98127361", "preventedQuantity": "0.00417", "peggedPrice": "49377.81",
+        }
+        code, text, messages = scrub(recording([json.dumps({"id": 1, "result": {"orderReports": [values]}})]))
+        self.assertEqual((code, messages), (0, ""))
+        written = json.loads(json.loads(text)["events"][0]["raw"])["result"]["orderReports"][0]
+        self.assertEqual(list(written), list(values))
+        for name, value in values.items():
+            self.assertIs(type(written[name]), type(value), name)
+            self.assertNotIn(str(value), text, name)
+
     def test_what_an_order_list_spent_is_scrubbed_and_what_it_asked_for_is_not(self):
         report = {"orderId": int(ORDER), "price": "49500.00000000", "cummulativeQuoteQty": WALLET}
         code, text, messages = scrub(recording([json.dumps({"id": 1, "result": {"orderReports": [report]}})]))

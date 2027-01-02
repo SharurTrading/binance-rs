@@ -11,8 +11,8 @@
 //! does it check what the venue answered. It fails unless the venue has shown that no order and
 //! no position is left; that rule is in `tests/support/close_out.rs`.
 //!
-//! Normal CI runs both here from their first request to their recording, without credentials,
-//! against a loopback venue.
+//! Normal CI runs both here from their first request to their verdict, without credentials,
+//! against a loopback venue that also answers otherwise than recorded.
 
 #![cfg(test)]
 
@@ -337,10 +337,22 @@ enum Conduct {
     AsRecorded,
     /// Takes the order, and answers with an order ID of the wrong type.
     Unreadable,
+    /// Takes the order, and answers that what became of it is unknown.
+    TimesOut,
     /// Takes the order and fills it at once.
     Fills,
     /// Takes the order and refuses every cancel.
     Keeps,
+    /// Refuses the order for another reason than the recorded one.
+    RefusesOtherwise,
+    /// Takes the algo order and does not list it.
+    ListsNothing,
+    /// Takes the algo order and lists another one beside it.
+    ListsAnother,
+    /// Takes the algo order, and its answer to the cancel names another one.
+    CancelsAnother,
+    /// As `AsRecorded`, and the user stream ends once the order came.
+    EndsTheStream,
 }
 
 /// An account on a loopback venue.
@@ -349,8 +361,12 @@ struct Account {
     orders: usize,
     algo_orders: usize,
     position: i64,
-    events: mpsc::UnboundedSender<String>,
+    /// What the user stream sends; `None` ends it.
+    events: mpsc::UnboundedSender<Option<String>>,
 }
+
+/// The algo order of the committed recording, and one that the probe did not place.
+const ALGO_IDS: [&str; 2] = ["1000000000000001", "1000000000000002"];
 
 /// The reply with this name in a committed recording, as if sent now: a recording may only hold
 /// times near the day in its name.
@@ -371,26 +387,119 @@ fn recorded(run: &str, name: &str) -> String {
         .replace("1790996069407", &now)
 }
 
+/// The reply to an order of one contract, with the fields that the page gives it:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order>
+fn order(id: &Value, request: &Request, status: &str) -> Reply {
+    let asked = |name: &str| request.parameters.get(name);
+    let id_sent = asked("newClientOrderId").or(asked("origClientOrderId"));
+    let kind = asked("type").map_or("LIMIT", String::as_str);
+    let filled = if status == "FILLED" { "1" } else { "0" };
+    let reply = json!({"clientOrderId": id_sent, "cumQty": filled, "executedQty": filled,
+        "orderId": id, "origQty": "1", "price": asked("price").map_or("0", String::as_str),
+        "reduceOnly": asked("reduceOnly").is_some(), "closePosition": false,
+        "side": asked("side").map_or("BUY", String::as_str), "positionSide": "BOTH",
+        "status": status, "stopPrice": "0", "symbol": "BTCUSD_PERP", "pair": "BTCUSD",
+        "timeInForce": "GTX", "type": kind, "origType": kind,
+        "updateTime": jiff::Timestamp::now().as_millisecond(), "workingType": "CONTRACT_PRICE",
+        "priceProtect": false, "priceMatch": "NONE", "selfTradePreventionMode": "EXPIRE_MAKER"});
+    json(&reply.to_string())
+}
+
+fn refused(status: u16, code: i64, message: &str) -> Reply {
+    let body = json!({"code": code, "msg": message});
+    (status, "application/json", body.to_string().into())
+}
+
+/// A definitive refusal that says nothing about a post-only order.
+fn out_of_margin() -> Reply {
+    refused(400, -2019, "Margin is insufficient.")
+}
+
+/// Binance documents status 408 for a backend that did not answer in time, and that this code
+/// leaves the order's fate unknown:
+/// <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info>
+/// and <https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/error-code>.
+fn timed_out() -> Reply {
+    refused(
+        408,
+        -1007,
+        "Timeout waiting for response from backend server.",
+    )
+}
+
 impl Account {
-    /// The change of an algo order, with the fields that tell one event from another.
+    /// The change of an algo order, with the fields that tell one event from another. Nobody
+    /// hears of it once the stream has ended.
     fn event(&self, status: &str) {
         let now = jiff::Timestamp::now().as_millisecond();
         let event = json!({"e": "ALGO_UPDATE", "T": now, "E": now,
             "o": {"caid": ORDER, "aid": 1_000_000_000_000_001_i64, "X": status}});
-        self.events.send(event.to_string()).unwrap();
+        let _ = self.events.send(Some(event.to_string()));
+    }
+
+    /// What follows from the order, once its own events are out.
+    fn order_came(&self) {
+        if self.conduct == Conduct::EndsTheStream {
+            let _ = self.events.send(None);
+        }
+    }
+
+    fn post_only(&mut self, request: &Request) -> Reply {
+        match self.conduct {
+            Conduct::Unreadable | Conduct::TimesOut | Conduct::Keeps => self.orders = 1,
+            Conduct::Fills => self.position = 1,
+            Conduct::RefusesOtherwise => return out_of_margin(),
+            _ => {
+                self.order_came();
+                let body = recorded(POST_ONLY_REFUSAL, "POST order");
+                return (400, "application/json", body.into());
+            }
+        }
+        match self.conduct {
+            Conduct::Unreadable => order(&json!("1"), request, "NEW"),
+            Conduct::TimesOut => timed_out(),
+            Conduct::Fills => order(&json!(1), request, "FILLED"),
+            _ => order(&json!(1), request, "NEW"),
+        }
+    }
+
+    fn algo(&mut self) -> Reply {
+        match self.conduct {
+            Conduct::Fills => self.position = -1,
+            Conduct::RefusesOtherwise => return out_of_margin(),
+            _ => self.algo_orders = 1,
+        }
+        self.event("NEW");
+        self.order_came();
+        let body = recorded(ALGO_LIFECYCLE, "POST algoOrder");
+        let [id, _] = ALGO_IDS;
+        match self.conduct {
+            Conduct::Unreadable => json(&body.replace(id, &format!("\"{id}\""))),
+            Conduct::TimesOut => timed_out(),
+            _ => json(&body),
+        }
+    }
+
+    /// The open algo orders, once the probe has placed its own.
+    fn listing(&self) -> String {
+        let listing = recorded(ALGO_LIFECYCLE, "GET openAlgoOrders");
+        match self.conduct {
+            Conduct::ListsNothing => "[]".to_owned(),
+            Conduct::ListsAnother => {
+                let row = listing.trim_matches(['[', ']']);
+                let [placed, other] = ALGO_IDS;
+                format!("[{row},{}]", row.replace(placed, other))
+            }
+            _ => listing,
+        }
     }
 
     fn answer(&mut self, request: &Request) -> Reply {
         let rows = |count: usize| vec![json!({"orderId": 1, "algoId": 1}); count];
-        let refusal = || {
-            let body = json!({"code": -2011, "msg": "Unknown order sent."});
-            (400, "application/json", body.to_string().into())
-        };
-        let taken = self.conduct != Conduct::AsRecorded;
         let row = match request.route.as_str() {
             "GET /dapi/v1/openOrders" => json!(rows(self.orders)),
             "GET /dapi/v1/openAlgoOrders" if self.algo_orders == 1 => {
-                return json(&recorded(ALGO_LIFECYCLE, "GET openAlgoOrders"));
+                return json(&self.listing());
             }
             "GET /dapi/v1/openAlgoOrders" => json!([]),
             "GET /dapi/v1/positionRisk" => {
@@ -408,46 +517,28 @@ impl Account {
             "POST /dapi/v1/order" if request.parameters["type"] == "MARKET" => {
                 assert_eq!(request.parameters["reduceOnly"], "true");
                 self.position = 0;
-                json!({"orderId": 2})
+                return order(&json!(2), request, "FILLED");
             }
-            "POST /dapi/v1/order" if taken => {
-                match self.conduct {
-                    Conduct::Fills => self.position = 1,
-                    _ => self.orders = 1,
-                }
-                let unreadable = self.conduct == Conduct::Unreadable;
-                json!({"orderId": if unreadable { json!("1") } else { json!(1) }})
-            }
-            "POST /dapi/v1/order" => {
-                let body = recorded(POST_ONLY_REFUSAL, "POST order");
-                return (400, "application/json", body.into());
-            }
-            "POST /dapi/v1/algoOrder" => {
-                match self.conduct {
-                    Conduct::Fills => self.position = -1,
-                    _ => self.algo_orders = 1,
-                }
-                self.event("NEW");
-                let body = recorded(ALGO_LIFECYCLE, "POST algoOrder");
-                if self.conduct == Conduct::Unreadable {
-                    let id = "1000000000000001";
-                    return json(&body.replace(id, &format!("\"{id}\"")));
-                }
-                return json(&body);
-            }
+            "POST /dapi/v1/order" => return self.post_only(request),
+            "POST /dapi/v1/algoOrder" => return self.algo(),
             "DELETE /dapi/v1/order" | "DELETE /dapi/v1/algoOrder"
                 if self.conduct == Conduct::Keeps || self.orders + self.algo_orders == 0 =>
             {
-                return refusal();
+                return refused(400, -2011, "Unknown order sent.");
             }
             "DELETE /dapi/v1/order" => {
                 self.orders = 0;
-                json!({"orderId": 1})
+                return order(&json!(1), request, "CANCELED");
             }
             "DELETE /dapi/v1/algoOrder" => {
                 self.algo_orders = 0;
                 self.event("CANCELED");
-                return json(&recorded(ALGO_LIFECYCLE, "DELETE algoOrder"));
+                let body = recorded(ALGO_LIFECYCLE, "DELETE algoOrder");
+                let [placed, other] = ALGO_IDS;
+                return json(&match self.conduct {
+                    Conduct::CancelsAnother => body.replace(placed, other),
+                    _ => body,
+                });
             }
             other => panic!("not a request of these probes: {other}"),
         };
@@ -464,7 +555,7 @@ struct Offline {
 
 impl Offline {
     async fn new(conduct: Conduct) -> Self {
-        let (events, mut sent) = mpsc::unbounded_channel::<String>();
+        let (events, mut sent) = mpsc::unbounded_channel();
         let account = Arc::new(Mutex::new(Account {
             conduct,
             orders: 0,
@@ -481,7 +572,10 @@ impl Offline {
             let (_, mut peer) = ServerBuilder::new().accept(stream).await.unwrap();
             loop {
                 tokio::select! {
-                    Some(event) = sent.recv() => peer.send(Message::text(event)).await.unwrap(),
+                    Some(event) = sent.recv() => {
+                        let Some(event): Option<String> = event else { return };
+                        peer.send(Message::text(event)).await.unwrap();
+                    }
                     message = peer.next() => if message.is_none() { return },
                 }
             }
@@ -613,21 +707,74 @@ impl Probe {
     }
 }
 
-/// The reply is recorded although the client cannot read it, and the order is taken off.
+/// Neither answer says that there is no order: one cannot be read, and the other states a code
+/// but not what became of the order. The answer is recorded and the order is taken off.
 #[tokio::test]
-async fn an_order_whose_reply_cannot_be_read_is_recorded_and_cancelled() {
+async fn an_order_is_cancelled_unless_the_venue_definitely_refused_it() {
     for (probe, replies) in [
         (Probe::PostOnly, ["POST order", "DELETE order"]),
         (Probe::Algo, ["POST algoOrder", "DELETE algoOrder"]),
     ] {
-        let offline = Offline::new(Conduct::Unreadable).await;
-        let (ended, written) = probe.run(&offline, "unreadable").await;
-        assert!(ended.is_err(), "{probe:?}");
+        for (conduct, reason) in [
+            (Conduct::Unreadable, "ResponseDecodeFailed"),
+            (Conduct::TimesOut, "code: Some(-1007)"),
+        ] {
+            let offline = Offline::new(conduct).await;
+            let (ended, written) = probe.run(&offline, "unanswered").await;
+            let failure = ended.unwrap_err();
+            assert!(failure.contains(reason), "{probe:?}: {failure}");
+            let written = written.expect("a recording");
+            assert_eq!(heard(&written).0, replies);
+            assert_eq!(written["note"], INCOMPLETE_NOTE);
+            assert_eq!(offline.holds(), (0, 0, 0), "{probe:?}, {conduct:?}");
+            assert_eq!(offline.closes(), []);
+        }
+    }
+}
+
+/// The venue has changed what the committed recording shows. The new recording is complete, and
+/// the probe says what changed.
+#[tokio::test]
+async fn a_probe_fails_once_the_venue_answers_otherwise_than_recorded() {
+    let lifecycle = "the venue did not list and cancel the one order that it had taken";
+    for (probe, conduct, change) in [
+        (
+            Probe::PostOnly,
+            Conduct::RefusesOtherwise,
+            "-5022 was expected, and the venue said Some(-2019)",
+        ),
+        (
+            Probe::PostOnly,
+            Conduct::Fills,
+            "-5022 was expected, and the venue said None",
+        ),
+        (Probe::Algo, Conduct::ListsNothing, lifecycle),
+        (Probe::Algo, Conduct::ListsAnother, lifecycle),
+        (Probe::Algo, Conduct::CancelsAnother, lifecycle),
+    ] {
+        let offline = Offline::new(conduct).await;
+        let (ended, written) = probe.run(&offline, "changed").await;
+        assert_eq!(ended, Err(change.to_owned()), "{conduct:?}");
         let written = written.expect("a recording");
-        assert_eq!(heard(&written).0, replies);
-        assert_eq!(written["note"], INCOMPLETE_NOTE);
+        assert_eq!(written.get("note"), None, "{conduct:?}");
+        assert_eq!(offline.holds(), (0, 0, 0), "{conduct:?}");
+    }
+}
+
+/// Without its events a recording is not the complete one that the operator may commit.
+#[tokio::test]
+async fn a_user_stream_that_ends_before_the_run_fails_the_probe() {
+    for (probe, statuses) in [(Probe::PostOnly, vec![]), (Probe::Algo, vec!["NEW"])] {
+        let offline = Offline::new(Conduct::EndsTheStream).await;
+        let (ended, written) = probe.run(&offline, "stream").await;
+        let lost = "the user stream ended before the run did";
+        assert_eq!(ended, Err(lost.to_owned()), "{probe:?}");
+        let written = written.expect("a recording");
+        assert_eq!(written["note"], INCOMPLETE_NOTE, "{probe:?}");
+        let events = heard(&written).1;
+        let heard: Vec<_> = events.iter().map(|event| &event["o"]["X"]).collect();
+        assert_eq!(heard, statuses, "{probe:?}");
         assert_eq!(offline.holds(), (0, 0, 0), "{probe:?}");
-        assert_eq!(offline.closes(), []);
     }
 }
 

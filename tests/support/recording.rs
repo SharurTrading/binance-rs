@@ -49,7 +49,10 @@ impl Target {
 
     pub fn new(path: PathBuf) -> Result<Self, String> {
         if path.exists() {
-            return Err(format!("{} exists already", path.display()));
+            return Err(format!(
+                "{} exists already; move it away to run this probe again today",
+                path.display()
+            ));
         }
         let target = Self { path };
         let empty = |credentialed: bool| json!({"credentialed": credentialed, "scrub": SCRUB_NOTE, "endpoint": "https://demo-fapi.binance.com"});

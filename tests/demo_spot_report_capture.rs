@@ -16,8 +16,13 @@
 //! check the two reports. It fails unless the venue has shown no open order and the BTC that the
 //! account held before; that rule is in `tests/support/close_out.rs`.
 //!
-//! Normal CI runs it here from its first request to its recording, without credentials, against
-//! a loopback venue.
+//! One thing it cannot clean up. When the target has filled only in part, the rest can be worth
+//! less than the `NOTIONAL` filter lets a market order sell:
+//! <https://developers.binance.com/en/docs/products/spot/filters#notional>. It then fails with the
+//! amount that is left.
+//!
+//! Normal CI runs it here from its first request to its verdict, without credentials, against a
+//! loopback venue that also reports otherwise than recorded.
 
 #![cfg(test)]
 
@@ -181,6 +186,8 @@ struct Pair {
     pending: Vec<Option<Decimal>>,
     sold: bool,
     expiry: Option<Expiry>,
+    /// The events that the client could not read.
+    unread: Vec<Error>,
 }
 
 /// The client order ID that an order was placed under. When something else ends an order, this
@@ -199,6 +206,7 @@ impl Pair {
             pending: Vec::new(),
             sold: false,
             expiry: None,
+            unread: Vec::new(),
         }
     }
 
@@ -260,8 +268,30 @@ impl Pair {
         Ok(self.sold && self.expiry.is_some())
     }
 
+    /// Takes one event in, as [`Self::hear`] does a report. An event that the client cannot read
+    /// is recorded, so the run goes on, and [`Self::all_read`] fails it at its end.
+    fn take(&mut self, event: Option<ApiEvent>) -> Result<bool, String> {
+        match event {
+            Some(ApiEvent::UserData {
+                payload: UserPayload::ExecutionReport(report),
+                ..
+            }) => self.hear(&report),
+            Some(ApiEvent::RecordLoss { error, .. }) => {
+                self.unread.push(error);
+                Ok(false)
+            }
+            Some(ApiEvent::Established(_) | ApiEvent::Unknown { .. }) => Ok(false),
+            Some(ApiEvent::UserData { payload, .. })
+                if !matches!(payload, UserPayload::EventStreamTerminated(_)) =>
+            {
+                Ok(false)
+            }
+            other => Err(format!("the connection is no use any more: {other:?}")),
+        }
+    }
+
     /// Places the list and listens until the pair is over. It must not panic: the caller cleans
-    /// up. An event that the client cannot read is recorded, so it ends the run only at its end.
+    /// up.
     async fn run(
         &mut self,
         client: &spot::WsClient,
@@ -284,31 +314,39 @@ impl Pair {
                 .await,
         )?;
         let end = Instant::now() + patience;
-        let mut unread = Vec::new();
         loop {
-            let event = tokio::time::timeout_at(end, events.recv())
-                .await
-                .map_err(|_| format!("the target did not fill in time; unread: {unread:?}"))?;
-            match event {
-                Some(ApiEvent::UserData {
-                    payload: UserPayload::ExecutionReport(report),
-                    ..
-                }) => {
-                    if self.hear(&report)? {
-                        break;
-                    }
-                }
-                Some(ApiEvent::RecordLoss { error, .. }) => unread.push(error),
-                Some(ApiEvent::Established(_) | ApiEvent::Unknown { .. }) => {}
-                Some(ApiEvent::UserData { payload, .. })
-                    if !matches!(payload, UserPayload::EventStreamTerminated(_)) => {}
-                other => return Err(format!("the connection is no use any more: {other:?}")),
+            let Ok(event) = tokio::time::timeout_at(end, events.recv()).await else {
+                let unread = &self.unread;
+                return Err(format!(
+                    "the target did not fill in time; unread: {unread:?}"
+                ));
+            };
+            if self.take(event)? {
+                return Ok(());
             }
         }
-        if unread.is_empty() {
+    }
+
+    /// Takes in what is still on its way, such as the reports on the orders of the cleanup, until
+    /// nothing has come for this long. Fails if the connection ends before that, because the
+    /// recording may then lack something.
+    async fn settle(&mut self, events: &mut ApiEvents, quiet: Duration) -> Result<(), String> {
+        let mut heard = Ok(());
+        while let Ok(event) = tokio::time::timeout(quiet, events.recv()).await {
+            let over = event.is_none();
+            heard = heard.and(self.take(event).map(drop));
+            if over {
+                break;
+            }
+        }
+        heard
+    }
+
+    fn all_read(&self) -> Result<(), String> {
+        if self.unread.is_empty() {
             Ok(())
         } else {
-            Err(format!("unread: {unread:?}"))
+            Err(format!("unread: {:?}", self.unread))
         }
     }
 
@@ -342,12 +380,15 @@ async fn record_pair(site: &Site, target: Target) -> Result<(), String> {
     let mut pair = Pair::new();
     let ran = pair.run(&client, &mut events, &terms, site.patience).await;
     let closed = owned_cleanup(&rest, start, site.pause).await;
-    // What is still on its way, such as the reports on the orders of the cleanup.
-    while let Ok(Some(_)) = tokio::time::timeout(site.quiet, events.recv()).await {}
-    let left = told(client.close().await);
+    let settled = pair.settle(&mut events, site.quiet).await;
+    // This fails only if the connection has ended. `settled` says so if that was too soon.
+    let _ = client.close().await;
     while events.recv().await.is_some() {}
+    // The events already show that a driver ended too soon. Only its own error says why.
     let stopped = told(driver.await).and_then(told);
-    let outcome = closed.and(ran).and(left).and(stopped);
+    // The first failure counts, and what is still held comes before all else.
+    let outcome = [closed, stopped, ran, settled, pair.all_read()];
+    let outcome = outcome.into_iter().collect::<Result<(), _>>();
     target
         .end_run(&recorder, [relay], "spot", ENDPOINT, outcome)
         .await?;
@@ -367,8 +408,20 @@ async fn demo_spot_execution_reports() -> Result<(), String> {
 enum Conduct {
     /// The entry fills, then the target, and the venue ends the stop.
     AsRecorded,
+    /// As `AsRecorded`, but the pending stop has a size.
+    SizesThePendingStop,
+    /// As `AsRecorded`, without a report on the pending stop.
+    SkipsThePendingStop,
+    /// As `AsRecorded`, but the end of the stop has a client order ID of its own.
+    NamesTheExpiry,
     /// As `AsRecorded`, with an order ID of the wrong type in one report.
     GarblesAReport,
+    /// As `AsRecorded`, with a list ID of the wrong type in the last event.
+    GarblesTheLastEvent,
+    /// As `AsRecorded`, but the connection ends before the last event.
+    HangsUpBeforeTheLastEvent,
+    /// The entry fills, then a part of the target, and the venue ends the stop.
+    FillsTheTargetInPart,
     RefusesTheList,
     /// The entry cannot fill whole, which ends the list.
     LeavesTheEntry,
@@ -416,6 +469,26 @@ fn report(recorded: usize, id: &str, kind: &str) -> Value {
     report
 }
 
+fn refused(code: i64, message: &str) -> Reply {
+    let body = json!({"code": code, "msg": message});
+    (400, "application/json", body.to_string().into())
+}
+
+/// The reply to a market order that sold this much, with the fields that the page gives a
+/// `RESULT`: <https://developers.binance.com/en/docs/products/spot/rest-api#new-order-trade>
+fn sale(id: &str, size: Decimal) -> Value {
+    let now = jiff::Timestamp::now().as_millisecond();
+    json!({"symbol": "BTCUSDT", "orderId": 9, "orderListId": -1, "clientOrderId": id,
+        "transactTime": now, "price": "0.00000000", "origQty": size, "executedQty": size,
+        "origQuoteOrderQty": "0.00000000", "cummulativeQuoteQty": size * Decimal::from(MARKET),
+        "status": "FILLED", "timeInForce": "GTC", "type": "MARKET", "side": "SELL",
+        "workingTime": now, "selfTradePreventionMode": "EXPIRE_MAKER"})
+}
+
+/// The price of BTC in USDT, and the least value of an order.
+const MARKET: u32 = 50_000;
+const LEAST: u32 = 5;
+
 impl Account {
     /// Sends this frame, unless the connection has ended.
     fn send(&self, frame: &Value) {
@@ -436,14 +509,32 @@ impl Account {
 
     /// Reports the one fill of an order, and the balance after this change of it.
     fn fill(&mut self, id: &str, kind: &str, size: Decimal, price: &str, change: Decimal) {
+        self.fill_part(id, kind, (size, size), price, change);
+    }
+
+    /// As [`Self::fill`], where only the second of these sizes may have filled.
+    fn fill_part(
+        &mut self,
+        id: &str,
+        kind: &str,
+        (size, filled): (Decimal, Decimal),
+        price: &str,
+        change: Decimal,
+    ) {
         let mut event = report(0, id, kind);
-        for name in ["q", "l", "z"] {
-            event[name] = json!(size);
+        event["q"] = json!(size);
+        for name in ["l", "z"] {
+            event[name] = json!(filled);
         }
         // A maker fills at its own price, so an amount here equals a price that was asked for.
         (event["p"], event["L"]) = (json!(price), json!(price));
         (event["n"], event["N"]) = (json!("0.00000012"), json!("BTC"));
-        (event["t"], event["x"], event["X"]) = (json!(70_001), json!("TRADE"), json!("FILLED"));
+        let status = if filled == size {
+            "FILLED"
+        } else {
+            "PARTIALLY_FILLED"
+        };
+        (event["t"], event["x"], event["X"]) = (json!(70_001), json!("TRADE"), json!(status));
         self.push(&event);
         self.bitcoin += change;
         let balance = json!({"a": "BTC", "f": self.bitcoin, "l": "0.00000000"});
@@ -457,8 +548,10 @@ impl Account {
     fn list_is(&self, asked: &Value, status: &str) {
         let now = jiff::Timestamp::now().as_millisecond();
         let order = json!({"s": "BTCUSDT", "i": 1002, "c": asked["workingClientOrderId"]});
+        let garbled = self.conduct == Conduct::GarblesTheLastEvent && status == "ALL_DONE";
+        let list = if garbled { json!("1001") } else { json!(1001) };
         self.push(
-            &json!({"e": "listStatus", "E": now, "s": "BTCUSDT", "g": 1001, "c": "OTO",
+            &json!({"e": "listStatus", "E": now, "s": "BTCUSDT", "g": list, "c": "OTO",
             "l": status, "L": status, "r": "NONE", "C": asked["listClientOrderId"], "T": now,
             "O": [order]}),
         );
@@ -472,7 +565,7 @@ impl Account {
             "GET /api/v3/exchangeInfo" => json!({"symbols": [{"symbol": "BTCUSDT", "filters": [
                 {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.00000000",
                     "stepSize": "0.00001000"},
-                {"filterType": "NOTIONAL", "minNotional": "5.00000000",
+                {"filterType": "NOTIONAL", "minNotional": Decimal::from(LEAST),
                     "applyMinToMarket": true, "maxNotional": "9000000.00000000",
                     "applyMaxToMarket": false, "avgPriceMins": 5}
             ]}]}),
@@ -490,8 +583,7 @@ impl Account {
             "DELETE /api/v3/openOrders"
                 if self.open.is_empty() || self.conduct == Conduct::Keeps =>
             {
-                let body = json!({"code": -2011, "msg": "Unknown order sent."});
-                return (400, "application/json", body.to_string().into());
+                return refused(-2011, "Unknown order sent.");
             }
             "DELETE /api/v3/openOrders" => {
                 for id in std::mem::take(&mut self.open) {
@@ -506,9 +598,12 @@ impl Account {
                 let order = &request.parameters;
                 assert_eq!((&*order["side"], &*order["type"]), ("SELL", "MARKET"));
                 let size = decimal(&order["quantity"]);
+                if size * Decimal::from(MARKET) < Decimal::from(LEAST) {
+                    return refused(-1013, "Filter failure: NOTIONAL");
+                }
                 let id = &order["newClientOrderId"];
                 self.fill(id, "MARKET", size, "50000.00000000", -size);
-                json!({"symbol": "BTCUSDT", "orderId": 9})
+                sale(id, size)
             }
             other => panic!("not a request of this probe: {other}"),
         };
@@ -551,13 +646,22 @@ impl Account {
         let target = text("pendingAboveClientOrderId");
         let size = decimal(text("workingQuantity"));
         self.list_is(asked, "EXECUTING");
-        self.push(&report(0, stop, "STOP_LOSS"));
+        let mut pending = report(0, stop, "STOP_LOSS");
+        if self.conduct == Conduct::SizesThePendingStop {
+            pending["q"] = json!("0.00011000");
+        }
+        if self.conduct != Conduct::SkipsThePendingStop {
+            self.push(&pending);
+        }
         let mut pending = report(0, target, "LIMIT_MAKER");
         if self.conduct == Conduct::GarblesAReport {
             pending["i"] = json!("1002");
         }
         self.push(&pending);
-        let expired = report(1, stop, "STOP_LOSS");
+        let mut expired = report(1, stop, "STOP_LOSS");
+        if self.conduct == Conduct::NamesTheExpiry {
+            expired["c"] = json!("venue-1");
+        }
         if self.conduct == Conduct::LeavesTheEntry {
             return self.tell(entry, "LIMIT", size, "EXPIRED");
         }
@@ -566,19 +670,32 @@ impl Account {
         let exit = bought.trunc_with_scale(5);
         self.fill(entry, "LIMIT", size, "50000.01000000", bought);
         self.tell(stop, "STOP_LOSS", exit, "NEW");
+        let price = text("pendingAbovePrice");
         match self.conduct {
-            Conduct::AsRecorded | Conduct::GarblesAReport => {
-                let price = text("pendingAbovePrice");
-                self.fill(target, "LIMIT_MAKER", exit, price, -exit);
+            Conduct::FillsTheTargetInPart => {
+                let part = decimal("0.00004");
+                self.fill_part(target, "LIMIT_MAKER", (exit, part), price, -part);
                 self.push(&expired);
-                self.list_is(asked, "ALL_DONE");
+                self.open = vec![target.to_owned()];
             }
             Conduct::RefusesTheTarget => {
                 self.tell(target, "LIMIT_MAKER", exit, "REJECTED");
                 self.push(&expired);
             }
             Conduct::StopsOut => self.fill(stop, "STOP_LOSS", exit, "48999.00000000", -exit),
-            _ => self.open = vec![stop.to_owned(), target.to_owned()],
+            Conduct::Waits
+            | Conduct::Garbles
+            | Conduct::EndsTheEvents
+            | Conduct::HangsUp
+            | Conduct::Keeps => self.open = vec![stop.to_owned(), target.to_owned()],
+            _ => {
+                self.fill(target, "LIMIT_MAKER", exit, price, -exit);
+                self.push(&expired);
+                if self.conduct == Conduct::HangsUpBeforeTheLastEvent {
+                    let _ = self.frames.send(None);
+                }
+                self.list_is(asked, "ALL_DONE");
+            }
         }
         if self.conduct == Conduct::EndsTheEvents {
             self.push(&json!({"e": "eventStreamTerminated", "E": expired["E"]}));
@@ -657,9 +774,11 @@ impl Offline {
         let site = Site {
             config: config.credentials(credentials),
             socket,
-            // Only these two have to run out of it.
+            // Only these have to run out of it.
             patience: match conduct {
-                Conduct::Waits | Conduct::Keeps => Duration::from_millis(300),
+                Conduct::Waits | Conduct::Keeps | Conduct::FillsTheTargetInPart => {
+                    Duration::from_millis(300)
+                }
                 _ => Duration::from_mins(1),
             },
             pause: Duration::ZERO,
@@ -769,6 +888,63 @@ async fn the_probe_records_both_reports_on_the_stop_of_a_pair_that_sold() {
     assert_eq!(offline.sold(), Vec::<String>::new());
 }
 
+/// The venue has changed what the committed recording shows. The new recording is complete, and
+/// the probe says what changed.
+#[tokio::test]
+async fn the_probe_fails_once_the_venue_reports_the_stop_otherwise_than_recorded() {
+    let recorded = r#"Some(Expiry { names_a_client_order: false, reason: Some("OCO_TRIGGER") })"#;
+    let named = recorded.replace("false", "true");
+    for (conduct, sizes, expiry) in [
+        (Conduct::SizesThePendingStop, "[Some(0.00011000)]", recorded),
+        (Conduct::SkipsThePendingStop, "[]", recorded),
+        (Conduct::NamesTheExpiry, "[None]", &named),
+    ] {
+        let offline = Offline::new(conduct).await;
+        let (ended, written) = offline.run("changed").await;
+        let change =
+            format!("the reports on the stop changed: pending with sizes {sizes}, then {expiry}");
+        assert_eq!(ended, Err(change), "{conduct:?}");
+        let written = written.expect("a recording");
+        assert_eq!(written.get("note"), None, "{conduct:?}");
+        let heard = heard(&written);
+        assert_eq!(heard.last().unwrap(), "listStatus", "{conduct:?}");
+        assert_eq!(offline.holds(), (0, decimal("1.00000988")), "{conduct:?}");
+    }
+}
+
+/// The pair sold, but without the last event the recording is not complete.
+#[tokio::test]
+async fn a_connection_that_ends_after_the_pair_sold_fails_the_probe() {
+    let offline = Offline::new(Conduct::HangsUpBeforeTheLastEvent).await;
+    let (ended, written) = offline.run("end").await;
+    let failure = ended.unwrap_err();
+    let ended = "the connection is no use any more: Some(Gap";
+    assert!(failure.starts_with(ended), "{failure}");
+    let written = written.expect("a recording");
+    assert_eq!(written["note"], INCOMPLETE_NOTE);
+    assert_eq!(heard(&written).last().unwrap(), "STOP_LOSS EXPIRED");
+    assert_eq!(offline.holds(), (0, decimal("1.00000988")));
+}
+
+/// 0.00007 BTC is worth less than the 5 USDT of the filter.
+#[tokio::test]
+async fn the_probe_names_what_a_target_that_filled_in_part_left_unsellable() {
+    let offline = Offline::new(Conduct::FillsTheTargetInPart).await;
+    let (ended, written) = offline.run("part").await;
+    let left = ended.unwrap_err();
+    assert!(left.starts_with("not proven empty"), "{left}");
+    for told in [
+        "orders: 0,",
+        "positions: [Some(0.00007)]",
+        "code: Some(-1013)",
+    ] {
+        assert!(left.contains(told), "{told}: {left}");
+    }
+    assert_eq!(written.expect("a recording")["note"], INCOMPLETE_NOTE);
+    assert_eq!(offline.sold(), ["0.00007"]);
+    assert_eq!(offline.holds(), (0, decimal("1.00007988")));
+}
+
 /// Each of these ends the run early, and what the entry had bought is sold again.
 #[tokio::test]
 async fn a_pair_that_cannot_sell_ends_the_run_and_leaves_nothing() {
@@ -814,21 +990,28 @@ async fn a_list_whose_reply_cannot_be_read_is_recorded_cancelled_and_sold() {
     assert_eq!(offline.holds(), (0, decimal("1.00000988")));
 }
 
-/// The run goes on after such a report, so that the recording also has what followed.
+/// The run goes on after such an event, so that the recording also has what followed. One that
+/// comes after the pair is over counts too.
 #[tokio::test]
-async fn a_report_that_cannot_be_read_fails_the_run_only_once_the_pair_is_over() {
-    let offline = Offline::new(Conduct::GarblesAReport).await;
-    let (ended, written) = offline.run("report").await;
-    let unread = ended.unwrap_err();
-    assert!(unread.starts_with("unread: [MalformedEvent"), "{unread}");
-    let written = written.expect("a recording");
-    assert_eq!(written["note"], INCOMPLETE_NOTE);
-    let heard = heard(&written);
-    assert_eq!(heard[4], "LIMIT_MAKER PENDING_NEW");
-    assert_eq!(
-        heard[heard.len() - 2..],
-        ["STOP_LOSS EXPIRED", "listStatus"]
-    );
+async fn an_event_that_cannot_be_read_fails_the_run_only_at_its_end() {
+    for conduct in [Conduct::GarblesAReport, Conduct::GarblesTheLastEvent] {
+        let offline = Offline::new(conduct).await;
+        let (ended, written) = offline.run("event").await;
+        let unread = ended.unwrap_err();
+        assert!(
+            unread.starts_with("unread: [MalformedEvent"),
+            "{conduct:?}: {unread}"
+        );
+        let written = written.expect("a recording");
+        assert_eq!(written["note"], INCOMPLETE_NOTE, "{conduct:?}");
+        let heard = heard(&written);
+        assert_eq!(heard[4], "LIMIT_MAKER PENDING_NEW");
+        assert_eq!(
+            heard[heard.len() - 2..],
+            ["STOP_LOSS EXPIRED", "listStatus"],
+            "{conduct:?}"
+        );
+    }
 }
 
 /// The venue may have carried the list out although the connection ended.

@@ -45,8 +45,10 @@ named beside it.
 
 Normal CI runs those in `demo_spot_orders`, `demo_coinm_order_capture` and
 `demo_spot_report_capture` against a loopback venue, from the first request to the cleanup, also
-where an answer is lost or unreadable or a cancel is refused. That shows that each can reach its
-answer and cleans up or fails, not what Binance answers.
+where an answer is lost or unreadable or a cancel is refused. The venue also gives the last two
+files other answers than the recorded ones, and events that are missing or unreadable. That shows
+that each probe can reach its answer and cleans up or fails, and that those in the last two files
+fail on such a change. It does not show what Binance answers.
 
 | Question | Probe | Rests on |
 | --- | --- | --- |
@@ -101,7 +103,14 @@ cargo test --locked --test demo_spot_report_capture demo_spot_execution_reports 
 
 Do not interrupt a probe, because that skips its cleanup. The last one waits up to 15 minutes for
 the market to rise by about two hundredths of a percent. If the market falls by two percent first,
-or the time runs out, it fails once nothing is left of what it bought; run it again.
+or the time runs out, it sells what it bought and fails; run it again. If its target filled only in
+part, the rest can be worth less than Binance lets a market order
+[sell](https://developers.binance.com/en/docs/products/spot/filters#notional). The error then says
+`not proven empty` and how much BTC is left. Sell that together with other BTC of the Demo account,
+or keep it: it does not stop another run.
 
 All but the first two write a scrubbed recording to `tests/fixtures`;
-[CONTRIBUTING.md](../CONTRIBUTING.md#recordings) says how to check and compare it.
+[CONTRIBUTING.md](../CONTRIBUTING.md#recordings) says how to check and compare it. A run that
+failed writes one too, and its `note` says so if something may be missing. No probe replaces a
+recording, so move that file out of `tests/fixtures` before you run the probe again on the same UTC
+day.

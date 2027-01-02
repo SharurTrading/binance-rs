@@ -11,7 +11,6 @@ use super::wire::PriceLevel;
 use crate::Decimal;
 use crate::Symbol;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Provider-native `AccountCommissionResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -400,6 +399,10 @@ pub struct AllOrdersResponseItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -479,6 +482,14 @@ pub struct GetAccountResponse {
     /// Wire key: `uid`; optional.
     #[serde(rename = "uid", skip_serializing_if = "Option::is_none")]
     pub uid: Option<i64>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Exact `reduceOnlyAssets` wire field.
+    /// Wire key: `reduceOnlyAssets`; optional.
+    #[serde(rename = "reduceOnlyAssets", skip_serializing_if = "Option::is_none")]
+    pub reduce_only_assets: Option<Vec<crate::StatedIdentity<crate::Asset>>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -536,7 +547,7 @@ pub struct GetAccountResponseBalancesItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -743,6 +754,10 @@ pub struct GetOpenOrdersResponseItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -763,7 +778,7 @@ pub enum DeleteOpenOrdersResponseItem {
 }
 impl<'de> Deserialize<'de> for DeleteOpenOrdersResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -774,14 +789,11 @@ impl<'de> Deserialize<'de> for DeleteOpenOrdersResponseItem {
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        let decoded = if is_list {
-            <DeleteOpenOrdersResponseItemOrderList as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::OrderList(Box::new(v)))
+        if is_list {
+            crate::core::decode::decode_part(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOpenOrdersResponseItemOrder as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::Order(Box::new(v)))
-        };
-        decoded.map_err(serde::de::Error::custom)
+            crate::core::decode::decode_part(&value).map(|v| Self::Order(Box::new(v)))
+        }
     }
 }
 
@@ -890,10 +902,90 @@ pub struct DeleteOpenOrdersResponseItemOrder {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `stopPrice` wire field.
+    /// Wire key: `stopPrice`; optional.
+    #[serde(
+        rename = "stopPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stop_price: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1032,6 +1124,82 @@ pub struct DeleteOpenOrdersResponseItemOrderList {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `stopPrice` wire field.
+    /// Wire key: `stopPrice`; optional.
+    #[serde(
+        rename = "stopPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stop_price: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
@@ -1247,6 +1415,10 @@ pub struct DeleteOpenOrdersResponseItemOrderListOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1448,6 +1620,10 @@ pub struct GetOrderResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1465,7 +1641,7 @@ pub enum DeleteOrderResponse {
 }
 impl<'de> Deserialize<'de> for DeleteOrderResponse {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -1476,14 +1652,11 @@ impl<'de> Deserialize<'de> for DeleteOrderResponse {
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        let decoded = if is_list {
-            <DeleteOrderResponseOrderList as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::OrderList(Box::new(v)))
+        if is_list {
+            crate::core::decode::decode_part(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOrderResponseOrder as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::Order(Box::new(v)))
-        };
-        decoded.map_err(serde::de::Error::custom)
+            crate::core::decode::decode_part(&value).map(|v| Self::Order(Box::new(v)))
+        }
     }
 }
 
@@ -1672,6 +1845,10 @@ pub struct DeleteOrderResponseOrder {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2101,6 +2278,10 @@ pub struct DeleteOrderResponseOrderListOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2219,10 +2400,94 @@ pub struct NewOrderResponse {
     /// Wire key: `fills`; optional.
     #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
     pub fills: Option<Vec<NewOrderResponseFillsItem>>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `stopPrice` wire field.
+    /// Wire key: `stopPrice`; optional.
+    #[serde(
+        rename = "stopPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stop_price: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2322,6 +2587,14 @@ pub struct NewOrderResponseFillsItem {
     /// Wire key: `tradeId`; optional.
     #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
     pub trade_id: Option<i64>,
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2523,23 +2796,22 @@ pub enum ExchangeInfoResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "EXCHANGE_MAX_NUM_ORDERS" => {
+                Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ALGO_ORDERS" => {
+                Self::ExchangeMaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ICEBERG_ORDERS" => Self::ExchangeMaxNumIcebergOrders(Box::new(
+                crate::core::decode::decode_part(&value)?,
+            )),
+            "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
+                Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -2810,59 +3082,52 @@ pub enum ExchangeInfoResponseSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
-                .map(|v| Self::PriceFilter(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPrice(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPriceBySide(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::LotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::MinNotional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::Notional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
-                .map(|v| Self::IcebergParts(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::MarketLotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
-                .map(|v| Self::MaxPosition(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
-                .map(|v| Self::TrailingDelta(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
-                .map(|v| Self::TPlusSell(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "PRICE_FILTER" => {
+                Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE" => {
+                Self::PercentPrice(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE_BY_SIDE" => {
+                Self::PercentPriceBySide(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MIN_NOTIONAL" => {
+                Self::MinNotional(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "NOTIONAL" => Self::Notional(Box::new(crate::core::decode::decode_part(&value)?)),
+            "ICEBERG_PARTS" => {
+                Self::IcebergParts(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MARKET_LOT_SIZE" => {
+                Self::MarketLotSize(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDERS" => {
+                Self::MaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ALGO_ORDERS" => {
+                Self::MaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ICEBERG_ORDERS" => {
+                Self::MaxNumIcebergOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_POSITION" => {
+                Self::MaxPosition(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "TRAILING_DELTA" => {
+                Self::TrailingDelta(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "T_PLUS_SELL" => Self::TPlusSell(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MAX_NUM_ORDER_LISTS" => {
+                Self::MaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDER_AMENDS" => {
+                Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -3317,27 +3582,53 @@ pub struct ExecutionRulesResponseSymbolRulesItemRulesItem {
     pub rule_type: Option<String>,
     /// Exact `bidLimitMultUp` wire field.
     /// Wire key: `bidLimitMultUp`; optional.
-    #[serde(rename = "bidLimitMultUp", skip_serializing_if = "Option::is_none")]
-    pub bid_limit_mult_up: Option<String>,
+    #[serde(
+        rename = "bidLimitMultUp",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bid_limit_mult_up: Option<Decimal>,
     /// Exact `bidLimitMultDown` wire field.
     /// Wire key: `bidLimitMultDown`; optional.
-    #[serde(rename = "bidLimitMultDown", skip_serializing_if = "Option::is_none")]
-    pub bid_limit_mult_down: Option<String>,
+    #[serde(
+        rename = "bidLimitMultDown",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bid_limit_mult_down: Option<Decimal>,
     /// Exact `askLimitMultUp` wire field.
     /// Wire key: `askLimitMultUp`; optional.
-    #[serde(rename = "askLimitMultUp", skip_serializing_if = "Option::is_none")]
-    pub ask_limit_mult_up: Option<String>,
+    #[serde(
+        rename = "askLimitMultUp",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ask_limit_mult_up: Option<Decimal>,
     /// Exact `askLimitMultDown` wire field.
     /// Wire key: `askLimitMultDown`; optional.
-    #[serde(rename = "askLimitMultDown", skip_serializing_if = "Option::is_none")]
-    pub ask_limit_mult_down: Option<String>,
+    #[serde(
+        rename = "askLimitMultDown",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ask_limit_mult_down: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
 }
 
-/// Exact response for `ping`.
-pub type PingResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PingResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `TimeResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3618,7 +3909,7 @@ pub type HistoricalBlockTradesResponse = Vec<HistoricalBlockTradesResponseItem>;
 pub type KlinesResponse = Vec<Kline>;
 
 /// Provider alternatives for `TickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerResponse {
@@ -3626,6 +3917,15 @@ pub enum TickerResponse {
     Variant1(Box<TickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerResponseVariant1` payload.
@@ -3857,7 +4157,7 @@ pub struct TickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `Ticker24hrResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum Ticker24hrResponse {
@@ -3865,6 +4165,15 @@ pub enum Ticker24hrResponse {
     Variant1(Box<Ticker24hrResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<Ticker24hrResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for Ticker24hrResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `Ticker24hrResponseVariant1` payload.
@@ -4204,7 +4513,7 @@ pub struct Ticker24hrResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerBookTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerBookTickerResponse {
@@ -4212,6 +4521,15 @@ pub enum TickerBookTickerResponse {
     Variant1(Box<TickerBookTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerBookTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerBookTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerBookTickerResponseVariant1` payload.
@@ -4313,7 +4631,7 @@ pub struct TickerBookTickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerPriceResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerPriceResponse {
@@ -4321,6 +4639,15 @@ pub enum TickerPriceResponse {
     Variant1(Box<TickerPriceResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerPriceResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerPriceResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerPriceResponseVariant1` payload.
@@ -4368,7 +4695,7 @@ pub struct TickerPriceResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerTradingDayResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerTradingDayResponse {
@@ -4376,6 +4703,15 @@ pub enum TickerTradingDayResponse {
     Variant1(Box<TickerTradingDayResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerTradingDayResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerTradingDayResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerTradingDayResponseVariant1` payload.
@@ -5190,6 +5526,10 @@ pub struct DeleteOrderListResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5258,7 +5598,7 @@ pub struct MyAllocationsResponseItem {
     /// Exact `commissionAsset` wire field.
     /// Wire key: `commissionAsset`; optional.
     #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
-    pub commission_asset: Option<String>,
+    pub commission_asset: Option<crate::Asset>,
     /// Exact `time` wire field.
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
@@ -5275,6 +5615,18 @@ pub struct MyAllocationsResponseItem {
     /// Wire key: `isAllocator`; optional.
     #[serde(rename = "isAllocator", skip_serializing_if = "Option::is_none")]
     pub is_allocator: Option<bool>,
+    /// Exact `sourceTradeId` wire field.
+    /// Wire key: `sourceTradeId`; optional.
+    #[serde(rename = "sourceTradeId", skip_serializing_if = "Option::is_none")]
+    pub source_trade_id: Option<i64>,
+    /// Exact `sourceAllocationId` wire field.
+    /// Wire key: `sourceAllocationId`; optional.
+    #[serde(rename = "sourceAllocationId", skip_serializing_if = "Option::is_none")]
+    pub source_allocation_id: Option<i64>,
+    /// Exact `sourceSymbol` wire field.
+    /// Wire key: `sourceSymbol`; optional.
+    #[serde(rename = "sourceSymbol", skip_serializing_if = "Option::is_none")]
+    pub source_symbol: Option<crate::Symbol>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5326,23 +5678,22 @@ pub enum MyFiltersResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "EXCHANGE_MAX_NUM_ORDERS" => {
+                Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ALGO_ORDERS" => {
+                Self::ExchangeMaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ICEBERG_ORDERS" => Self::ExchangeMaxNumIcebergOrders(Box::new(
+                crate::core::decode::decode_part(&value)?,
+            )),
+            "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
+                Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -5456,59 +5807,52 @@ pub enum MyFiltersResponseSymbolFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseSymbolFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
-                .map(|v| Self::PriceFilter(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPrice(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPriceBySide(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::LotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::MinNotional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::Notional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
-                .map(|v| Self::IcebergParts(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::MarketLotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
-                .map(|v| Self::MaxPosition(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
-                .map(|v| Self::TrailingDelta(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
-                .map(|v| Self::TPlusSell(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "PRICE_FILTER" => {
+                Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE" => {
+                Self::PercentPrice(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE_BY_SIDE" => {
+                Self::PercentPriceBySide(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MIN_NOTIONAL" => {
+                Self::MinNotional(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "NOTIONAL" => Self::Notional(Box::new(crate::core::decode::decode_part(&value)?)),
+            "ICEBERG_PARTS" => {
+                Self::IcebergParts(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MARKET_LOT_SIZE" => {
+                Self::MarketLotSize(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDERS" => {
+                Self::MaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ALGO_ORDERS" => {
+                Self::MaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ICEBERG_ORDERS" => {
+                Self::MaxNumIcebergOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_POSITION" => {
+                Self::MaxPosition(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "TRAILING_DELTA" => {
+                Self::TrailingDelta(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "T_PLUS_SELL" => Self::TPlusSell(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MAX_NUM_ORDER_LISTS" => {
+                Self::MaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDER_AMENDS" => {
+                Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -5918,14 +6262,11 @@ pub enum MyFiltersResponseAssetFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseAssetFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("MAX_ASSET") => serde_json::from_value(value)
-                .map(|v| Self::MaxAsset(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "MAX_ASSET" => Self::MaxAsset(Box::new(crate::core::decode::decode_part(&value)?)),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -6027,6 +6368,15 @@ pub struct MyPreventedMatchesResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `takerPreventedQuantity` wire field.
+    /// Wire key: `takerPreventedQuantity`; optional.
+    #[serde(
+        rename = "takerPreventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub taker_prevented_quantity: Option<Decimal>,
     /// Exact `makerPreventedQuantity` wire field.
     /// Wire key: `makerPreventedQuantity`; optional.
     #[serde(
@@ -6187,6 +6537,10 @@ pub struct OrderAmendKeepPriorityResponse {
     /// Wire key: `listStatus`; optional.
     #[serde(rename = "listStatus", skip_serializing_if = "Option::is_none")]
     pub list_status: Option<OrderAmendKeepPriorityResponseListStatus>,
+    /// Orders reported beside the amended one; only an SBE reply carries them.
+    /// Wire key: `relatedOrders`; optional.
+    #[serde(rename = "relatedOrders", skip_serializing_if = "Option::is_none")]
+    pub related_orders: Option<Vec<OrderAmendKeepPriorityResponseRelatedOrdersItem>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6386,6 +6740,10 @@ pub struct OrderAmendKeepPriorityResponseAmendedOrder {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6440,6 +6798,179 @@ pub struct OrderAmendKeepPriorityResponseListStatusOrdersItem {
     /// Wire key: `clientOrderId`; optional.
     #[serde(rename = "clientOrderId", skip_serializing_if = "Option::is_none")]
     pub client_order_id: Option<super::ClientOrderId>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderAmendKeepPriorityResponseRelatedOrdersItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderAmendKeepPriorityResponseRelatedOrdersItem {
+    /// Exact `symbol` wire field.
+    /// Wire key: `symbol`; optional.
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<Symbol>,
+    /// Exact `orderId` wire field.
+    /// Wire key: `orderId`; required.
+    #[serde(rename = "orderId")]
+    pub order_id: i64,
+    /// Exact `orderListId` wire field.
+    /// Wire key: `orderListId`; optional.
+    #[serde(rename = "orderListId", skip_serializing_if = "Option::is_none")]
+    pub order_list_id: Option<i64>,
+    /// Exact `clientOrderId` wire field.
+    /// Wire key: `clientOrderId`; optional.
+    #[serde(rename = "clientOrderId", skip_serializing_if = "Option::is_none")]
+    pub client_order_id: Option<super::ClientOrderId>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Most quote asset the order may spend; present only when the order was placed with a quote notional limit.
+    /// Wire key: `quoteNotionalLimit`; optional.
+    #[serde(
+        rename = "quoteNotionalLimit",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub quote_notional_limit: Option<Decimal>,
+    /// Exact `executedQty` wire field.
+    /// Wire key: `executedQty`; optional.
+    #[serde(
+        rename = "executedQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub executed_qty: Option<Decimal>,
+    /// Exact `preventedQty` wire field.
+    /// Wire key: `preventedQty`; optional.
+    #[serde(
+        rename = "preventedQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_qty: Option<Decimal>,
+    /// Exact `cumulativeQuoteQty` wire field.
+    /// Wire key: `cumulativeQuoteQty`; optional.
+    #[serde(
+        rename = "cumulativeQuoteQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cumulative_quote_qty: Option<Decimal>,
+    /// Native `OrderStatus` values documented for this product.
+    /// Wire key: `status`; optional.
+    #[serde(rename = "status", skip_serializing_if = "Option::is_none")]
+    pub status: Option<super::enums::OrderStatus>,
+    /// Native `TimeInForce` values documented for this product.
+    /// Wire key: `timeInForce`; optional.
+    #[serde(rename = "timeInForce", skip_serializing_if = "Option::is_none")]
+    pub time_in_force: Option<super::enums::TimeInForce>,
+    /// Native `OrderType` values documented for this product.
+    /// Wire key: `type`; optional.
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub type_value: Option<super::enums::OrderType>,
+    /// Native `OrderSide` values documented for this product.
+    /// Wire key: `side`; optional.
+    #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
+    pub side: Option<super::enums::OrderSide>,
+    /// Exact `stopPrice` wire field.
+    /// Wire key: `stopPrice`; optional.
+    #[serde(
+        rename = "stopPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stop_price: Option<Decimal>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `workingTime` wire field.
+    /// Wire key: `workingTime`; optional.
+    #[serde(rename = "workingTime", skip_serializing_if = "Option::is_none")]
+    pub working_time: Option<i64>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Native `SelfTradePreventionMode` values documented for this product.
+    /// Wire key: `selfTradePreventionMode`; optional.
+    #[serde(
+        rename = "selfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6656,6 +7187,10 @@ pub struct OrderCancelReplaceResponseCancelResponse {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6855,6 +7390,14 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValue {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6894,11 +7437,19 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValueFillsItem {
     /// Exact `commissionAsset` wire field.
     /// Wire key: `commissionAsset`; optional.
     #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
-    pub commission_asset: Option<String>,
+    pub commission_asset: Option<crate::Asset>,
     /// Exact `tradeId` wire field.
     /// Wire key: `tradeId`; optional.
     #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
     pub trade_id: Option<i64>,
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7130,6 +7681,10 @@ pub struct OrderListOcoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderListOcoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -7152,10 +7707,128 @@ pub struct OrderListOcoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderListOcoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderListOcoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7378,6 +8051,10 @@ pub struct OrderListOpoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderListOpoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -7471,6 +8148,66 @@ pub struct OrderListOpoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderListOpoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderListOpoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -7693,6 +8430,10 @@ pub struct OrderListOpocoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderListOpocoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -7786,6 +8527,66 @@ pub struct OrderListOpocoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderListOpocoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderListOpocoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8017,6 +8818,10 @@ pub struct OrderListOtoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderListOtoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -8101,6 +8906,66 @@ pub struct OrderListOtoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderListOtoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderListOtoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8332,6 +9197,10 @@ pub struct OrderListOtocoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderListOtocoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -8416,6 +9285,66 @@ pub struct OrderListOtocoResponseOrderReportsItem {
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderListOtocoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderListOtocoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8638,6 +9567,10 @@ pub struct OrderOcoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `fills` wire field.
+    /// Wire key: `fills`; optional.
+    #[serde(rename = "fills", skip_serializing_if = "Option::is_none")]
+    pub fills: Option<Vec<OrderOcoResponseOrderReportsItemFillsItem>>,
     /// Exact `preventedMatches` wire field.
     /// Wire key: `preventedMatches`; optional.
     #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
@@ -8651,10 +9584,137 @@ pub struct OrderOcoResponseOrderReportsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub stop_price: Option<Decimal>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `usedSor` wire field.
+    /// Wire key: `usedSor`; optional.
+    #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
+    pub used_sor: Option<bool>,
+    /// Native `WorkingFloor` values documented for this product.
+    /// Wire key: `workingFloor`; optional.
+    #[serde(rename = "workingFloor", skip_serializing_if = "Option::is_none")]
+    pub working_floor: Option<super::enums::WorkingFloor>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `OrderOcoResponseOrderReportsItemFillsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OrderOcoResponseOrderReportsItemFillsItem {
+    /// Exact `matchType` wire field.
+    /// Wire key: `matchType`; optional.
+    #[serde(rename = "matchType", skip_serializing_if = "Option::is_none")]
+    pub match_type: Option<String>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `qty` wire field.
+    /// Wire key: `qty`; optional.
+    #[serde(
+        rename = "qty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub qty: Option<Decimal>,
+    /// Exact `commission` wire field.
+    /// Wire key: `commission`; optional.
+    #[serde(
+        rename = "commission",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commission: Option<Decimal>,
+    /// Exact `commissionAsset` wire field.
+    /// Wire key: `commissionAsset`; optional.
+    #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
+    pub commission_asset: Option<crate::Asset>,
+    /// Exact `tradeId` wire field.
+    /// Wire key: `tradeId`; optional.
+    #[serde(rename = "tradeId", skip_serializing_if = "Option::is_none")]
+    pub trade_id: Option<i64>,
+    /// Exact `allocId` wire field.
+    /// Wire key: `allocId`; optional.
+    #[serde(rename = "allocId", skip_serializing_if = "Option::is_none")]
+    pub alloc_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8819,14 +9879,94 @@ pub struct SorOrderResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Exact `preventedMatches` wire field.
+    /// Wire key: `preventedMatches`; optional.
+    #[serde(rename = "preventedMatches", skip_serializing_if = "Option::is_none")]
+    pub prevented_matches: Option<Vec<SorOrderResponsePreventedMatchesItem>>,
     /// Exact `usedSor` wire field.
     /// Wire key: `usedSor`; optional.
     #[serde(rename = "usedSor", skip_serializing_if = "Option::is_none")]
     pub used_sor: Option<bool>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; optional.
+    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
+    pub prevented_match_id: Option<i64>,
+    /// Exact `preventedQuantity` wire field.
+    /// Wire key: `preventedQuantity`; optional.
+    #[serde(
+        rename = "preventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prevented_quantity: Option<Decimal>,
+    /// Exact `stopPrice` wire field.
+    /// Wire key: `stopPrice`; optional.
+    #[serde(
+        rename = "stopPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stop_price: Option<Decimal>,
+    /// Exact `strategyId` wire field.
+    /// Wire key: `strategyId`; optional.
+    #[serde(rename = "strategyId", skip_serializing_if = "Option::is_none")]
+    pub strategy_id: Option<i64>,
+    /// Exact `strategyType` wire field.
+    /// Wire key: `strategyType`; optional.
+    #[serde(rename = "strategyType", skip_serializing_if = "Option::is_none")]
+    pub strategy_type: Option<i64>,
+    /// Exact `trailingDelta` wire field.
+    /// Wire key: `trailingDelta`; optional.
+    #[serde(rename = "trailingDelta", skip_serializing_if = "Option::is_none")]
+    pub trailing_delta: Option<i64>,
+    /// Exact `trailingTime` wire field.
+    /// Wire key: `trailingTime`; optional.
+    #[serde(rename = "trailingTime", skip_serializing_if = "Option::is_none")]
+    pub trailing_time: Option<i64>,
+    /// Exact `pegPriceType` wire field.
+    /// Wire key: `pegPriceType`; optional.
+    #[serde(rename = "pegPriceType", skip_serializing_if = "Option::is_none")]
+    pub peg_price_type: Option<String>,
+    /// Exact `pegOffsetType` wire field.
+    /// Wire key: `pegOffsetType`; optional.
+    #[serde(rename = "pegOffsetType", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_type: Option<String>,
+    /// Exact `pegOffsetValue` wire field.
+    /// Wire key: `pegOffsetValue`; optional.
+    #[serde(rename = "pegOffsetValue", skip_serializing_if = "Option::is_none")]
+    pub peg_offset_value: Option<i64>,
+    /// Exact `peggedPrice` wire field.
+    /// Wire key: `peggedPrice`; optional.
+    #[serde(
+        rename = "peggedPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pegged_price: Option<Decimal>,
     /// Exact `expiryReason` wire field.
     /// Wire key: `expiryReason`; optional.
     #[serde(rename = "expiryReason", skip_serializing_if = "Option::is_none")]
     pub expiry_reason: Option<String>,
+    /// Exact `orderCapacity` wire field.
+    /// Wire key: `orderCapacity`; optional.
+    #[serde(rename = "orderCapacity", skip_serializing_if = "Option::is_none")]
+    pub order_capacity: Option<String>,
+    /// Exact `tradeGroupId` wire field.
+    /// Wire key: `tradeGroupId`; optional.
+    #[serde(rename = "tradeGroupId", skip_serializing_if = "Option::is_none")]
+    pub trade_group_id: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8884,6 +10024,61 @@ pub struct SorOrderResponseFillsItem {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
+/// Provider-native `SorOrderResponsePreventedMatchesItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SorOrderResponsePreventedMatchesItem {
+    /// Exact `preventedMatchId` wire field.
+    /// Wire key: `preventedMatchId`; required.
+    #[serde(rename = "preventedMatchId")]
+    pub prevented_match_id: i64,
+    /// Exact `makerSymbol` wire field.
+    /// Wire key: `makerSymbol`; optional.
+    #[serde(rename = "makerSymbol", skip_serializing_if = "Option::is_none")]
+    pub maker_symbol: Option<crate::Symbol>,
+    /// Exact `makerOrderId` wire field.
+    /// Wire key: `makerOrderId`; optional.
+    #[serde(rename = "makerOrderId", skip_serializing_if = "Option::is_none")]
+    pub maker_order_id: Option<i64>,
+    /// Exact `price` wire field.
+    /// Wire key: `price`; optional.
+    #[serde(
+        rename = "price",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub price: Option<Decimal>,
+    /// Exact `takerPreventedQuantity` wire field.
+    /// Wire key: `takerPreventedQuantity`; optional.
+    #[serde(
+        rename = "takerPreventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub taker_prevented_quantity: Option<Decimal>,
+    /// Exact `makerPreventedQuantity` wire field.
+    /// Wire key: `makerPreventedQuantity`; optional.
+    #[serde(
+        rename = "makerPreventedQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub maker_prevented_quantity: Option<Decimal>,
+    /// Self-trade prevention mode the venue applied to this prevented match; present only when it differs from the order's own mode.
+    /// Wire key: `effectiveSelfTradePreventionMode`; optional.
+    #[serde(
+        rename = "effectiveSelfTradePreventionMode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effective_self_trade_prevention_mode: Option<super::enums::SelfTradePreventionMode>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
 /// Provider-native `SorOrderTestResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -8895,6 +10090,13 @@ pub struct SorOrderTestResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub standard_commission_for_order: Option<SorOrderTestResponseStandardCommissionForOrder>,
+    /// Exact `specialCommissionForOrder` wire field.
+    /// Wire key: `specialCommissionForOrder`; optional.
+    #[serde(
+        rename = "specialCommissionForOrder",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub special_commission_for_order: Option<SorOrderTestResponseSpecialCommissionForOrder>,
     /// Exact `taxCommissionForOrder` wire field.
     /// Wire key: `taxCommissionForOrder`; optional.
     #[serde(
@@ -8917,12 +10119,49 @@ pub struct SorOrderTestResponse {
 pub struct SorOrderTestResponseStandardCommissionForOrder {
     /// Exact `maker` wire field.
     /// Wire key: `maker`; optional.
-    #[serde(rename = "maker", skip_serializing_if = "Option::is_none")]
-    pub maker: Option<String>,
+    #[serde(
+        rename = "maker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub maker: Option<Decimal>,
     /// Exact `taker` wire field.
     /// Wire key: `taker`; optional.
-    #[serde(rename = "taker", skip_serializing_if = "Option::is_none")]
-    pub taker: Option<String>,
+    #[serde(
+        rename = "taker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub taker: Option<Decimal>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `SorOrderTestResponseSpecialCommissionForOrder` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SorOrderTestResponseSpecialCommissionForOrder {
+    /// Exact `maker` wire field.
+    /// Wire key: `maker`; optional.
+    #[serde(
+        rename = "maker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub maker: Option<Decimal>,
+    /// Exact `taker` wire field.
+    /// Wire key: `taker`; optional.
+    #[serde(
+        rename = "taker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub taker: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8934,12 +10173,22 @@ pub struct SorOrderTestResponseStandardCommissionForOrder {
 pub struct SorOrderTestResponseTaxCommissionForOrder {
     /// Exact `maker` wire field.
     /// Wire key: `maker`; optional.
-    #[serde(rename = "maker", skip_serializing_if = "Option::is_none")]
-    pub maker: Option<String>,
+    #[serde(
+        rename = "maker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub maker: Option<Decimal>,
     /// Exact `taker` wire field.
     /// Wire key: `taker`; optional.
-    #[serde(rename = "taker", skip_serializing_if = "Option::is_none")]
-    pub taker: Option<String>,
+    #[serde(
+        rename = "taker",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub taker: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -8960,11 +10209,16 @@ pub struct SorOrderTestResponseDiscount {
     /// Exact `discountAsset` wire field.
     /// Wire key: `discountAsset`; optional.
     #[serde(rename = "discountAsset", skip_serializing_if = "Option::is_none")]
-    pub discount_asset: Option<String>,
+    pub discount_asset: Option<crate::Asset>,
     /// Exact `discount` wire field.
     /// Wire key: `discount`; optional.
-    #[serde(rename = "discount", skip_serializing_if = "Option::is_none")]
-    pub discount: Option<String>,
+    #[serde(
+        rename = "discount",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub discount: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

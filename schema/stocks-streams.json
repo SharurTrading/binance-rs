@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "66154a1470e55f17ed94d6a50d6a3952753b310f5ff0d3e229d27c4de70cf054",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/1.0.0/schema.yaml",
+  "sha256": "32701723616d6d8894de7b43e39e92d46e649670d07310c25ad75d5e8c56099e",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -73,10 +73,12 @@
                       "type": "object",
                       "properties": {
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "ac": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "p": {
                           "type": "string",
@@ -88,17 +90,30 @@
                         },
                         "pc": {
                           "type": "string",
-                          "x-decimal": true
+                          "x-decimal": true,
+                          "description": "Close of the previous trading day; absent when Binance does not know it."
                         },
                         "tc": {
                           "type": "string",
-                          "x-decimal": true
+                          "x-decimal": true,
+                          "description": "Close of today; absent before After-Hours."
+                        },
+                        "lrc": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "description": "Final close of the latest completed regular trading day. It moves on only after the next trading day enters Post-Market and the last minute of its regular session is available; until then Binance keeps sending the earlier `lrc` and `prc`."
+                        },
+                        "prc": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "nullable": true,
+                          "description": "Final close of the trading day before the one in `lrc`. Absent beside a stated `lrc` when the symbol has completed only one regular trading day, as a new listing has."
                         },
                         "mp": {
                           "type": "string",
                           "enum": [
                             "C",
-                            true,
+                            "ON",
                             "PRE",
                             "O",
                             "POST"
@@ -157,17 +172,30 @@
                             },
                             "pc": {
                               "type": "string",
-                              "x-decimal": true
+                              "x-decimal": true,
+                              "description": "Close of the previous trading day; absent when Binance does not know it."
                             },
                             "tc": {
                               "type": "string",
-                              "x-decimal": true
+                              "x-decimal": true,
+                              "description": "Close of today; absent before After-Hours."
+                            },
+                            "lrc": {
+                              "type": "string",
+                              "x-decimal": true,
+                              "description": "Final close of the latest completed regular trading day. It moves on only after the next trading day enters Post-Market and the last minute of its regular session is available; until then Binance keeps sending the earlier `lrc` and `prc`."
+                            },
+                            "prc": {
+                              "type": "string",
+                              "x-decimal": true,
+                              "nullable": true,
+                              "description": "Final close of the trading day before the one in `lrc`. Absent beside a stated `lrc` when the symbol has completed only one regular trading day, as a new listing has."
                             },
                             "mp": {
                               "type": "string",
                               "enum": [
                                 "C",
-                                true,
+                                "ON",
                                 "PRE",
                                 "O",
                                 "POST"
@@ -270,7 +298,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "bp": {
                     "type": "string",
@@ -445,7 +474,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "k": {
                     "type": "object",
@@ -457,7 +487,8 @@
                         "type": "integer"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "i": {
                         "type": "string",
@@ -841,7 +872,8 @@
                   },
                   "assetCode": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "tradability": {
                     "type": "string",
@@ -995,7 +1027,8 @@
                     "type": "string"
                   },
                   "assetCode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "status": {
                     "type": "string",
@@ -1199,15 +1232,16 @@
                     "type": "string"
                   },
                   "ai": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "b": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "q": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "S": {
                     "type": "string"

@@ -21,10 +21,14 @@ pub enum ApiPayload {
     AccountInformation(Box<super::ws_models::AccountInformationResponse>),
     /// `futuresAccountBalance` response.
     FuturesAccountBalance(Box<super::ws_models::FuturesAccountBalanceResponse>),
+    /// `cancelAlgoOrder` response.
+    CancelAlgoOrder(Box<super::ws_models::CancelAlgoOrderResponse>),
     /// `cancelOrder` response.
     CancelOrder(Box<super::ws_models::CancelOrderResponse>),
     /// `modifyOrder` response.
     ModifyOrder(Box<super::ws_models::ModifyOrderResponse>),
+    /// `newAlgoOrder` response.
+    NewAlgoOrder(Box<super::ws_models::NewAlgoOrderResponse>),
     /// `newOrder` response.
     NewOrder(Box<super::ws_models::NewOrderResponse>),
     /// `positionInformation` response.
@@ -54,6 +58,9 @@ pub struct SessionStatus {
     /// Current server timestamp.
     #[serde(rename = "serverTime")]
     pub server_time: Option<i64>,
+    /// Whether responses on this connection state their rate limits by default.
+    #[serde(rename = "returnRateLimits")]
+    pub return_rate_limits: Option<bool>,
     /// Authenticated API key; redacted by default.
     #[serde(rename = "apiKey")]
     pub api_key: Option<SensitiveString>,
@@ -67,8 +74,10 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
     match operation {
         "accountInformation"
         | "futuresAccountBalance"
+        | "cancelAlgoOrder"
         | "cancelOrder"
         | "modifyOrder"
+        | "newAlgoOrder"
         | "newOrder"
         | "positionInformation"
         | "queryOrder"
@@ -88,10 +97,14 @@ fn api_payload_0(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload,
             .map(|v| ApiPayload::AccountInformation(Box::new(v))),
         "futuresAccountBalance" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::FuturesAccountBalance(Box::new(v))),
+        "cancelAlgoOrder" => crate::core::decode::decode_account_event(operation, value)
+            .map(|v| ApiPayload::CancelAlgoOrder(Box::new(v))),
         "cancelOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::CancelOrder(Box::new(v))),
         "modifyOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ModifyOrder(Box::new(v))),
+        "newAlgoOrder" => crate::core::decode::decode_account_event(operation, value)
+            .map(|v| ApiPayload::NewAlgoOrder(Box::new(v))),
         "newOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::NewOrder(Box::new(v))),
         "positionInformation" => crate::core::decode::decode_account_event(operation, value)
@@ -188,21 +201,8 @@ pub(crate) fn market_payload(kind: &str, value: Value) -> Result<MarketPayload, 
             .map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v))),
         "indexKlineCandlestickStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndexKlineCandlestickStreams(Box::new(v))),
-        "indexPriceStream" => {
-            if value.get("i").is_none_or(Value::is_null) && value.get("s").is_some() {
-                crate::core::decode::decode_event(kind, value).map(|v| {
-                    MarketPayload::IndexPriceStream(Box::new(
-                        super::stream_models::IndexPriceStreamEvent::SymbolName(Box::new(v)),
-                    ))
-                })
-            } else {
-                crate::core::decode::decode_event(kind, value).map(|v| {
-                    MarketPayload::IndexPriceStream(Box::new(
-                        super::stream_models::IndexPriceStreamEvent::IndexName(Box::new(v)),
-                    ))
-                })
-            }
-        }
+        "indexPriceStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::IndexPriceStream(Box::new(v))),
         "individualSymbolBookTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolBookTickerStreams(Box::new(v))),
         "individualSymbolMiniTickerStream" => crate::core::decode::decode_event(kind, value)

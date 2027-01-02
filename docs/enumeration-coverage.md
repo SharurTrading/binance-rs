@@ -26,8 +26,8 @@ Outgoing constructors retain their native string/integer inputs and validation.
 | COIN-M algo orders | Algo status and type on algo orders and `ALGO_UPDATE` | [COIN-M user-data events](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams), [COIN-M new algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) |
 | Spot | Order/list/execution statuses and types, side, time in force, contingency, STP, permissions and nested permission sets, allocation type and working floor | [Official enum inventory](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/enums.md) |
 | Spot | Kline intervals, including distinct `1m` and `1M` | [Official streams](https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/web-socket-streams.md#klinecandlestick-streams-for-utc) |
-| Wallet capital | Deposit/withdraw statuses, transfer direction, wallet type and capital deposit travel-rule status | [Deposit history](https://developers.binance.com/legacy-docs/wallet/capital/deposite-history), [withdraw history](https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history) |
-| Wallet local entities | Local travel-rule integer status and overall verification string status | [Travel-rule catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) |
+| Wallet capital | Deposit/withdraw statuses, transfer direction, wallet type and capital deposit travel-rule status | [Deposit history](https://developers.binance.com/legacy-docs/wallet/capital/deposite-history), [withdraw history](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw-history), [its earlier page](https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history) |
+| Wallet local entities | Withdrawal status, local travel-rule integer status and overall verification string status | [Travel-rule catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) |
 | Wallet | System status, cloud-mining payment/refund type and status, universal-transfer type | [System status](https://developers.binance.com/legacy-docs/wallet/others/system-status), [asset catalog](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset) |
 | Convert | Native `orderStatus` on quote acceptance, status reads and history/open-order rows | [Convert trade catalog](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#accept-quote) |
 | Sub Account | Account type on both sides of a universal transfer | [Universal transfer](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#universal-transfer), [change log](https://developers.binance.com/en/docs/products/sub-account/change-log) |
@@ -36,15 +36,20 @@ REST, WebSocket API and stream fields use the same product enum where their nati
 field has the same contract. Liquidation orders and continuous/index/mark-price
 kline events retain their native surrounding payloads. COIN-M `EXPIRED_IN_MATCH`
 and `LIQUIDATION` are documented by its own execution-event page. Its common
-definitions omit USD-M-only `GTD`, `RPI`, `OTC` and the `1s` interval, so these
+definitions omit USD-M-only `RPI`, `OTC` and the `1s` interval, so these
 decode as unknown in COIN-M.
+
+COIN-M `GTD` is a reply value only. The [all orders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders)
+reply shows it with a `goodTillDate`, so it decodes as `Gtd`. No COIN-M order page lists it
+as an input, so every COIN-M order builder, batch members included, accepts `GTC`, `IOC`,
+`FOK` and `GTX` only.
 
 Neither futures market's common definitions list `GTE_GTC`. Each market's user-data
 page names it and a [Demo recording](../tests/fixtures/demo-gte-gtc-2026-12-12.json)
 carries it, so both decode it as `GteGtc`.
 
-Wallet withdrawal status `5` has no listed meaning in the cited current/legacy
-history contract and remains `Unknown(5)`.
+The Wallet withdrawal histories list one set of status codes, so all three use
+`WithdrawStatus`. Status `5` has no listed meaning there and remains `Unknown(5)`.
 
 USD-M and COIN-M account-update reasons use their own 17-value and 13-value
 lists. USD-M-only reasons remain exact unknown values in COIN-M.
@@ -68,7 +73,7 @@ projection and preserves an unknown textual permission exactly.
 USD-M/COIN-M `underlyingType` and `underlyingSubType` remain strings: common
 definitions give examples rather than an exhaustive value inventory. Wallet daily
 snapshot response `type`, universal-transfer row `status`, delegation
-`transferType`, address-verification `status`, local-entity deposit/withdrawal
+`transferType`, address-verification `status`, local-entity deposit
 status fields and requirement-status fields retain their native string/integer
 shape where their own endpoint documents only examples. An uppercase request
 selector does not establish a lowercase response enum. Convert limit placement
@@ -119,7 +124,10 @@ A named value is not proof that a COIN-M contract can have it. No COIN-M page li
 `TRADIFI_PERPETUAL`, `PRE_SETTLE`, `SETTLING` or `CLOSE` for a COIN-M contract, and no
 recorded COIN-M listing carries one. The
 [Portfolio Margin definitions](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition) list the three statuses without naming a market.
-No `!contractInfo` frame is recorded here; the merged rows rest on the pages above.
+No `!contractInfo` frame has been seen: on 2027-01-02 neither market sent one while we
+listened, so its merged rows rest on the pages above. Both markets did send USDⓈ-M rows on
+`!forceOrder@arr` that day, with no value that either market leaves undocumented
+([live checks](live-checks.md#public-reads-of-2027-01-02)).
 
 The recorded exchange information, all unsigned and all answered with HTTP 200:
 

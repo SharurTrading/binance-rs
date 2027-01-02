@@ -8,7 +8,7 @@
 use super::rest_models::{NewBlockTradeOrderLegsInputItem, PlaceMultipleOrdersOrdersInputItem};
 use crate::Decimal;
 use crate::Error;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`accountFundingFlow`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/account#account-funding-flow).
@@ -87,6 +87,7 @@ impl Request for AccountFundingFlow {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_three_month_history,
@@ -150,6 +151,7 @@ impl Request for OptionMarginAccountInformation {
         security: Security::Signed,
         mutation: false,
         weight: 3,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -199,6 +201,7 @@ impl Request for CheckServerTime {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -248,6 +251,7 @@ impl Request for ExchangeInformation {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -330,6 +334,7 @@ impl Request for HistoricalExerciseRecords {
         security: Security::Public,
         mutation: false,
         weight: 3,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -388,6 +393,7 @@ impl Request for IndexPrice {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -478,6 +484,7 @@ impl Request for KlineCandlestickData {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -555,6 +562,7 @@ impl Request for OpenInterest {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -613,6 +621,7 @@ impl Request for OptionMarkPrice {
         security: Security::Public,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -679,6 +688,7 @@ impl Request for OrderBook {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -750,6 +760,7 @@ impl Request for RecentBlockTradesList {
         security: Security::Public,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -816,6 +827,7 @@ impl Request for RecentTradesList {
         security: Security::Public,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -870,6 +882,7 @@ impl Request for TestConnectivity {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -928,6 +941,7 @@ impl Request for Ticker24hrPriceChangeStatistics {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1000,6 +1014,7 @@ impl Request for AcceptBlockTradeOrder {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1077,6 +1092,7 @@ impl Request for QueryBlockTradeDetails {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1164,6 +1180,7 @@ impl Request for AccountBlockTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1241,6 +1258,7 @@ impl Request for CancelBlockTradeOrder {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1318,6 +1336,7 @@ impl Request for ExtendBlockTradeOrder {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1397,6 +1416,7 @@ impl Request for NewBlockTradeOrder {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1498,6 +1518,7 @@ impl Request for QueryBlockTradeOrder {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1529,7 +1550,7 @@ impl Request for QueryBlockTradeOrder {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct AutoCancelAllOpenOrders {
     #[serde(rename = "underlyings", skip_serializing_if = "Option::is_none")]
-    underlyings: Option<String>,
+    underlyings: Option<crate::core::CommaSeparated<crate::Symbol>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -1539,9 +1560,10 @@ impl AutoCancelAllOpenOrders {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `underlyings` parameter (required).
+    /// Set the provider `underlyings` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn underlyings(mut self, value: impl Into<String>) -> Self {
+    pub fn underlyings(mut self, value: Vec<crate::Symbol>) -> Self {
         self.underlyings = Some(value.into());
         self
     }
@@ -1569,6 +1591,7 @@ impl Request for AutoCancelAllOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1580,6 +1603,9 @@ impl Request for AutoCancelAllOpenOrders {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.underlyings {
+            list.validate()?;
+        }
         validate_parameters(p, &["underlyings"], &[], &[])?;
         super::validation::validate("autoCancelAllOpenOrders", p)
     }
@@ -1635,6 +1661,7 @@ impl Request for GetAutoCancelAllOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1709,6 +1736,7 @@ impl Request for SetAutoCancelAllOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1775,6 +1803,7 @@ impl Request for GetMarketMakerProtectionConfig {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1841,6 +1870,7 @@ impl Request for ResetMarketMakerProtectionConfig {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1945,6 +1975,7 @@ impl Request for SetMarketMakerProtectionConfig {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2054,6 +2085,7 @@ impl Request for AccountTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_three_month_history,
@@ -2125,6 +2157,7 @@ impl Request for CancelAllOptionOrdersByUnderlying {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2191,6 +2224,7 @@ impl Request for CancelAllOptionOrdersOnSpecificSymbol {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2276,6 +2310,7 @@ impl Request for CancelMultipleOptionOrders {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2342,6 +2377,7 @@ impl Request for PlaceMultipleOrders {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2424,6 +2460,7 @@ impl Request for CancelOptionOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2581,6 +2618,7 @@ impl Request for NewOrder {
         security: Security::Signed,
         mutation: true,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2684,6 +2722,7 @@ impl Request for QuerySingleOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2750,6 +2789,7 @@ impl Request for OptionPositionInformation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2840,6 +2880,7 @@ impl Request for QueryCurrentOpenOptionOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2938,6 +2979,7 @@ impl Request for QueryOptionOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 3,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_five_day_history,
@@ -3001,6 +3043,7 @@ impl Request for TradfiOptionsContract {
         security: Security::Signed,
         mutation: true,
         weight: 50,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3064,6 +3107,7 @@ impl Request for UserCommission {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3154,6 +3198,7 @@ impl Request for UserExerciseRecord {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3203,6 +3248,7 @@ impl Request for CloseUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3252,6 +3298,7 @@ impl Request for KeepaliveUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3301,6 +3348,7 @@ impl Request for StartUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,

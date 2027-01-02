@@ -4,72 +4,12 @@
 use crate::{Decimal, Error};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-fn text<'a>(p: &'a BTreeMap<String, Value>, k: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(p: &'a BTreeMap<String, Value>, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }
-fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
+pub(super) fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
     if keys.iter().any(|k| !p.contains_key(*k)) {
         return Err(Error::Validation("required Margin parameter"));
-    }
-    Ok(())
-}
-/// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
-/// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
-fn order(
-    p: &BTreeMap<String, Value>,
-    prefix: &str,
-    quantity: &str,
-    has_quote: bool,
-) -> Result<(), Error> {
-    let key = |plain: &str, capitalized: &str| {
-        if prefix.is_empty() {
-            plain.to_owned()
-        } else {
-            format!("{prefix}{capitalized}")
-        }
-    };
-    let kind = key("type", "Type");
-    let price = key("price", "Price");
-    let tif = key("timeInForce", "TimeInForce");
-    let stop = key("stopPrice", "StopPrice");
-    let trailing = key("trailingDelta", "TrailingDelta");
-    let iceberg = key("icebergQty", "IcebergQty");
-    let quote = has_quote && p.contains_key("quoteOrderQty");
-    if quote && p.contains_key(quantity) {
-        return Err(Error::Validation(
-            "Margin base quantity conflicts with quote spend",
-        ));
-    }
-    match text(p, &kind) {
-        Some("MARKET") => {
-            if p.contains_key(quantity) == quote {
-                return Err(Error::Validation("Margin MARKET amount direction"));
-            }
-            if p.contains_key(&price) || p.contains_key(&tif) {
-                return Err(Error::Validation("Margin MARKET price or timeInForce"));
-            }
-        }
-        Some("LIMIT") => required(p, &[quantity, &price, &tif])?,
-        Some("LIMIT_MAKER") => required(p, &[quantity, &price])?,
-        Some("STOP_LOSS" | "TAKE_PROFIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
-            required(p, &[quantity])?;
-            if !p.contains_key(&stop) && !p.contains_key(&trailing) {
-                return Err(Error::Validation("Margin stop trigger required"));
-            }
-            if matches!(
-                text(p, &kind),
-                Some("STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT")
-            ) {
-                required(p, &[&price, &tif])?;
-            }
-        }
-        _ => return Err(Error::Validation("Margin order type")),
-    }
-    if quote && text(p, &kind) != Some("MARKET") {
-        return Err(Error::Validation("Margin quote spend requires MARKET"));
-    }
-    if p.contains_key(&iceberg) && text(p, &tif) != Some("GTC") {
-        return Err(Error::Validation("Margin iceberg requires GTC"));
     }
     Ok(())
 }
@@ -142,7 +82,20 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
                 Some(604_800_000)
             }
             "queryMarginAccountsAllOrders" | "queryMarginAccountsTradeList" => Some(86_399_999),
-            "getCrossMarginTransferHistory" => Some(2_592_000_000),
+            "getCrossMarginTransferHistory" | "getInterestHistory" => Some(2_592_000_000),
+            // "1 months"; the longest month has 31 days.
+            "queryMarginInterestRateHistory" => Some(2_678_400_000),
+            // The records of one asset may span 30 days, those of every asset 7. `txId` takes
+            // precedence over the times, so beside it they select nothing:
+            // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-borrow-repay-records-in-margin-account
+            "queryBorrowRepayRecordsInMarginAccount" if !p.contains_key("txId") => {
+                Some(if p.contains_key("asset") {
+                    2_592_000_000
+                } else {
+                    604_800_000
+                })
+            }
+            "queryLiquidationLoanRepayHistory" => Some(7_776_000_000),
             _ => None,
         };
         if duration < 0 || max.is_some_and(|m| duration > m) {
@@ -152,31 +105,29 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    if (text(p, "isIsolated") == Some("TRUE") || p.get("isIsolated") == Some(&Value::Bool(true)))
+fn validate_scope_and_lists(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+    // The hourly rate is read for assets; its `isIsolated` comes with no symbol parameter.
+    if op != "getFutureHourlyInterestRate"
+        && (text(p, "isIsolated") == Some("TRUE")
+            || p.get("isIsolated") == Some(&Value::Bool(true)))
         && !p.contains_key("symbol")
     {
         return Err(Error::Validation("isolated Margin symbol required"));
     }
-    for (key, max) in [
-        ("symbols", Some(5)),
-        ("assets", Some(20)),
-        ("assetNames", None),
-    ] {
+    // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key
+    if text(p, "ip").is_some_and(|addresses| addresses.split(',').count() > 30) {
+        return Err(Error::Validation("Margin special key IP list limit"));
+    }
+    for (key, max) in [("symbols", 5), ("assets", 20), ("assetNames", 10)] {
         if let Some(v) = text(p, key) {
             let members = v.split(',').collect::<Vec<_>>();
             let mut seen = BTreeSet::new();
-            if max.is_some_and(|m| members.len() > m) {
+            if members.len() > max {
                 return Err(Error::Validation("Margin list limit"));
             }
             for v in members {
-                if v.is_empty() || v.trim() != v || !seen.insert(v) {
+                if v.trim() != v || !seen.insert(v) {
                     return Err(Error::Validation("Margin identity list"));
-                }
-                if key == "symbols" {
-                    crate::Symbol::new(v)?;
-                } else {
-                    crate::Asset::new(v)?;
                 }
             }
         }
@@ -187,46 +138,12 @@ fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
 pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     validate_magnitudes(p)?;
     validate_range(op, p)?;
-    validate_scope_and_lists(p)?;
+    validate_scope_and_lists(op, p)?;
     match op {
-        "marginAccountNewOrder" => order(p, "", "quantity", true)?,
-        "marginAccountNewOco" => {
-            if p.contains_key("stopLimitPrice") != p.contains_key("stopLimitTimeInForce") {
-                return Err(Error::Validation(
-                    "Margin stop limit price/timeInForce pair",
-                ));
-            }
-            if p.contains_key("stopIcebergQty") && text(p, "stopLimitTimeInForce") != Some("GTC") {
-                return Err(Error::Validation("Margin stop iceberg requires GTC"));
-            }
-        }
-        "marginAccountNewOto" => {
-            order(p, "working", "workingQuantity", false)?;
-            order(p, "pending", "pendingQuantity", false)?;
-            if p.contains_key("pendingTrailingDelta") {
-                required(p, &["pendingPrice"])?;
-            }
-        }
-        "marginAccountNewOtoco" => {
-            order(p, "working", "workingQuantity", false)?;
-            if !p.contains_key("pendingQuantity") {
-                return Err(Error::Validation("Margin pending quantity"));
-            }
-            for prefix in ["pendingAbove", "pendingBelow"] {
-                // The native below type is optional; absence does not authorize inventing it.
-                if p.contains_key(&format!("{prefix}Type")) {
-                    order(p, prefix, "pendingQuantity", false)?;
-                }
-                if p.contains_key(&format!("{prefix}IcebergQty"))
-                    && text(p, &format!("{prefix}TimeInForce")) != Some("GTC")
-                {
-                    return Err(Error::Validation("Margin iceberg requires GTC"));
-                }
-                if p.contains_key(&format!("{prefix}TrailingDelta")) {
-                    required(p, &[&format!("{prefix}Price")])?;
-                }
-            }
-        }
+        "marginAccountNewOrder" => super::orders::order(p, "", "quantity", true)?,
+        "marginAccountNewOco" => super::order_lists::validate_oco(p)?,
+        "marginAccountNewOto" => super::order_lists::validate_oto(p)?,
+        "marginAccountNewOtoco" => super::order_lists::validate_otoco(p)?,
         "queryMarginAccountsOrder" | "marginAccountCancelOrder"
             if !p.contains_key("orderId") && !p.contains_key("origClientOrderId") =>
         {

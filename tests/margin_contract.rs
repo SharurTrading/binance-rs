@@ -67,7 +67,7 @@ fn cross_balance_requires_native_asset_and_exact_financial_evidence() {
     let body = r#"{"created":true,"borrowEnabled":true,"marginLevel":"2","totalAssetOfBtc":"1","totalLiabilityOfBtc":"0.1","totalNetAssetOfBtc":"0.9","tradeEnabled":true,"transferInEnabled":true,"transferOutEnabled":true,"accountType":"MARGIN_1","userAssets":[{"asset":"BTC","borrowed":"0.1000000000000000000000000001","free":"0.2","interest":"0.001","locked":"0.3","netAsset":"0.399"}]}"#;
     let response: margin::rest_models::QueryCrossMarginAccountDetailsResponse =
         serde_json::from_str(body).unwrap();
-    assert_eq!(response.user_assets[0].asset.as_str(), "BTC");
+    assert_eq!(response.user_assets[0].asset.as_str(), Some("BTC"));
     assert_eq!(
         response.user_assets[0].borrowed.to_string(),
         "0.1000000000000000000000000001"
@@ -166,6 +166,92 @@ fn list_orders_require_every_caller_owned_leg_id() {
             .is_err()
     );
 }
+/// "Less than 24 hours between startTime and endTime": the whole day is refused.
+#[test]
+fn margin_orders_and_trades_span_less_than_a_day() {
+    const DAY: i64 = 86_400_000;
+    const START: i64 = 1_700_000_000_000;
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    let orders = |span| {
+        margin::rest_requests::QueryMarginAccountsAllOrders::new()
+            .symbol(symbol())
+            .start_time(START)
+            .end_time(START + span)
+            .build()
+            .is_ok()
+    };
+    let trades = |span| {
+        margin::rest_requests::QueryMarginAccountsTradeList::new()
+            .symbol(symbol())
+            .start_time(START)
+            .end_time(START + span)
+            .build()
+            .is_ok()
+    };
+    for (span, accepted) in [(-1, false), (0, true), (DAY - 1, true), (DAY, false)] {
+        assert_eq!(orders(span), accepted, "orders over {span} ms");
+        assert_eq!(trades(span), accepted, "trades over {span} ms");
+    }
+}
+#[test]
+fn history_ranges_and_exchanged_assets_stay_within_their_documented_limits() {
+    const DAY: i64 = 86_400_000;
+    let interest = |span| {
+        margin::rest_requests::GetInterestHistory::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(interest(30 * DAY).is_ok());
+    assert!(interest(30 * DAY + 1).is_err());
+    // "1 months": no calendar month is longer than 31 days.
+    let rates = |span| {
+        margin::rest_requests::QueryMarginInterestRateHistory::new()
+            .asset(Asset::new("BTC").unwrap())
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(rates(31 * DAY).is_ok());
+    assert!(rates(31 * DAY + 1).is_err());
+    let loans = || {
+        margin::rest_requests::QueryBorrowRepayRecordsInMarginAccount::new()
+            .type_value("BORROW")
+            .start_time(0)
+    };
+    let of_one_asset = |span| loans().asset(Asset::new("BTC").unwrap()).end_time(span);
+    assert!(of_one_asset(30 * DAY).build().is_ok());
+    assert!(of_one_asset(30 * DAY + 1).build().is_err());
+    assert!(loans().end_time(7 * DAY).build().is_ok());
+    assert!(loans().end_time(7 * DAY + 1).build().is_err());
+    // A transaction ID takes precedence over the times.
+    let transaction = margin::TransactionId::new(1);
+    assert!(
+        loans()
+            .end_time(400 * DAY)
+            .tx_id(transaction)
+            .build()
+            .is_ok()
+    );
+    let repayments = |span| {
+        margin::rest_requests::QueryLiquidationLoanRepayHistory::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(repayments(90 * DAY).is_ok());
+    assert!(repayments(90 * DAY + 1).is_err());
+    let exchange = |count: usize| {
+        let assets = (0..count)
+            .map(|n| Asset::new(format!("A{n}")).unwrap())
+            .collect();
+        margin::rest_requests::SmallLiabilityExchange::new()
+            .asset_names(assets)
+            .build()
+    };
+    assert!(exchange(10).is_ok());
+    assert!(exchange(11).is_err());
+}
 #[test]
 fn special_key_receipts_redact_and_zeroize_secrets() {
     let response: margin::rest_models::CreateSpecialKeyResponse = serde_json::from_str(
@@ -196,8 +282,8 @@ fn oto() -> margin::rest_requests::MarginAccountNewOto {
         .working_quantity(Decimal::ONE)
         .working_time_in_force("GTC")
         .pending_type("MARKET")
-        .pending_side("BUY")
-        .pending_quantity(Decimal::new(2, 0))
+        .pending_side("SELL")
+        .pending_quantity(Decimal::ONE)
 }
 fn otoco() -> margin::rest_requests::MarginAccountNewOtoco {
     margin::rest_requests::MarginAccountNewOtoco::new()
@@ -312,7 +398,12 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
             "Margin iceberg requires GTC",
         ),
         (
-            identified().pending_above_type("STOP_LOSS"),
+            identified()
+                .working_side("SELL")
+                .pending_side("BUY")
+                .pending_above_type("STOP_LOSS")
+                .pending_below_type("LIMIT_MAKER")
+                .pending_below_price(Decimal::new(80, 0)),
             "Margin stop trigger required",
         ),
         (
@@ -327,7 +418,7 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
         ),
         (
             identified().pending_below_iceberg_qty(Decimal::new(1, 1)),
-            "Margin iceberg requires GTC",
+            "a Margin order that executes at market cannot be an iceberg",
         ),
         (
             identified().pending_below_trailing_delta(Decimal::ONE),
@@ -340,6 +431,65 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
             "{message}: {error:?}"
         );
     }
+}
+#[test]
+fn a_special_key_takes_at_most_thirty_addresses() {
+    let addresses = |count: usize| vec!["192.0.2.1"; count].join(",");
+    let create = |count| {
+        margin::rest_requests::CreateSpecialKey::new()
+            .api_name("synthetic")
+            .ip(addresses(count))
+            .build()
+    };
+    let edit = |count| {
+        margin::rest_requests::EditIpForSpecialKey::new()
+            .api_key(binance_client::SensitiveString::new("synthetic"))
+            .ip(addresses(count))
+            .build()
+    };
+    assert!(create(30).is_ok());
+    assert!(create(31).is_err());
+    assert!(edit(30).is_ok());
+    assert!(edit(31).is_err());
+}
+/// "Only convert once within 6 hours" counts requests, so a second one is never sent.
+#[tokio::test]
+async fn a_small_liability_exchange_is_sent_once_in_six_hours() {
+    const SIX_HOURS: std::time::Duration = std::time::Duration::from_secs(21_600);
+    let fixture = HttpFixture::new(200, "", "{}", None, false).await;
+    let config = config().rest_url(&fixture.url).unwrap();
+    let client = margin::RestClient::new(config.clone()).unwrap();
+    let exchange = margin::rest_requests::SmallLiabilityExchange::new()
+        .asset_names(vec![Asset::new("BTC").unwrap()])
+        .build()
+        .unwrap();
+    client
+        .small_liability_exchange(&exchange, deadline())
+        .await
+        .unwrap();
+    let at =
+        |now| margin::RestClient::new(config.clone().clock(Arc::new(FixedClock(now)))).unwrap();
+    let last = at(1000 + 21_600_000 - 1);
+    for (client, remaining) in [
+        (&client, SIX_HOURS),
+        (&last, std::time::Duration::from_millis(1)),
+    ] {
+        let refused = client
+            .small_liability_exchange(&exchange, deadline())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused, Error::Admission { retry_after } if retry_after == remaining),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(fixture.connections_accepted(), 1);
+    at(1000 + 21_600_000)
+        .small_liability_exchange(&exchange, deadline())
+        .await
+        .unwrap();
+    assert_eq!(fixture.connections_accepted(), 2);
+    fixture.finish().await;
 }
 #[tokio::test]
 async fn per_ip_leverage_cap_applies_across_accounts_and_clones() {
@@ -410,7 +560,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
     let margin::event_payloads::UserPayload::UserLiabilityChange(value) = payload else {
         panic!("liability")
     };
-    assert_eq!(value.a.as_str(), "ETH");
+    assert_eq!(value.a.named().unwrap().as_str(), "ETH");
     assert_eq!(value.p, Decimal::new(1, 3));
     assert_eq!(value.i, Decimal::new(1, 5));
     assert!(
@@ -424,7 +574,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
         panic!("partial balances")
     };
     assert_eq!(value.upper_b.len(), 1);
-    assert_eq!(value.upper_b[0].a.as_str(), "BTC");
+    assert_eq!(value.upper_b[0].a.named().unwrap().as_str(), "BTC");
     assert_eq!(value.upper_b[0].f, Decimal::ONE);
 }
 fn issued_token() -> margin::ListenToken {
@@ -762,7 +912,7 @@ mod sockets {
             matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::UserLiabilityChange(_),})if g==generation)
         );
         assert!(
-            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated{event_time:124},})if g==generation)
+            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated(event),})if g==generation&&event.upper_e==124)
         );
         client.close().await.unwrap();
         assert!(matches!(events.recv().await,Some(margin::ApiEvent::Retired(g))if g==generation));
@@ -772,7 +922,9 @@ mod sockets {
     }
     #[tokio::test]
     async fn subscription_answer_with_a_negative_identity_or_expiry_states_its_cause() {
-        for (subscription_id, expiration_time) in [(-1, 2000), (7, -1)] {
+        for (subscription_id, expiration_time, field) in
+            [(-1, 2000, "subscriptionId"), (7, -1, "expirationTime")]
+        {
             for late in [false, true] {
                 let request = margin::SubscribeToken::new(&issued_token()).unwrap();
                 let (listener, url) = listener().await;
@@ -832,6 +984,7 @@ mod sockets {
                     operation,
                     outcome,
                     failure,
+                    malformed: Some(malformed),
                     meta: Some(meta),
                     ..
                 }) = result
@@ -839,6 +992,8 @@ mod sockets {
                     panic!("transport evidence required: {result:?}")
                 };
                 assert_eq!(operation, "userDataStreamSubscribeListenToken");
+                assert_eq!(malformed.field, field);
+                assert_eq!(malformed.expected, "a nonnegative 64-bit integer");
                 assert_eq!(outcome, Outcome::Unknown);
                 assert_eq!(
                     failure,
@@ -903,7 +1058,7 @@ mod sockets {
             assert_eq!(g, generation);
             assert_eq!(value.upper_e, event_time);
             assert_eq!(value.p, principal);
-            assert_eq!(value.a.as_str(), "ETH");
+            assert_eq!(value.a.named().unwrap().as_str(), "ETH");
         }
         assert!(
             matches!(risk.recv().await,Some(margin::RiskEvent::RecordLoss{generation:g,error:Error::MalformedEvent{kind,..},})if g==generation && kind=="USER_LIABILITY_CHANGE")
@@ -1303,32 +1458,53 @@ fn pending_trailing_deltas_preserve_native_decimals() {
         "1.25"
     );
     assert!(oto.pending_trailing_delta(Decimal::ZERO).build().is_err());
-    let otoco = otoco()
-        .pending_above_type("STOP_LOSS")
-        .pending_above_trailing_delta(delta)
-        .pending_below_price(Decimal::new(90, 0))
-        .pending_below_trailing_delta(delta)
-        .list_client_order_id(id("otoco-list"))
-        .working_client_order_id(id("otoco-working"))
-        .pending_above_client_order_id(id("otoco-above"))
-        .pending_below_client_order_id(id("otoco-below"));
-    assert!(otoco.clone().build().is_ok());
-    let wire = serde_json::to_value(otoco.clone()).unwrap();
-    assert_eq!(wire["pendingAboveTrailingDelta"], "1.25");
-    assert_eq!(wire["pendingBelowTrailingDelta"], "1.25");
-    assert!(
-        otoco
-            .clone()
-            .pending_above_trailing_delta(-delta)
-            .build()
-            .is_err()
+    let identified = || {
+        otoco()
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
+    };
+    // The stop price of the list above would stay on the LIMIT_MAKER leg, so start without it.
+    let trailing_above = |delta| {
+        margin::rest_requests::MarginAccountNewOtoco::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .working_type("LIMIT")
+            .working_side("SELL")
+            .working_price(Decimal::new(100, 0))
+            .working_quantity(Decimal::ONE)
+            .working_time_in_force("GTC")
+            .pending_side("BUY")
+            .pending_quantity(Decimal::ONE)
+            .pending_above_type("STOP_LOSS")
+            .pending_above_price(Decimal::new(120, 0))
+            .pending_above_trailing_delta(delta)
+            .pending_below_type("LIMIT_MAKER")
+            .pending_below_price(Decimal::new(80, 0))
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
+    };
+    let trailing_below = |delta| {
+        identified()
+            .pending_below_price(Decimal::new(90, 0))
+            .pending_below_trailing_delta(delta)
+    };
+    let above = trailing_above(delta).build().unwrap();
+    let below = trailing_below(delta).build().unwrap();
+    assert_eq!(
+        serde_json::to_value(above).unwrap()["pendingAboveTrailingDelta"],
+        "1.25"
     );
-    assert!(
-        otoco
-            .pending_below_trailing_delta(Decimal::ZERO)
-            .build()
-            .is_err()
+    assert_eq!(
+        serde_json::to_value(below).unwrap()["pendingBelowTrailingDelta"],
+        "1.25"
     );
+    for refused in [-delta, Decimal::ZERO] {
+        assert!(trailing_above(refused).build().is_err());
+        assert!(trailing_below(refused).build().is_err());
+    }
 }
 
 #[test]
@@ -1505,4 +1681,64 @@ async fn stale_symbol_count_authority_cannot_send_before_or_after_admission() {
         assert_eq!(fixture.connections_accepted(), 0);
     }
     fixture.finish().await;
+}
+
+/// Binance has canceled every order of this reply, so a row that cannot be read hides no other row.
+#[tokio::test]
+async fn a_cancel_of_all_orders_keeps_each_receipt_beside_an_unreadable_row() {
+    use margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItem as Row;
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/response-shapes.json")).unwrap();
+    let documented = corpus["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| {
+            case["operation"] == "marginAccountCancelAllOpenOrdersOnASymbol"
+                && case["variant"] == "official-legacy"
+        })
+        .unwrap()["response"]
+        .as_array()
+        .unwrap();
+    let mut bad_order = documented[0].clone();
+    bad_order["origClientOrderId"] = serde_json::Value::Null;
+    let mut bad_list = documented[2].clone();
+    bad_list["orderListId"] = serde_json::json!("not-a-number");
+    let odd = [
+        bad_order,
+        bad_list,
+        serde_json::json!({"code": -2011, "msg": "Unknown order sent."}),
+    ];
+    let reply = serde_json::Value::from([&odd[..], documented].concat());
+    let f = HttpFixture::new(200, "", &reply.to_string(), None, false).await;
+    let client = margin::RestClient::new(config().rest_url(&f.url).unwrap()).unwrap();
+    let request = margin::rest_requests::MarginAccountCancelAllOpenOrdersOnASymbol::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap());
+    let rows = client
+        .margin_account_cancel_all_open_orders_on_a_symbol(&request, deadline())
+        .await
+        .unwrap()
+        .data;
+    for (row, sent) in rows.iter().zip(&odd) {
+        let Row::Unknown(kept) = row else {
+            panic!("an unreadable row, got {row:?}")
+        };
+        assert_eq!(kept.as_value(), sent);
+    }
+    let receipts = &rows[odd.len()..];
+    let [
+        Row::Variant1(first),
+        Row::Variant1(second),
+        Row::Variant2(list),
+    ] = receipts
+    else {
+        panic!("two orders and a list, got {receipts:?}")
+    };
+    assert_eq!(
+        first.orig_client_order_id.as_str(),
+        "E6APeyTJvkMvLMYMqu1KQ4"
+    );
+    assert_eq!(second.status, "CANCELED");
+    assert_eq!(list.order_reports.len(), 2);
+    f.finish().await;
 }

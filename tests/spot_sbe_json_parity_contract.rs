@@ -16,7 +16,7 @@ use binance_client::spot::{
     enums::{SelfTradePreventionMode, SymbolStatus},
     rest_models as rest, sbe, stream_models, ws_models as ws,
 };
-use binance_client::{Decimal, WeightPools, spot};
+use binance_client::{Asset, Decimal, StatedIdentity, Symbol, WeightPools, spot};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -70,6 +70,11 @@ fn an_order_that_spent_its_quote_notional_limit_is_equal_in_both_formats() {
     let id = "api_302_quote_notional_limit_reached";
     let order: rest::NewOrderResponse = binary(id);
     assert_eq!(order.quote_notional_limit, Some(decimal("90.00000001")));
+    assert_eq!(order.order_capacity.as_deref(), Some("PRINCIPAL"));
+    assert_eq!(order.trade_group_id, Some(1));
+    let fill = &order.fills.as_ref().unwrap()[0];
+    assert_eq!(fill.match_type.as_deref(), Some("AUTO_MATCH"));
+    assert_eq!(fill.alloc_id, Some(1));
     assert_eq!(
         order.expiry_reason.as_deref(),
         Some("INSUFFICIENT_QUOTE_NOTIONAL_LIMIT")
@@ -107,6 +112,7 @@ fn an_execution_report_is_equal_in_both_formats() {
         serde_json::from_value(envelope["event"].take()).unwrap();
     assert_eq!(report.qq, Some(decimal("90.00000001")));
     assert_eq!(report.e_v, Some(SelfTradePreventionMode::Decrement));
+    assert_eq!(report.y.as_deref(), Some("PRINCIPAL"));
     assert_eq!(report.upper_v, Some(SelfTradePreventionMode::Transfer));
     assert_eq!(report, serde_json::from_value(json).unwrap());
 }
@@ -194,6 +200,40 @@ fn every_order_response_types_the_quote_notional_limit() {
         "api_317_populated" => rest::OrderAmendKeepPriorityResponse, |v| v.amended_order.unwrap().quote_notional_limit;
         "api_317_populated" => ws::OrderAmendKeepPriorityResponse, |v| v.amended_order.unwrap().quote_notional_limit;
     }
+}
+
+/// The JSON pages do not show these fields, and the SBE schema states them.
+#[test]
+fn the_fields_that_only_sbe_states_are_typed() {
+    let account: rest::GetAccountResponse = binary("api_400_populated");
+    assert_eq!(account.trade_group_id, Some(1));
+    let reduce_only = account.reduce_only_assets.unwrap();
+    assert_eq!(
+        reduce_only,
+        [StatedIdentity::Named(Asset::new("BTC").unwrap())]
+    );
+
+    let allocations: rest::MyAllocationsResponse = binary("api_404_populated");
+    assert_eq!(allocations[0].source_trade_id, Some(1));
+    assert_eq!(allocations[0].source_allocation_id, Some(1));
+    let source = allocations[0].source_symbol.as_ref();
+    assert_eq!(source.map(Symbol::as_str), Some("BTCUSDT"));
+
+    let subscriptions: ws::SessionSubscriptionsResponse = binary("api_54_populated");
+    assert_eq!(subscriptions[0].expiration_time, Some(MICROS));
+
+    let cancelled: ws::OrderListCancelResponse = binary("api_312_populated");
+    let report = &cancelled.order_reports.unwrap()[0];
+    let original = report.orig_client_order_id.as_ref();
+    assert_eq!(original.map(spot::ClientOrderId::as_str), Some("audit-1"));
+
+    let refused: spot::wire::BatchFailure = serde_json::from_value(json!({
+        "code": -1015, "msg": null, "serverTime": MICROS, "retryAfter": MICROS + 1, "data": null
+    }))
+    .unwrap();
+    assert_eq!(refused.server_time, Some(MICROS));
+    assert_eq!(refused.retry_after, Some(MICROS + 1));
+    assert_eq!(refused.data, None);
 }
 
 #[test]

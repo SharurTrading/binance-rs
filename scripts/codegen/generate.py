@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CORE_TRADING = ROOT/'src'/'core_trading'
 ADVANCED_PRODUCTS = ['algo', 'copy_trading', 'portfolio_margin', 'portfolio_margin_pro', 'alpha', 'stocks']
+# Products on the SAPI host, where each endpoint counts its weight by address, by account or both.
+SAPI_PRODUCTS = {'algo', 'convert', 'copy_trading', 'margin', 'portfolio_margin_pro', 'stocks', 'sub_account', 'wallet'}
 PRODUCT = 'usdm'
 
 
@@ -84,6 +86,9 @@ def wire_shape(schema):
 
 def setter_summary(key, schema, presence):
     """Document a request setter; a caveat its caller must read replaces the stock line."""
+    if schema.get('x-comma-separated'):
+        return (f'Set the provider `{key}` parameter ({presence}), sent as one comma-separated value.'
+                '\n    /// `build` and dispatch refuse an empty list and an identity that holds a comma.')
     if schema.get('x-setter-doc'):
         return description_docs(schema['x-setter-doc'])+f'\n    /// Wire key: `{key}`; {presence}.'
     return f'Set the provider `{key}` parameter ({presence}).'
@@ -182,6 +187,27 @@ def generate_enums():
     write(product_root(PRODUCT)/'enums.rs', HEADER+'//! Generated venue enumerations; regenerate with scripts/codegen/generate.py.\n\n'+text+'\n')
 
 
+def event_shapes(name, code, event, names, variants):
+    """Decode the one event that has two documented shapes. Another event is refused by its name, and
+    the key that only one shape requires tells them apart, so that a malformed field is still named."""
+    required = [set(v['required']) for v in variants]
+    if any(len(keys) != 1 for keys in [required[0]-required[1], required[1]-required[0]]):
+        raise ValueError(('indistinct event alternatives', PRODUCT, name))
+    first, second = (next(iter(keys)) for keys in [required[0]-required[1], required[1]-required[0]])
+    return code.replace('Serialize, Deserialize', 'Serialize')+'\n'+'\n'.join([
+        f"impl<'de> Deserialize<'de> for {name} {{",
+        "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
+        '        let value=crate::core::decode::whole_part(d)?;',
+        f'        if crate::core::decode::part_tag(&value,"e")?!={lit(event)} {{',
+        f'            return Err(crate::core::decode::refused_member("e","the event name {event}"));',
+        '        }',
+        f'        if value.get({lit(first)}).is_none_or(serde_json::Value::is_null) && value.get({lit(second)}).is_some() {{',
+        f'            crate::core::decode::decode_part(&value).map(|v|Self::{names[1]}(Box::new(v)))',
+        '        } else {',
+        f'            crate::core::decode::decode_part(&value).map(|v|Self::{names[0]}(Box::new(v)))',
+        '        }', '    }', '}'])
+
+
 class Models:
     def __init__(self, components):
         self.components = components
@@ -266,13 +292,16 @@ class Models:
                         '    /// Future filter facts, retained with redacted Debug.\n    Unknown(super::event_payloads::UnknownMessage),', '}',
                         f"impl<'de> Deserialize<'de> for {name} {{",
                         "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
-                        '        let value=serde_json::Value::deserialize(d)?;',
-                        '        match value.get("filterType").and_then(serde_json::Value::as_str) {',
-                        *[f'            Some({lit(tags[i][0])}) => serde_json::from_value(value).map(|v|Self::{variant_names[i]}(Box::new(v))).map_err(serde::de::Error::custom),' for i,t in enumerate(types)],
-                        '            Some(_) => Ok(Self::Unknown(value.into())),',
-                        '            None => Err(serde::de::Error::custom("filter type required")),',
-                        '        }', '    }', '}'])
+                        '        let value=crate::core::decode::whole_part(d)?;',
+                        '        Ok(match crate::core::decode::part_tag(&value,"filterType")? {',
+                        *[f'            {lit(tags[i][0])} => Self::{variant_names[i]}(Box::new(crate::core::decode::decode_part(&value)?)),' for i in range(len(types))],
+                        '            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),',
+                        '        })', '    }', '}'])
                     return name
+                events = [self.resolve(v).get('properties', {}).get('e', {}).get('enum') for v in variants]
+                if any(events) and (len(variants) != 2 or events[0] != events[1] or len(events[0]) != 1):
+                    # Shape cannot tell events apart: an order report also has a margin level's fields.
+                    raise ValueError(('union of distinct events', PRODUCT, name))
                 names = schema.get('x-variant-names', ['Variant'+str(i+1) for i in range(len(types))])
                 if len(names) != len(types) or len(set(names)) != len(names) or any(not re.fullmatch(r'[A-Z][A-Za-z0-9]*', n) for n in names):
                     raise ValueError(('invalid response variant names', PRODUCT, name))
@@ -290,17 +319,32 @@ class Models:
                     code = self.defs[name].replace('Serialize, Deserialize', 'Serialize')
                     code += f"\nimpl<'de> Deserialize<'de> for {name} {{\n"
                     code += "    fn deserialize<D:serde::Deserializer<'de>>(d:D)->Result<Self,D::Error>{\n"
-                    code += '        let value=serde_json::Value::deserialize(d)?;\n'
+                    code += '        let value=crate::core::decode::whole_part(d)?;\n'
                     keys = ['orders','orderReports','contingencyType','listStatusType','listOrderStatus','listClientOrderId']
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
-                    code += '        let decoded=if is_list {\n'
-                    code += f'            <{types[list_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
+                    # A member that stays readable as unknown evidence refuses nothing to name.
+                    keep = schema.get('x-unknown-variant')
+                    decode = 'crate::core::decode::part_as(&value)' if keep else 'crate::core::decode::decode_part(&value)'
+                    code += '        let decoded=if is_list {\n' if keep else '        if is_list {\n'
+                    code += f'            {decode}.map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
-                    code += f'            <{types[order_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
-                    code += '        };\n'
-                    code += ('        match decoded {Ok(v)=>Ok(v),Err(_)=>Ok(Self::Unknown(value.into()))}\n'
-                             if schema.get('x-unknown-variant') else '        decoded.map_err(serde::de::Error::custom)\n')
+                    code += f'            {decode}.map(|v|Self::{names[order_index]}(Box::new(v)))\n'
+                    code += ('        };\n        Ok(decoded.unwrap_or_else(||Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))\n'
+                             if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'
+                elif any(events):
+                    self.defs[name] = event_shapes(name, self.defs[name], events[0][0], names, variants)
+                elif response and len(types) == 2 and [t.startswith('Vec<') for t in types].count(True) == 1:
+                    # The shape decides. serde's own untagged decoder would lose the field at fault.
+                    many = next(i for i, t in enumerate(types) if t.startswith('Vec<'))
+                    self.defs[name] = self.defs[name].replace('Serialize, Deserialize', 'Serialize')+'\n'+'\n'.join([
+                        f"impl<'de> Deserialize<'de> for {name} {{",
+                        "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
+                        '        use crate::core::decode::OneOrMany;',
+                        '        Ok(match OneOrMany::deserialize(d)? {',
+                        f'            OneOrMany::One(one) => Self::{names[1-many]}(Box::new(one)),',
+                        f'            OneOrMany::Many(rows) => Self::{names[many]}(Box::new(rows)),',
+                        '        })', '    }', '}'])
             return name
         typ = schema.get('type', 'object')
         if typ == 'string':
@@ -325,8 +369,11 @@ class Models:
                     return 'PriceLevel'
                 if len(prefix) == 12:
                     return 'Kline'
-                return 'Vec<serde_json::Value>'
-            return 'Vec<'+self.type(schema.get('items', {}), name+'Item', response)+'>'
+                raise ValueError(('row without an exact wire type', PRODUCT, name, prefix_types))
+            item = self.type(schema.get('items', {}), name+'Item', response)
+            if item == 'Vec<Decimal>':
+                raise ValueError(('row of decimals without its columns', PRODUCT, name))
+            return 'Vec<'+item+'>'
         props = schema.get('properties', {})
         if response and PRODUCT not in ADVANCED_PRODUCTS and 'code' in props and 'orderId' in props:
             success = dict(schema)
@@ -343,17 +390,18 @@ class Models:
             if name not in self.defs:
                 self.defs[name] = ''
                 fields=[]; setters=[]
+                op='newOrder' if name.startswith('PlaceMultipleOrders') else 'modifyOrder' if name.startswith('ModifyMultipleOrders') else schema.get('x-validation-op','nestedInput')
+                always = set(schema.get('required', [])) | (MEMBER_REQUIRED.get(op, set()) if PRODUCT in ['usdm', 'coinm'] else set())
                 for key,field_schema in props.items():
                     typ=request_type(self,field_schema,name+pascal(key),key)
                     field=field_name(key,field_schema)
                     fields += [f'    #[serde(rename = {lit(key)}, skip_serializing_if = "Option::is_none")]',f'    {field}: Option<{typ}>,']
                     arg='impl Into<String>' if typ=='String' else typ
                     value='value.into()' if typ=='String' else 'value'
-                    summary = f'Set `{key}` ('+('required' if key in schema.get('required', []) else 'optional')+').'
+                    summary = f'Set `{key}` ('+('required' if key in always else 'optional')+').'
                     if field_schema.get('description'):
                         summary = description_docs(field_schema['description'])+f'\n    /// Wire key: `{key}`.'
                     setters += [f'    /// {summary}', '    #[must_use]',f'    pub fn {field}(mut self,value:{arg})->Self {{ self.{field}=Some({value});self }}']
-                op='newOrder' if name.startswith('PlaceMultipleOrders') else 'modifyOrder' if name.startswith('ModifyMultipleOrders') else schema.get('x-validation-op','nestedInput')
                 validation=f'let p=crate::core::parameters(&self)?;super::validation::validate({lit(op)},&p)?;'
                 if PRODUCT in ['margin','options']:
                     required='&['+', '.join(lit(k) for k in sorted(schema.get('required',[])))+']'
@@ -366,8 +414,8 @@ class Models:
             additional = schema.get('additionalProperties')
             if isinstance(additional, dict):
                 return 'BTreeMap<'+schema.get('x-rust-key-type','String')+', '+self.type(additional, name+'Value', response)+'>'
-            # Every reply that could name a listen key is redacted and zeroized (SECURITY.md).
-            if response and (PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS] or name=='CloseUserDataStreamResponse'):
+            # A field nobody documented could name a credential: redacted and zeroized (SECURITY.md).
+            if response:
                 self.defs[name]='\n'.join([f'/// Provider empty object receipt with retained future fields.', '#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]', '#[non_exhaustive]',f'pub struct {name} {{', '    /// Future fields; never logged implicitly.', '    #[serde(flatten)]','    pub extra:super::event_payloads::UnknownMessage,','}'])
                 return name
             return 'BTreeMap<String, serde_json::Value>'
@@ -400,8 +448,6 @@ class Models:
                     serde_attr = f'#[serde(rename = {lit(key)}{optional_attrs}, deserialize_with = {lit(s["x-deserialize-with"])})]'
                 elif not optional and t == 'Decimal':
                     serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal")]'
-                elif not optional and t == 'Vec<Vec<Decimal>>':
-                    serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal_rows")]'
                 elif optional and t == 'Decimal':
                     sentinel = s.get('x-decimal-unavailable')
                     decoder = {'': 'decimal_option_empty', 'null': 'decimal_option_null_string'}.get(sentinel, 'decimal_option')
@@ -416,15 +462,40 @@ class Models:
                 docs += f'\n    /// Wire key: `{key}`; '+('optional.' if optional else 'required.')
                 fields += [docs, *explanation, '    '+serde_attr,
                     f'    pub {field_name(key, s)}: '+(f'Option<{t}>' if optional else t)+',']
-            extra = 'BTreeMap<String, serde_json::Value>' if PRODUCT == 'usdm' else 'super::event_payloads::UnknownMessage'
             fields += ['    /// Unknown future wire fields, retained without inventing defaults; avoid logging.',
-                '    #[serde(flatten)]', f'    pub extra: {extra},'] if PRODUCT != 'usdm' else ['    /// Unknown future wire fields, retained without inventing defaults.',
-                '    #[serde(flatten)]', '    pub extra: BTreeMap<String, serde_json::Value>,']
+                '    #[serde(flatten)]', '    pub extra: super::event_payloads::UnknownMessage,']
             bool_exception=['#[allow(clippy::struct_excessive_bools, reason = "independent provider wire flags must retain their native meaning")]'] if PRODUCT in ['margin','options',*ADVANCED_PRODUCTS] and sum(self.type(v,name+pascal(k),response)=='bool' for k,v in props.items()) > 3 else []
             self.defs[name] = '\n'.join([f'/// Provider-native `{name}` payload.',
                 '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]', '#[non_exhaustive]', *bool_exception,
                 f'pub struct {name} {{', *fields, '}'])
         return name
+
+
+# Parameters that a catalog's list leaves optional and the handwritten validation always requires.
+CLIENT_REQUIRED = {
+    # These endpoints take only LIMIT and MARKET orders, and each needs a quantity. Where
+    # `closePosition` can stand in for it (`testOrder`, the algo orders) it stays optional.
+    ('usdm', 'newOrder'): ['quantity'],
+    ('coinm', 'newOrder'): ['quantity'],
+    ('portfolio_margin', 'newUmOrder'): ['quantity'],
+    ('portfolio_margin', 'newCmOrder'): ['quantity'],
+    # The page of this conditional order lists no `closePosition`.
+    ('portfolio_margin', 'newCmConditionalOrder'): ['quantity'],
+    # docs/futures-modify-order-evidence.md: both are required since the COIN-M migration.
+    ('coinm', 'modifyOrder'): ['quantity', 'price'],
+    # docs/spot-coinm-coverage.md: two pending orders form the pair, so both types are required.
+    ('spot', 'orderListOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListOpoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOpoco'): ['pendingBelowType'],
+    ('wallet', 'dustConvert'): ['clientId', 'targetAsset'],
+    ('wallet', 'queryUserWalletBalance'): ['quoteAsset'],
+}
+# The same for one member of a Futures batch, by the operation whose rules the member follows.
+MEMBER_REQUIRED = {
+    'newOrder': {'symbol', 'side', 'type', 'quantity', 'newClientOrderId'},
+    'modifyOrder': {'symbol', 'side', 'quantity', 'price'},
+}
 
 
 def request_fields(op, kind):
@@ -448,6 +519,12 @@ def request_fields(op, kind):
         required.add('clientOrderId' if PRODUCT == 'options' else 'newClientOrderId')
     if op['operationId'] == 'newAlgoOrder':
         required.add('clientAlgoId')
+    # Over Spot the caller names every order and list it places, and the order an amendment leaves.
+    # The id of a cancel stays optional, as on its page.
+    if PRODUCT == 'spot' and op['operationId'] not in ['deleteOrder', 'deleteOrderList', 'orderCancel', 'orderListCancel']:
+        required.update(key for key in props if key.endswith('ClientOrderId')
+                        and key not in ['origClientOrderId', 'cancelOrigClientOrderId', 'cancelNewClientOrderId'])
+    required.update(CLIENT_REQUIRED.get((PRODUCT, op['operationId']), []))
     # The only identity a lost transfer answer can be settled with.
     if (PRODUCT, op['operationId']) == ('sub_account', 'universalTransfer'):
         required.add('clientTranId')
@@ -479,9 +556,12 @@ def request_enum(schema, operation, field):
 
 
 def request_type(models, schema, name, field):
+    # One documented string that lists identities: callers pass the typed list.
+    if schema.get('x-comma-separated'):
+        return f'crate::core::CommaSeparated<{schema["x-comma-separated"]}>'
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
-    if schema.get('enum'):
+    if schema.get('enum') and schema.get('type') != 'boolean':
         # Open response enums are strings; outgoing enum values are validated.
         return 'String'
     if field in ['symbol', 'pair', 'fromSymbol', 'toSymbol']:
@@ -491,6 +571,20 @@ def request_type(models, schema, name, field):
     if field == 'listenKey':
         return 'SensitiveString'
     return models.type(schema, name, response=False)
+
+
+def weight_scope(product, op):
+    """The counter an operation's weight is charged to, which only the pinned schema states."""
+    ip, uid = op.get('x-ip-weight'), op.get('x-uid-weight')
+    if product not in SAPI_PRODUCTS:
+        if uid is not None:
+            raise ValueError(f'{op["operationId"]}: {product} counts weight by address only')
+        return 'WeightScope::Ip'
+    if ip is None and uid is None:
+        raise ValueError(f'{op["operationId"]}: state x-ip-weight or x-uid-weight')
+    if uid is None:
+        return 'WeightScope::Ip'
+    return 'WeightScope::Uid' if ip is None else f'WeightScope::IpAndUid {{ uid: {uid} }}'
 
 
 def generate(kind):
@@ -523,6 +617,8 @@ def generate(kind):
         setters=[]
         enums=[]
         bounds=[]
+        lists=[]
+        comma_lists=[]
         for key,s in props.items():
             typ = request_type(models,s,name+pascal(key)+'Input',key)
             setter = snake(key)
@@ -531,8 +627,11 @@ def generate(kind):
             if PRODUCT == 'wallet' and name == 'OneClickArrivalDepositApply':
                 field = {'depositId':'deposit','txId':'transaction','subAccountId':'sub_account','subUserId':'sub_user'}[key]
             fields += [f'    #[serde(rename = {lit(key)}, skip_serializing_if = "Option::is_none")]',f'    {field}: Option<{typ}>,']
-            arg = 'impl Into<String>' if typ=='String' else typ
-            val = 'value.into()' if typ=='String' else 'value'
+            members = s.get('x-comma-separated')
+            arg = 'impl Into<String>' if typ=='String' else f'Vec<{members}>' if members else typ
+            val = 'value.into()' if typ=='String' or members else 'value'
+            if members:
+                comma_lists.append(field)
             if PRODUCT == 'wallet' and op['operationId'] == 'depositHistoryV2' and key == 'depositId':
                 setters += ['    /// Set one numeric provider `depositId` without changing its wire spelling.',
                     '    #[must_use]',
@@ -545,8 +644,13 @@ def generate(kind):
                 summary = setter_summary(key, s, presence)
                 setters += [f'    /// {summary}',
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
-            if s.get('enum'):
+            # A boolean's two values need no list.
+            if s.get('enum') and typ != 'bool':
                 enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
+            # The USD-M catalog states the maximum of a list as `maxLength`.
+            longest = s.get('maxItems', s.get('maxLength')) if s.get('type')=='array' else None
+            if longest is not None:
+                lists.append(f'validate_list(p, {lit(key)}, {longest})?;')
             if typ=='i64' and ('minimum' in s or 'maximum' in s):
                 bounds.append('('+lit(key)+', '+format(s.get('minimum',-9223372036854775808),'_')+', '+format(s.get('maximum',9223372036854775807),'_')+')')
         margin_open_orders = ((PRODUCT == 'margin' and op['operationId'] == 'queryMarginAccountsOpenOrders')
@@ -557,9 +661,6 @@ def generate(kind):
                 '    /// This local authority and its expiry are never sent to Binance.',
                 '    #[must_use]', '    pub fn trading_symbol_count(mut self, value: super::TradingSymbolCount) -> Self { self.trading_symbol_count = Some(value); self }']
         cost_fn = 'super::rate::open_orders_cost(Self::OP, p, self.trading_symbol_count)' if margin_open_orders else 'super::rate::cost(Self::OP, p)'
-        if 'x-ip-weight' in op and 'x-uid-weight' in op:
-            # `Operation::weight` carries the IP weight; the UID weight is charged beside it.
-            cost_fn = f'super::rate::cost_in_both_scopes(Self::OP, p, {op["x-uid-weight"]})'
         authority_fn = ['    fn validate_authority_with_parameters(&self, p: &std::collections::BTreeMap<String, serde_json::Value>, now: u64) -> Result<(), Error> { self.cost_with_parameters(p)?.validate_authority(Self::OP.name, now) }'] if margin_open_orders else []
         security = 'Signed' if op.get('x-signed') else 'Key' if op.get('x-security-type') in ['MARKET_DATA','USER_STREAM'] else 'Public'
         mutation = op['method']!='GET' if kind=='rest' else op['path'] in ['/order.place','/order.modify','/order.cancel','/algoOrder.place','/algoOrder.cancel','/userDataStream.start','/userDataStream.stop','/userDataStream.ping']
@@ -570,7 +671,11 @@ def generate(kind):
         if 'x-mutation' in op: mutation = op['x-mutation']
         if op['operationId'].startswith('getDownloadId'):
             mutation=True
-        success_weight = 'Some(0)' if PRODUCT == 'spot' and op['operationId'] in ['newOrder','deleteOrder','deleteOpenOrders','orderPlace','orderCancel','openOrdersCancelAll'] else 'None'
+        # Which successful requests Binance charges nothing for, by its change log:
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02
+        success_weight = {None: 'None', 'success': 'Some(super::rate::free)',
+            'exhausted-amendment': 'Some(super::rate::free_if_exhausted)'}[op.get('x-weight-free')]
         partial = 'Some(super::validation::partial)' if op.get('x-partial-result') else 'None'
         rps = op.get('x-requests-per-second')
         requests_per_second = f'Some({rps})' if rps is not None else 'None'
@@ -579,9 +684,10 @@ def generate(kind):
         time_validator = op.get('x-time-validator','super::validation::validate_time')
         # An operation that is itself a repayment is refused by a repayment code as well.
         definitive = 'super::validation::definitive' + ('_repayment' if op.get('x-repayment') else '')
-        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
+        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, scope: {weight_scope(PRODUCT, op)}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
         required_rust='&['+', '.join(lit(v) for v in sorted(required))+']'
-        validation=f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
+        list_checks=''.join(f'if let Some(list) = &self.{field} {{ list.validate()?; }} ' for field in comma_lists)
+        validation=list_checks+f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; {"".join(lists)} super::validation::validate({lit(op["operationId"])}, p)'
         # The weight admission charges, reported before sending; the venue's pools only.
         weight_fn = ['    /// The weight admission charges this request against its pool\'s minute weight',
             '    /// window, as the venue documents it for these parameters; read before sending.',
@@ -643,6 +749,8 @@ def generate(kind):
         if PRODUCT == 'margin' and op['operationId'] == 'keepaliveUserDataStreamV2':
             return_type='super::ListenKeyRenewal'
             call='self.renew_user_data_key(request, deadline).await'
+        # What a caller must know about an outcome that the reply alone does not show.
+        method_docs = ['    ///', *('    /// '+line if line else '    ///' for line in op['x-method-doc'].split('\n'))] if op.get('x-method-doc') else []
         limit_docs = ['    /// Adopts counted IP limits for every client sharing this pool.'] if kind == 'ws' and (PRODUCT, op['operationId']) == ('spot', 'exchangeInfo') else []
         limit_errors = ['    /// A counted limit without a positive value fails with [`Error::Transport`] and',
             '    /// `TransportFailure::RateEvidenceFailed`. It leaves the pool\'s limits unchanged;',
@@ -654,13 +762,15 @@ def generate(kind):
                 '    /// `Outcome::ReadFailed`, `TransportFailure::RateEvidenceFailed` and retained',
                 '    /// metadata; no limit is changed. WebSocket drivers also emit a gap.']
         deprecated = op.get('x-deprecated')
-        deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}) from {deprecated["from"]}.'] if deprecated else []
+        # Binance marks some operations deprecated without stating from when.
+        since = f' from {deprecated["from"]}' if deprecated and 'from' in deprecated else ''
+        deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}){since}.'] if deprecated else []
         removal = op.get('x-removal')
         if removal:
             # Announced, not confirmed: the binding stays until the venue is known to refuse it.
             deprecation_docs += ['    ///', f'    /// Binance [announced that this operation is removed]({removal["source"]}) from {removal["effective"]},',
                 f'    /// naming [`{snake(removal["replacement"])}`](Self::{snake(removal["replacement"])}) as its replacement. {removal["note"]}']
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *limit_docs,
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *method_docs, *limit_docs,
             '    ///', '    /// # Errors', '    /// Returns input/admission errors before sending, or typed venue/transport evidence.',
             *limit_errors,
             f'    pub async fn {method}({args}) -> Result<crate::Response<{return_type}>, Error> {{ {call} }}']))
@@ -672,7 +782,10 @@ def generate(kind):
         if op.get('x-effective-from') is not None:
             coverage_entry['effective_from']=op['x-effective-from']
         if deprecated:
-            coverage_entry['deprecated_from']=deprecated['from']
+            if 'from' in deprecated:
+                coverage_entry['deprecated_from']=deprecated['from']
+            else:
+                coverage_entry['deprecated']=True
         coverage.append(coverage_entry)
     common='use std::collections::BTreeMap;\nuse serde::{Serialize, Deserialize};\nuse crate::{Decimal, Symbol, ClientOrderId, SensitiveString};\nuse super::wire::{PriceLevel, Kline};\n'
     # Output only necessary imports to keep strict lint gates unchanged.
@@ -682,8 +795,9 @@ def generate(kind):
         if re.search(r'(?<!::)\b'+re.escape(token)+r'\b',model_text):imports.append('use super::ClientOrderId;' if PRODUCT == 'spot' and token == 'ClientOrderId' else line)
     write((product_root(PRODUCT)/f'{kind}_models.rs'), HEADER+f'//! Generated {kind} response DTOs; regenerate with scripts/codegen/generate.py.\n\n'+'\n'.join(imports)+'\n\n'+model_text+'\n')
     request_text='\n\n'.join(requests)
-    imports=['use serde::Serialize;','use crate::Error;','use crate::core::{Request, Operation, Security, validate_parameters};']
+    imports=['use serde::Serialize;','use crate::Error;','use crate::core::{Request, Operation, Security, WeightScope, validate_parameters};']
     if re.search(r'\bparameters\(', request_text):imports.append('use crate::core::parameters;')
+    if re.search(r'\bvalidate_list\(', request_text):imports.append('use crate::core::validate_list;')
     for token in ['Symbol','ClientOrderId','SensitiveString','Decimal']:
         if re.search(r'(?<!::)\b'+token+r'\b',request_text):imports.append(f'use super::{token};' if PRODUCT == 'spot' and token == 'ClientOrderId' else f'use crate::{token};')
     # Nested input objects are emitted into the models module and imported here.
@@ -692,6 +806,24 @@ def generate(kind):
     client='RestClient' if kind=='rest' else 'WsClient'
     write((product_root(PRODUCT)/f'{kind}_requests.rs'), HEADER+f'//! Generated {kind} request builders.\n\n'+'\n'.join(imports)+'\n\n'+request_text+'\n\n'+f'impl super::{client} {{\n'+'\n\n'.join(methods)+'\n}\n')
     return coverage
+
+
+def optional_suffix(path, param):
+    """An optional path parameter ends its stream name: the name without it, the code that adds it, and its docs."""
+    key, field, schema = param['name'], snake(param['name']), param.get('schema', {})
+    base = path.removesuffix('{'+key+'}')
+    if base == path or schema.get('type') != 'string':
+        raise ValueError(('optional stream parameter is no text at the end of the name', PRODUCT, path))
+    choices = schema.get('enum', [])
+    refused = f'![{", ".join(lit(v) for v in choices)}].contains(&{field})' if choices else f'{field}.is_empty()'
+    separator = "name.push('@'); " if base.endswith('@') else ''
+    code = f'if let Some({field}) = {field} {{ if {refused} {{ return Err(Error::Validation("stream parameter")); }} {separator}name.push_str({field}); }}'
+    default = param.get('x-default-speed')
+    if key == 'updateSpeed' and not default:
+        raise ValueError(('optional update speed without its default', PRODUCT, path))
+    docs = (f'`{field}` may be {" or ".join(f"`{v}`" for v in choices)}.\n    /// `None` subscribes at the default of {default}, which the name does not state.'
+            if default else f'`{field}` is optional. `None` leaves it out of the name.')
+    return base.removesuffix('@'), code, docs
 
 
 def generate_streams():
@@ -706,24 +838,29 @@ def generate_streams():
         typ=models.type(schema,name+'Event')
         names.append((name,op['path'],op['tags'][0],typ))
         params=[p for p in op.get('parameters',[]) if '{'+p['name']+'}' in op['path']]
-        args=[]; replacements=[]
+        args=[]; replacements=[]; path=op['path'].lstrip('/'); suffix=[]; suffix_docs=[]
         for param in params:
             key=param['name'];field=snake(key)
+            if not param.get('required'):
+                path, code, docs = optional_suffix(path, param)
+                args.append(f'{field}: Option<&str>')
+                suffix.append(code); suffix_docs += ['    ///', f'    /// {docs}']
+                continue
             typ='&Symbol' if key in ['symbol','pair'] else '&crate::Asset' if key == 'assetSymbol' else '&crate::Symbol' if PRODUCT == 'options' and key == 'underlying' else '&str'
             args.append(f'{field}: {typ}')
             value=f'{field}.as_str()' if typ in ['&Symbol','&crate::Symbol','&crate::Asset'] else field
             if key in ['symbol','pair','underlying','assetSymbol']: value+=' .to_lowercase().as_str()'
-            if PRODUCT == 'options' and typ == '&str' and param.get('required',False):
+            if PRODUCT == 'options' and typ == '&str':
                 replacements.append(f'if {field}.is_empty() {{ return Err(Error::Validation("required stream parameter")); }}')
             replacements.append(f'name=name.replace({lit("{"+key+"}")}, {value});')
             choices=param.get('schema',{}).get('enum')
             if choices:
                 replacements.insert(0,f'if ![{", ".join(lit(str(x)) for x in choices)}].contains(&{field}) {{ return Err(Error::Validation("stream parameter")); }}')
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).',
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *suffix_docs,
             '    ///', '    /// # Errors', '    /// Refuses an invalid documented stream parameter.',
             f'    pub fn {snake(op["operationId"])}({", ".join(args)}) -> Result<Self,Error> {{',
-            f'        let mut name={lit(op["path"].lstrip("/"))}.to_owned();' if params else f'        let name={lit(op["path"].lstrip("/"))}.to_owned();',
-            *['        '+r for r in replacements],
+            f'        let {"mut " if params else ""}name={lit(path)}.to_owned();',
+            *['        '+r for r in [*replacements, *suffix]],
             f'        Self::new(name, Route::{pascal(op["tags"][0])}, {lit(op["operationId"])})','    }']))
     for name,s in snap['components']['schemas'].items():
         if name!='User Data Stream Events' and 'e' in s.get('properties',{}):models.type(s,pascal(name)+'Event')
@@ -742,27 +879,13 @@ def generate_margin_events():
     snap=json.loads((ROOT/'schema/margin-streams.json').read_text())
     models=Models(snap['components']['schemas'])
     for name,schema in snap['components']['schemas'].items():
-        models.type(schema,pascal(name)+'Event')
+        # A `oneOf` only lists the events of a page. `user_payload` tells them apart by their names.
+        if 'oneOf' not in schema: models.type(schema,pascal(name)+'Event')
     text='\n\n'.join(models.defs.values())
     imports=['use serde::{Serialize, Deserialize};']
     for line,token in [('use crate::Decimal;','Decimal'),('use crate::Symbol;','Symbol'),('use crate::ClientOrderId;','ClientOrderId'),('use crate::SensitiveString;','SensitiveString')]:
         if re.search(r'(?<!::)\b'+token+r'\b', re.sub(r'^\s*///.*$', '', text, flags=re.M)):imports.append(line)
     write(CORE_TRADING/'margin/stream_models.rs',HEADER+'//! Generated native Margin risk and execution payloads.\n\n'+'\n'.join(imports)+'\n\n'+text+'\n')
-
-
-def market_arm(stream, schema):
-    """Decode one market event. An event with two documented shapes is told apart by the
-    key only one of them requires, so that a malformed field is still named."""
-    kind=stream['name'][0].lower()+stream['name'][1:]
-    decode='crate::core::decode::decode_event(kind,value)'
-    if 'oneOf' not in schema:
-        return f'        "{kind}"=>{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(v))),\n'
-    required=[set(v['required']) for v in schema['oneOf']]
-    if len(required)!=2 or any(len(keys)!=1 for keys in [required[0]-required[1],required[1]-required[0]]):
-        raise ValueError(('indistinct event alternatives',PRODUCT,stream['name']))
-    first,second=(next(iter(keys)) for keys in [required[0]-required[1],required[1]-required[0]])
-    arms=[f'{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(super::stream_models::{stream["type"]}::{name}(Box::new(v)))))' for name in schema['x-variant-names']]
-    return f'        "{kind}"=>if value.get({lit(first)}).is_none_or(Value::is_null) && value.get({lit(second)}).is_some() {{{arms[1]}}} else {{{arms[0]}}},\n'
 
 
 def generate_events(coverage):
@@ -798,7 +921,16 @@ def generate_events(coverage):
         /// Current server timestamp.
         #[serde(rename="serverTime")]
         pub server_time:Option<i64>,
-        /// Authenticated API key; redacted by default.
+        /// Whether responses on this connection state their rate limits by default.
+        #[serde(rename="returnRateLimits")]
+        pub return_rate_limits:Option<bool>,
+    '''
+    if PRODUCT=='spot':
+        text+='''    /// Whether the connection has an active user data stream subscription.
+        #[serde(rename="userDataStream")]
+        pub user_data_stream:Option<bool>,
+    '''
+    text+='''        /// Authenticated API key; redacted by default.
         #[serde(rename="apiKey")]
         pub api_key:Option<SensitiveString>,
         /// Unknown future session fields.
@@ -844,9 +976,9 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     match kind {
 '''
     snap=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())
-    shapes={pascal(op['operationId']):op['responses'].get('Raw Stream',next(iter(op['responses'].values()))) for op in snap['operations']}
     for o in coverage['streams']:
-     text+=market_arm(o,next(iter(shapes[o['name']]['content'].values()))['schema'])
+     kind=o['name'][0].lower()+o['name'][1:]
+     text+=f'        "{kind}"=>crate::core::decode::decode_event(kind,value).map(|v|MarketPayload::{o["name"]}(Box::new(v))),\n'
     text+='''        // An unrecognized stream kind is retained evidence, not a continuity
         // break; a malformed payload of a known kind names its field.
         _=>Ok(MarketPayload::Unknown(value.into())),
@@ -900,7 +1032,7 @@ def main():
     check='--check' in sys.argv
     files=['rest_models.rs','rest_requests.rs','ws_models.rs','ws_requests.rs','stream_models.rs','stream_names.rs','event_payloads.rs','enums.rs']
     paths=[*(product_root(p)/f for p in ['usdm','spot','coinm'] for f in files), ROOT/'schema/coverage.json', ROOT/'schema/spot-coverage.json', ROOT/'schema/coinm-coverage.json']
-    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'schema/response-shape-coverage.json']
+    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'tests/support/unread_models.rs',ROOT/'schema/response-shape-coverage.json']
     before={p:p.read_bytes() if p.exists() else None for p in paths}
     rest_products = ['wallet','convert','margin','options','sub_account',*ADVANCED_PRODUCTS]
     paths += [*(product_root(p)/f for p in rest_products for f in ['rest_models.rs','rest_requests.rs']),*(product_root(p)/'enums.rs' for p in rest_products),*(ROOT/'schema'/f'{fact_name(p)}-coverage.json' for p in rest_products),*(CORE_TRADING/'options'/f for f in ['stream_models.rs','stream_names.rs']),CORE_TRADING/'margin/stream_models.rs']

@@ -99,7 +99,7 @@ pub struct OptionMarginAccountInformationResponseAssetItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `marginBalance` wire field.
     /// Wire key: `marginBalance`; required.
     #[serde(rename = "marginBalance", deserialize_with = "super::wire::decimal")]
@@ -215,11 +215,11 @@ pub struct ExchangeInformationResponseOptionContractsItem {
     /// Exact `baseAsset` wire field.
     /// Wire key: `baseAsset`; required.
     #[serde(rename = "baseAsset")]
-    pub base_asset: crate::Asset,
+    pub base_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `underlying` wire field.
     /// Wire key: `underlying`; required.
     #[serde(rename = "underlying")]
@@ -227,7 +227,11 @@ pub struct ExchangeInformationResponseOptionContractsItem {
     /// Exact `settleAsset` wire field.
     /// Wire key: `settleAsset`; required.
     #[serde(rename = "settleAsset")]
-    pub settle_asset: crate::Asset,
+    pub settle_asset: crate::StatedIdentity<crate::Asset>,
+    /// Exact `nakedSell` wire field.
+    /// Wire key: `nakedSell`; optional.
+    #[serde(rename = "nakedSell", skip_serializing_if = "Option::is_none")]
+    pub naked_sell: Option<bool>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -240,7 +244,7 @@ pub struct ExchangeInformationResponseOptionAssetsItem {
     /// Exact `name` wire field.
     /// Wire key: `name`; required.
     #[serde(rename = "name")]
-    pub name: crate::Asset,
+    pub name: crate::StatedIdentity<crate::Asset>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -326,7 +330,7 @@ pub struct ExchangeInformationResponseOptionSymbolsItem {
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `contractType` wire field.
     /// Wire key: `contractType`; required.
     #[serde(rename = "contractType")]
@@ -336,9 +340,9 @@ pub struct ExchangeInformationResponseOptionSymbolsItem {
     #[serde(rename = "underlyingType")]
     pub underlying_type: String,
     /// Exact `nakedSell` wire field.
-    /// Wire key: `nakedSell`; required.
-    #[serde(rename = "nakedSell")]
-    pub naked_sell: bool,
+    /// Wire key: `nakedSell`; optional.
+    #[serde(rename = "nakedSell", skip_serializing_if = "Option::is_none")]
+    pub naked_sell: Option<bool>,
     /// Exact `status` wire field.
     /// Wire key: `status`; required.
     #[serde(rename = "status")]
@@ -362,17 +366,14 @@ pub enum ExchangeInformationResponseOptionSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInformationResponseOptionSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
-                .map(|v| Self::PriceFilter(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::LotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        let value = crate::core::decode::whole_part(d)?;
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "PRICE_FILTER" => {
+                Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
+        })
     }
 }
 
@@ -517,11 +518,8 @@ pub struct OpenInterestResponseItem {
     pub sum_open_interest: Decimal,
     /// Exact `sumOpenInterestUsd` wire field.
     /// Wire key: `sumOpenInterestUsd`; required.
-    #[serde(
-        rename = "sumOpenInterestUsd",
-        deserialize_with = "super::wire::decimal"
-    )]
-    pub sum_open_interest_usd: Decimal,
+    #[serde(rename = "sumOpenInterestUsd")]
+    pub sum_open_interest_usd: super::wire::WideDecimal,
     /// Exact `timestamp` wire field.
     /// Wire key: `timestamp`; optional.
     #[serde(rename = "timestamp", skip_serializing_if = "Option::is_none")]
@@ -583,9 +581,14 @@ pub struct OptionMarkPriceResponseItem {
     #[serde(rename = "lowPriceLimit", deserialize_with = "super::wire::decimal")]
     pub low_price_limit: Decimal,
     /// Exact `riskFreeInterest` wire field.
-    /// Wire key: `riskFreeInterest`; required.
-    #[serde(rename = "riskFreeInterest", deserialize_with = "super::wire::decimal")]
-    pub risk_free_interest: Decimal,
+    /// Wire key: `riskFreeInterest`; optional.
+    #[serde(
+        rename = "riskFreeInterest",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub risk_free_interest: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2465,7 +2468,7 @@ pub struct OptionPositionInformationResponseItem {
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `time` wire field.
     /// Wire key: `time`; required.
     #[serde(rename = "time")]

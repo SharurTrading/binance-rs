@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "ba7bee7fe632dee4a6f90be12351e2426af1008123a7ab9c69412338ea63f8bc",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-streams/1.0.0/schema.yaml",
+  "sha256": "f38639d3e608883809867af9ece60bfe3dd63ffc5e57c821b6124ab14cc36150",
   "operations": [
     {
       "operationId": "aggTrade",
@@ -1004,7 +1004,8 @@
             "enum": [
               "100ms"
             ]
-          }
+          },
+          "x-default-speed": "1000ms"
         }
       ],
       "requestBody": {
@@ -2109,7 +2110,8 @@
             "enum": [
               "100ms"
             ]
-          }
+          },
+          "x-default-speed": "1000ms"
         }
       ],
       "requestBody": {
@@ -2164,7 +2166,8 @@
                       "maxItems": 2,
                       "x-prefixItems": [
                         {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         {
                           "type": "string",
@@ -2174,7 +2177,8 @@
                       "items": {
                         "oneOf": [
                           {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           {
                             "type": "string",
@@ -2192,7 +2196,8 @@
                       "maxItems": 2,
                       "x-prefixItems": [
                         {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         {
                           "type": "string",
@@ -2202,7 +2207,8 @@
                       "items": {
                         "oneOf": [
                           {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           {
                             "type": "string",
@@ -2246,7 +2252,8 @@
                           "maxItems": 2,
                           "x-prefixItems": [
                             {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             {
                               "type": "string",
@@ -2256,7 +2263,8 @@
                           "items": {
                             "oneOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               },
                               {
                                 "type": "string",
@@ -2274,7 +2282,8 @@
                           "maxItems": 2,
                           "x-prefixItems": [
                             {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             {
                               "type": "string",
@@ -2284,7 +2293,8 @@
                           "items": {
                             "oneOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               },
                               {
                                 "type": "string",
@@ -3456,7 +3466,7 @@
           },
           "a": {
             "type": "string",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "d": {
             "type": "string",
@@ -3511,12 +3521,12 @@
           },
           "s": {
             "type": "string",
-            "x-rust-type": "crate::Symbol"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "c": {
             "type": "string",
-            "description": "Client order ID. The venue states null when it ends one side of an OCO because the other side filled.",
-            "x-rust-type": "ClientOrderId",
+            "description": "Client order ID. `None` when the venue states null, as it does when it ends one side of an OCO because the other side filled, or leaves the field out.",
+            "x-rust-type": "crate::StatedIdentity<crate::spot::ClientOrderId>",
             "nullable": true,
             "x-rust-optional": true
           },
@@ -3550,7 +3560,11 @@
             "format": "int64"
           },
           "C": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::spot::ClientOrderId>",
+            "x-rust-optional": true,
+            "x-deserialize-with": "crate::core::wire::stated_option_empty",
+            "x-empty-string-meaning": "`None` when the report states no ID here: the value is empty, as in the official example, or the field is absent."
           },
           "x": {
             "$ref": "#/components/schemas/ExecutionType"
@@ -3583,7 +3597,7 @@
           },
           "N": {
             "type": "string",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "T": {
             "type": "integer",
@@ -3666,7 +3680,8 @@
             "format": "int64"
           },
           "Cs": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "pl": {
             "type": "string",
@@ -3718,6 +3733,14 @@
           },
           "eR": {
             "type": "string"
+          },
+          "y": {
+            "type": "string",
+            "x-evidence": {
+              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+              "checked": "2027-01-02",
+              "reason": "The SBE schema states the order capacity under this key; the JSON page does not show it."
+            }
           }
         },
         "required": [
@@ -3753,7 +3776,7 @@
           },
           "a": {
             "type": "string",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "d": {
             "type": "string",
@@ -3786,7 +3809,7 @@
           },
           "s": {
             "type": "string",
-            "x-rust-type": "crate::Symbol"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "g": {
             "type": "integer",
@@ -3805,7 +3828,8 @@
             "type": "string"
           },
           "C": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::spot::ClientOrderId>"
           },
           "T": {
             "type": "integer",
@@ -3818,14 +3842,15 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                 },
                 "i": {
                   "type": "integer",
                   "format": "int64"
                 },
                 "c": {
-                  "$ref": "#/components/schemas/ContingencyType"
+                  "type": "string",
+                  "x-rust-type": "crate::StatedIdentity<crate::spot::ClientOrderId>"
                 }
               }
             }
@@ -3861,7 +3886,7 @@
               "properties": {
                 "a": {
                   "type": "string",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "f": {
                   "type": "string",

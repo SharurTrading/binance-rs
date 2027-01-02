@@ -26,8 +26,9 @@ pub enum Outcome {
 ///
 /// The category does not reveal a raw dependency error, response body, or URL.
 /// Header categories describe HTTP attempts, WebSocket upgrades included; body
-/// categories describe HTTP attempts alone. Response model decoding and rate evidence
-/// are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
+/// categories describe HTTP attempts alone. The content type, binary decoding, response model
+/// decoding and rate evidence are shared with WebSocket replies. A mutation timeout still has an
+/// unknown outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportFailure {
@@ -36,6 +37,9 @@ pub enum TransportFailure {
     /// The request failed before complete response headers arrived.
     ResponseHeadersFailed,
     /// Received rate evidence could not be applied safely.
+    ///
+    /// A WebSocket upgrade reports it, and a read whose answer is the venue's own limits or
+    /// counts. Any other reply reports what the venue answered instead.
     RateEvidenceFailed,
     /// Complete response headers arrived, but the body timed out.
     ResponseBodyTimeout,
@@ -55,11 +59,14 @@ pub enum TransportFailure {
     WebSocketHandshakeTooLarge,
     /// The response body was not valid JSON.
     JsonDecodeFailed,
-    /// The response body could not be decoded as the negotiated binary format.
+    /// The response body, or the result inside a WebSocket reply, could not be decoded as the
+    /// negotiated binary format. What it said is unknown, a refusal included.
     BinaryDecodeFailed,
-    /// The response used an unexpected content type for negotiated binary data.
+    /// The response used an unexpected content type for negotiated binary data. On a WebSocket
+    /// connection it was JSON that does not refuse the request, and its result was not read.
     UnexpectedContentType,
-    /// A decoded response could not be converted to its operation's response type.
+    /// A decoded response could not be converted to its operation's response type, or a
+    /// WebSocket reply stated no usable status, or neither a result nor an error.
     ResponseDecodeFailed,
     /// The reply was read in full, and its listing has no row for the requested symbol.
     /// This is what the venue answered, not a fault in reading it.
@@ -86,7 +93,9 @@ pub struct RateEvidence {
     pub retry_after: Option<Duration>,
     /// The venue sent retry timing this client cannot use, so no expiry is invented
     /// and every send sharing the owner is refused until the caller releases it with
-    /// `release_unknown_ban`.
+    /// `release_unknown_ban`. Also set for an SBE `418` or `429` whose retry timing could
+    /// not be read, which may have had none, and for a WebSocket deadline that arrived
+    /// while the client could not read its clock.
     pub retry_after_unusable: bool,
 }
 
@@ -96,8 +105,8 @@ pub struct RateEvidence {
 pub struct ResponseMeta {
     /// Units selected for the provider timestamps in this response.
     pub time_unit: super::TimeUnit,
-    /// Caller-supplied reconciliation identities keyed by parameter paths, including
-    /// client, native order, quote and withdrawal IDs; numbers retain exact decimal text.
+    /// Caller-supplied reconciliation identities keyed by parameter paths, including client,
+    /// native order, order list, quote and withdrawal IDs; numbers retain exact decimal text.
     pub client_order_ids: BTreeMap<String, String>,
     /// HTTP-equivalent status.
     pub status: u16,
@@ -202,14 +211,29 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// Client order identity returned by the venue, always whole. Absent when the venue sent
     /// none, or when `client_order_id_omitted`. The ID the caller sent is in
-    /// [`VenueFailure::client_order_ids`].
+    /// [`VenueFailure::client_order_ids`]. For a cancel sent without an ID of its own, this is
+    /// the one the venue generated, and that map holds none for the cancel.
     pub client_order_id: Option<String>,
     /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
     /// because a cut ID would name another order. An acknowledgment left without its ID has
     /// an unknown outcome.
     pub client_order_id_omitted: bool,
+}
+
+/// Where a reply stopped decoding: the field at fault and the type expected there.
+///
+/// Neither holds a wire value, so both are safe to log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct MalformedField {
+    /// Path of the field by wire names, such as `fills[0].price`, from the top of the
+    /// operation's response. `(reply)` is the reply as a whole, and `*` a key that the
+    /// response type does not name.
+    pub field: String,
+    /// What the field had to be, such as `an exact decimal`.
+    pub expected: String,
 }
 
 /// Client errors never retain the transport request URL or raw response body.
@@ -218,12 +242,41 @@ pub struct OperationLeg {
 #[non_exhaustive]
 pub enum Error {
     /// Malformed FIX evidence, excluding raw sensitive fields.
-    #[error("FIX decode failure: {reason} at byte {offset}")]
+    #[error("FIX decode failure: {reason} at byte {offset}{}", .tag.map_or_else(String::new, |tag| format!(" (tag {tag})")))]
     FixDecode {
-        /// Native tag when known.
+        /// Native tag of the field that is malformed or missing. `None` when the bytes at
+        /// `offset` state no readable tag, when the header is cut short, and for the framing
+        /// header of a FIX SBE message, whose fields have no tag.
         tag: Option<u32>,
-        /// Source byte offset.
+        /// Where the fault is, counted from the first byte of the refused message with its
+        /// framing. A malformed field is given by its first byte, which is that of its tag in
+        /// FIX text. A missing field is given by the end of the message or group entry that
+        /// lacks it, one of the first three header fields by the place it has to have, and a
+        /// cut header by the end of the input. A group entry that lacks the field that opens
+        /// it is given by its first field: the first one that the entry before it already has.
+        /// The missing count of a group is given by the first field of its entries.
         offset: usize,
+        /// Static safe diagnostic.
+        reason: &'static str,
+    },
+    /// A FIX message arrived with another sequence number than the next one. Counted from
+    /// `expected`, the numbers before `received` are missing; the one after 4,294,967,295 is 0.
+    /// A `received` that is behind `expected` shows no missing message, but possibly a repeated
+    /// one.
+    #[error("FIX inbound sequence gap: expected {expected}, received {received}")]
+    FixSequence {
+        /// The number that the next message had to have, the first missing one.
+        expected: u32,
+        /// The number that the message states.
+        received: u32,
+    },
+    /// A caller's FIX field is malformed, or one its request needs is missing. Refused before
+    /// sending. No message was read, so there is no byte offset to report. A request that
+    /// lacks every one of several fields, of which any would do, is an [`Error::Validation`].
+    #[error("invalid FIX field {tag}: {reason}")]
+    FixField {
+        /// Native tag of the malformed or missing field.
+        tag: u32,
         /// Static safe diagnostic.
         reason: &'static str,
     },
@@ -236,10 +289,14 @@ pub enum Error {
         version: Option<u16>,
         /// Native template ID if its header could be read.
         template_id: Option<u16>,
-        /// Byte offset reached in the refused message, which a reply can embed.
+        /// Byte offset reached in the refused message, which a reply can embed. A FIX SBE
+        /// message starts behind its six-byte framing header, which is not counted.
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,
+        /// The field at fault and the type expected there, by the schema's JSON names;
+        /// `None` for a market stream frame.
+        malformed: Option<Box<MalformedField>>,
     },
     /// Invalid input, rejected before network admission.
     #[error("invalid input: {0}")]
@@ -256,7 +313,20 @@ pub enum Error {
     /// A budget or venue cooldown refused admission.
     #[error("rate admission refused; retry after {retry_after:?}")]
     Admission {
-        /// Earliest estimated delay for a new attempt; no automatic retry is performed.
+        /// How long to wait before a new attempt: the longest wait over every budget and
+        /// cooldown that refused this one. No automatic retry is performed.
+        ///
+        /// After it, the same attempt fits, unless another attempt has used a shared budget
+        /// in the meantime, or Binance has stated a higher count, a lower limit or a new
+        /// cooldown. Two refusals have no wait that is long enough, and give an estimate: an
+        /// attempt that is larger than a whole window allows, where it is the rest of that
+        /// window, and a FIX session while every session that Binance allows is open, where it
+        /// is how long a session still counts after it closes.
+        ///
+        /// A refused attempt is not charged, with one exception. A WebSocket upgrade and a
+        /// position-mode recovery control are charged before they connect, and checked again
+        /// just before their first byte. One refused there keeps its charge, and this wait
+        /// allows for it.
         retry_after: Duration,
     },
     /// Venue timing was unusable or an IP ban supplied none.
@@ -305,6 +375,10 @@ pub enum Error {
         /// WebSocket frame transport failures carry `None`; upgrade failures always
         /// carry a category and retain any HTTP evidence received.
         failure: Option<TransportFailure>,
+        /// The field at fault and the type expected there, when `failure` is
+        /// [`TransportFailure::JsonDecodeFailed`], [`TransportFailure::BinaryDecodeFailed`]
+        /// or [`TransportFailure::ResponseDecodeFailed`]; otherwise `None`.
+        malformed: Option<Box<MalformedField>>,
         /// Metadata received before failure, including header counters.
         meta: Option<Box<ResponseMeta>>,
     },
@@ -334,7 +408,8 @@ pub enum Error {
         /// Venue event kind, or the stream kind of a market payload.
         kind: String,
         /// Path of the field that failed to decode, by wire field names, such as
-        /// `a.P[0].iw`; `(event)` when no single field is at fault.
+        /// `a.P[0].iw`; `(event)` when no single field is at fault, and `*` for a key
+        /// that no model names.
         field: String,
         /// Type the model expected at that path; never a wire value.
         expected: String,
@@ -369,9 +444,11 @@ impl Error {
             | Self::MalformedEvent { .. }
             | Self::BinaryDecode { .. }
             | Self::FixDecode { .. }
+            | Self::FixSequence { .. }
             | Self::Task
             | Self::Closed => None,
             Self::Validation(_)
+            | Self::FixField { .. }
             | Self::Configuration(_)
             | Self::Signing
             | Self::CredentialsRequired

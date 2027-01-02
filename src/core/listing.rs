@@ -3,8 +3,12 @@
 
 //! Taking one symbol's row out of a listing the venue only serves whole.
 
-use super::http::transport_after_response;
+use super::decode::malformed_field;
+use super::http::{refused_response, transport_after_response};
 use super::{Error, Outcome, Response, Symbol, TransportFailure};
+
+/// The member of both futures listings that holds the rows.
+const ROWS: &str = "symbols";
 
 /// Narrows a listing reply to the one row that names `symbol`, keeping its metadata.
 ///
@@ -17,24 +21,30 @@ pub(crate) fn row_for_symbol<T>(
     name: impl Fn(&T) -> Option<&Symbol>,
 ) -> Result<Response<T>, Error> {
     let Response { data: rows, meta } = reply;
-    let failed = |failure| transport_after_response(&meta, Outcome::ReadFailed, failure);
-    let rows = rows.ok_or_else(|| failed(TransportFailure::ResponseDecodeFailed))?;
+    let refused = |field: String, expected| {
+        refused_response(&meta, Outcome::ReadFailed, malformed_field(field, expected))
+    };
+    let rows = rows.ok_or_else(|| refused(ROWS.to_owned(), "an array"))?;
     let mut found = None;
-    let mut unnamed = false;
-    for row in rows {
+    let mut unnamed = None;
+    for (index, row) in rows.into_iter().enumerate() {
         match name(&row) {
             Some(named) if named == symbol => {
                 if found.replace(row).is_some() {
-                    return Err(failed(TransportFailure::ResponseDecodeFailed));
+                    return Err(refused(ROWS.to_owned(), "one row for each symbol"));
                 }
             }
             Some(_) => {}
-            None => unnamed = true,
+            None => unnamed = unnamed.or(Some(index)),
         }
     }
-    match found {
-        Some(data) => Ok(Response { data, meta }),
-        None if unnamed => Err(failed(TransportFailure::ResponseDecodeFailed)),
-        None => Err(failed(TransportFailure::SymbolNotListed)),
+    match (found, unnamed) {
+        (Some(data), _) => Ok(Response { data, meta }),
+        (None, Some(row)) => Err(refused(format!("{ROWS}[{row}].symbol"), "a required field")),
+        (None, None) => Err(transport_after_response(
+            &meta,
+            Outcome::ReadFailed,
+            TransportFailure::SymbolNotListed,
+        )),
     }
 }

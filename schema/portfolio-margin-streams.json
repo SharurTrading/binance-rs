@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "d3398909c510c29d66abfcb275f39eb6c61cbb1e479d68efc6c58c2c14bdef19",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "accountConfigUpdate": {
@@ -26,7 +26,8 @@
             "type": "object",
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::Symbol"
               },
               "l": {
                 "type": "integer"
@@ -65,7 +66,9 @@
             "type": "integer"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar and shows empty for UM."
           },
           "a": {
             "type": "object",
@@ -80,7 +83,7 @@
                   "properties": {
                     "a": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "wb": {
                       "type": "string",
@@ -109,7 +112,8 @@
                   "type": "object",
                   "properties": {
                     "s": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                     },
                     "pa": {
                       "type": "string",
@@ -146,7 +150,8 @@
                 }
               },
               "S": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               }
             },
             "required": [
@@ -184,7 +189,8 @@
             "type": "object",
             "properties": {
               "caid": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer"
@@ -196,7 +202,8 @@
                 "type": "string"
               },
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "type": "string"
@@ -299,7 +306,7 @@
           },
           "a": {
             "type": "string",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "d": {
             "type": "string",
@@ -342,10 +349,12 @@
             "type": "object",
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "c": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "si": {
                 "type": "integer"
@@ -443,10 +452,15 @@
             "type": "integer"
           },
           "s": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "c": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>",
+            "description": "Client order ID. `None` when the venue states null, as Spot does for the side of an OCO that it ends itself, or leaves the field out.",
+            "nullable": true,
+            "x-rust-optional": true
           },
           "S": {
             "type": "string"
@@ -480,7 +494,11 @@
             "type": "integer"
           },
           "C": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>",
+            "x-rust-optional": true,
+            "x-deserialize-with": "crate::core::wire::stated_option_empty",
+            "x-empty-string-meaning": "`None` when the report states no ID here: the value is empty, as in the official example, or the field is absent."
           },
           "x": {
             "type": "string"
@@ -512,8 +530,10 @@
           },
           "N": {
             "type": "string",
-            "x-rust-type": "crate::Asset",
-            "nullable": true
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>",
+            "nullable": true,
+            "x-deserialize-with": "crate::core::wire::asset_option_null_string",
+            "description": "Commission asset. The page prints the text `null` for a report without a commission, which is\nread as `None`, as a null is."
           },
           "T": {
             "type": "integer"
@@ -578,7 +598,8 @@
             "x-decimal": true
           },
           "Cs": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "pl": {
             "type": "string",
@@ -639,7 +660,7 @@
           },
           "a": {
             "type": "string",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "t": {
             "type": "string"
@@ -730,16 +751,20 @@
             "type": "integer"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar and shows empty for UM."
           },
           "o": {
             "type": "object",
             "properties": {
               "s": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "c": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "type": "string"
@@ -792,7 +817,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "crate::Asset",
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>",
                 "nullable": true
               },
               "n": {
@@ -899,7 +924,7 @@
               "properties": {
                 "a": {
                   "type": "string",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "f": {
                   "type": "string",

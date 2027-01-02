@@ -5,7 +5,9 @@
 from contextlib import redirect_stdout
 import importlib.util
 from io import StringIO
+import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import sys
@@ -95,6 +97,18 @@ class CodegenEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'evidence for a value the enum does not name'):
             self.open_enum_docs([{'values': ['ABSENT'], 'reason': 'recorded once.'}])
 
+    def test_an_optional_stream_parameter_leaves_the_name_with_its_suffix(self):
+        generate = load_generate()
+        speed = {'name': 'updateSpeed', 'schema': {'type': 'string', 'enum': ['1s']}, 'x-default-speed': '3s'}
+        name, code, docs = generate.optional_suffix('{symbol}@markPrice@{updateSpeed}', speed)
+        self.assertEqual(name, '{symbol}@markPrice')
+        self.assertIn("name.push('@');", code)
+        self.assertIn('default of 3s', docs)
+        with self.assertRaisesRegex(ValueError, 'without its default'):
+            generate.optional_suffix('{symbol}@markPrice@{updateSpeed}', {**speed, 'x-default-speed': None})
+        with self.assertRaisesRegex(ValueError, 'at the end of the name'):
+            generate.optional_suffix('{symbol}@{updateSpeed}@markPrice', speed)
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'
@@ -122,16 +136,69 @@ class CodegenEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'shared request type name with different properties'):
             models.type(shared_filter('Caveat.', field_type='integer'), 'SecondFilter', response=False)
 
-    def test_repeated_aliases_and_multiline_nested_types_keep_unknown_checks(self):
-        source = '''pub enum Member {
-    Known(String),
+    def test_a_row_the_generator_cannot_type_exactly_is_refused(self):
+        models = load_generate().Models({})
+        text, decimal = {'type': 'string'}, {'type': 'string', 'x-decimal': True}
+        rows = {'type': 'array', 'items': {'type': 'array', 'x-prefixItems': [decimal, decimal]}}
+        self.assertEqual(models.type(rows, 'Bids'), 'Vec<PriceLevel>')
+        for columns in ([text, decimal], [decimal], [decimal]*3):
+            rows['items']['x-prefixItems'] = columns
+            with self.assertRaisesRegex(ValueError, 'row without an exact wire type'):
+                models.type(rows, 'Bids')
+        rows['items'] = {'type': 'array', 'items': decimal}
+        with self.assertRaisesRegex(ValueError, 'row of decimals without its columns'):
+            models.type(rows, 'Bids')
+
+    def test_no_declared_field_is_raw_json(self):
+        # Declared fields only. `extra` holds every member the schema does not declare, documented
+        # or not; test_reply_amounts.py checks that no documented reply amount is one of them.
+        field = re.compile(r'^    pub (?!extra:)(\w+):(.*?),$', re.MULTILINE | re.DOTALL)
+        raw = [f'{path.relative_to(ROOT)} {name}'
+               for path in sorted((ROOT/'src').glob('**/*_models.rs'))
+               for name, rust_type in field.findall(path.read_text())
+               if re.search(r'\bValue\b', rust_type)]
+        self.assertEqual(raw, [])
+
+    def unread(self, source, *types):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'src').mkdir()
+            (root/'src/models.rs').write_text(source)
+            models = MODULE.UnreadModels(SimpleNamespace(ROOT=root, lit=json.dumps))
+            held = [models.holds('binance_client::models::'+typ) for typ in types]
+            return held, {typ.rsplit('::', 1)[1]: line.split('{')[1] for typ, line in models.lines.items() if line}
+
+    def test_every_member_that_can_keep_something_unread_is_listed_by_its_wire_name(self):
+        source = '''pub enum Side {
+    Buy,
+    Unknown(String),
+}
+pub enum Member {
+    Known(Row),
     Unknown(super::event_payloads::UnknownMessage),
 }
 pub type Receipt = Member;
+pub type Rows =
+    Vec<Receipt>;
+pub struct Row {
+    pub side: Side,
+    pub extra: UnknownMessage,
+}
 pub struct Response {
-    pub nested: Option<
+    #[serde(rename = "P")]
+    pub upper_p: Option<
         Vec<Receipt>
     >,
+    pub keyed: Option<
+        BTreeMap<
+            String,
+            Member,
+        >,
+    >,
+    pub again: Option<Box<Response>>,
+    pub raw: UnknownMessage,
+    pub count: i64,
+    pub extra: UnknownMessage,
 }
 pub enum Stream {
     Rows(
@@ -140,57 +207,34 @@ pub enum Stream {
     Unknown(super::event_payloads::UnknownMessage),
 }
 '''
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root/'src').mkdir()
-            (root/'src/models.rs').write_text(source)
-            checks = MODULE.EvidenceChecks(SimpleNamespace(ROOT=root))
-            first = checks.predicate('binance_client::models::Receipt')
-            second = checks.predicate('binance_client::models::Receipt')
-            self.assertEqual(first, second)
-            self.assertNotEqual(first, '|_|false')
-            self.assertNotEqual(checks.predicate('binance_client::models::Response'), '|_|false')
-            self.assertNotEqual(checks.predicate('binance_client::models::Stream'), '|_|false')
-            code = checks.code()
-            self.assertIn('.iter().any(', code)
-            self.assertIn('.as_ref().is_some_and(', code)
-            self.assertIn('binance_client::models::Stream::Rows(item)', code)
-            self.assertIn('binance_client::models::Member::Unknown(_)', code)
-
-    def predicate(self, source, typ):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root/'src').mkdir()
-            (root/'src/models.rs').write_text(source)
-            return MODULE.EvidenceChecks(SimpleNamespace(ROOT=root)).predicate('binance_client::models::'+typ)
+        held, lines = self.unread(source, 'Side', 'Receipt', 'Rows', 'Response', 'Stream')
+        self.assertEqual(held, [False, True, True, True, True])
+        self.assertEqual(lines, {
+            'Row': '}',
+            'Member': 'Known Unknown}',
+            'Response': 'upper_p "P" keyed "keyed" again "again" raw "raw"}',
+            'Stream': 'Rows Unknown}',
+        })
 
     def test_a_type_that_cannot_be_found_is_refused(self):
         source = '''pub struct Response {
     pub rows: Vec<Imported>,
+    pub extra: UnknownMessage,
 }
 '''
         with self.assertRaisesRegex(ValueError, 'cannot find.*Imported'):
-            self.predicate(source, 'Response')
+            self.unread(source, 'Response')
 
-    def test_an_alias_broken_over_two_lines_and_map_values_are_checked(self):
-        source = '''pub enum Member {
-    Known(String),
-    Unknown(super::event_payloads::UnknownMessage),
-}
-pub type Rows =
-    Vec<Member>;
-pub struct Keyed {
-    pub optional: Option<
-        BTreeMap<
-            String,
-            Member,
-        >,
-    >,
-    pub count: i64,
+    def test_a_model_that_drops_what_it_does_not_know_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'drops the fields.*Response'):
+            self.unread('pub struct Response {\n    pub count: i64,\n}\n', 'Response')
+        source = '''pub enum Event {
+    Cut(i64),
+    Unknown(UnknownMessage),
 }
 '''
-        self.assertIn('.iter().any(', self.predicate(source, 'Rows'))
-        self.assertNotEqual(self.predicate(source, 'Keyed'), '|_|false')
+        with self.assertRaisesRegex(ValueError, 'keeps nothing unread.*Event'):
+            self.unread(source, 'Event')
 
 
 if __name__ == '__main__':

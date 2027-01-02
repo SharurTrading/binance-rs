@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-// Spot endpoint weights: pinned catalog and the March 2026 success-weight change, except
-// order-book depth, which cites its own source because it changed after the catalog was pinned.
+// Spot endpoint weights: the pinned catalog and what a successful order request costs.
 use crate::{
     Error,
     core::{Cost, Operation},
@@ -23,8 +22,9 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         // REST and the WebSocket API share this table, last changed on 2026-11-24:
         // https://developers.binance.com/en/docs/products/spot/rest-api#order-book
         // https://developers.binance.com/en/docs/products/spot/web-socket-api#order-book
-        // On 2027-01-01 the venue's REST counter rose by 250, not 500, per request in the
-        // last band; see "Spot changelog 2026-11-24" in docs/spot-coinm-coverage.md.
+        // On 2027-01-01 the venue's REST counter, and on 2027-01-02 that of both, rose by 250,
+        // not 500, per request in the last band; see "Spot changelog 2026-11-24" in
+        // docs/spot-coinm-coverage.md.
         "depth" => match p.get("limit").and_then(Value::as_u64).unwrap_or(100) {
             1..=100 => 5,
             101..=500 => 25,
@@ -113,8 +113,35 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         raw_requests: u64::from(rest),
         orders10: orders,
         orders_day: orders,
+        // "CANCEL_ONLY will always cancel the order":
+        // https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade
+        cancels_past_order_limit: op.name == "orderCancelReplace"
+            && p.get("orderRateLimitExceededMode").and_then(Value::as_str) == Some("CANCEL_ONLY"),
         ..Default::default()
     })
+}
+
+/// Binance charges nothing for a successful order request, and the documented weight for a
+/// failed one: <https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27>.
+pub(crate) fn free(_charged: u64, _result: &Value) -> u64 {
+    0
+}
+
+/// A successful amendment is free only when it makes its order expire:
+/// <https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02>.
+///
+/// `EXHAUSTED` is the one expiry reason documented for that:
+/// <https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons>. An `EXPIRED`
+/// status does not say why the order expired, so the charge stays without the reason.
+pub(crate) fn free_if_exhausted(charged: u64, result: &Value) -> u64 {
+    let reason = result
+        .get("amendedOrder")
+        .and_then(|order| order.get("expiryReason"));
+    if reason.and_then(Value::as_str) == Some("EXHAUSTED") {
+        0
+    } else {
+        charged
+    }
 }
 
 /// Hands an exchange information reply's `rateLimits` to the client's IP pool.

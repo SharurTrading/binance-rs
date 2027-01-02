@@ -5,10 +5,10 @@ SPDX-License-Identifier: MIT-0
 
 # Convert REST coverage and protocol evidence
 
-Checked **2026-10-10** against the official catalog: all nine SAPI REST operations.
-`sendQuoteRequest` is newer: it follows the
+Checked **2027-01-02** against the official catalog, limits included: all nine SAPI REST
+operations. One thing had changed since 2026-10-10, and the
 [change log](https://developers.binance.com/en/docs/products/convert/change-log) entry of
-2026-12-23, so `validTime` takes `10s` or `30s` and no longer `1m`.
+2026-12-23 states it too: `validTime` takes `10s` or `30s` and no longer `1m`.
 This product is separate from USDⓈ-M Futures Convert. No credentialed or live
 mutation probe was run; catalog bindings never establish execution readiness.
 

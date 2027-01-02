@@ -40,7 +40,7 @@ impl binance_client::Clock for ManualClock {
 #[test]
 fn asset_evidence_is_required_and_exact() {
     let row: wallet::rest_models::UserAssetResponseItem = serde_json::from_str(r#"{"asset":"BTC","free":"0.123456789123456789","locked":"0.1","freeze":"0","withdrawing":"0","ipoable":"0"}"#).unwrap();
-    assert_eq!(row.asset.as_str(), "BTC");
+    assert_eq!(row.asset.as_str(), Some("BTC"));
     assert_eq!(
         row.free,
         Decimal::from_str_exact("0.123456789123456789").unwrap()
@@ -91,6 +91,158 @@ async fn withdrawal_history_retains_read_only_reconciliation_and_redacts_destina
     assert!(request.starts_with("GET /sapi/v1/capital/withdraw/history?"));
     assert!(request.contains("withdrawOrderId=caller-history"));
     fixture.finish().await;
+}
+#[tokio::test]
+async fn a_withdrawal_waiting_for_a_top_up_is_named_and_can_be_filtered() {
+    use wallet::enums::WithdrawStatus;
+    let filter =
+        wallet::rest_requests::WithdrawHistory::new().status(WithdrawStatus::PendingTopUp.value());
+    let mut capital = HttpFixture::new(
+        200,
+        "",
+        r#"[{"id":"w1","coin":"BTC","amount":"0.1","status":7},{"id":"w2","coin":"BTC","amount":"0.1","status":1}]"#,
+        None,
+        false,
+    )
+    .await;
+    let client = wallet::RestClient::new(config().rest_url(&capital.url).unwrap()).unwrap();
+    let rows = client
+        .withdraw_history(&filter, deadline())
+        .await
+        .unwrap()
+        .data;
+    assert_eq!(rows[0].status, Some(WithdrawStatus::PendingTopUp));
+    assert_eq!(rows[1].status, Some(WithdrawStatus::Cancelled));
+    let sent = capital.requests.recv().await.unwrap();
+    assert!(sent.contains("status=7&"), "{sent}");
+    capital.finish().await;
+
+    let local = HttpFixture::new(
+        200,
+        "",
+        r#"[{"id":"w1","trId":3,"coin":"BTC","amount":"0.1","withdrawalStatus":7},{"trId":4,"coin":"BTC","amount":"0.1"}]"#,
+        None,
+        false,
+    )
+    .await;
+    let client = wallet::RestClient::new(config().rest_url(&local.url).unwrap()).unwrap();
+    let first = client
+        .withdraw_history_v1(&wallet::rest_requests::WithdrawHistoryV1::new(), deadline())
+        .await
+        .unwrap()
+        .data;
+    let second = client
+        .withdraw_history_v2(&wallet::rest_requests::WithdrawHistoryV2::new(), deadline())
+        .await
+        .unwrap()
+        .data;
+    // Binance states this status for withdrawals made over the API only.
+    assert_eq!(
+        first
+            .iter()
+            .map(|row| &row.withdrawal_status)
+            .collect::<Vec<_>>(),
+        [&Some(WithdrawStatus::PendingTopUp), &None]
+    );
+    assert_eq!(
+        second
+            .iter()
+            .map(|row| &row.withdrawal_status)
+            .collect::<Vec<_>>(),
+        [&Some(WithdrawStatus::PendingTopUp), &None]
+    );
+    local.finish().await;
+}
+#[tokio::test]
+async fn p2p_funds_are_a_signed_read_with_exact_amounts() {
+    let mut venue = HttpFixture::new(
+        200,
+        "",
+        r#"[{"asset":"USDT","free":"100.000000000000000001","locked":"0","freeze":"2","withdrawing":"3","btcValuation":"0.001"}]"#,
+        None,
+        false,
+    )
+    .await;
+    let client = wallet::RestClient::new(config().rest_url(&venue.url).unwrap()).unwrap();
+    let request = wallet::rest_requests::P2pFundsWallet::new()
+        .asset(Asset::new("USDT").unwrap())
+        .need_btc_valuation(true);
+    let reply = client.p2p_funds_wallet(&request, deadline()).await.unwrap();
+    let [row] = reply.data.as_slice() else {
+        panic!("one asset")
+    };
+    assert_eq!(row.asset.as_str(), Some("USDT"));
+    assert_eq!(
+        row.free,
+        Decimal::from_str_exact("100.000000000000000001").unwrap()
+    );
+    assert_eq!(row.locked, Decimal::ZERO);
+    assert_eq!(row.freeze, Some(Decimal::from(2)));
+    assert_eq!(row.withdrawing, Some(Decimal::from(3)));
+    assert_eq!(row.btc_valuation, Some(Decimal::new(1, 3)));
+    let sent = venue.requests.recv().await.unwrap();
+    assert!(sent.starts_with("GET /sapi/v1/asset/get-p2p-asset?"));
+    for part in ["asset=USDT", "needBtcValuation=true", "signature="] {
+        assert!(sent.contains(part), "missing {part}: {sent}");
+    }
+    venue.finish().await;
+}
+#[tokio::test]
+async fn p2p_funds_without_a_wallet_are_empty_and_a_broken_balance_is_refused() {
+    let request = wallet::rest_requests::P2pFundsWallet::new();
+    let unopened = HttpFixture::new(200, "", "[]", None, false).await;
+    let client = wallet::RestClient::new(config().rest_url(&unopened.url).unwrap()).unwrap();
+    let reply = client.p2p_funds_wallet(&request, deadline()).await.unwrap();
+    assert_eq!(reply.data, Vec::new());
+    unopened.finish().await;
+    for row in [
+        r#"{"free":"1","locked":"0"}"#,
+        r#"{"asset":"USDT","locked":"0"}"#,
+        r#"{"asset":"USDT","free":"1"}"#,
+        r#"{"asset":"USDT","free":"NaN","locked":"0"}"#,
+    ] {
+        let broken = HttpFixture::new(200, "", &format!("[{row}]"), None, false).await;
+        let client = wallet::RestClient::new(config().rest_url(&broken.url).unwrap()).unwrap();
+        let error = client
+            .p2p_funds_wallet(&request, deadline())
+            .await
+            .unwrap_err();
+        assert_eq!(error.outcome(), Some(Outcome::ReadFailed), "{row}");
+        broken.finish().await;
+    }
+}
+#[tokio::test]
+async fn p2p_funds_spend_one_ip_weight_shared_by_every_account() {
+    let venue = HttpFixture::new(
+        200,
+        "X-SAPI-USED-IP-WEIGHT-1M: 11999\r\n",
+        "[]",
+        None,
+        false,
+    )
+    .await;
+    let pools = WeightPools::new();
+    let first = account_client(&venue, &pools, "account-one");
+    let second = account_client(&venue, &pools, "account-two");
+    let request = wallet::rest_requests::P2pFundsWallet::new();
+    first.p2p_funds_wallet(&request, deadline()).await.unwrap();
+    // 11,999 of 12,000 are spent, so exactly one more read of weight 1 fits.
+    second.p2p_funds_wallet(&request, deadline()).await.unwrap();
+    for client in [&first, &second] {
+        let error = client
+            .p2p_funds_wallet(&request, deadline())
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::Admission { .. }), "{error:?}");
+        assert_eq!(error.outcome(), Some(Outcome::NotSent));
+    }
+    // The Funding wallet is another endpoint with a counter of its own.
+    first
+        .funding_wallet(&wallet::rest_requests::FundingWallet::new(), deadline())
+        .await
+        .unwrap();
+    assert_eq!(venue.connections_accepted(), 3);
+    venue.finish().await;
 }
 #[tokio::test]
 async fn endpoint_weight_headers_survive_truncated_transfer_without_retry() {
@@ -421,7 +573,7 @@ async fn dust_receipt_retains_caller_selected_target_asset() {
         response.data.receipt.transfer_result.as_ref().unwrap()[0]
             .from_asset
             .as_str(),
-        "BTC"
+        Some("BTC")
     );
     fixture.finish().await;
 }

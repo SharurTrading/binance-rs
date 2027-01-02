@@ -1,32 +1,28 @@
 {
   "sources": {
     "general_information": {
-      "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/general-info",
-      "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info",
-      "sha256": "7042f50cdcaf5e54b9d3b070c78b1b6d7743e66ae79f3f82c0f3d323bcdd9315",
-      "encoding": "UTF-8 HTML",
-      "checked": "2027-01-01"
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info",
+      "checked": "2027-01-02",
+      "sha256": "6eb961613e74faf48c385b1544eb3fa323cf49e246d96ad895eb9861cfe08e2b",
+      "sha256_of": "markdown served at the source URL with .md appended"
     },
     "stream_connection": {
-      "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/websocket-market-streams/Connect",
-      "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/websocket-market-streams/Connect",
-      "sha256": "a7708b79680804a305ad873ed66ba969ae55ebfdc188394299c77a4c6840fe2f",
-      "encoding": "UTF-8 HTML",
-      "checked": "2027-01-01"
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/websocket-market-streams/Connect",
+      "checked": "2027-01-02",
+      "sha256": "f8efe1719a516009252a86648fea154375bfb124707460e13bbd410848e82884",
+      "sha256_of": "markdown served at the source URL with .md appended"
     },
     "rate_definitions": {
-      "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/common-definition",
-      "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition",
-      "sha256": "f12f863026155013c1c71f4a480b44f71f4e1d54f522065bec4b2ddcb4a6e0f6",
-      "encoding": "UTF-8 HTML",
-      "checked": "2027-01-01"
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition",
+      "checked": "2027-01-02",
+      "sha256": "a1a55524fcd15833fd01038eb29279435034743fd9ab06ab858ffedcb8ca698d",
+      "sha256_of": "markdown served at the source URL with .md appended"
     },
     "private_streams": {
-      "url": "https://developers.binance.info/en/docs/products/derivatives-trading-options/user-data-streams",
-      "canonical_url": "https://developers.binance.com/en/docs/products/derivatives-trading-options/user-data-streams",
-      "sha256": "589654bc28518819fb8915d6a7462ebada705989e9e0a5758e5b18843d845ece",
-      "encoding": "UTF-8 HTML",
-      "checked": "2027-01-01"
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-options/user-data-streams",
+      "checked": "2027-01-02",
+      "sha256": "1065c5168007f408cdd9a8f40ae57a73c5926606aceec049fb3e18d80f043578",
+      "sha256_of": "markdown served at the source URL with .md appended"
     }
   },
   "environments": {
@@ -55,18 +51,27 @@
       ]
     }
   },
-  "documented_baseline": {
-    "REQUEST_WEIGHT": {
-      "interval": "MINUTE",
-      "intervalNum": 1,
-      "limit": 2400
-    },
-    "ORDERS": {
-      "interval": "MINUTE",
-      "intervalNum": 1,
-      "limit": 1200
-    },
-    "source": "rate_definitions",
+  "baseline": {
+    "REQUEST_WEIGHT": [
+      {
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 400
+      }
+    ],
+    "ORDERS": [
+      {
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 100
+      },
+      {
+        "interval": "SECOND",
+        "intervalNum": 10,
+        "limit": 30
+      }
+    ],
+    "evidence": "rateLimits of GET https://eapi.binance.com/eapi/v1/exchangeInfo, read without a key on 2027-01-02. general_information makes this statement the authority; rate_definitions shows 2400 and 1200 a minute as an example of its format.",
     "ip_scope": "IP, not API key",
     "order_scope": "account",
     "scope_source": "general_information",

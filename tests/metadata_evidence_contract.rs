@@ -127,5 +127,5 @@ metadata_evidence!(
     exchange_information,
     "exchangeInformation",
     false,
-    2400
+    400
 );

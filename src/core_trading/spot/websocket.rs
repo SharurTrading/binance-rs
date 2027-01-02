@@ -57,10 +57,7 @@ impl WsClient {
         Self::connect_format(
             config,
             crate::core::rate::reserve::ExitEligibility::Ordinary,
-            Some(|bytes| {
-                super::sbe::schema::decode_api_value(bytes)
-                    .map(crate::core::socket::BinaryPayload::Json)
-            }),
+            Some(super::sbe::reply::decode),
         )
         .await
     }
@@ -188,6 +185,7 @@ impl WsClient {
                 operation: R::OP.name,
                 outcome: crate::Outcome::ReadFailed,
                 failure: Some(crate::TransportFailure::RateEvidenceFailed),
+                malformed: None,
                 meta: Some(Box::new(response.meta)),
             });
         }
@@ -285,6 +283,7 @@ impl WsClient {
             },
             mutation,
             weight: 2,
+            scope: crate::core::WeightScope::Ip,
             requests_per_second: None,
             requests_per_minute: None,
             success_weight: None,
@@ -346,18 +345,29 @@ pub enum ApiEvent {
         /// Exact shutdown notice, retained without a continuity assertion.
         payload: UnknownMessage,
     },
-    /// Uncorrelated or future API event, explicitly preserved.
+    /// An API event that this client does not model, or the whole reply to a request.
+    ///
+    /// On a connection from [`WsClient::connect_sbe`] it can also be an event or a notice that
+    /// arrived in JSON, whatever its kind. That frame is not decoded and ends the generation.
+    ///
+    /// A reply that names no pending request arrives here. So can the reply to a pending
+    /// request when it ends the generation, for example because the client cannot read its clock
+    /// or cannot use a rate limit that the reply states. That request was answered first, on
+    /// time or as [`Self::LateResponse`], so do not count such a reply a second time.
     Unknown {
         /// Socket generation.
         generation: u64,
         /// Redacted provider payload.
         payload: UnknownMessage,
     },
-    /// One complete message could not be decoded; the generation remains open.
+    /// One complete message could not be decoded; the generation remains open, unless
+    /// the message is an SBE reply that also ends it, as one that reports a revoked API
+    /// key does. A `Gap` then follows.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
-    /// The message can be the reply to a pending request, which cannot then be matched.
-    /// That request stays pending until its own deadline; a mutation's outcome is unknown.
+    /// The message can be the reply to a pending request. If it cannot be matched, that
+    /// request stays pending until its own deadline or the generation's end; a mutation's
+    /// outcome is unknown.
     RecordLoss {
         /// Source socket generation.
         generation: u64,
@@ -382,6 +392,10 @@ pub struct ApiEvents {
 }
 impl ApiEvents {
     /// Timestamp units for all payloads and notices in this socket generation.
+    ///
+    /// The one exception is a JSON frame that does not refuse a request on a connection from
+    /// [`WsClient::connect_sbe`]. It arrives undecoded as [`ApiEvent::Unknown`], with its times as
+    /// the venue wrote them, and a [`ApiEvent::Gap`] follows it.
     #[must_use]
     pub fn time_unit(&self) -> crate::TimeUnit {
         self.time_unit
@@ -411,6 +425,10 @@ impl ApiEvents {
                     error: Error::Configuration("unexpected native binary socket payload"),
                 }
             }
+            SocketEvent::WrongFormat { generation, value } => ApiEvent::Unknown {
+                generation,
+                payload: UnknownMessage::kept(value),
+            },
             SocketEvent::Data { generation, value } => match decode_data(generation, value) {
                 Ok(event) => event,
                 Err(error) => ApiEvent::RecordLoss { generation, error },
@@ -419,37 +437,11 @@ impl ApiEvents {
                 generation,
                 id,
                 op,
-                mut value,
-                meta,
+                answer,
             } => {
-                let result = if !(200..300).contains(&meta.status)
-                    || value
-                        .get("code")
-                        .and_then(serde_json::Value::as_i64)
-                        .is_some_and(|c| c < 0)
-                {
-                    Err(crate::core::error::failure_for(
-                        *op,
-                        meta.status,
-                        &value,
-                        meta.rates.clone(),
-                    )
-                    .with_order_ids(meta.client_order_ids.clone()))
-                } else {
-                    api_payload(op.name, value.take())
-                        .map_err(|_| Error::Transport {
-                            client_order_ids: meta.client_order_ids.clone(),
-                            operation: op.name,
-                            outcome: if op.mutation {
-                                crate::Outcome::Unknown
-                            } else {
-                                crate::Outcome::ReadFailed
-                            },
-                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
-                            meta: Some(Box::new(meta.clone())),
-                        })
-                        .map(|data| Response { data, meta })
-                };
+                let result = answer.and_then(|(value, meta)| {
+                    crate::core::http::late(*op, value, meta, api_payload)
+                });
                 ApiEvent::LateResponse {
                     generation,
                     id,

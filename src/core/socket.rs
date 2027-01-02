@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Budgets, Clock, Cost, Credentials, Error, Operation, Outcome, RateEvidence, ReceiptRetry,
-    RequestId, ResponseMeta, Security, StreamControl,
+    Budgets, Clock, Cost, Credentials, Error, MalformedField, Operation, Outcome, RateEvidence,
+    ReceiptRetry, RequestId, ResponseMeta, Security, StreamControl, TimeUnit, TransportFailure,
+    decode::{REPLY, malformed_field},
+    rate::RetryScope,
     zeroized::{Zeroized, json_text, zeroized, zeroized_bytes},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
-    fmt::Write as _,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -29,6 +30,12 @@ static GENERATION: AtomicU64 = AtomicU64::new(1);
 pub(crate) enum BinaryPayload {
     Json(Value),
     Native(Box<dyn std::any::Any + Send>),
+    /// A reply whose result did not decode, for the reason in `error`. `envelope` is the
+    /// reply's JSON without that result.
+    Unread {
+        envelope: Value,
+        error: Error,
+    },
 }
 pub(crate) type BinaryDecoder = fn(&[u8]) -> Result<BinaryPayload, Error>;
 
@@ -80,14 +87,19 @@ pub(crate) enum SocketEvent {
         generation: u64,
         payload: Box<dyn std::any::Any + Send>,
     },
+    /// A JSON frame on a connection that negotiated SBE, where Binance documents none. It has to
+    /// be delivered without being decoded.
+    WrongFormat {
+        generation: u64,
+        value: Zeroized<Value>,
+    },
     Late {
         generation: u64,
         id: RequestId,
         // Boxed so this rare-attribution variant does not size every queued
         // event after the operation facts grew to carry pinned rate evidence.
         op: Box<Operation>,
-        value: Zeroized<Value>,
-        meta: ResponseMeta,
+        answer: Answer,
     },
     RecordLoss {
         generation: u64,
@@ -110,7 +122,7 @@ pub(crate) enum SocketEvent {
 type ControlReply = oneshot::Sender<Result<Option<Vec<String>>, Error>>;
 
 /// One answer's payload, or why there is none.
-type Answer = Result<(Zeroized<Value>, ResponseMeta), Error>;
+pub(crate) type Answer = Result<(Zeroized<Value>, ResponseMeta), Error>;
 
 /// One request as the WebSocket API reads it. Its parameters can include a listen token and
 /// its API key, so they are written once, into text that is zeroized on drop.
@@ -188,6 +200,7 @@ impl SocketEvents {
 struct Pending {
     admitted_at: u64,
     weight: u64,
+    places_orders: bool,
     client_order_ids: BTreeMap<String, String>,
     op: Operation,
     id: RequestId,
@@ -208,6 +221,7 @@ fn control_lost(control: StreamControl) -> Error {
         operation: control.method(),
         outcome: control.lost_outcome(),
         failure: None,
+        malformed: None,
         meta: None,
     }
 }
@@ -253,29 +267,6 @@ enum CloseHandshake {
     IncomingRateExhausted,
 }
 
-/// WebSocket signatures sort parameters without HTTP form encoding.
-fn signing_payload(params: &BTreeMap<String, Value>) -> Result<String, Error> {
-    let mut payload = String::with_capacity(
-        params
-            .iter()
-            .map(|(name, value)| name.len() + 2 + value.as_str().map_or(0, str::len))
-            .sum(),
-    );
-    for (name, value) in params {
-        if !payload.is_empty() {
-            payload.push('&');
-        }
-        payload.push_str(name);
-        payload.push('=');
-        match value {
-            Value::String(text) => payload.push_str(text),
-            _ => write!(&mut payload, "{value}")
-                .map_err(|_| Error::Validation("parameter encoding"))?,
-        }
-    }
-    Ok(payload)
-}
-
 pub(crate) struct SocketDriver {
     ws: crate::core::socket_handshake::SocketStream,
     commands: mpsc::UnboundedReceiver<Command>,
@@ -293,9 +284,8 @@ pub(crate) struct SocketDriver {
     incoming: VecDeque<Instant>,
     next_control: u64,
     controls: BTreeMap<u64, PendingControl>,
-    time_unit: super::TimeUnit,
+    time_unit: TimeUnit,
     binary_decoder: Option<BinaryDecoder>,
-    binary_timestamps: bool,
     require_binary_success: bool,
     pending: BTreeMap<String, Pending>,
     // IDs are evidence until generation retirement, including completed and timed-out calls.
@@ -325,7 +315,7 @@ pub(crate) struct SocketPolicy {
     /// uncited limit cannot be hidden here. The ceiling's last slot is reserved
     /// for a pong, so a stream control is refused one charge early.
     pub incoming_limit: usize,
-    pub time_unit: super::TimeUnit,
+    pub time_unit: TimeUnit,
     pub binary_decoder: Option<BinaryDecoder>,
     pub api_key_header: bool,
     /// A maximum generation age only when documented by the product.
@@ -353,7 +343,7 @@ impl Socket {
             if !credentials.is_ed25519() {
                 return Err(Error::Validation("SBE streams require Ed25519 credentials"));
             }
-            Some(credentials.header()?)
+            Some(credentials.header())
         } else {
             None
         };
@@ -409,7 +399,6 @@ impl Socket {
             controls: BTreeMap::new(),
             time_unit: policy.time_unit,
             binary_decoder: policy.binary_decoder,
-            binary_timestamps: policy.binary_decoder.is_some(),
             require_binary_success: policy.binary_decoder.is_some() && !policy.api_key_header,
             pending: BTreeMap::new(),
             used_ids: BTreeSet::new(),
@@ -440,17 +429,15 @@ impl Socket {
                 operation: op.name,
                 outcome: Outcome::NotSent,
                 failure: None,
+                malformed: None,
                 meta: None,
             })?;
         rx.await.map_err(|_| Error::Transport {
             client_order_ids: client_order_ids.clone(),
             operation: op.name,
-            outcome: if op.mutation {
-                Outcome::Unknown
-            } else {
-                Outcome::ReadFailed
-            },
+            outcome: op.unconfirmed(),
             failure: None,
+            malformed: None,
             meta: None,
         })?
     }
@@ -474,6 +461,7 @@ impl Socket {
                 operation: control.method(),
                 outcome: Outcome::NotSent,
                 failure: None,
+                malformed: None,
                 meta: None,
             })?;
         rx.await.map_err(|_| control_lost(control))?
@@ -509,6 +497,9 @@ impl SocketDriver {
             .ok_or(Error::Gap("unexpected binary event on JSON connection"))?;
         match decode(bytes) {
             Ok(BinaryPayload::Json(value)) => self.response(zeroized(value)),
+            Ok(BinaryPayload::Unread { envelope, error }) => {
+                self.unread_response(&zeroized(envelope), error)
+            }
             Ok(BinaryPayload::Native(payload)) => self.emit(SocketEvent::NativeBinary {
                 generation: self.generation,
                 payload,
@@ -575,14 +566,16 @@ impl SocketDriver {
                         if op.name == "sessionLogon" && !credentials.is_ed25519() {
                             return Err(Error::Validation("session.logon requires Ed25519"));
                         }
-                        params.insert("apiKey".into(), credentials.api_key().into());
+                        params.insert("apiKey".into(), credentials.api_key()?.into());
                         if op.security == Security::Signed {
                             params.insert(
                                 "timestamp".into(),
                                 self.time_unit.timestamp(self.clock.as_ref())?.into(),
                             );
-                            let payload = signing_payload(&params)?;
-                            params.insert("signature".into(), credentials.sign(&payload)?.into());
+                            let payload = super::request::signing_payload(&params)?;
+                            let mut signature = credentials.sign(&payload)?;
+                            params
+                                .insert("signature".into(), std::mem::take(&mut *signature).into());
                         }
                     }
                     let message = call_message(&id, &op, &params)?;
@@ -616,6 +609,7 @@ impl SocketDriver {
                             Pending {
                                 admitted_at,
                                 weight: cost.ws_weight,
+                                places_orders: cost.placements() > 0,
                                 client_order_ids,
                                 op: *op,
                                 id,
@@ -694,7 +688,7 @@ impl SocketDriver {
     }
 
     /// Charge one venue-incoming message to the connection's sliding second, or
-    /// return how long until the oldest charge leaves the window. The window's
+    /// return how long until enough charges have left the window. The window's
     /// last slot stays reserved for a pong, so a stream control is refused one
     /// charge early while a pong may still claim that slot.
     fn charge_incoming(&mut self, now: Instant, charge: IncomingCharge) -> Result<(), Duration> {
@@ -710,9 +704,12 @@ impl SocketDriver {
             IncomingCharge::Pong => self.incoming_limit,
             IncomingCharge::Control => self.incoming_limit.saturating_sub(1),
         };
-        if self.incoming.len() >= ceiling {
-            let oldest = self.incoming.front().copied().unwrap_or(now);
-            return Err(window.saturating_sub(now.duration_since(oldest)));
+        // A pong in the reserved slot leaves a control one charge over its ceiling, so the
+        // newest charge that has to leave decides, and not the oldest.
+        if let Some(excess) = self.incoming.len().checked_sub(ceiling) {
+            return Err(self.incoming.get(excess).map_or(window, |sent| {
+                window.saturating_sub(now.duration_since(*sent))
+            }));
         }
         self.incoming.push_back(now);
         Ok(())
@@ -821,27 +818,17 @@ impl SocketDriver {
                 let _ = reply.send(Err(Error::Transport {
                     client_order_ids: p.client_order_ids.clone(),
                     operation: p.op.name,
-                    outcome: if p.op.mutation {
-                        Outcome::Unknown
-                    } else {
-                        Outcome::ReadFailed
-                    },
+                    outcome: p.op.unconfirmed(),
                     failure: None,
+                    malformed: None,
                     meta: None,
                 }));
             }
         }
     }
     fn response(&mut self, mut value: Zeroized<Value>) -> Result<(), Error> {
-        if value.get("status").and_then(Value::as_u64) == Some(401)
-            && value
-                .get("error")
-                .and_then(|e| e.get("code"))
-                .and_then(Value::as_i64)
-                == Some(-2015)
-            && value.get("id").is_none_or(Value::is_null)
-        {
-            return Err(Error::Gap("WebSocket authentication revoked"));
+        if revokes_session(&value) {
+            return Err(Error::Gap(REVOKED));
         }
         if let Some(id) = value.get("id").and_then(Value::as_u64)
             && self.controls.contains_key(&id)
@@ -863,22 +850,188 @@ impl SocketDriver {
             }
             return Ok(());
         }
+        let held = self.hold_for_unmatched(&value);
         self.emit(SocketEvent::Data {
             generation: self.generation,
             value,
-        })
+        })?;
+        held
     }
-    /// Retain the response's counts while refusing an invalid limit statement.
-    /// The optional gap must be surfaced after delivery of the venue's answer.
-    fn response_rates(
+    /// Settle the request of a reply whose result did not decode. Its envelope is the
+    /// venue's answer, so the socket stays usable. The reply is a lost record when it names
+    /// no pending request, which includes one whose own ID did not decode, and when it also
+    /// ends the generation.
+    fn unread_response(&mut self, envelope: &Zeroized<Value>, error: Error) -> Result<(), Error> {
+        let pending = envelope
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.pending.remove(id));
+        let settled = match pending {
+            Some(pending) => {
+                let malformed = match &error {
+                    Error::BinaryDecode {
+                        malformed: Some(malformed),
+                        ..
+                    } => (**malformed).clone(),
+                    _ => malformed_field(REPLY, "a complete message"),
+                };
+                match self.settle_unread(pending, envelope, malformed) {
+                    Ok(()) => return Ok(()),
+                    // The reply is accepted ingress, and its loss precedes the failure.
+                    failed => failed,
+                }
+            }
+            None if revokes_session(envelope) => Err(Error::Gap(REVOKED)),
+            None => self.hold_for_unmatched(envelope),
+        };
+        self.emit(SocketEvent::RecordLoss {
+            generation: self.generation,
+            error,
+        })?;
+        settled
+    }
+    fn retry_format(&self) -> RetryFormat {
+        RetryFormat {
+            unit: self.time_unit,
+            null_is_absent: self.binary_decoder.is_some(),
+        }
+    }
+    /// A rate refusal or an IP ban holds the pool even when its reply names no request.
+    fn hold_for_unmatched(&self, value: &Value) -> Result<(), Error> {
+        let Some(status @ (418 | 429)) = reply_status(value) else {
+            return Ok(());
+        };
+        let Ok(now) = self.clock.now_millis() else {
+            return self.hold_without_receipt_time(Some(status), value, 0, RetryScope::Address);
+        };
+        let rates = ws_rates(value, Some(now), self.retry_format());
+        self.budgets.observe_ban(status, &rates)?;
+        self.budgets.observe(&rates, now, true)
+    }
+    /// Hold the pool on a reply that arrived while the clock could not be read.
+    fn hold_without_receipt_time(
+        &self,
+        status: Option<u16>,
+        value: &Value,
+        admitted_at: u64,
+        scope: RetryScope,
+    ) -> Result<(), Error> {
+        let format = self.retry_format();
+        let deadline = ws_retry_deadline(value, format).map(|deadline| {
+            deadline.map(|deadline| match format.unit {
+                TimeUnit::Milliseconds => deadline,
+                TimeUnit::Microseconds => deadline.div_ceil(1000),
+            })
+        });
+        let retry = match deadline {
+            Ok(Some(deadline)) if deadline > admitted_at => ReceiptRetry::DeadlineMillis(deadline),
+            Ok(None) => ReceiptRetry::Absent,
+            Ok(Some(_)) | Err(()) => ReceiptRetry::Unusable,
+        };
+        self.budgets
+            .hold_after_receipt_failure(status, retry, scope)
+            .map(drop)
+            .map_err(|_| Error::Gap("clock unavailable after response"))
+    }
+    /// Hand an answer to its caller, or surface it as a late answer.
+    fn deliver(&mut self, mut p: Pending, answer: Answer) -> Result<(), Error> {
+        let unanswered = match p.reply.take() {
+            Some(reply) => reply.send(answer).err(),
+            None => Some(answer),
+        };
+        match unanswered {
+            Some(answer) => self.emit(SocketEvent::Late {
+                generation: self.generation,
+                id: p.id,
+                op: Box::new(p.op),
+                answer,
+            }),
+            None => Ok(()),
+        }
+    }
+    /// Apply a correlated reply's rate evidence, and retain it with the reply's status.
+    /// A cooldown therefore holds before the caller or any other sender can act.
+    ///
+    /// The evidence is the caller's even when it could not all be applied. The error says why
+    /// not, and must be surfaced after the venue's answer is delivered.
+    fn receive(
         &self,
         p: &Pending,
-        value: &Value,
         status: u16,
-        now: u64,
-    ) -> Result<(RateEvidence, Option<Error>), Error> {
-        let mut rates = ws_rates(value, now, self.binary_timestamps);
-        let query = if p.op.path == "/account.rateLimits.orders"
+        value: &Value,
+        read: bool,
+    ) -> (ResponseMeta, Result<(), Error>) {
+        let now = self.clock.now_millis().ok();
+        let mut rates = ws_rates(value, now, self.retry_format());
+        let adopted = self.adopt_limits(p, status, value, read, &mut rates);
+        let scope = match value.get("error") {
+            Some(error) if read => RetryScope::of_error(p.places_orders, status, error),
+            _ => RetryScope::Address,
+        };
+        // Without a receipt time the counts belong to no known window, so the pool is held and
+        // the request keeps its charge.
+        let applied = match now {
+            Some(now) => self
+                .budgets
+                .observe_ban(status, &rates)
+                .and_then(|()| {
+                    self.budgets
+                        .observe_scoped(&rates, now, true, scope)
+                        .map(drop)
+                })
+                .and_then(|()| self.refund_success(p, status, value, read)),
+            None => self
+                .hold_without_receipt_time(Some(status), value, p.admitted_at, scope)
+                .and(Err(Error::Gap("clock unavailable after response"))),
+        };
+        let meta = ResponseMeta {
+            time_unit: self.time_unit,
+            client_order_ids: p.client_order_ids.clone(),
+            status,
+            operation: p.op.name,
+            rates,
+        };
+        (meta, applied.and(adopted))
+    }
+    /// Give back what a successful operation does not cost. The count that the reply states is
+    /// the lower bound, so it has to be applied first.
+    fn refund_success(
+        &self,
+        p: &Pending,
+        status: u16,
+        value: &Value,
+        read: bool,
+    ) -> Result<(), Error> {
+        let succeeded = value
+            .get("result")
+            .or_else(|| value.get("error"))
+            .filter(|payload| {
+                read && (200..300).contains(&status)
+                    && payload
+                        .get("code")
+                        .and_then(Value::as_i64)
+                        .is_none_or(|code| code >= 0)
+            });
+        match (p.op.success_weight, succeeded) {
+            (Some(success_weight), Some(result)) => {
+                let excess = p.weight.saturating_sub(success_weight(p.weight, result));
+                self.budgets.refund_weight(excess, p.admitted_at, true)
+            }
+            _ => Ok(()),
+        }
+    }
+    /// Adopt the limits that a reply states, and add an account query's counts to `rates`.
+    /// An invalid statement is refused whole, and the counts of its envelope stay.
+    fn adopt_limits(
+        &self,
+        p: &Pending,
+        status: u16,
+        value: &Value,
+        read: bool,
+        rates: &mut RateEvidence,
+    ) -> Result<(), Error> {
+        let query = if read
+            && p.op.path == "/account.rateLimits.orders"
             && (200..300).contains(&status)
             && value
                 .get("result")
@@ -895,7 +1048,7 @@ impl SocketDriver {
             Ok(None)
         };
         let mut query_rates = RateEvidence::default();
-        let adoption = query.and_then(|query| {
+        let adopted = query.and_then(|query| {
             query
                 .map_or(Ok(()), |query| order_query_rates(query, &mut query_rates))
                 .and_then(|()| {
@@ -903,7 +1056,7 @@ impl SocketDriver {
                         .adopt_response_limits(value.get("rateLimits"), query, true)
                 })
         });
-        if adoption.is_err() {
+        if adopted.is_err() {
             // Retain count evidence and the received answer, but adopt no limit.
             rates.stated_weight_per_minute = None;
             rates.stated_limits_unusable = true;
@@ -913,47 +1066,95 @@ impl SocketDriver {
                 *current = (*current).max(count);
             }
         }
-        self.budgets.observe_ban(status, &rates)?;
-        self.budgets.observe(&rates, now, true)?;
-        Ok((rates, adoption.err()))
+        adopted
+    }
+    /// Answer with the envelope's evidence when the result did not decode. What the result
+    /// said is unknown, a refusal included, so no status makes a mutation's outcome known.
+    fn settle_unread(
+        &mut self,
+        p: Pending,
+        envelope: &Value,
+        malformed: MalformedField,
+    ) -> Result<(), Error> {
+        let Some(status) = reply_status(envelope) else {
+            return self.settle_without_status(p, envelope);
+        };
+        let (meta, applied) = self.receive(&p, status, envelope, false);
+        let failure = TransportFailure::BinaryDecodeFailed;
+        let error = unreadable(&p, failure, malformed, Some(meta));
+        self.deliver(p, Err(error))?;
+        applied
+    }
+    /// Apply the counts and retry timing of a correlated reply that states no usable status.
+    fn receive_without_status(&self, p: &Pending, value: &Value) -> Result<(), Error> {
+        match self.clock.now_millis() {
+            Ok(now) => {
+                let rates = ws_rates(value, Some(now), self.retry_format());
+                self.budgets
+                    .hold_unknown_ban(None, &rates)
+                    .and_then(|_| self.budgets.observe(&rates, now, true))
+            }
+            Err(_) => {
+                self.hold_without_receipt_time(None, value, p.admitted_at, RetryScope::Address)
+            }
+        }
+    }
+    /// Answer one correlated reply that states no usable status. Its counts and retry timing
+    /// still apply; no status is invented to report them under.
+    fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
+        let applied = self.receive_without_status(&p, value);
+        let malformed = malformed_field("status", "an HTTP status code");
+        let failure = TransportFailure::ResponseDecodeFailed;
+        let error = unreadable(&p, failure, malformed, None);
+        self.deliver(p, Err(error))?;
+        applied.and(Err(Error::Gap("WebSocket response status")))
+    }
+    /// Receive a JSON frame that does not refuse a request on a connection that negotiated SBE.
+    /// Neither a result nor an account event is read from it, because Binance says that every
+    /// reply on such a connection is in SBE, and documents nothing about one that is not:
+    /// <https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq>.
+    ///
+    /// If the frame answers a request, its caller learns that the venue answered, with the status
+    /// and the rates of the reply. The whole frame follows undecoded before the generation retires.
+    fn json_fallback(&mut self, value: Zeroized<Value>) -> Result<(), Error> {
+        let pending = value
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.pending.remove(id));
+        if let Some(p) = pending {
+            // The mismatch is the reported cause, and it retires the generation anyway. Evidence
+            // that could not be applied has held the pool, or found it poisoned.
+            let meta = if let Some(status) = reply_status(&value) {
+                Some(self.receive(&p, status, &value, false).0)
+            } else {
+                let _ = self.receive_without_status(&p, &value);
+                None
+            };
+            let error = Error::Transport {
+                client_order_ids: p.client_order_ids.clone(),
+                operation: p.op.name,
+                outcome: p.op.unconfirmed(),
+                failure: Some(TransportFailure::UnexpectedContentType),
+                malformed: None,
+                meta: meta.map(Box::new),
+            };
+            self.deliver(p, Err(error))?;
+        }
+        self.emit(SocketEvent::WrongFormat {
+            generation: self.generation,
+            value,
+        })?;
+        Err(Error::Gap("SBE API successful JSON fallback"))
     }
     /// Hand one correlated answer to its caller, or surface it as a late answer.
-    fn settle(&mut self, mut p: Pending, value: &mut Value) -> Result<(), Error> {
-        let status = value
-            .get("status")
-            .and_then(Value::as_u64)
-            .and_then(|s| u16::try_from(s).ok())
-            .ok_or(Error::Gap("WebSocket response status"))?;
-        let Ok(now) = self.clock.now_millis() else {
-            let deadline = ws_retry_deadline(value, self.binary_timestamps).map(|deadline| {
-                deadline.map(|deadline| {
-                    if self.binary_timestamps {
-                        deadline.div_ceil(1000)
-                    } else {
-                        deadline
-                    }
-                })
-            });
-            let retry = match deadline {
-                Ok(Some(deadline)) if deadline > p.admitted_at => {
-                    ReceiptRetry::DeadlineMillis(deadline)
-                }
-                Ok(None) => ReceiptRetry::Absent,
-                Ok(Some(_)) | Err(()) => ReceiptRetry::Unusable,
-            };
-            self.budgets
-                .hold_after_receipt_failure(status, retry)
-                .map_err(|_| Error::Gap("clock unavailable after response"))?;
-            return Err(Error::Gap("clock unavailable after response"));
+    ///
+    /// The answer is what the venue said. It is delivered whole, an order's acceptance
+    /// included, even when its rate evidence could not be applied.
+    fn settle(&mut self, p: Pending, value: &mut Value) -> Result<(), Error> {
+        let Some(status) = reply_status(value) else {
+            return self.settle_without_status(p, value);
         };
-        let (rates, rate_gap) = self.response_rates(&p, value, status, now)?;
-        let meta = ResponseMeta {
-            time_unit: self.time_unit,
-            client_order_ids: p.client_order_ids,
-            status,
-            operation: p.op.name,
-            rates,
-        };
+        let (meta, applied) = self.receive(&p, status, value, true);
         let payload_key = if value.get("result").is_some() {
             "result"
         } else {
@@ -962,58 +1163,23 @@ impl SocketDriver {
         let Some(payload) = value.get_mut(payload_key) else {
             // Missing payload is a correlated failure with received evidence.
             // The original frame is retained by the caller before retirement.
-            if let Some(reply) = p.reply.take() {
-                let _ = reply.send(Err(Error::Transport {
-                    client_order_ids: meta.client_order_ids.clone(),
-                    operation: p.op.name,
-                    outcome: if p.op.mutation {
-                        Outcome::Unknown
-                    } else {
-                        Outcome::ReadFailed
-                    },
-                    failure: None,
-                    meta: Some(Box::new(meta)),
-                }));
-            }
-            return Err(Error::Gap("WebSocket response payload"));
+            let malformed = malformed_field(REPLY, "a result or an error");
+            let failure = TransportFailure::ResponseDecodeFailed;
+            let error = unreadable(&p, failure, malformed, Some(meta));
+            self.deliver(p, Err(error))?;
+            return applied.and(Err(Error::Gap("WebSocket response payload")));
         };
-        if (200..300).contains(&status)
-            && payload
-                .get("code")
-                .and_then(Value::as_i64)
-                .is_none_or(|c| c >= 0)
-            && let Some(success) = p.op.success_weight
-        {
-            self.budgets
-                .refund_weight(p.weight.saturating_sub(success), p.admitted_at, true)?;
-        }
-        // Malformed rate evidence has two accepted destinations: the correlated
-        // answer and the full original frame before the gap. Only that path copies
-        // the payload; ordinary answers move it out of the consumed frame.
-        let payload = zeroized(if rate_gap.is_some() {
+        // Rate evidence that could not be applied has two accepted destinations: the
+        // correlated answer and the full original frame before the gap. Only that path
+        // copies the payload; ordinary answers move it out of the consumed frame.
+        let payload = zeroized(if applied.is_err() {
             payload.clone()
         } else {
             payload.take()
         });
-        let unanswered = match p.reply.take() {
-            Some(reply) => reply.send(Ok((payload, meta))).err().transpose()?,
-            None => Some((payload, meta)),
-        };
-        if let Some((payload, meta)) = unanswered {
-            self.emit(SocketEvent::Late {
-                generation: self.generation,
-                id: p.id,
-                op: Box::new(p.op),
-                value: payload,
-                meta,
-            })?;
-        }
-        // Deliver the accepted response before surfacing malformed limit evidence.
-        // The lifecycle reports a gap and retires; no acknowledgment is invented or lost.
-        match rate_gap {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        self.deliver(p, Ok((payload, meta)))?;
+        // The lifecycle reports the failure and retires; no acknowledgment is lost.
+        applied
     }
     async fn flush_pong(&mut self) -> Result<(), Error> {
         let deadline = self
@@ -1066,7 +1232,7 @@ impl SocketDriver {
                 frame=self.ws.next()=>match frame {
                     Some(Ok(message)) if message.is_text()=>{
                         match serde_json::from_slice(message.as_payload()).map(zeroized::<Value>) {
-                            Ok(value) if self.require_binary_success && value.get("status").and_then(Value::as_u64).is_none_or(|status|status<400)=>Err(Error::Gap("SBE API successful JSON fallback")),
+                            Ok(value) if self.require_binary_success && value.get("status").and_then(Value::as_u64).is_none_or(|status|status<400)=>self.json_fallback(value),
                             Ok(value)=>self.response(value),
                             Err(_)=>self.emit(SocketEvent::RecordLoss { generation:self.generation, error:Error::Gap("malformed JSON event") }),
                         }
@@ -1119,12 +1285,9 @@ impl SocketDriver {
                 let _ = reply.send(Err(Error::Transport {
                     client_order_ids: p.client_order_ids.clone(),
                     operation: p.op.name,
-                    outcome: if p.op.mutation {
-                        Outcome::Unknown
-                    } else {
-                        Outcome::ReadFailed
-                    },
+                    outcome: p.op.unconfirmed(),
                     failure: None,
+                    malformed: None,
                     meta: None,
                 }));
             }
@@ -1190,6 +1353,43 @@ impl SocketDriver {
     }
 }
 
+const REVOKED: &str = "WebSocket authentication revoked";
+
+/// Whether a reply ends the session's authentication. Binance sends it without a request ID
+/// once the API key is no longer valid:
+/// <https://developers.binance.com/en/docs/products/spot/web-socket-api>
+fn revokes_session(value: &Value) -> bool {
+    let code = value.get("error").and_then(|error| error.get("code"));
+    reply_status(value) == Some(401)
+        && code.and_then(Value::as_i64) == Some(-2015)
+        && value.get("id").is_none_or(Value::is_null)
+}
+
+/// The HTTP-equivalent status a reply states.
+fn reply_status(value: &Value) -> Option<u16> {
+    value
+        .get("status")
+        .and_then(Value::as_u64)
+        .and_then(|status| u16::try_from(status).ok())
+}
+
+/// The failure of a correlated reply that could not be read, with what it did state.
+fn unreadable(
+    p: &Pending,
+    failure: TransportFailure,
+    malformed: MalformedField,
+    meta: Option<ResponseMeta>,
+) -> Error {
+    Error::Transport {
+        client_order_ids: p.client_order_ids.clone(),
+        operation: p.op.name,
+        outcome: p.op.unconfirmed(),
+        failure: Some(failure),
+        malformed: Some(Box::new(malformed)),
+        meta: meta.map(Box::new),
+    }
+}
+
 /// Account query count evidence has the same aligned intervals as API envelopes.
 pub(crate) fn order_query_rates(value: &Value, evidence: &mut RateEvidence) -> Result<(), Error> {
     let entries = value
@@ -1216,7 +1416,22 @@ pub(crate) fn order_query_rates(value: &Value, evidence: &mut RateEvidence) -> R
     Ok(())
 }
 
-fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
+/// How the replies of one connection state when a refused request can be sent again.
+///
+/// JSON states times in the unit that the connection asked for with
+/// [`timeUnit`](https://developers.binance.com/en/docs/products/spot/web-socket-api#general-api-information).
+/// SBE states them in microseconds
+/// [whatever that unit is](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-12-17),
+/// and the WebSocket API connection for SBE asks for microseconds too, so one unit covers both.
+#[derive(Clone, Copy)]
+struct RetryFormat {
+    unit: TimeUnit,
+    /// The null sentinel of the SBE `ErrorResponse` schema means that no time was stated.
+    null_is_absent: bool,
+}
+
+/// The rate evidence of a reply received at `now`, or at a time that could not be read.
+fn ws_rates(v: &Value, now: Option<u64>, format: RetryFormat) -> RateEvidence {
     let mut e = RateEvidence::default();
     if let Some(limits) = v.get("rateLimits").and_then(Value::as_array) {
         for limit in limits {
@@ -1260,7 +1475,7 @@ fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
             }
         }
     }
-    let Ok(deadline) = ws_retry_deadline(v, binary_timestamps) else {
+    let Ok(deadline) = ws_retry_deadline(v, format) else {
         e.retry_after_unusable = true;
         return e;
     };
@@ -1268,33 +1483,28 @@ fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
         // A venue deadline at or before the local clock proves nothing about how long
         // to wait. Zero would silently read as "no cooldown", so the timing is reported
         // unusable instead: the refusal stands and no expiry is invented.
-        let remaining = if binary_timestamps {
-            now.checked_mul(1000)
-                .and_then(|now| deadline.checked_sub(now))
-        } else {
-            deadline.checked_sub(now)
-        };
-        match remaining {
-            Some(micros) if binary_timestamps && micros > 0 => {
-                e.retry_after = Some(Duration::from_micros(micros));
-            }
-            Some(millis) if !binary_timestamps && millis > 0 => {
-                e.retry_after = Some(Duration::from_millis(millis));
-            }
-            _ => e.retry_after_unusable = true,
-        }
+        let remaining = now
+            .and_then(|now| match format.unit {
+                TimeUnit::Milliseconds => deadline.checked_sub(now).map(Duration::from_millis),
+                TimeUnit::Microseconds => deadline
+                    .checked_sub(now.checked_mul(1000)?)
+                    .map(Duration::from_micros),
+            })
+            .filter(|remaining| !remaining.is_zero());
+        e.retry_after = remaining;
+        e.retry_after_unusable = remaining.is_none();
     }
     e
 }
 
-fn ws_retry_deadline(v: &Value, binary_timestamps: bool) -> Result<Option<u64>, ()> {
+/// The stated deadline, in the unit of the connection.
+fn ws_retry_deadline(v: &Value, format: RetryFormat) -> Result<Option<u64>, ()> {
     let deadline = v.get("error").and_then(|e| {
         e.get("retryAfter")
             .or_else(|| e.get("data").and_then(|d| d.get("retryAfter")))
     });
-    // The SBE ErrorResponse schema's null sentinel means absent timing.
     deadline
-        .filter(|deadline| !(binary_timestamps && deadline.is_null()))
+        .filter(|deadline| !(format.null_is_absent && deadline.is_null()))
         .map(|deadline| deadline.as_u64().filter(|deadline| *deadline > 0).ok_or(()))
         .transpose()
 }
@@ -1316,9 +1526,18 @@ mod tests {
     #[test]
     fn optional_sbe_retry_timing_is_absent_while_malformed_json_is_unusable() {
         let error = serde_json::json!({"error":{"code":-1100,"retryAfter":null}});
-        let binary = ws_rates(&error, 1_700_000_000_000, true);
+        let rates = |unit, null_is_absent| {
+            let format = RetryFormat {
+                unit,
+                null_is_absent,
+            };
+            ws_rates(&error, Some(1_700_000_000_000), format)
+        };
+        let binary = rates(TimeUnit::Microseconds, true);
         assert_eq!(binary.retry_after, None);
         assert!(!binary.retry_after_unusable);
-        assert!(ws_rates(&error, 1_700_000_000_000, false).retry_after_unusable);
+        for unit in [TimeUnit::Milliseconds, TimeUnit::Microseconds] {
+            assert!(rates(unit, false).retry_after_unusable);
+        }
     }
 }

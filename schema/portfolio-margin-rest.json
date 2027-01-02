@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
   "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -57,7 +57,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "totalWalletBalance": {
                           "type": "string",
@@ -120,7 +120,7 @@
                     "properties": {
                       "asset": {
                         "type": "string",
-                        "x-rust-type": "crate::Asset"
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "totalWalletBalance": {
                         "type": "string",
@@ -342,7 +342,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The endpoint can only be called 10 times per 10 minutes in a rolling manner"
     },
     {
       "operationId": "changeAutoRepayFuturesStatus",
@@ -953,7 +954,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Rolling window endpoint can be called at most 500 times per hour."
     },
     {
       "operationId": "fundCollectionByAsset",
@@ -1070,7 +1072,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -1138,7 +1140,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "positionSide": {
                           "type": "string"
@@ -1298,7 +1301,9 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` can not exceed 200 days:",
+      "x-parameters-notes-cn": "- 如果`startTime` 和 `endTime` 均未发送, 只会返回最近7天的数据.\n- 仅保留最近3个月的数据。"
     },
     {
       "operationId": "getDownloadIdForCmFuturesOrderHistory",
@@ -1366,7 +1371,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesOrderDownloadLinkById",
@@ -1424,7 +1430,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1433,7 +1441,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -1443,7 +1453,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTradeHistory",
@@ -1511,7 +1522,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTradeDownloadLinkById",
@@ -1569,7 +1581,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1578,7 +1592,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -1588,7 +1604,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTransactionHistory",
@@ -1656,7 +1673,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTransactionDownloadLinkById",
@@ -1714,7 +1732,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -1723,7 +1743,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -1733,7 +1755,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForUmFuturesOrderHistory",
@@ -1801,7 +1824,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTradeHistory",
@@ -1869,7 +1893,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTransactionHistory",
@@ -1937,7 +1962,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getMarginBorrowLoanInterestHistory",
@@ -2078,7 +2104,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between startTime and endTime is 30 days. It is a MUST to ensure data correctness."
     },
     {
       "operationId": "getUmAccountDetail",
@@ -2123,7 +2150,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -2187,7 +2214,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "entryPrice": {
                           "type": "string",
@@ -2274,7 +2302,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -2414,7 +2442,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2423,7 +2453,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2433,7 +2465,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTradeDownloadLinkById",
@@ -2491,7 +2524,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2500,7 +2535,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2510,7 +2547,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTransactionDownloadLinkById",
@@ -2568,7 +2606,9 @@
                   },
                   "s3Link": {
                     "type": "string",
-                    "x-rust-type": "crate::SensitiveString"
+                    "x-rust-type": "crate::SensitiveString",
+                    "x-deserialize-with": "crate::core::wire::sensitive_option_null_string",
+                    "description": "S3 link. The page prints only the text `null`, which is read as `None`."
                   },
                   "notified": {
                     "type": "boolean"
@@ -2577,7 +2617,9 @@
                     "type": "integer"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "required": [
@@ -2587,7 +2629,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmIncomeHistory",
@@ -2729,7 +2772,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Income history only contains data for the last three months"
     },
     {
       "operationId": "getUserCommissionRateForCm",
@@ -3083,7 +3127,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "positionSide": {
                       "type": "string"
@@ -3111,7 +3156,8 @@
             }
           }
         }
-      }
+      },
+      "x-method-doc": "Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,\nthe English note says that the venue returns only symbols in `TRADING` status, so a position\non a contract that is delivering, settling or halted may be left out. The Chinese note says\nthat it returns every listed symbol and those being settled. That a scoped read lists the\nother contracts is inferred from the English note."
     },
     {
       "operationId": "queryMarginLoanRecord",
@@ -3249,7 +3295,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryMarginMaxWithdraw",
@@ -3453,7 +3500,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryPortfolioMarginNegativeBalanceInterestHistory",
@@ -3555,7 +3603,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query range cannot exceed 30 days to ensure data correctness."
     },
     {
       "operationId": "queryUmPositionInformation",
@@ -3608,7 +3657,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "markPrice": {
                       "type": "string",
@@ -3731,7 +3781,7 @@
                             "properties": {
                               "asset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               },
                               "negativeBalance": {
                                 "type": "number",
@@ -3755,7 +3805,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 3 months."
     },
     {
       "operationId": "queryUserRateLimit",
@@ -4812,7 +4863,8 @@
                 },
                 "price": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also\nsays that a price must always be sent."
                 },
                 "priceMatch": {
                   "type": "string",
@@ -4825,7 +4877,8 @@
                     "QUEUE_5",
                     "QUEUE_10",
                     "QUEUE_20"
-                  ]
+                  ],
+                  "x-setter-doc": "Price the amended order from the book, in place of `price`. The page says in one note that a\nprice must always be sent and in another that it cannot be sent with this, so Binance may\nrefuse the amendment."
                 },
                 "modifyId": {
                   "type": "integer"
@@ -4916,7 +4969,19 @@
             }
           }
         }
-      }
+      },
+      "x-evidence": [
+        {
+          "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-cm-order",
+          "checked": "2027-01-02",
+          "reason": "This `required` list departs from the catalog on purpose. The catalog also requires `price` and says that both quantity and price must be sent, but it lists `priceMatch` on the same request and says that the two cannot be sent together. docs/futures-modify-order-evidence.md compares the sources."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2025-10-21",
+          "checked": "2027-01-02",
+          "reason": "The entry counts `PUT /papi/v1/cm/order` among the \"place/amend\" flows that use `priceMatch`, and withdraws only `OPPONENT_10` and `OPPONENT_20`."
+        }
+      ]
     },
     {
       "operationId": "newCmOrder",
@@ -5230,7 +5295,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cancelMarginAccountAllOpenOrdersOnASymbol",
@@ -5432,6 +5498,15 @@
                               "stopPrice": {
                                 "type": "string",
                                 "x-decimal": true
+                              },
+                              "icebergQty": {
+                                "type": "string",
+                                "x-decimal": true,
+                                "x-evidence": {
+                                  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-margin-account-all-open-orders-on-asymbol",
+                                  "checked": "2027-01-02",
+                                  "reason": "The catalog schema documents the iceberg quantity on the order reports of a cancelled list."
+                                }
                               }
                             },
                             "required": [
@@ -6257,7 +6332,14 @@
                     "type": "string"
                   },
                   "preventedMatchId": {
-                    "type": "string"
+                    "type": "integer",
+                    "format": "int64",
+                    "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                      "checked": "2027-01-02",
+                      "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                    }
                   },
                   "preventedQuantity": {
                     "type": "string",
@@ -6456,7 +6538,8 @@
                 },
                 "price": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also\nsays that a price must always be sent."
                 },
                 "priceMatch": {
                   "type": "string",
@@ -6469,7 +6552,8 @@
                     "QUEUE_5",
                     "QUEUE_10",
                     "QUEUE_20"
-                  ]
+                  ],
+                  "x-setter-doc": "Price the amended order from the book, in place of `price`. The page says in one note that a\nprice must always be sent and in another that it cannot be sent with this, so Binance may\nrefuse the amendment."
                 },
                 "modifyId": {
                   "type": "integer"
@@ -6566,7 +6650,24 @@
             }
           }
         }
-      }
+      },
+      "x-evidence": [
+        {
+          "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-um-order",
+          "checked": "2027-01-02",
+          "reason": "This `required` list departs from the catalog on purpose. The catalog also requires `price` and says that both quantity and price must be sent, but it lists `priceMatch` on the same request and says that the two cannot be sent together. docs/futures-modify-order-evidence.md compares the sources."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2024-09-06",
+          "checked": "2027-01-02",
+          "reason": "The entry adds `priceMatch` to `PUT /papi/v1/um/order` to support it \"for order modification\"."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2025-10-21",
+          "checked": "2027-01-02",
+          "reason": "The entry counts `PUT /papi/v1/um/order` among the \"place/amend\" flows that use `priceMatch`, and withdraws only `OPPONENT_10` and `OPPONENT_20`."
+        }
+      ]
     },
     {
       "operationId": "newUmOrder",
@@ -6904,7 +7005,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cmAccountTradeList",
@@ -7058,7 +7160,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 24 hours.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`"
     },
     {
       "operationId": "cmPositionAdlQuantileEstimation",
@@ -7649,7 +7752,8 @@
                   "x-decimal": true
                 },
                 "specifyRepayAssets": {
-                  "type": "string"
+                  "type": "string",
+                  "x-comma-separated": "crate::Asset"
                 },
                 "recvWindow": {
                   "type": "integer"
@@ -7675,12 +7779,13 @@
                   },
                   "asset": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "specifyRepayAssets": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     }
                   },
                   "updateTime": {
@@ -7698,7 +7803,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The repay asset amount cannot exceed 50000 USD equivalent value for a single request."
     },
     {
       "operationId": "marginAccountTradeList",
@@ -7834,7 +7940,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` must be less than 24 hours."
     },
     {
       "operationId": "queryAllCmConditionalOrders",
@@ -7995,7 +8102,9 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order strategyStatus is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days  * The query time period must be less than 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- **注意:** - 请注意，如果订单满足如下条件，不会被查询到： - 订单的最终状态为 `CANCELED` 或者 `EXPIRED`, 并且 - 订单没有任何的成交记录, 并且 - 订单生成时间 + 3 天 < 当前时间 - 查询时间范围最大不得超过 7 天(默认查询最近 7 天内的数据)."
     },
     {
       "operationId": "queryAllCmOrders",
@@ -8157,7 +8266,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "queryAllCurrentCmOpenConditionalOrders",
@@ -8671,7 +8781,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",
@@ -8852,7 +8969,9 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- 订单的最终状态为 `CANCELED` 或 `EXPIRED`，并且\n- 订单没有任何的成交记录，并且\n- 订单生成时间 + 3天  * 查询时间范围最大不得超过7天"
     },
     {
       "operationId": "queryCmConditionalOrderHistory",
@@ -9003,7 +9122,9 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days < current time",
+      "x-parameters-notes-cn": "- 订单生成时间 + 3天 < 当前时间"
     },
     {
       "operationId": "queryCmModifyOrderHistory",
@@ -9117,10 +9238,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -9128,10 +9251,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -9533,7 +9658,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",
@@ -10027,10 +10159,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -10038,10 +10172,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -10228,6 +10364,12 @@
             }
           }
         }
+      },
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
       }
     },
     {
@@ -10506,6 +10648,12 @@
             }
           }
         }
+      },
+      "x-parameters-notes": "- If `startTime` is not sent, data within 7 days before `endTime` can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
       }
     },
     {
@@ -10645,7 +10793,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`."
     },
     {
       "operationId": "umPositionAdlQuantileEstimation",
@@ -10933,6 +11082,16 @@
                     "type": "string",
                     "x-decimal": true
                   },
+                  "icebergQuantity": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-decimal-unavailable": "null",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/New-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
+                    }
+                  },
                   "selfTradePreventionMode": {
                     "type": "string"
                   },
@@ -11211,6 +11370,60 @@
                     "type": "string",
                     "x-decimal": true
                   },
+                  "icebergQuantity": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-decimal-unavailable": "null",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
+                    }
+                  },
+                  "tpTriggerPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "tpPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "slTriggerPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "slPrice": {
+                    "type": "string",
+                    "x-decimal": true,
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
+                  "tpOrderType": {
+                    "type": "string",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                    }
+                  },
                   "selfTradePreventionMode": {
                     "type": "string"
                   },
@@ -11346,6 +11559,23 @@
                     "algoStatus": {
                       "type": "string"
                     },
+                    "actualOrderId": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "actualPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
                     "triggerPrice": {
                       "type": "string",
                       "x-decimal": true
@@ -11353,6 +11583,60 @@
                     "price": {
                       "type": "string",
                       "x-decimal": true
+                    },
+                    "icebergQuantity": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-decimal-unavailable": "null",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
+                      }
+                    },
+                    "tpTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpOrderType": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
                     },
                     "selfTradePreventionMode": {
                       "type": "string"
@@ -11522,6 +11806,60 @@
                       "type": "string",
                       "x-decimal": true
                     },
+                    "icebergQuantity": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-decimal-unavailable": "null",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
+                      }
+                    },
+                    "tpTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slTriggerPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "slPrice": {
+                      "type": "string",
+                      "x-decimal": true,
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
+                    "tpOrderType": {
+                      "type": "string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+                        "checked": "2026-10-16",
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      }
+                    },
                     "selfTradePreventionMode": {
                       "type": "string"
                     },
@@ -11562,7 +11900,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "newCmAlgoOrder",
@@ -12402,7 +12741,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "futuresTradfiPerpsContract",

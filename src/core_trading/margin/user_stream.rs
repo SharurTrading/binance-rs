@@ -59,7 +59,7 @@ impl EventAccount {
             | UserPayload::ExecutionReport(_)
             | UserPayload::ListStatus(_)
             | UserPayload::ListenKeyExpired(_)
-            | UserPayload::EventStreamTerminated { .. }
+            | UserPayload::EventStreamTerminated(_)
             | UserPayload::Unknown(_) => Self::Unknown,
         }
     }
@@ -450,7 +450,8 @@ impl UserDataEvents {
                 result,
                 "unexpected Margin user-data stream control answer",
             )),
-            SocketEvent::NativeBinary { generation, .. } => UserDataEvent::Gap {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => UserDataEvent::Gap {
                 generation,
                 error: stopped(&self.inner, UNEXPECTED_BINARY),
             },

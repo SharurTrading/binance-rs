@@ -5,9 +5,8 @@ SPDX-License-Identifier: MIT-0
 
 # USDⓈ-M coverage and protocol evidence
 
-Catalog checked **2026-09-26**; response shapes reviewed **2026-10-16**; the REST
-and WebSocket API catalogs were compared again on **2026-11-20** for the
-[change log](#change-log-2026-09-28-to-2026-11-17). Bindings implement the operations in Binance's official
+Catalogs checked **2027-01-02**, limits included
+([result](#catalogs-of-2027-01-02)); response shapes reviewed **2026-10-16**. Bindings implement the operations in Binance's official
 versioned catalog: 95 REST, 18 WebSocket API, 21 market stream definitions, and
 10 user-data event schemas. Three session methods come from the WebSocket general
 reference. This is source coverage, not a claim that every endpoint has been
@@ -16,10 +15,12 @@ catalog operations remain callable and venue refusals remain explicit.
 
 ## Provenance and regeneration
 
-`schema/usdm-{rest,ws,streams}.json` contains normalized protocol facts from the
-Binance-owned `.info` documentation mirror's versioned schemas. Each records the
-original source URL, SHA-256 of the fetched YAML, and check date. These are schema
-facts, not SDK code. Descriptive prose and examples were removed; explicit decimal
+`schema/usdm-{rest,ws,streams}.json` contains normalized protocol facts from Binance's
+versioned schemas. Each records the source URL, SHA-256 of the fetched YAML, and check
+date. The URL is on `bin.bnbstatic.com`, Binance's static host, which serves the pinned
+bytes: both documentation hosts refuse to serve these files to a script. CI refuses a pin
+that cites another host, or two hashes for one catalog. These are schema
+facts, not SDK code. Descriptive prose and examples were removed, except the notes that state a limit; explicit decimal
 annotations and required execution evidence correct gaps in the upstream schema.
 
 `schema/coverage.json` and the request/model/stream/event-dispatch Rust modules
@@ -67,9 +68,21 @@ need several symbols.
 | --- | --- |
 | One row names the symbol | That row, with the reply's metadata |
 | Every row names some other symbol, or there are no rows | `Error::Transport` with `TransportFailure::SymbolNotListed` |
-| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed` |
+| No `symbols`, two rows for the symbol, or no row for it beside one that names no symbol | `Error::Transport` with `TransportFailure::ResponseDecodeFailed`, and the row or member at fault in `malformed` |
 
 Both errors keep the reply's status, operation and rate counters.
+
+## Batch cancels
+
+`cancelMultipleOrders` takes a list of order ids or a list of client order ids, each of one
+to ten, on [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders)
+and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders).
+The English note in both catalogs only says that one of the two lists must be sent; the
+Chinese note adds that both must not be sent together. The client refuses both lists, an
+empty list and an eleventh member before sending. Client order ids are `ClientOrderId`
+values. Every id of either list is in the reply's metadata, and in the error when the venue
+refuses the request or its answer is lost, as `orderIdList[0]` or `origClientOrderIdList[0]`
+and so on.
 
 ## Verification boundary
 
@@ -83,7 +96,8 @@ Rate-capacity tests admit the full configured allowance before refusing excess
 attempts, including concurrent clones/accounts, weighted REST requests, WebSocket
 handshakes, and shared REST/WebSocket order limits. Injected clocks check exact
 interval boundaries and cooldown expiry; local fixtures count outbound attempts.
-Additional quotas cover funding, history, hourly/daily conversion, and calendar-month
+Additional quotas cover funding (500 requests in five minutes for `fundingInfo` and for
+`fundingRate` with a `limit` up to 200, and 100 for a larger `limit`), history, hourly/daily conversion, and calendar-month
 downloads. Shared-pool contracts check that clients of one venue pool and environment
 share its IP weight, that Spot and futures and demo and production never share, that a
 stated exchange information limit replaces the baseline, that a stated `ORDERS` limit
@@ -112,20 +126,21 @@ reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
 visible. Unknown user event kinds are retained; a malformed known event is a record
 loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
+Stream events carry [validated identities](behaviour-guide.md#identities-on-stream-events).
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows
-the [official stream schema](https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml),
+the [official stream schema](https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml),
 which leaves that conditional field optional. The deterministic fixtures exercise
 schema-permitted omission and malformed money through a real loopback socket.
 A dated authorized demo capture additionally replays the recorded cross-margin pushes
 themselves: on 2026-10-11, one-way cross-margin round trips on both the USD-M and
 COIN-M demo environments supplied `iw` as a reported zero on every position update
-rather than omitting the field, with every money value staying exact — including
+rather than omitting the field. Every money value decodes exactly, including
 each market's `bep` break-even price, balances and margin asset
 ([#69](https://github.com/SharurTrading/binance-rs/issues/69),
-`tests/fixtures/*-cross-margin-account-update-2026-10-11.json`; the recorded COIN-M
-frames carry the venue's account-alias field redacted). Request
+`tests/fixtures/*-cross-margin-account-update-2026-10-11.json`). The files hold
+stand-ins for the account's amounts, and the frames lack the COIN-M account alias. Request
 builders check protocol constraints; current symbol-dependent filters and market
 state remain caller/venue checks. No complete order-book or atomic account snapshot
 is promised. GTD expiry is rechecked against the injected venue clock before the wire.
@@ -149,27 +164,137 @@ financial annotations. Cumulative base/quote amounts, annualized basis, funding
 rates, withdrawable amounts and liquidation fees use Decimal. Documented empty
 funding/interest rates for delivery contracts, empty trailing fields on new algo
 receipts, and the algo iceberg `"null"` sentinel map to absent amounts rather than
-zero; other malformed financial strings fail. USD-M Basis also documents an empty
-`annualizedBasisRate` for perpetual contracts: this decodes as `None`, distinct from
-an exact numeric zero. COIN-M Basis retains its numeric contract; its current
-example provides no evidence for an empty-rate sentinel. See
+zero; other malformed financial strings fail. The same `"null"` text in the
+`preventedMatchId` and `preventedQuantity` of a Portfolio Margin margin order is absent
+too, and so it is in `isExpired` of every history download link, in `s3Link` of those of
+Portfolio Margin, and in the commission asset `N` of the Margin and Portfolio Margin
+`executionReport`. USD-M Basis also documents an empty `annualizedBasisRate` for perpetual contracts:
+this decodes as `None`, distinct from an exact numeric zero. COIN-M Basis retains its
+numeric contract; its current example provides no evidence for an empty-rate sentinel. See
 [USD-M Basis](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis),
 [COIN-M Basis](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#basis),
 [wire corrections #23](https://github.com/SharurTrading/binance-rs/issues/23) and the
 [USD-M trade reference](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade).
 
 The `!contractInfo` push matches COIN-M: `ct`, `dt`, `ot` and `cs` are required,
-while `bks`, sent only on a bracket update, and `st` stay optional. A `ps` field,
-which the USD-M page does not document, is retained with unknown fields. See the
-[USD-M contract info stream](https://developers.binance.info/docs/derivatives/usds-margined-futures/websocket-market-streams/Contract-Info-Stream).
+while `bks`, sent only on a bracket update, and `st` stay optional. So does the pair `ps`.
+The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream)
+does not show it and the
+[COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream)
+does, and both streams carry the contracts of both markets.
 
-## Change log 2026-09-28 to 2026-11-17
+Both markets' `!forceOrder@arr` sent the pair `ps` and the market `st` inside `o` on 2027-01-02.
+The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams)
+puts both outside it, and the
+[COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams)
+`st`. Each place has its own optional field in the models of both markets, so read `o` first. `ps` is a pair such as
+`BTCUSDT`, not a position side.
 
-The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M dated after the catalog
-check, and what each changed here:
+## Catalogs of 2027-01-02
+
+Every operation, parameter, enum, limit, weight and reply field of the three catalogs was
+compared with the facts. What differed:
+
+| Difference | In this client |
+| --- | --- |
+| [Funding rate history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#get-funding-rate-history) with a `limit` above 200 has a quota of its own, 100 requests in five minutes per IP | Counted apart from the 500 that smaller reads share with `fundingInfo`. The page gives `limit` a default of 100, and its notes say that a read without `startTime` and `endTime` returns the most recent 200 records. Neither is above 200, so a read without a `limit` counts as a smaller one |
+| [`algoOrder.place`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#new-algo-order) also takes `timeInForce` `GTX` and `GTD` | The WebSocket API builder accepts both. `GTD` needs `good_till_date`, as on REST |
+| [Trading schedule](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#trading-schedule) lists `TW_EQUITY` | Typed like the other markets |
+| [`GET /fapi/v1/ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker) is marked deprecated, with no date | Still bound; its documentation says so. `symbol_price_ticker_v2` is the newer read |
+| One [asset index stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#asset-index) page names two streams, `!assetIndex@arr` and `<assetSymbol>@assetIndex` | Each has its own constructor, so the facts list 21 definitions where the catalog lists 20 |
+| Limits the client did not hold before: the time range of eight reads, and ten orders in one batch cancellation | Checked before sending, see [limits](#documented-limits) |
+| `isActivated` on an algo order and `ma` on an account-update position are not listed | Both stay typed and optional, because Demo recordings carry them |
+
+### Documented limits
+
+Weights, order counts and the quotas above are admitted from the shared budgets, and a
+parameter's own minimum and maximum is checked when a request is built. These limits are
+checked then too. A range is checked when both `startTime` and `endTime` are sent, and one
+that ends before it starts is refused. A "year" is taken as 366 days.
+
+| Operation | Limit |
+| --- | --- |
+| [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Under one hour |
+| [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders) and [`allAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders) | Under 7 days |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list) | 7 days, and no `fromId` beside `startTime` or `endTime` |
+| [`positionMargin/history`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history) | 30 days |
+| The three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year |
+| [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |
+
+Other limits depend on Binance's clock or on the state of the account, so the client sends
+the request and Binance decides. Its pages do not say whether a read that reaches back too
+far is refused or only comes back shorter, so check the times of the rows you receive:
+
+| Operation | What Binance documents |
+| --- | --- |
+| `aggTrades` | Only the past 48 hours |
+| `historicalTrades` | Only the last month |
+| The `/futures/data/` statistics | Only the latest 30 days; open interest, the latest month |
+| `userTrades`, `orderAmendment` | Only the past 3 months |
+| [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history) | Only the last 3 months; without times, the last 7 days. Older rows come from a download job |
+| `positionMargin/history` | Only the past 30 days |
+| `order`, `allOrders`, `algoOrder`, `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
+| [`forceOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders) | Only the past 90 days, which the [2026-04-06 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-04-06) of the change log says and the page does not. Without `startTime`, the 7 days before `endTime` |
+| [New algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) | 200 conditional orders across all symbols, in the [2025-12-29 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-29) of the change log alone |
+| The three history download links | Expire after 7 days |
+| [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
+
+### Parameter combinations
+
+Checked **2027-01-02** against every parameter and note of both catalogs. The client refuses these
+before sending, over REST and the WebSocket API. COIN-M has the same rules for its orders, and
+[more for its reads](spot-coinm-coverage.md#coin-m-parameter-combinations).
+
+| Request | Refused | What its page says |
+| --- | --- | --- |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-order), cancel and modify an order, query an open order, [amendment history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-order-modify-history) | Neither `orderId` nor `origClientOrderId` | One of them must be sent. With both, `orderId` prevails where the page says what happens, so both are sent |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order) and cancel an algo order | Neither `algoId` nor `clientAlgoId` | One of them must be sent. The pages do not say what happens with both, which are sent |
+| [Conversion status](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status) | Neither `orderId` nor `quoteId` | "Either orderId or quoteId is required". The page does not say what happens with both, which are sent |
+| [Conversion quote](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#send-quote-request) | Both amounts, or none | "Either fromAmount or toAmount should be sent" |
+| [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | Both lists, or none | [See above](#batch-cancels) |
+| [Modification](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order), alone or in a batch | Without `quantity` or `price` | "Both `quantity` and `price` must be sent". So `priceMatch`, which cannot stand beside `price`, cannot be used on a modification, although the page lists it. [The evidence](futures-modify-order-evidence.md) has the pages of both markets |
+| `MARKET` order, alone, in a batch or as a test | `price` | The [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition): "`MARKET` orders have no price". Were it ignored, an order meant to keep to a price would trade at any |
+| Every new order | `priceMatch` with `price`, or on a type other than `LIMIT`, `STOP` and `TAKE_PROFIT` | "only available for" these types, and not "together with `price`" |
+| [Algo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) and [test](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order) orders | An activation price or `callbackRate` on a type other than `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET` orders" |
+| Test order | `stopPrice` on a `LIMIT`, `MARKET` or `TRAILING_STOP_MARKET` | "Used with" the four stop and take-profit types |
+| Algo order | `priceProtect` `true` on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET` | "Used with" these two; the Chinese page says only these. `false` is the default and is sent |
+| Algo and test orders | `closePosition` `true` with `quantity` or `reduceOnly`, on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET`, or for a `BUY` on the `LONG` side or a `SELL` on the `SHORT` side | It "cannot be used" with any of these |
+| Every order | `reduceOnly` with `positionSide` `LONG` or `SHORT` | "Cannot be sent in Hedge Mode" |
+
+A member of a [batch](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#place-multiple-orders) may state only the values that its page lists for
+a field, as a single order may. That refuses a `priceMatch` of `NONE`, which the definitions have
+but no request lists: leave the field out instead.
+
+These notes do not rule a request out, or depend on what the client does not know. The request is
+sent, and Binance answers:
+
+- `aggTrades` with `fromId` and a time. The page asks for one or the other because both "might
+  cause response timeout".
+- [Convert pairs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#list-all-convert-pairs) without an asset. The page asks for at least
+  one, and then says that without them "only partial token pairs will be returned".
+- `positionSide`, which must be sent in Hedge Mode, on an order that leaves it out. The mode is a
+  state of the account.
+- A `price` on a `STOP_MARKET`, `TAKE_PROFIT_MARKET` or `TRAILING_STOP_MARKET`. They execute at
+  market, but no page says that they cannot have one.
+- `triggerPrice` on a `TRAILING_STOP_MARKET` algo order. The page names no types for it.
+- A time in force on a type that does not require one, such as `MARKET`. The
+  [error page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/error-code) refuses one "when not
+  required" (`-1114`) without naming a type.
+- `selfTradePreventionMode` with a time in force that gives it no effect.
+- `goodTillDate` with another time in force than `GTD`. The pages do not say that the others cannot
+  have one.
+- `priceProtect` on a test order, whose page names no types for it.
+- `stopPrice` in a batch of modifications. Only the stop types "need" it, and the request does not
+  state the type of the order.
+
+## Change log 2026-09-28 to 2026-12-03
+
+The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M from 2026-09-28,
+and what each changed here:
 
 | Entry | What the venue changed | In this client |
 | --- | --- | --- |
+| [2026-12-03](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-12-03) (effective 2026-12-02) | The trading schedule and the trading session stream cover the Taiwan equity market, `TW_EQUITY` and `TW_EquityUpdate` | The schedule types `TW_EQUITY`. The stream event states its market as the venue's text in `e`, so `TW_EquityUpdate` decodes |
 | [2026-10-23](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-23) | `callbackRate` of a `TRAILING_STOP_MARKET` algo order may reach 20, on REST and the WebSocket API | `newAlgoOrder` accepts 0.1 to 20 on both transports. The validation-only `testOrder` keeps its legacy ceiling of 5 |
 | [2026-10-20](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-20) | Transaction-history download jobs: 100 a month, shared with the download page and between USDⓈ-M and COIN-M | One account owner admits 100 `getDownloadIdForFuturesTransactionHistory` jobs a calendar month across both markets. Jobs started on the download page are the venue's to count |
 | [2026-10-15](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-15) (effective 2026-10-16) | `GET /fapi/v1/income` no longer takes `page` | The setter is gone; a read is located by `startTime` and `endTime` |
@@ -178,16 +303,20 @@ check, and what each changed here:
 
 The entries of 2026-09-10 (`SPECIAL_FUNDING_FEE` income type), 2026-09-15
 (`reduceOnly` on order modification) and 2026-09-21 (FX trading sessions) were
-already in the catalog checked on 2026-09-26. The REST catalog also lists the `1s`
-interval for continuous-contract klines now, so that builder accepts it.
+in the catalog before them. The REST catalog also lists the `1s` interval for
+continuous-contract klines, so that builder accepts it.
+
+Do not rely on `CONDITIONAL_ORDER_TRIGGER_REJECT`; read the reject reason `rm` on
+`ALGO_UPDATE`. The [2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-10) deprecates the event from 2025-12-15 in
+favour of `ALGO_UPDATE`, while the stream catalog and the
+[user data streams page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
+still describe it. It stays a typed variant, so one that does arrive is not lost.
 
 The stream catalog now lists `spt`, `spv` and `splv` on `ALGO_UPDATE` for a
-`CHASE` order. The current official ws-streams schema (fetched 2026-12-12)
-documents each field's meaning — sub price type, sub price value, and sub price
-limit value, meaningful only for a CHASE order — with wire type string and no
-numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
-exactly as sent, and no builder places a CHASE order, since no request page
-documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
+`CHASE` order: the sub price type, such as `ChaseRatio`, the sub price value and the
+sub price limit value. The two values are optional exact decimals. No page states
+their unit, so read them together with `spt`. No builder places a CHASE order, since
+no request page documents one.
 
 `GTE_GTC` is a time in force that the common definitions and the catalog do not
 list. The [user data stream page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
@@ -201,10 +330,6 @@ no builder accepts it, since no request page lists it
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The query reply of that
 recording also carries `isActivated`, which no page lists. `QueryAlgoOrderResponse` types it
 as an optional boolean, as on COIN-M.
-
-Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
-and returns the last seven days when no time is given; older rows come from a
-download job.
 
 ## REST operations
 
@@ -353,6 +478,9 @@ connect. Control messages and pongs share the connection's documented ceiling of
 subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is a
 `StreamEvent::LateControl`. Nothing is resubscribed after a reconnect.
 
+`update_speed` is optional. `None` subscribes at Binance's default, 250 ms for depth and
+3 s for mark prices, under the name without a suffix.
+
 | Stream | Route | Name template |
 | --- | --- | --- |
 | AggregateTradeStreams | market | `{symbol}@aggTrade` |
@@ -366,12 +494,12 @@ subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is 
 | IndividualSymbolTickerStreams | market | `{symbol}@ticker` |
 | KlineCandlestickStreams | market | `{symbol}@kline_{interval}` |
 | LiquidationOrderStreams | market | `{symbol}@forceOrder` |
-| MarkPriceStream | market | `{symbol}@markPrice@{updateSpeed}` |
-| MarkPriceStreamForAllMarket | market | `!markPrice@arr@{updateSpeed}` |
+| MarkPriceStream | market | `{symbol}@markPrice` or `{symbol}@markPrice@{updateSpeed}` |
+| MarkPriceStreamForAllMarket | market | `!markPrice@arr` or `!markPrice@arr@{updateSpeed}` |
 | AssetIndex | market | `!assetIndex@arr` |
 | TradingSessionStream | market | `tradingSession` |
 | AllBookTickersStream | public | `!bookTicker` |
-| DiffBookDepthStreams | public | `{symbol}@depth@{updateSpeed}` |
+| DiffBookDepthStreams | public | `{symbol}@depth` or `{symbol}@depth@{updateSpeed}` |
 | IndividualSymbolBookTickerStreams | public | `{symbol}@bookTicker` |
-| PartialBookDepthStreams | public | `{symbol}@depth{levels}@{updateSpeed}` |
+| PartialBookDepthStreams | public | `{symbol}@depth{levels}` or `{symbol}@depth{levels}@{updateSpeed}` |
 | RpiDiffBookDepthStreams | public | `{symbol}@rpiDepth@500ms` |

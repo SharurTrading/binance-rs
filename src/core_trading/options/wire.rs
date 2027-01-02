@@ -7,7 +7,8 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::wire::PriceRow;
+use crate::core::decode::{part_as, whole_part};
+use crate::core::wire::{KlineRow, PriceRow, parse_decimal_text, refused};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -36,6 +37,53 @@ impl Serialize for PriceLevel {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         [self.price.to_string(), self.quantity.to_string()].serialize(s)
     }
+}
+
+/// A decimal number as Binance wrote it, which may have more digits than [`Decimal`] holds. Like
+/// every other amount it is read from text or from a JSON number, with or without an exponent.
+///
+/// Two values are equal when their texts are: `1.0` is not `1.00`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct WideDecimal(String);
+impl WideDecimal {
+    /// Every digit that Binance sent. Text is unchanged; a JSON number with an exponent has it
+    /// here as `e+3` or `e-3`, however it was spelled.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// The same number, or `None` when [`Decimal`] cannot hold all of its digits.
+    #[must_use]
+    pub fn to_decimal(&self) -> Option<Decimal> {
+        parse_decimal_text(&self.0).ok()
+    }
+}
+impl<'de> Deserialize<'de> for WideDecimal {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let text = match &**whole_part(d)? {
+            Value::String(text) => Some(text.clone()),
+            Value::Number(number) => Some(number.to_string()),
+            _ => None,
+        };
+        text.filter(|text| is_number(text))
+            .map(Self)
+            .ok_or_else(|| refused("a decimal number"))
+    }
+}
+
+/// Whether the text is a number: digits, with at most a sign, a point and an exponent.
+fn is_number(text: &str) -> bool {
+    fn unsigned(part: &str) -> &str {
+        part.strip_prefix(['+', '-']).unwrap_or(part)
+    }
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let (base, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let (base, exponent) = (unsigned(base), unsigned(exponent));
+    let (whole, fraction) = base.split_once('.').unwrap_or((base, ""));
+    [whole, fraction, exponent].into_iter().all(digits)
+        && !(whole.is_empty() && fraction.is_empty())
+        && !exponent.is_empty()
 }
 
 /// An Options REST candlestick's documented twelve columns.
@@ -88,36 +136,33 @@ impl Serialize for Kline {
 }
 impl<'de> Deserialize<'de> for Kline {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let v = Vec::<Value>::deserialize(d)?;
-        if v.len() != 12 {
-            return Err(serde::de::Error::custom("expected twelve kline columns"));
-        }
-        let integer = |i| {
-            v.get(i)
-                .and_then(Value::as_i64)
-                .ok_or_else(|| serde::de::Error::custom("integer kline column"))
-        };
-        let dec = |i| {
-            v.get(i)
-                .ok_or_else(|| serde::de::Error::custom("decimal kline column"))
-                .and_then(|v| parse_decimal(v).map_err(serde::de::Error::custom))
-        };
+        let KlineRow(
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
+        ) = KlineRow::deserialize(d)?;
         Ok(Self {
-            open_time: integer(0)?,
-            open: dec(1)?,
-            high: dec(2)?,
-            low: dec(3)?,
-            close: dec(4)?,
-            volume: dec(5)?,
-            close_time: integer(6)?,
-            quote_volume: dec(7)?,
-            trades: integer(8)?,
-            taker_buy_volume: dec(9)?,
-            taker_buy_quote_volume: dec(10)?,
-            reserved: v
-                .get(11)
-                .cloned()
-                .ok_or_else(|| serde::de::Error::custom("reserved kline column"))?,
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
         })
     }
 }
@@ -137,19 +182,16 @@ pub enum BatchResult<T> {
 }
 impl<'de, T: DeserializeOwned> Deserialize<'de> for BatchResult<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(d)?;
-        if value
+        let value = whole_part(d)?;
+        let refused = value
             .get("code")
             .and_then(Value::as_i64)
-            .is_some_and(|code| code < 0)
-        {
-            return Ok(serde::Deserialize::deserialize(&value)
-                .map_or_else(|_| Self::Unknown(value.into()), Self::Failure));
-        }
-        Ok(serde::Deserialize::deserialize(&value)
+            .is_some_and(|code| code < 0);
+        let success = if refused { None } else { part_as(&value) };
+        Ok(success
             .map(Self::Success)
-            .or_else(|_| serde::Deserialize::deserialize(&value).map(Self::Failure))
-            .unwrap_or_else(|_| Self::Unknown(value.into())))
+            .or_else(|| part_as(&value).map(Self::Failure))
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 

@@ -8,7 +8,7 @@
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`querySubAccountList`](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/account-management#query-sub-account-list).
@@ -80,6 +80,7 @@ impl Request for QuerySubAccountList {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -215,6 +216,7 @@ impl Request for UniversalTransfer {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::IpAndUid { uid: 360 },
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -244,7 +246,7 @@ impl Request for UniversalTransfer {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<crate::core::Cost, Error> {
-        super::rate::cost_in_both_scopes(Self::OP, p, 360)
+        super::rate::cost(Self::OP, p)
     }
 }
 
@@ -341,6 +343,7 @@ impl Request for QueryUniversalTransferHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -416,6 +419,7 @@ impl Request for QuerySubAccountAssetsV4 {
         security: Security::Signed,
         mutation: false,
         weight: 60,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -496,6 +500,7 @@ impl Request for QuerySubAccountFuturesAccountV2 {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,

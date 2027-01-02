@@ -5,7 +5,7 @@ use super::{Error, RateEvidence};
 use jiff::{Timestamp, ToSpan, tz::TimeZone};
 use std::{
     collections::{BTreeMap, VecDeque},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, MutexGuard, OnceLock},
     time::Duration,
 };
 use tokio::time::Instant;
@@ -67,17 +67,21 @@ impl BudgetLimits {
             ..Self::usdm()
         }
     }
-    /// Options' native minute limits, documented in its public endpoint definitions:
-    /// <https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition>.
-    /// No ten-second order, daily order, raw-request or connection ceiling is documented;
-    /// an exchange information statement replaces or adds each window once read.
+    /// The limits that production Options stated in its exchange information on 2027-01-02:
+    /// 400 IP weight and 100 account orders per minute, and 30 orders per ten seconds.
+    /// [General info](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+    /// makes that statement the authority, and the
+    /// [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition)
+    /// shows 2,400 and 1,200 per minute only to describe its format. No daily order,
+    /// raw-request or connection ceiling is stated; an exchange information statement
+    /// replaces or adds each window once read.
     #[must_use]
     pub fn options() -> Self {
         Self {
-            weight_per_minute: 2400,
-            ws_weight_per_minute: 2400,
-            orders_per_ten_seconds: u64::MAX,
-            orders_per_minute: 1200,
+            weight_per_minute: 400,
+            ws_weight_per_minute: 400,
+            orders_per_ten_seconds: 30,
+            orders_per_minute: 100,
             orders_per_day: None,
             raw_requests_per_five_minutes: None,
             connections_per_five_minutes: None,
@@ -162,10 +166,16 @@ impl BudgetLimits {
 }
 
 mod handshake;
+mod quota;
+mod refusal;
 pub(crate) mod reserve;
+mod retry;
 mod rolling;
 pub(crate) use handshake::HandshakeCharge;
+pub(crate) use quota::{DownloadQuota, FundingQuota};
+pub(crate) use refusal::Refusal;
 pub use reserve::ExitReserve;
+pub(crate) use retry::{RetryScope, RetryToken};
 pub(crate) use rolling::RollingLimit;
 
 #[derive(Clone, Copy, Default)]
@@ -179,15 +189,27 @@ pub(crate) struct Cost {
     pub orders10: u64,
     pub orders60: u64,
     pub orders_day: u64,
+    /// The venue still carries out the cancel of this request once the account has reached
+    /// its order limit, so the wait of that limit does not refuse it.
+    pub cancels_past_order_limit: bool,
     pub raw_requests: u64,
     pub connections: u64,
     pub ws_weight: u64,
-    pub funding: bool,
+    pub funding: Option<FundingQuota>,
     pub history: bool,
     pub quote: bool,
-    pub download: u8,
+    pub download: Option<DownloadQuota>,
 }
 impl Cost {
+    /// An attempt that places `orders` orders and costs nothing else here.
+    pub(crate) fn placing(orders: u64) -> Self {
+        Self {
+            orders10: orders,
+            orders60: orders,
+            orders_day: orders,
+            ..Self::default()
+        }
+    }
     pub(crate) fn validate_authority(self, operation: &'static str, now: u64) -> Result<(), Error> {
         if self.authority_expiry.is_some_and(|expiry| now >= expiry) {
             return Err(Error::Expired(operation));
@@ -199,6 +221,11 @@ impl Cost {
     pub(crate) fn request_weight(&self) -> u64 {
         self.weight.max(self.ws_weight)
     }
+    /// The orders this request places, in every window that counts them. Only a product whose
+    /// page counts orders for each account states any.
+    pub(crate) fn placements(&self) -> u64 {
+        self.orders10.max(self.orders60).max(self.orders_day)
+    }
 }
 
 #[derive(Default)]
@@ -207,9 +234,10 @@ pub(super) struct State {
     pub(super) exit_reserve: ExitReserve,
     // Each counter is re-derivable: release it at the end of its aligned venue interval.
     counts: BTreeMap<&'static str, (u64, u64)>,
-    pub(super) cooldown: u64,
-    /// Explicit relative timing observed without a valid venue clock reading.
-    receipt_retry: Option<Arc<Duration>>,
+    /// The retry timing every request of this IP pool waits for.
+    retry: retry::RetryWaits,
+    /// The retry timing only the orders of this account wait for.
+    order_retry: retry::RetryWaits,
     /// Independent receipt-clock and venue holds on this pool.
     pub(super) holds: HoldSnapshot,
     /// Told of every unknown-timing hold and every answer without a ban.
@@ -238,20 +266,86 @@ impl State {
             _ => 0,
         }
     }
-    pub(super) fn check_cooldown(&self, now: u64) -> Result<(), Error> {
+    /// The windows that `costs` charges, each with the limit that this kind of attempt has.
+    fn windows<'a>(
+        &'a self,
+        costs: &'a [Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+    ) -> impl Iterator<Item = Window> + 'a {
+        costs
+            .iter()
+            .flatten()
+            .filter(|(_, _, _, amount)| *amount > 0)
+            .map(move |&(name, interval, limit, amount)| {
+                let reserve = match name {
+                    "weight" => weight_reserve,
+                    "raw" => self.exit_reserve.raw_requests,
+                    "orders10" | "orders60" | "ordersDay" => self.exit_reserve.orders,
+                    _ => 0,
+                };
+                Window {
+                    interval,
+                    amount,
+                    count: self.current(name, interval, now),
+                    limit: reserve::admission_limit(limit, reserve, exit),
+                }
+            })
+    }
+    /// Add the wait of each window that has no room for one more attempt of `costs`.
+    fn check_windows(
+        &self,
+        costs: &[Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+        refusal: &mut Refusal,
+    ) {
+        for window in self.windows(costs, weight_reserve, exit, now) {
+            let next = window.count.checked_add(window.amount);
+            if next.is_none_or(|count| count > window.limit) {
+                refusal.add_window(window.interval, now);
+            }
+        }
+    }
+    /// A hold of unknown length is an error of its own; a venue cooldown states its wait.
+    pub(super) fn check_cooldown(&mut self, now: u64, refusal: &mut Refusal) -> Result<(), Error> {
         if self.holds.venue().is_some() {
             return Err(Error::CooldownTimingUnknown);
         }
-        if self.holds.receipt_clock().is_some() || self.receipt_retry.is_some() {
+        if self.holds.receipt_clock().is_some() {
             return Err(Error::ReceiptClockHold);
         }
-        if now < self.cooldown {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(self.cooldown - now),
-            });
-        }
-        Ok(())
+        self.retry.check(now, refusal)
     }
+    /// Add the wait of an order of this account while the venue's order limit makes it wait.
+    pub(super) fn check_order_wait(
+        &mut self,
+        cost: Cost,
+        now: u64,
+        refusal: &mut Refusal,
+    ) -> Result<(), Error> {
+        if cost.placements() == 0 {
+            return Ok(());
+        }
+        // The check also forgets ended waits, which every request that can add one has to do.
+        let mut wait = Refusal::default();
+        let checked = self.order_retry.check(now, &mut wait);
+        if cost.cancels_past_order_limit {
+            return Ok(());
+        }
+        *refusal = refusal.and(wait);
+        checked
+    }
+}
+
+/// One aligned window that an attempt is charged to.
+struct Window {
+    interval: u64,
+    amount: u64,
+    count: u64,
+    limit: u64,
 }
 
 /// FIX connection attempts one IP scope has admitted, per role window. Binance
@@ -333,6 +427,18 @@ impl Budgets {
         self.ws_on_rest = true;
         self
     }
+    /// Lock the IP state and then the account state, the order every path keeps.
+    fn ip_and_account(&self) -> Result<(MutexGuard<'_, State>, MutexGuard<'_, State>), Error> {
+        let ip = self
+            .ip
+            .lock()
+            .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        let account = self
+            .account
+            .lock()
+            .map_err(|_| Error::Configuration("account budget poisoned"))?;
+        Ok((ip, account))
+    }
     /// The venue pool this owner was drawn from; `None` for an explicit owner.
     pub(crate) fn pool_key(&self) -> Option<PoolKey> {
         self.key
@@ -351,7 +457,7 @@ impl Budgets {
             self.limits
                 .connections_per_five_minutes
                 .map(|limit| ("connections", 300_000, limit, c.connections)),
-            c.funding.then_some(("funding", 300_000, 500, 1)),
+            c.funding.map(FundingQuota::window),
             c.history.then_some(("history", 300_000, 1000, 1)),
         ]
     }
@@ -367,18 +473,33 @@ impl Budgets {
             },
         ))]
     }
+    /// Charge one attempt to every budget that counts it.
+    ///
+    /// # Errors
+    /// Refuses with the longest wait that any of them needs, and then charges none.
     pub(crate) fn admit(&self, c: Cost, now: u64) -> Result<(), Error> {
-        self.admit_native(c, now, None)
+        match c.sapi {
+            Some(cost) => self.admit_sapi(cost, c, now),
+            None => self.admit_native(c, now, None, Refusal::default()),
+        }
+    }
+    /// Count the orders of `cost` that another transport sends. `refusal` is what its own
+    /// budgets say of the same attempt; if they refuse it, nothing is charged here either.
+    pub(crate) fn admit_placements(
+        &self,
+        cost: Cost,
+        now: u64,
+        refusal: Refusal,
+    ) -> Result<(), Error> {
+        self.admit_native(cost, now, None, refusal)
     }
     fn admit_native(
         &self,
         c: Cost,
         now: u64,
         handshake: Option<&mut HandshakeCharge>,
+        mut refusal: Refusal,
     ) -> Result<(), Error> {
-        if let Some(cost) = c.sapi {
-            return self.admit_sapi(cost, c, now);
-        }
         let mut ip = self
             .ip
             .lock()
@@ -391,12 +512,13 @@ impl Budgets {
             .account
             .lock()
             .map_err(|_| Error::Configuration("account budget poisoned"))?;
-        ip.check_cooldown(now)?;
-        account.check_rolling(c.rolling, now)?;
+        ip.check_cooldown(now, &mut refusal)?;
+        account.check_order_wait(c, now, &mut refusal)?;
+        account.check_rolling(c.rolling, now, &mut refusal)?;
         let ip_cost = self.ip_cost(&ip, c);
         let ws_cost = self.ws_cost(&ws_ip, c);
         let [orders10, orders60, orders_day] = self.order_limits(&ip, &account);
-        let placements = c.orders10.max(c.orders60).max(c.orders_day);
+        let placements = c.placements();
         // Count placements in every aligned window, including a window whose
         // ceiling the venue may state later. Product request costs identify the
         // placement count; they do not determine which stated windows apply.
@@ -407,8 +529,9 @@ impl Budgets {
             c.quote.then_some(("quoteHour", 3_600_000, 360, 1)),
             c.quote.then_some(("quoteDay", 86_400_000, 500, 1)),
         ];
-        order_windows(&mut account, placements, now, false, c.exit.is_eligible())?;
-        let monthly = monthly_download(&account, c.download, now)?;
+        let exit = c.exit.is_eligible();
+        check_order_windows(&account, placements, now, exit, &mut refusal)?;
+        let monthly = monthly_download(&account, c.download, now, &mut refusal)?;
         for (state, costs, weight_reserve) in [
             (&ip, ip_cost.as_slice(), ip.exit_reserve.request_weight),
             (
@@ -418,25 +541,9 @@ impl Budgets {
             ),
             (&account, account_cost.as_slice(), 0),
         ] {
-            for &(name, window, limit, amount) in costs.iter().flatten() {
-                if amount == 0 {
-                    continue;
-                }
-                let reserve = match name {
-                    "weight" => weight_reserve,
-                    "raw" => state.exit_reserve.raw_requests,
-                    "orders10" | "orders60" | "ordersDay" => state.exit_reserve.orders,
-                    _ => 0,
-                };
-                let limit = reserve::admission_limit(limit, reserve, c.exit.is_eligible());
-                let count = state.current(name, window, now);
-                if count.checked_add(amount).is_none_or(|v| v > limit) {
-                    return Err(Error::Admission {
-                        retry_after: Duration::from_millis(window - now % window),
-                    });
-                }
-            }
+            state.check_windows(costs, weight_reserve, exit, now, &mut refusal);
         }
+        refusal.check()?;
         for (state, costs) in [
             (&mut ip, ip_cost.as_slice()),
             (&mut ws_ip, ws_cost.as_slice()),
@@ -453,7 +560,7 @@ impl Budgets {
                     .ok_or(Error::Configuration("budget overflow"))?;
             }
         }
-        order_windows(&mut account, placements, now, true, c.exit.is_eligible())?;
+        charge_order_windows(&mut account, placements, now)?;
         if let Some((key, bucket)) = monthly {
             let current = account.counts.entry(key).or_default();
             if current.0 != bucket {
@@ -478,15 +585,18 @@ impl Budgets {
     /// Lock order: callers hold their account `State` and then this `fix_ip`
     /// window; nothing acquires an account `State` while holding `fix_ip`.
     ///
+    /// `refusal` is what the account's own windows say of the same attempt.
+    ///
     /// # Errors
-    /// Refuses with [`Error::Admission`] and the window's retry delay once the
-    /// documented IP attempt count is reached.
+    /// Refuses with [`Error::Admission`] and the longest wait once the documented IP attempt
+    /// count is reached or the account refuses.
     pub(crate) fn admit_fix_connection(
         &self,
         role: u8,
         attempts: usize,
         interval: Duration,
         now: Instant,
+        mut refusal: Refusal,
     ) -> Result<(), Error> {
         let mut ip = self
             .fix_ip
@@ -500,12 +610,11 @@ impl Budgets {
             recent.pop_front();
         }
         if recent.len() >= attempts {
-            return Err(Error::Admission {
-                retry_after: recent.front().map_or(interval, |at| {
-                    interval.saturating_sub(now.duration_since(*at))
-                }),
-            });
+            refusal.add(recent.front().map_or(interval, |at| {
+                interval.saturating_sub(now.duration_since(*at))
+            }));
         }
+        refusal.check()?;
         recent.push_back(now);
         Ok(())
     }
@@ -519,11 +628,11 @@ impl Budgets {
         now: u64,
     ) -> Result<(), Error> {
         if window == 0 {
-            return Err(Error::Gap("FIX order limit interval missing"));
+            return Err(Error::Gap("FIX order limit interval is zero"));
         }
         let until = now
             .checked_add(window)
-            .ok_or(Error::Configuration("FIX order limit overflow"))?;
+            .ok_or(Error::Gap("FIX order limit interval overflow"))?;
         let mut account = self
             .account
             .lock()
@@ -567,10 +676,27 @@ impl Budgets {
         Ok(())
     }
     pub(crate) fn observe(&self, e: &RateEvidence, now: u64, websocket: bool) -> Result<(), Error> {
+        self.observe_scoped(e, now, websocket, RetryScope::Address)
+            .map(drop)
+    }
+    /// Apply a reply's counters, and hold whoever `scope` names for its retry timing. The token
+    /// names that wait.
+    pub(crate) fn observe_scoped(
+        &self,
+        e: &RateEvidence,
+        now: u64,
+        websocket: bool,
+        scope: RetryScope,
+    ) -> Result<Option<RetryToken>, Error> {
         let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        // The pool is shared, so its wait does not depend on the other owners' state.
+        let mut wait = None;
+        if let (Some(delay), RetryScope::Address) = (e.retry_after, scope) {
+            wait = Some(ip.retry.add_dated(now, delay));
+        }
         let mut ws_ip = self
             .ws_ip
             .lock()
@@ -579,13 +705,8 @@ impl Budgets {
             .account
             .lock()
             .map_err(|_| Error::Configuration("account budget poisoned"))?;
-        if let Some(delay) = e.retry_after {
-            // Venue retry timing is never dropped and never narrowed. A delay or deadline
-            // beyond the representable range saturates at the widest one, which refuses
-            // longer than the venue asked; an error here would discard an answer the
-            // venue has already sent.
-            let delay = retry_delay_millis(delay);
-            ip.cooldown = ip.cooldown.max(now.saturating_add(delay));
+        if let (Some(delay), RetryScope::AccountOrders) = (e.retry_after, scope) {
+            wait = Some(account.order_retry.add_dated(now, delay));
         }
         for (name, count) in &e.counters {
             let (state, key, window) = match name.as_str() {
@@ -630,7 +751,7 @@ impl Budgets {
                     .map_or(stated, |current: u64| current.min(stated)),
             );
         }
-        Ok(())
+        Ok(wait)
     }
 }
 
@@ -920,7 +1041,7 @@ impl WeightPools {
     }
     /// A budget counting IP traffic against `pool` in `environment`. Its account
     /// owner is the one this registry keeps for `account` in that pool, or its own
-    /// when no key is given. The pool starts at the venue's documented baseline.
+    /// when no key is given. The pool starts at its [`BudgetLimits`] baseline.
     pub(crate) fn draw(
         &self,
         pool: VenuePool,
@@ -980,50 +1101,64 @@ impl WeightPools {
     }
 }
 
-fn order_windows(
-    account: &mut State,
+/// An observed order window at `now`: when it ends, and its count. One that has ended starts
+/// again at the next order, because the venue's own reset is not known.
+fn order_window(
+    window: u64,
+    (until, count, _): (u64, u64, u64),
+    now: u64,
+) -> Result<(u64, u64), Error> {
+    if until > now {
+        return Ok((until, count));
+    }
+    now.checked_add(window)
+        .map(|until| (until, 0))
+        .ok_or(Error::Configuration("order window overflow"))
+}
+
+fn check_order_windows(
+    account: &State,
     amount: u64,
     now: u64,
-    apply: bool,
     exit: bool,
+    refusal: &mut Refusal,
 ) -> Result<(), Error> {
     if amount == 0 {
         return Ok(());
     }
+    for (&window, &counter) in &account.order_windows {
+        let (until, count) = order_window(window, counter, now)?;
+        let limit = reserve::admission_limit(counter.2, account.exit_reserve.orders, exit);
+        if count.checked_add(amount).is_none_or(|next| next > limit) {
+            refusal.add_millis(until - now);
+        }
+    }
+    Ok(())
+}
+
+fn charge_order_windows(account: &mut State, amount: u64, now: u64) -> Result<(), Error> {
+    if amount == 0 {
+        return Ok(());
+    }
     for (&window, counter) in &mut account.order_windows {
-        let (until, count) = if counter.0 <= now {
-            (
-                now.checked_add(window)
-                    .ok_or(Error::Configuration("order window overflow"))?,
-                0,
-            )
-        } else {
-            (counter.0, counter.1)
-        };
+        let (until, count) = order_window(window, *counter, now)?;
         let next = count
             .checked_add(amount)
             .ok_or(Error::Configuration("order window overflow"))?;
-        let limit = reserve::admission_limit(counter.2, account.exit_reserve.orders, exit);
-        if next > limit {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(until - now),
-            });
-        }
-        if apply {
-            *counter = (until, next, counter.2);
-        }
+        *counter = (until, next, counter.2);
     }
     Ok(())
 }
 
 fn monthly_download(
     account: &State,
-    kind: u8,
+    quota: Option<DownloadQuota>,
     now: u64,
+    refusal: &mut Refusal,
 ) -> Result<Option<(&'static str, u64)>, Error> {
-    if kind == 0 {
+    let Some(quota) = quota else {
         return Ok(None);
-    }
+    };
     let seconds =
         i64::try_from(now / 1000).map_err(|_| Error::Configuration("calendar timestamp"))?;
     let date = Timestamp::from_second(seconds)
@@ -1036,21 +1171,7 @@ fn monthly_download(
         .checked_mul(12)
         .and_then(|v| v.checked_add(month))
         .ok_or(Error::Configuration("calendar overflow"))?;
-    // Transaction-history jobs draw on one monthly quota across both futures
-    // markets; order and trade history jobs keep a quota per market. Kinds 7 to
-    // 10 are Portfolio Margin's, which states a limit of its own for each job.
-    let (key, limit) = match kind {
-        1 => ("downloadOrders", 10),
-        2 => ("downloadTrades", 5),
-        3 | 6 => ("downloadIncome", 100),
-        4 => ("downloadCMOrders", 8),
-        5 => ("downloadCMTrades", 8),
-        7 => ("downloadPMUMIncome", 5),
-        8 => ("downloadPMCMOrders", 10),
-        9 => ("downloadPMCMTrades", 5),
-        10 => ("downloadPMCMIncome", 5),
-        _ => return Err(Error::Configuration("download quota identity")),
-    };
+    let (key, limit) = quota.per_month();
     let current = account.counts.get(key).copied().unwrap_or_default();
     if current.0 == bucket && current.1 >= limit {
         let next = date
@@ -1065,9 +1186,7 @@ fn monthly_download(
                 .ok_or(Error::Configuration("calendar overflow"))?,
         )
         .map_err(|_| Error::Configuration("calendar overflow"))?;
-        return Err(Error::Admission {
-            retry_after: Duration::from_secs(delay),
-        });
+        refusal.add(Duration::from_secs(delay));
     }
     Ok(Some((key, bucket)))
 }
@@ -1088,7 +1207,7 @@ fn retry_delay_millis(delay: Duration) -> u64 {
 mod capacity_tests;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::core_trading::spot;
     use crate::{
@@ -1169,7 +1288,8 @@ mod tests {
         }
     }
 
-    fn poison_ip(budgets: &Budgets) {
+    /// Make every later use of the IP budget fail.
+    pub(crate) fn poison_ip(budgets: &Budgets) {
         let owner = budgets.ip.clone();
         let poisoned = std::thread::spawn(move || {
             let _guard = owner.lock().unwrap();
@@ -1198,8 +1318,28 @@ mod tests {
             .new_client_order_id(spot::ClientOrderId::new("fixture-order").unwrap())
     }
 
+    /// The venue has the order, whatever this client can still record. The owner that lost the
+    /// evidence refuses every later request itself.
+    fn assert_accepted_and_then_refused(
+        answer: Result<crate::Response<spot::rest_models::NewOrderResponse>, Error>,
+        budgets: &Budgets,
+    ) {
+        let answer = answer.unwrap();
+        assert_eq!(answer.data.order_id, 7);
+        assert_eq!(answer.meta.status, 200);
+        assert_eq!(
+            answer.meta.client_order_ids["newClientOrderId"],
+            "fixture-order"
+        );
+        assert_eq!(answer.meta.rates.counters["x-mbx-used-weight-1m"], 42);
+        assert!(matches!(
+            budgets.admit(Cost::default(), 1_700_000_001_000),
+            Err(Error::Configuration(_))
+        ));
+    }
+
     #[tokio::test]
-    async fn poisoned_rate_owner_after_headers_keeps_unknown_mutation_evidence() {
+    async fn a_rate_owner_poisoned_after_the_headers_does_not_replace_the_answer() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let fixture = held_http_response().await;
         let client = spot_client(&fixture.url, &budgets);
@@ -1230,21 +1370,12 @@ mod tests {
         .expect("client must observe response headers");
         poison_ip(&budgets);
         fixture.body.send(()).unwrap();
-        let error = pending.await.unwrap().unwrap_err();
-        assert!(matches!(error, Error::Transport {
-            outcome: Outcome::Unknown,
-            failure: Some(TransportFailure::RateEvidenceFailed),
-            client_order_ids,
-            meta: Some(meta),
-            ..
-        } if client_order_ids.get("newClientOrderId").map(String::as_str) == Some("fixture-order")
-            && meta.status == 200
-            && meta.rates.counters.get("x-mbx-used-weight-1m") == Some(&42)));
+        assert_accepted_and_then_refused(pending.await.unwrap(), &budgets);
         fixture.task.await.unwrap();
     }
 
     #[tokio::test]
-    async fn poisoned_rate_owner_on_header_observation_keeps_response_evidence() {
+    async fn a_rate_owner_poisoned_before_the_headers_does_not_replace_the_answer() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let fixture = held_http_response().await;
         let client = spot_client(&fixture.url, &budgets);
@@ -1258,16 +1389,7 @@ mod tests {
         poison_ip(&budgets);
         fixture.headers.send(()).unwrap();
         fixture.body.send(()).unwrap();
-        let error = pending.await.unwrap().unwrap_err();
-        assert!(matches!(error, Error::Transport {
-            outcome: Outcome::Unknown,
-            failure: Some(TransportFailure::RateEvidenceFailed),
-            client_order_ids,
-            meta: Some(meta),
-            ..
-        } if client_order_ids.get("newClientOrderId").map(String::as_str) == Some("fixture-order")
-            && meta.status == 200
-            && meta.rates.counters.get("x-mbx-used-weight-1m") == Some(&42)));
+        assert_accepted_and_then_refused(pending.await.unwrap(), &budgets);
         fixture.task.await.unwrap();
     }
 
@@ -1490,10 +1612,6 @@ mod tests {
             budgets.admit(cost, 1_700_000_001_000),
             Err(Error::Admission { .. })
         ));
-        assert!(matches!(
-            monthly_download(&State::default(), 11, 1_700_000_001_000),
-            Err(Error::Configuration("download quota identity"))
-        ));
     }
 
     #[test]
@@ -1505,7 +1623,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 1,
+                        download: Some(DownloadQuota::Orders),
                         ..Cost::default()
                     },
                     january,
@@ -1513,12 +1631,12 @@ mod tests {
                 .unwrap();
         }
         assert!(
-            matches!(budgets.admit(Cost {download:1,..Cost::default()},january),Err(Error::Admission {retry_after}) if retry_after==Duration::from_hours(24))
+            matches!(budgets.admit(Cost {download: Some(DownloadQuota::Orders),..Cost::default()},january),Err(Error::Admission {retry_after}) if retry_after==Duration::from_hours(24))
         );
         budgets
             .admit(
                 Cost {
-                    download: 1,
+                    download: Some(DownloadQuota::Orders),
                     ..Cost::default()
                 },
                 february,
@@ -1528,7 +1646,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 2,
+                        download: Some(DownloadQuota::Trades),
                         ..Cost::default()
                     },
                     february,
@@ -1539,7 +1657,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 2,
+                        download: Some(DownloadQuota::Trades),
                         ..Cost::default()
                     },
                     february
@@ -1549,7 +1667,7 @@ mod tests {
         budgets
             .admit(
                 Cost {
-                    download: 3,
+                    download: Some(DownloadQuota::FuturesTransactions),
                     ..Cost::default()
                 },
                 february,
@@ -1564,7 +1682,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        funding: true,
+                        funding: Some(FundingQuota::Shared),
                         ..Cost::default()
                     },
                     1000,
@@ -1575,7 +1693,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        funding: true,
+                        funding: Some(FundingQuota::Shared),
                         ..Cost::default()
                     },
                     1000
@@ -1585,7 +1703,7 @@ mod tests {
         budgets
             .admit(
                 Cost {
-                    funding: true,
+                    funding: Some(FundingQuota::Shared),
                     ..Cost::default()
                 },
                 300_000,

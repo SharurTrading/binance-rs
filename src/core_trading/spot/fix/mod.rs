@@ -13,6 +13,7 @@ pub use config::{Config, Encoding};
 pub use session::{Attempt, Event, Events, SendFailure, Session, SessionDriver};
 mod codec;
 mod identity;
+mod order_fields;
 mod order_lists;
 mod request;
 pub use binary::Precision;

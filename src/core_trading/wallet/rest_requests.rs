@@ -8,7 +8,7 @@
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`accountApiTradingStatus`](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#account-api-trading-status).
@@ -47,6 +47,7 @@ impl Request for AccountApiTradingStatus {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -110,6 +111,7 @@ impl Request for AccountInfo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -173,6 +175,7 @@ impl Request for AccountStatus {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -268,6 +271,7 @@ impl Request for DailyAccountSnapshot {
         security: Security::Signed,
         mutation: false,
         weight: 2400,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -334,6 +338,7 @@ impl Request for GetApiKeyPermission {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -405,6 +410,7 @@ impl Request for AssetDetail {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -500,6 +506,7 @@ impl Request for AssetDividendRecord {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -567,13 +574,13 @@ impl DustConvert {
         self.account_type = Some(value.into());
         self
     }
-    /// Set the provider `clientId` parameter (optional).
+    /// Set the provider `clientId` parameter (required).
     #[must_use]
     pub fn client_id(mut self, value: crate::RequestId) -> Self {
         self.client_id = Some(value);
         self
     }
-    /// Set the provider `targetAsset` parameter (optional).
+    /// Set the provider `targetAsset` parameter (required).
     #[must_use]
     pub fn target_asset(mut self, value: crate::Asset) -> Self {
         self.target_asset = Some(value);
@@ -609,6 +616,7 @@ impl Request for DustConvert {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -620,7 +628,7 @@ impl Request for DustConvert {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &["asset"], &[], &[])?;
+        validate_parameters(p, &["asset", "clientId", "targetAsset"], &[], &[])?;
         super::validation::validate("dustConvert", p)
     }
     fn cost_with_parameters(
@@ -686,6 +694,7 @@ impl Request for DustConvertibleAssets {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -768,6 +777,7 @@ impl Request for Dustlog {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -847,6 +857,7 @@ impl Request for DustTransfer {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -926,6 +937,7 @@ impl Request for FundingWallet {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -989,6 +1001,7 @@ impl Request for GetSpotAssetTags {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1055,6 +1068,7 @@ impl Request for GetAssetsThatCanBeConvertedIntoBnb {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1166,6 +1180,7 @@ impl Request for GetCloudMiningPaymentAndRefundHistory {
         security: Security::Signed,
         mutation: false,
         weight: 600,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1223,6 +1238,7 @@ impl Request for GetOpenSymbolList {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1236,6 +1252,86 @@ impl Request for GetOpenSymbolList {
     ) -> Result<(), Error> {
         validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("getOpenSymbolList", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`p2pFundsWallet`](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct P2pFundsWallet {
+    #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
+    asset: Option<crate::Asset>,
+    #[serde(rename = "needBtcValuation", skip_serializing_if = "Option::is_none")]
+    need_btc_valuation: Option<bool>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl P2pFundsWallet {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `asset` parameter (optional).
+    #[must_use]
+    pub fn asset(mut self, value: crate::Asset) -> Self {
+        self.asset = Some(value);
+        self
+    }
+    /// Set the provider `needBtcValuation` parameter (optional).
+    #[must_use]
+    pub fn need_btc_valuation(mut self, value: bool) -> Self {
+        self.need_btc_valuation = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for P2pFundsWallet {
+    type Response = super::rest_models::P2pFundsWalletResponse;
+    const OP: Operation = Operation {
+        name: "p2pFundsWallet",
+        path: "/sapi/v1/asset/get-p2p-asset",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        scope: WeightScope::Ip,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &[],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("p2pFundsWallet", p)
     }
     fn cost_with_parameters(
         &self,
@@ -1337,6 +1433,7 @@ impl Request for QueryUserDelegationHistory {
         security: Security::Signed,
         mutation: false,
         weight: 60,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1460,6 +1557,7 @@ impl Request for QueryUserUniversalTransferHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1567,6 +1665,7 @@ impl Request for UserUniversalTransfer {
         security: Security::Signed,
         mutation: true,
         weight: 300,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1615,6 +1714,10 @@ impl Request for UserUniversalTransfer {
                     "OPTION_FUNDING",
                     "MAIN_PORTFOLIO_MARGIN",
                     "PORTFOLIO_MARGIN_MAIN",
+                    "MAIN_P2P",
+                    "P2P_MAIN",
+                    "FUNDING_P2P",
+                    "P2P_FUNDING",
                 ],
             )],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
@@ -1645,7 +1748,7 @@ impl QueryUserWalletBalance {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `quoteAsset` parameter (optional).
+    /// Set the provider `quoteAsset` parameter (required).
     #[must_use]
     pub fn quote_asset(mut self, value: crate::Asset) -> Self {
         self.quote_asset = Some(value);
@@ -1681,6 +1784,7 @@ impl Request for QueryUserWalletBalance {
         security: Security::Signed,
         mutation: false,
         weight: 60,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1694,7 +1798,7 @@ impl Request for QueryUserWalletBalance {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &[],
+            &["quoteAsset"],
             &[],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
         )?;
@@ -1760,6 +1864,7 @@ impl Request for ToggleBnbBurnOnSpotTradeAndMarginInterest {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1831,6 +1936,7 @@ impl Request for TradeFee {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1910,6 +2016,7 @@ impl Request for UserAsset {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1973,6 +2080,7 @@ impl Request for AllCoinsInformation {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2060,6 +2168,7 @@ impl Request for DepositAddress {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2187,6 +2296,7 @@ impl Request for DepositHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2261,6 +2371,7 @@ impl Request for FetchDepositAddressListWithNetwork {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2310,6 +2421,7 @@ impl Request for FetchWithdrawQuota {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2392,6 +2504,7 @@ impl Request for OneClickArrivalDepositApply {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2454,7 +2567,9 @@ impl WithdrawHistory {
         self.withdraw_order_id = Some(value);
         self
     }
-    /// Set the provider `status` parameter (optional).
+    /// Return only the withdrawals in one status. The codes are those of
+    /// [`WithdrawStatus`](super::enums::WithdrawStatus), such as `WithdrawStatus::PendingTopUp.value()`.
+    /// Wire key: `status`; optional.
     #[must_use]
     pub fn status(mut self, value: i64) -> Self {
         self.status = Some(value);
@@ -2514,6 +2629,7 @@ impl Request for WithdrawHistory {
         security: Security::Signed,
         mutation: false,
         weight: 18000,
+        scope: WeightScope::Uid,
         requests_per_second: Some(10),
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2580,6 +2696,7 @@ impl Request for GetSymbolsDelistScheduleForSpot {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2634,6 +2751,7 @@ impl Request for SystemStatus {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2692,6 +2810,7 @@ impl Request for CheckQuestionnaireRequirements {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2755,6 +2874,7 @@ impl Request for GetCountryList {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2901,6 +3021,7 @@ impl Request for DepositHistoryTravelRule {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3032,6 +3153,7 @@ impl Request for DepositHistoryV2 {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3098,6 +3220,7 @@ impl Request for GetRegionList {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3225,6 +3348,7 @@ impl Request for SubmitDepositQuestionnaire {
         security: Security::Signed,
         mutation: true,
         weight: 600,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3301,6 +3425,7 @@ impl Request for SubmitDepositQuestionnaireTravelRule {
         security: Security::Signed,
         mutation: true,
         weight: 600,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3367,6 +3492,7 @@ impl Request for SubmitDepositQuestionnaireV2 {
         security: Security::Signed,
         mutation: true,
         weight: 600,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3425,6 +3551,7 @@ impl Request for VaspList {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3568,6 +3695,7 @@ impl Request for WithdrawHistoryV1 {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3714,6 +3842,7 @@ impl Request for WithdrawHistoryV2 {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3832,7 +3961,7 @@ impl super::RestClient {
     /// [dustConvert](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
     ///
     /// Binance [announced that this operation is removed](https://developers.binance.com/en/docs/products/margin-trading/change-log) from 2026-10-30,
-    /// naming [`dust_transfer`](Self::dust_transfer) as its replacement. The Wallet catalog still lists it and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost.
+    /// naming [`dust_transfer`](Self::dust_transfer) as its replacement. The Wallet catalog, republished on 2026-12-25, still lists it, and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -3965,6 +4094,21 @@ impl super::RestClient {
         request: &GetOpenSymbolList,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::GetOpenSymbolListResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [p2pFundsWallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet).
+    ///
+    /// The balances of the P2P Funds wallet, which [`funding_wallet`](Self::funding_wallet) leaves out.
+    /// Without `asset` it returns every asset. The list is empty when the wallet is not opened.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn p2p_funds_wallet(
+        &self,
+        request: &P2pFundsWallet,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::P2pFundsWalletResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 

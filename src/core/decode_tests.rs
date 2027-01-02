@@ -10,16 +10,24 @@ use crate::{Error, core_trading};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const SECRET: &str = "SECRETWIREVALUE";
-/// Integers beyond 64 bits. Those that still fit 128 bits are the ones serde cannot buffer.
-const WIDE: [&str; 4] = [
+pub(super) const SECRET: &str = "SECRETWIREVALUE";
+/// Integers beyond 64 bits, up to and beyond 128.
+pub(super) const WIDE: [&str; 4] = [
     "18446744073709551616",
     "-9223372036854775809",
     "99999999999999999999999999999999",
     "9999999999999999999999999999999999999999",
 ];
 
-fn wide(digits: &str) -> Value {
+/// What a refusal is called when its own sentence names no type.
+pub(super) const VAGUE: [&str; 4] = [
+    "the documented type for this field",
+    "a documented value",
+    "an optional value",
+    "any value",
+];
+
+pub(super) fn wide(digits: &str) -> Value {
     serde_json::from_str(digits).unwrap()
 }
 
@@ -64,7 +72,7 @@ fn decode(product: &str, operation: &str, event: Value) -> Result<bool, Error> {
 }
 
 /// Every member of an event: its JSON pointer and the path a diagnostic gives it.
-fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
+pub(super) fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
     let children: Vec<_> = match value {
         Value::Object(fields) => fields
             .iter()
@@ -183,14 +191,7 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                         || value.is_null() && field == absent_field(&product, &event, path),
                     "{shown}"
                 );
-                // What a refusal is called when its own sentence names no type.
-                let vague = [
-                    "the documented type for this field",
-                    "a documented value",
-                    "an optional value",
-                    "any value",
-                ];
-                assert!(!vague.contains(&expected.as_str()), "{shown}");
+                assert!(!VAGUE.contains(&expected.as_str()), "{shown}");
                 if value.as_str().is_some_and(|text| !text.is_empty()) {
                     let first = expected_for_text.get_or_insert_with(|| expected.clone());
                     assert_eq!(first, expected, "{shown}");
@@ -286,6 +287,58 @@ fn an_unknown_kind_is_kept_whatever_it_carries() {
             decode(&product, "futureOperation", event).unwrap(),
             "{product} does not keep an unknown kind"
         );
+    }
+}
+
+#[test]
+fn a_number_in_a_field_no_model_names_never_costs_the_event() {
+    for (product, operation, event) in corpus() {
+        let mut fields = vec![(String::new(), String::new())];
+        members(&event, "", "", &mut fields);
+        for (pointer, path) in fields {
+            for digits in WIDE
+                .into_iter()
+                .chain(["1.10", "0.1234567890123456789012345"])
+            {
+                let number = wide(digits);
+                let mut changed = event.clone();
+                let part = changed.pointer_mut(&pointer).unwrap();
+                let Some(object) = part.as_object_mut() else {
+                    continue;
+                };
+                let nested = json!({"futureRows": [number, [{"futureId": number}]]});
+                object.insert("futureField".to_owned(), number);
+                object.insert("futureObject".to_owned(), nested);
+                let decoded = decode(&product, &operation, changed);
+                assert!(
+                    matches!(decoded, Ok(false)),
+                    "{product}/{operation} {path} with {digits}: {decoded:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_number_is_never_read_as_an_object_or_a_list() {
+    for (product, operation, event) in corpus() {
+        let mut fields = vec![(String::new(), String::new())];
+        members(&event, "", "", &mut fields);
+        for (pointer, path) in fields {
+            let part = event.pointer(&pointer).unwrap();
+            if !(part.is_object() || part.is_array()) || path.starts_with("future") {
+                continue;
+            }
+            for digits in WIDE.into_iter().chain(["1.10"]) {
+                let mut changed = event.clone();
+                *changed.pointer_mut(&pointer).unwrap() = wide(digits);
+                let decoded = decode(&product, &operation, changed);
+                assert!(
+                    decoded.is_err(),
+                    "{product}/{operation} {path} = {digits}: {decoded:?}"
+                );
+            }
+        }
     }
 }
 
@@ -394,18 +447,18 @@ fn a_refused_identity_states_what_an_identity_is() {
     let integer = "an integer or decimal text identity";
     assert_refusals([
         (
-            "margin",
-            "",
-            json!({"e":"balanceUpdate","E":1,"a":"","d":"1","T":1}),
-            "a",
+            "usdm",
+            "compositeIndexSymbolInformationStreams",
+            json!({"e":"compositeIndex","c":[{"b":""}]}),
+            "c[0].b",
             "a nonempty asset without control characters",
         ),
         (
             "spot",
-            "",
-            json!({"e":"executionReport","c":"\u{1}"}),
-            "c",
-            "a nonempty client order ID without control characters",
+            "trade",
+            json!({"e":"trade","s":"\u{1}"}),
+            "s",
+            "a nonempty symbol without control characters",
         ),
         (
             "margin",
@@ -421,13 +474,13 @@ fn a_refused_identity_states_what_an_identity_is() {
             "o.i",
             integer,
         ),
-        // No model names this field, so nothing but its width can be refused.
-        (
-            "spot",
-            "",
-            json!({"e":"executionReport","futureField":wide(WIDE[2])}),
-            "futureField",
-            "an integer within 64 bits",
-        ),
     ]);
+    // An event keeps a client order ID that it cannot read. A reply refuses it.
+    for refused in [
+        serde_json::from_value::<core_trading::spot::ClientOrderId>(json!("\u{1}")).unwrap_err(),
+        serde_json::from_value::<core_trading::margin::ClientOrderId>(json!("")).unwrap_err(),
+    ] {
+        let wanted = "a nonempty client order ID without control characters";
+        assert!(refused.to_string().contains(wanted), "{refused}");
+    }
 }

@@ -6,7 +6,7 @@ use crate::Decimal;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use crate::core::wire::PriceRow;
+use crate::core::wire::{PriceRow, integer};
 pub(crate) use crate::core::wire::{
     decimal, decimal_option, decimal_option_empty as decimal_empty_option,
     decimal_option_null_string, parse_decimal,
@@ -78,16 +78,27 @@ impl serde::Serialize for Kline {
         row.end()
     }
 }
+/// The columns as sent, decoded in place so that a refusal names the column. Alpha documents
+/// its integers as text.
+#[derive(Deserialize)]
+#[serde(expecting = "twelve kline columns")]
+struct KlineRow(
+    #[serde(deserialize_with = "integer")] i64,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "integer")] i64,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "integer")] i64,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    #[serde(deserialize_with = "decimal")] Decimal,
+    Value,
+);
 impl<'de> Deserialize<'de> for Kline {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        fn integer(v: &Value) -> Result<i64, &'static str> {
-            match v {
-                Value::String(v) => v.parse().map_err(|_| "invalid kline integer"),
-                Value::Number(v) => v.as_i64().ok_or("invalid kline integer"),
-                _ => Err("invalid kline integer"),
-            }
-        }
-        let [
+        let KlineRow(
             open_time,
             open,
             high,
@@ -97,23 +108,22 @@ impl<'de> Deserialize<'de> for Kline {
             close_time,
             quote_volume,
             trades,
-            buy,
-            quote,
+            taker_buy_base_volume,
+            taker_buy_quote_volume,
             reserved,
-        ] = <[Value; 12]>::deserialize(d)?;
-        let decimal = |v: &Value| parse_decimal(v).map_err(serde::de::Error::custom);
+        ) = KlineRow::deserialize(d)?;
         Ok(Self {
-            open_time: integer(&open_time).map_err(serde::de::Error::custom)?,
-            open: decimal(&open)?,
-            high: decimal(&high)?,
-            low: decimal(&low)?,
-            close: decimal(&close)?,
-            volume: decimal(&volume)?,
-            close_time: integer(&close_time).map_err(serde::de::Error::custom)?,
-            quote_volume: decimal(&quote_volume)?,
-            trades: integer(&trades).map_err(serde::de::Error::custom)?,
-            taker_buy_base_volume: decimal(&buy)?,
-            taker_buy_quote_volume: decimal(&quote)?,
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_base_volume,
+            taker_buy_quote_volume,
             reserved,
         })
     }

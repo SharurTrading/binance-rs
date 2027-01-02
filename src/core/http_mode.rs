@@ -6,7 +6,7 @@
 use crate::core::http::{HttpClient, header_rates, transport_after_response};
 use crate::core::{
     Budgets, Clock, Cost, Error, Outcome, PositionModeControl, Request, Response, ResponseMeta,
-    TransportFailure, request,
+    TransportFailure, request, response_rates::Receipt,
 };
 use hyper_util::rt::TokioIo;
 use std::{
@@ -351,13 +351,7 @@ impl HttpClient {
                 operation: op.name,
                 rates: header_rates(response.headers()),
             };
-            let observed_at = crate::core::response_rates::observe(
-                &self.budgets,
-                self.clock.as_ref(),
-                &meta,
-                Outcome::Unknown,
-                crate::core::response_rates::Transport::Http(cost),
-            )?;
+            let receipt = Receipt::observe(&self.budgets, self.clock.as_ref(), &meta, cost);
             let body = super::super::time::timeout_at(
                 self.clock.as_ref(),
                 deadline,
@@ -366,8 +360,8 @@ impl HttpClient {
             .await
             .unwrap_or(Err(TransportFailure::ResponseBodyTimeout))
             .map_err(|failure| transport_after_response(&meta, Outcome::Unknown, failure))?;
-            let value = self.decode_received::<R>(&body, status, binary_content, &meta)?;
-            self.decode_response(op, status, &value, meta, observed_at)
+            let value = self.decode_received::<R>(&body, binary_content, &meta, &receipt)?;
+            self.decode_response(op, status, &value, meta, receipt.at)
         };
         tokio::pin!(exchange, connection);
         tokio::select! {
@@ -384,6 +378,7 @@ fn mode_failure(operation: &'static str, outcome: Outcome, failure: TransportFai
         operation,
         outcome,
         failure: Some(failure),
+        malformed: None,
         meta: None,
     }
 }

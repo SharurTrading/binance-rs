@@ -15,6 +15,7 @@ class WalletScope(unittest.TestCase):
         coverage = json.loads((ROOT / 'schema/wallet-coverage.json').read_text())
         forbidden = {
             '/sapi/v1/capital/withdraw/apply',
+            '/sapi/v1/capital/withdraw/cancel',
             '/sapi/v1/localentity/withdraw/apply',
             '/sapi/v1/localentity/broker/withdraw/apply',
             '/sapi/v1/account/enableFastWithdrawSwitch',
@@ -24,7 +25,8 @@ class WalletScope(unittest.TestCase):
         }
         self.assertFalse(forbidden & {op['path'] for op in coverage['rest']})
         self.assertEqual(forbidden, {op['path'] for op in coverage['excluded']})
-        self.assertTrue(all(op['reason'] for op in coverage['excluded']))
+        for op in coverage['excluded']:
+            self.assertTrue(op['reason'].endswith(' is outside the crate scope.'), op)
 
     def test_weight_scopes_follow_the_pinned_evidence(self):
         excluded = {
@@ -41,14 +43,6 @@ class WalletScope(unittest.TestCase):
             (ROOT / 'docs/wallet-coverage.md').read_text(), re.MULTILINE,
         )
         self.assertEqual(pinned, {name: (scope, weight) for name, scope, weight in documented})
-        # Generated bindings carry the weight alone; the scope is chosen by this list.
-        source = (ROOT / 'src/core_trading/wallet/rate.rs').read_text()
-        charged_to_account = re.search(r'let uid = matches!\((.*?)\);', source, re.DOTALL)
-        self.assertIsNotNone(charged_to_account)
-        self.assertEqual(
-            {name for name, (scope, _) in pinned.items() if scope == 'UID'},
-            set(re.findall(r'"(\w+)"', charged_to_account[1])),
-        )
 
 
 if __name__ == '__main__':

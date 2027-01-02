@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "74996f918d98c0a8a56df05f6525c9f71180d04df013b1b447d96109b7f7d378",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "dd5d52abc58022a253e13874d69c0e0d726a32846a6b82f3efb1a086e3e5daab",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -461,7 +461,7 @@
                         },
                         "feeAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "bookTime": {
                           "type": "integer"
@@ -613,7 +613,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `30` orders.\n- `quantity * 60 / duration` must be greater than `minQty`.\n- `duration` cannot be less than 5 minutes or greater than 24 hours.\n- For delivery contracts, TWAP end time should be one hour earlier than symbol delivery time."
     },
     {
       "operationId": "volumeParticipationFutureAlgo",
@@ -728,7 +729,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `10` orders."
     },
     {
       "operationId": "cancelAlgoOrderSpotAlgo",
@@ -1185,7 +1187,7 @@
                         },
                         "feeAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "bookTime": {
                           "type": "integer"
@@ -1322,7 +1324,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `20` orders."
     },
     {
       "operationId": "volumeParticipation",

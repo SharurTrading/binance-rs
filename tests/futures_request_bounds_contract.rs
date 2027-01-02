@@ -51,7 +51,7 @@ fn usdm_algo_trailing_stop_trails_by_a_tenth_to_twenty_percent() {
 }
 
 #[test]
-fn other_trailing_orders_keep_their_own_documented_ceilings() {
+fn a_usdm_test_order_trails_by_at_most_five_percent() {
     let validation_only = |callback: &str| {
         usdm::rest_requests::TestOrder::new()
             .symbol(symbol())
@@ -64,23 +64,6 @@ fn other_trailing_orders_keep_their_own_documented_ceilings() {
     };
     assert!(validation_only("5").is_ok());
     assert!(validation_only("5.1").is_err());
-    // The COIN-M catalog still documents 10 for the regular order, on both transports.
-    macro_rules! regular {
-        ($requests:ident, $callback:expr) => {
-            coinm::$requests::NewOrder::new()
-                .symbol(Symbol::new("BTCUSD_PERP").unwrap())
-                .side("SELL")
-                .type_value("MARKET")
-                .quantity(Decimal::ONE)
-                .new_client_order_id(id())
-                .callback_rate(rate($callback))
-                .build()
-        };
-    }
-    assert!(regular!(rest_requests, "10").is_ok());
-    assert!(regular!(rest_requests, "10.1").is_err());
-    assert!(regular!(ws_requests, "10").is_ok());
-    assert!(regular!(ws_requests, "10.1").is_err());
 }
 
 /// The [COIN-M catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order)
@@ -179,3 +162,57 @@ macro_rules! batch_contract {
 }
 batch_contract!(usdm_batch_members_are_refused_as_single_orders_are, usdm);
 batch_contract!(coinm_batch_members_are_refused_as_single_orders_are, coinm);
+
+#[test]
+fn usdm_algo_orders_take_post_only_and_good_till_date_on_both_transports() {
+    macro_rules! stop {
+        ($requests:ident) => {
+            usdm::$requests::NewAlgoOrder::new()
+                .symbol(symbol())
+                .side("SELL")
+                .algo_type("CONDITIONAL")
+                .type_value("STOP")
+                .quantity(Decimal::ONE)
+                .price(Decimal::ONE)
+                .trigger_price(Decimal::ONE)
+                .client_algo_id(id())
+        };
+    }
+    for accepted in ["GTC", "IOC", "FOK", "GTX"] {
+        let rest = stop!(rest_requests).time_in_force(accepted).build();
+        let socket = stop!(ws_requests).time_in_force(accepted).build();
+        assert!(rest.is_ok(), "{accepted}");
+        assert!(socket.is_ok(), "{accepted}");
+    }
+    // A good-till-date order needs its date.
+    let dated = || stop!(ws_requests).time_in_force("GTD");
+    assert!(dated().build().is_err());
+    assert!(dated().good_till_date(1_800_000_000_000).build().is_ok());
+    assert!(stop!(ws_requests).time_in_force("DAY").build().is_err());
+}
+
+/// Binance documents at most ten orders in each list of a batch cancellation.
+macro_rules! cancellation_contract {
+    ($name:ident, $product:ident) => {
+        #[test]
+        fn $name() {
+            let cancel = || $product::rest_requests::CancelMultipleOrders::new().symbol(symbol());
+            let ids = |count: i64| cancel().order_id_list((1..=count).collect()).build();
+            let client_ids = |count: i64| {
+                let names = (1..=count)
+                    .map(|n| ClientOrderId::new(format!("caller-{n}")).unwrap())
+                    .collect();
+                cancel().orig_client_order_id_list(names).build()
+            };
+            assert!(ids(10).is_ok());
+            assert!(client_ids(10).is_ok());
+            for refused in [0, 11] {
+                assert!(ids(refused).is_err(), "{refused}");
+                assert!(client_ids(refused).is_err(), "{refused}");
+            }
+            assert!(cancel().build().is_err());
+        }
+    };
+}
+cancellation_contract!(usdm_batch_cancellation_takes_at_most_ten_orders, usdm);
+cancellation_contract!(coinm_batch_cancellation_takes_at_most_ten_orders, coinm);

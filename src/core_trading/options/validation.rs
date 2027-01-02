@@ -54,16 +54,6 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
                 "Options countdown zero or at least 5000 milliseconds",
             ))
         }
-        "autoCancelAllOpenOrders" => {
-            let names = p
-                .get("underlyings")
-                .and_then(Value::as_str)
-                .ok_or(Error::Validation("Options heartbeat underlyings"))?;
-            for name in names.split(',') {
-                crate::Symbol::new(name)?;
-            }
-            Ok(())
-        }
         "orderBook"
             if p.get("limit")
                 .and_then(Value::as_i64)

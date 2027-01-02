@@ -7,7 +7,7 @@
 
 use crate::Decimal;
 use crate::Error;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`listAllConvertPairs`](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/market-data#list-all-convert-pairs).
@@ -54,6 +54,7 @@ impl Request for ListAllConvertPairs {
         security: Security::Public,
         mutation: false,
         weight: 3000,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -112,6 +113,7 @@ impl Request for QueryOrderQuantityPrecisionPerAsset {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -147,6 +149,7 @@ pub(crate) const ACCEPT_QUOTE_OPERATION: Operation = Operation {
     security: Security::Signed,
     mutation: true,
     weight: 500,
+    scope: WeightScope::Uid,
     requests_per_second: None,
     requests_per_minute: None,
     validate_time: super::validation::validate_time,
@@ -200,6 +203,7 @@ impl Request for CancelLimitOrder {
         security: Security::Signed,
         mutation: true,
         weight: 200,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -287,6 +291,7 @@ impl Request for GetConvertTradeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -361,6 +366,7 @@ impl Request for OrderStatus {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -483,6 +489,7 @@ impl Request for PlaceLimitOrder {
         security: Security::Signed,
         mutation: true,
         weight: 500,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -567,6 +574,7 @@ impl Request for QueryLimitOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -678,6 +686,7 @@ impl Request for SendQuoteRequest {
         security: Security::Signed,
         mutation: true,
         weight: 200,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,

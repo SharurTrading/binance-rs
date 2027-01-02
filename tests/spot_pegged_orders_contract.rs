@@ -151,7 +151,42 @@ fn pair(side: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// An OCO of two unpegged orders.
+/// The list with this order of its pair left unpegged.
+macro_rules! unpegged {
+    ($list:expr, $side:expr, above) => {
+        $list
+            .above_type(pair($side).0)
+            .above_stop_price(Decimal::from(60))
+    };
+    ($list:expr, $side:expr, below) => {
+        $list
+            .below_type(pair($side).1)
+            .below_stop_price(Decimal::from(20))
+    };
+    ($list:expr, $side:expr, pending_above) => {
+        $list
+            .pending_above_type(pair($side).0)
+            .pending_above_stop_price(Decimal::from(60))
+    };
+    ($list:expr, $side:expr, pending_below) => {
+        $list
+            .pending_below_type(pair($side).1)
+            .pending_below_stop_price(Decimal::from(20))
+    };
+}
+
+/// The list with both orders of a pair that sells left unpegged.
+macro_rules! unpegged_pair {
+    ($list:expr) => {
+        unpegged!(
+            unpegged!($list, "SELL", pending_above),
+            "SELL",
+            pending_below
+        )
+    };
+}
+
+/// An OCO without the types of its two orders.
 macro_rules! oco {
     ($list:ident, $side:expr) => {
         $list::new()
@@ -159,11 +194,7 @@ macro_rules! oco {
             .list_client_order_id(id("list"))
             .side($side)
             .quantity(Decimal::ONE)
-            .above_type(pair($side).0)
-            .above_stop_price(Decimal::from(60))
             .above_client_order_id(id("above"))
-            .below_type(pair($side).1)
-            .below_stop_price(Decimal::from(20))
             .below_client_order_id(id("below"))
     };
 }
@@ -185,7 +216,8 @@ macro_rules! one_pending {
     };
 }
 
-/// An unpegged working order that, once filled, places an unpegged pair on `$side`.
+/// An unpegged working order that, once filled, places a pair on `$side`, without the types
+/// of that pair.
 macro_rules! two_pending {
     ($list:ident, $side:expr) => {
         $list::new()
@@ -197,11 +229,7 @@ macro_rules! two_pending {
             .working_price(Decimal::from(30))
             .working_quantity(Decimal::ONE)
             .pending_side($side)
-            .pending_above_type(pair($side).0)
-            .pending_above_stop_price(Decimal::from(60))
             .pending_above_client_order_id(id("above"))
-            .pending_below_type(pair($side).1)
-            .pending_below_stop_price(Decimal::from(20))
             .pending_below_client_order_id(id("below"))
     };
 }
@@ -232,20 +260,32 @@ macro_rules! placements {
                 results.extend([
                     ("OTO working", refusal!(oto, terms, working)),
                     ("OPO working", refusal!(opo, terms, working)),
-                    ("OTOCO working", refusal!(otoco("SELL"), terms, working)),
-                    ("OPOCO working", refusal!(opoco.clone(), terms, working)),
+                    (
+                        "OTOCO working",
+                        refusal!(unpegged_pair!(otoco("SELL")), terms, working),
+                    ),
+                    (
+                        "OPOCO working",
+                        refusal!(unpegged_pair!(opoco.clone()), terms, working),
+                    ),
                 ]);
             }
             if terms.has_trigger() || terms.kind == "LIMIT_MAKER" {
                 let (above, below) = (terms.side_above(), terms.side_below());
+                let oco_above = unpegged!(oco!($oco, above), above, below);
+                let oco_below = unpegged!(oco!($oco, below), below, above);
+                let otoco_above = unpegged!(otoco(above), above, pending_below);
+                let otoco_below = unpegged!(otoco(below), below, pending_above);
                 results.extend([
-                    ("OCO above", refusal!(oco!($oco, above), terms, above)),
-                    ("OCO below", refusal!(oco!($oco, below), terms, below)),
-                    ("OTOCO above", refusal!(otoco(above), terms, pending_above)),
-                    ("OTOCO below", refusal!(otoco(below), terms, pending_below)),
+                    ("OCO above", refusal!(oco_above, terms, above)),
+                    ("OCO below", refusal!(oco_below, terms, below)),
+                    ("OTOCO above", refusal!(otoco_above, terms, pending_above)),
+                    ("OTOCO below", refusal!(otoco_below, terms, pending_below)),
                     if terms.is_stop_loss() {
+                        let opoco = unpegged!(opoco, "SELL", pending_above);
                         ("OPOCO below", refusal!(opoco, terms, pending_below))
                     } else {
+                        let opoco = unpegged!(opoco, "SELL", pending_below);
                         ("OPOCO above", refusal!(opoco, terms, pending_above))
                     },
                 ]);
@@ -430,13 +470,13 @@ macro_rules! send_unbuilt {
                 $request.type_value("LIMIT_MAKER").peg_price_type("MARKET_PEG")
             };
         }
-        let oco = oco!($oco, "SELL")
+        let oco = unpegged!(oco!($oco, "SELL"), "SELL", below)
             .above_type("LIMIT_MAKER")
             .above_peg_price_type("MARKET_PEG");
         let oto = one_pending!($oto).pending_quantity(Decimal::ONE);
-        let otoco = two_pending!($otoco, "SELL").pending_quantity(Decimal::ONE);
+        let otoco = unpegged_pair!(two_pending!($otoco, "SELL")).pending_quantity(Decimal::ONE);
         let opo = one_pending!($opo);
-        let opoco = two_pending!($opoco, "SELL");
+        let opoco = unpegged_pair!(two_pending!($opoco, "SELL"));
         [
             ("new order", send!($place, ruled_out!(single!($new)))),
             ("order test", send!(order_test, ruled_out!(single!(OrderTest)))),
@@ -582,6 +622,15 @@ fn fix_refusal(kind: fix::RequestKind, fields: FixFields) -> Option<Error> {
         .err()
 }
 
+/// The reason of a refusal, and the tag of the field if it names one.
+fn fix_reason(error: Option<&Error>) -> Option<String> {
+    match error? {
+        Error::Validation(reason) => Some((*reason).into()),
+        Error::FixField { tag, reason } => Some(format!("{reason} {tag}")),
+        _ => None,
+    }
+}
+
 /// What each FIX order message refuses about the order: alone, as a replacement, and as
 /// the pending and the working order of a list.
 fn fix_refusals(order: &FixFields) -> [Option<Error>; 4] {
@@ -639,7 +688,11 @@ const IOC: (&str, &str) = ("TimeInForce", "3");
 /// required.
 #[test]
 fn every_fix_order_message_applies_the_same_peg_rules() {
-    const MISSING: &str = "missing conditional FIX field";
+    const UNTIMED: &str = "missing conditional FIX field 59";
+    const UNTYPED: &str = "missing conditional FIX field 1100";
+    const INACTIVE: &str = "missing conditional FIX field 1101";
+    const UNWATCHED: &str = "missing conditional FIX field 1107";
+    const UNDIRECTED: &str = "missing conditional FIX field 1109";
     const NO_ACTIVATION: &str = "FIX trigger price or trailing delta required";
     let stop_limit = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]);
     let until_canceled = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
@@ -695,14 +748,13 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
             fix_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]),
             "FIX PRIMARY_PEG on a limit order requires GTC",
         ),
-        (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
-        (fix_order(&[PEGGED, FIXED, MARKET_PEG]), MISSING),
-        (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
-        (
-            without(&stop_limit, "TriggerType"),
-            "FIX trigger constants required",
-        ),
-        (without(&stop_limit, "TriggerPriceDirection"), MISSING),
+        (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
+        (fix_order(&[PEGGED, FIXED, MARKET_PEG]), UNTIMED),
+        (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
+        (without(&stop_limit, "TriggerType"), UNTYPED),
+        (without(&stop_limit, "TriggerAction"), INACTIVE),
+        (without(&stop_limit, "TriggerPriceType"), UNWATCHED),
+        (without(&stop_limit, "TriggerPriceDirection"), UNDIRECTED),
         (without(&stop_limit, "TriggerPrice"), NO_ACTIVATION),
         (without(&until_canceled, "TriggerPrice"), NO_ACTIVATION),
         // Each trigger field alone still says that the order waits for a trigger.
@@ -712,10 +764,8 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
         (pegged_with("TriggerPriceDirection", "U"), NO_ACTIVATION),
     ] {
         for error in fix_refusals(&refused) {
-            assert!(
-                matches!(error, Some(Error::Validation(found)) if found == reason),
-                "{refused:?}: {error:?}"
-            );
+            let found = fix_reason(error.as_ref());
+            assert_eq!(found.as_deref(), Some(reason), "{refused:?}: {error:?}");
         }
     }
 }
@@ -743,10 +793,11 @@ fn fix_priced(
 fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
     const TIER: Option<&str> = Some("3");
     const LIMIT: (&str, &str) = ("OrdType", "2");
-    const PAIR: &str = "FIX peg offset pair";
-    const UNPEGGED: &str = "FIX peg offset needs PegPriceType";
+    const NO_OFFSET_VALUE: &str = "FIX peg offset pair 211";
+    const NO_OFFSET_TYPE: &str = "FIX peg offset pair 836";
+    const UNPEGGED: &str = "FIX peg offset needs PegPriceType 1094";
     const NOT_PEGGED_TYPE: &str = "FIX PegPriceType needs the pegged order type";
-    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType";
+    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType 1094";
     let pegged = || fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
     let limit = || fix_order(&[LIMIT, GTC]);
     let market = || fix_order(&[("OrdType", "1")]);
@@ -765,10 +816,10 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
         }
     }
     for (refused, reason) in [
-        (fix_priced(pegged(), None, None, Some(5)), PAIR),
-        (fix_priced(pegged(), None, TIER, None), PAIR),
-        (fix_priced(limit(), Some(50), None, Some(5)), PAIR),
-        (fix_priced(limit(), Some(50), TIER, None), PAIR),
+        (fix_priced(pegged(), None, None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(pegged(), None, TIER, None), NO_OFFSET_VALUE),
+        (fix_priced(limit(), Some(50), None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(limit(), Some(50), TIER, None), NO_OFFSET_VALUE),
         (fix_priced(limit(), Some(50), TIER, Some(5)), UNPEGGED),
         (fix_priced(market(), None, TIER, Some(5)), UNPEGGED),
         (
@@ -799,42 +850,55 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
         (fix_order(&[("OrdType", "1"), FIXED]), MOVE_ONLY),
         (
             fix_order(&[PEGGED, PRIMARY_PEG, GTC]),
-            "missing conditional FIX field",
+            "missing conditional FIX field 835",
         ),
         (
             fix_order(&[PEGGED, FIXED, GTC]),
-            "missing conditional FIX field",
+            "missing conditional FIX field 1094",
         ),
     ] {
         for error in fix_refusals(&refused) {
-            assert!(
-                matches!(error, Some(Error::Validation(found)) if found == reason),
-                "{refused:?}: {error:?}"
-            );
+            let found = fix_reason(error.as_ref());
+            assert_eq!(found.as_deref(), Some(reason), "{refused:?}: {error:?}");
         }
     }
 }
 
-/// A `LIMIT_MAKER` has no trigger, so a triggered pegged order with `ExecInst (18)` `6` is
-/// a stop-limit order: it states its time in force and takes either peg.
+/// A pegged order with a trigger is a stop-limit order: it states its time in force, takes
+/// either peg, and cannot be post-only, which only a `LIMIT_MAKER` is.
 #[test]
-fn a_triggered_fix_peg_is_a_stop_limit_order_whatever_its_execution_instruction() {
+fn a_triggered_fix_peg_is_a_stop_limit_order() {
     for peg in [PRIMARY_PEG, MARKET_PEG] {
-        let untimed = fix_stop_order(&[PEGGED, FIXED, peg, POST_ONLY]);
+        let untimed = fix_stop_order(&[PEGGED, FIXED, peg]);
         for error in fix_refusals(&untimed) {
             assert!(
                 matches!(
                     error,
-                    Some(Error::Validation("missing conditional FIX field"))
+                    Some(Error::FixField {
+                        tag: 59,
+                        reason: "missing conditional FIX field"
+                    })
                 ),
                 "{untimed:?}: {error:?}"
             );
         }
         for time_in_force in [GTC, IOC] {
-            let timed = fix_stop_order(&[PEGGED, FIXED, peg, POST_ONLY, time_in_force]);
+            let timed = fix_stop_order(&[PEGGED, FIXED, peg, time_in_force]);
             // Only a limit order can be the working order of a list, the last of the four.
             for error in &fix_refusals(&timed)[..3] {
                 assert!(error.is_none(), "{timed:?}: {error:?}");
+            }
+            let post_only = fix_stop_order(&[PEGGED, FIXED, peg, POST_ONLY, time_in_force]);
+            for error in fix_refusals(&post_only) {
+                assert!(
+                    matches!(
+                        error,
+                        Some(Error::Validation(
+                            "FIX ExecInst 6 needs a limit order without a trigger"
+                        ))
+                    ),
+                    "{post_only:?}: {error:?}"
+                );
             }
         }
     }

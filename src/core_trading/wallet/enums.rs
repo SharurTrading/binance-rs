@@ -436,6 +436,14 @@ pub enum UniversalTransferType {
     MainPortfolioMargin,
     /// Venue `PORTFOLIO_MARGIN_MAIN`.
     PortfolioMarginMain,
+    /// Venue `MAIN_P2P`.
+    MainP2p,
+    /// Venue `P2P_MAIN`.
+    P2pMain,
+    /// Venue `FUNDING_P2P`.
+    FundingP2p,
+    /// Venue `P2P_FUNDING`.
+    P2pFunding,
     /// A value the source documentation does not list, kept exactly as the venue sent it.
     Unknown(String),
 }
@@ -475,6 +483,10 @@ impl UniversalTransferType {
             Self::OptionFunding => "OPTION_FUNDING",
             Self::MainPortfolioMargin => "MAIN_PORTFOLIO_MARGIN",
             Self::PortfolioMarginMain => "PORTFOLIO_MARGIN_MAIN",
+            Self::MainP2p => "MAIN_P2P",
+            Self::P2pMain => "P2P_MAIN",
+            Self::FundingP2p => "FUNDING_P2P",
+            Self::P2pFunding => "P2P_FUNDING",
             Self::Unknown(value) => value,
         }
     }
@@ -519,6 +531,10 @@ impl<'de> serde::Deserialize<'de> for UniversalTransferType {
             "OPTION_FUNDING" => Self::OptionFunding,
             "MAIN_PORTFOLIO_MARGIN" => Self::MainPortfolioMargin,
             "PORTFOLIO_MARGIN_MAIN" => Self::PortfolioMarginMain,
+            "MAIN_P2P" => Self::MainP2p,
+            "P2P_MAIN" => Self::P2pMain,
+            "FUNDING_P2P" => Self::FundingP2p,
+            "P2P_FUNDING" => Self::P2pFunding,
             _ => Self::Unknown(value),
         })
     }
@@ -568,12 +584,16 @@ impl<'de> serde::Deserialize<'de> for WalletType {
 /// Native `WithdrawStatus` values documented for this product.
 ///
 /// Documented at:
-/// - <https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw-history>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v1>
+/// - <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2>
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum WithdrawStatus {
     /// Venue code `0`.
     EmailSent,
+    /// Venue code `1`.
+    Cancelled,
     /// Venue code `2`.
     AwaitingApproval,
     /// Venue code `3`.
@@ -582,6 +602,8 @@ pub enum WithdrawStatus {
     Processing,
     /// Venue code `6`.
     Completed,
+    /// Venue code `7`.
+    PendingTopUp,
     /// Future native integer code, retained exactly.
     Unknown(i64),
 }
@@ -591,10 +613,12 @@ impl WithdrawStatus {
     pub fn value(&self) -> i64 {
         match self {
             Self::EmailSent => 0,
+            Self::Cancelled => 1,
             Self::AwaitingApproval => 2,
             Self::Rejected => 3,
             Self::Processing => 4,
             Self::Completed => 6,
+            Self::PendingTopUp => 7,
             Self::Unknown(value) => *value,
         }
     }
@@ -609,10 +633,12 @@ impl<'de> serde::Deserialize<'de> for WithdrawStatus {
         let value = <i64 as serde::Deserialize>::deserialize(deserializer)?;
         Ok(match value {
             0 => Self::EmailSent,
+            1 => Self::Cancelled,
             2 => Self::AwaitingApproval,
             3 => Self::Rejected,
             4 => Self::Processing,
             6 => Self::Completed,
+            7 => Self::PendingTopUp,
             _ => Self::Unknown(value),
         })
     }

@@ -6,7 +6,6 @@
 //! Generated market and user-data event payloads.
 
 use super::wire::PriceLevel;
-use crate::ClientOrderId;
 use crate::Decimal;
 use crate::SensitiveString;
 use serde::{Deserialize, Serialize};
@@ -133,6 +132,10 @@ pub struct AllMarketLiquidationOrderStreamsEvent {
     /// Wire key: `o`; required.
     #[serde(rename = "o")]
     pub o: AllMarketLiquidationOrderStreamsEventO,
+    /// Exact `ps` wire field.
+    /// Wire key: `ps`; optional.
+    #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Exact `st` wire field.
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
@@ -149,11 +152,11 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
-    /// Native `PositionSide` values documented for this product.
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
+    /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<super::enums::PositionSide>,
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
@@ -219,6 +222,10 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Wire key: `T`; optional.
     #[serde(rename = "T", skip_serializing_if = "Option::is_none")]
     pub upper_t: Option<i64>,
+    /// Exact `st` wire field.
+    /// Wire key: `st`; optional.
+    #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
+    pub st: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -572,12 +579,22 @@ pub struct ContractInfoStreamEventBksItem {
     pub bs: Option<i64>,
     /// Exact `bnf` wire field.
     /// Wire key: `bnf`; optional.
-    #[serde(rename = "bnf", skip_serializing_if = "Option::is_none")]
-    pub bnf: Option<i64>,
+    #[serde(
+        rename = "bnf",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bnf: Option<Decimal>,
     /// Exact `bnc` wire field.
     /// Wire key: `bnc`; optional.
-    #[serde(rename = "bnc", skip_serializing_if = "Option::is_none")]
-    pub bnc: Option<i64>,
+    #[serde(
+        rename = "bnc",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bnc: Option<Decimal>,
     /// Exact `mmr` wire field.
     /// Wire key: `mmr`; optional.
     #[serde(
@@ -589,8 +606,13 @@ pub struct ContractInfoStreamEventBksItem {
     pub mmr: Option<Decimal>,
     /// Exact `cf` wire field.
     /// Wire key: `cf`; optional.
-    #[serde(rename = "cf", skip_serializing_if = "Option::is_none")]
-    pub cf: Option<i64>,
+    #[serde(
+        rename = "cf",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cf: Option<Decimal>,
     /// Exact `mi` wire field.
     /// Wire key: `mi`; optional.
     #[serde(rename = "mi", skip_serializing_if = "Option::is_none")]
@@ -805,7 +827,7 @@ pub struct IndexKlineCandlestickStreamsEventK {
 }
 
 /// Provider alternatives for `IndexPriceStreamEvent`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum IndexPriceStreamEvent {
@@ -813,6 +835,22 @@ pub enum IndexPriceStreamEvent {
     IndexName(Box<IndexPriceStreamEventIndexName>),
     /// Wire alternative 2.
     SymbolName(Box<IndexPriceStreamEventSymbolName>),
+}
+impl<'de> Deserialize<'de> for IndexPriceStreamEvent {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = crate::core::decode::whole_part(d)?;
+        if crate::core::decode::part_tag(&value, "e")? != "indexPriceUpdate" {
+            return Err(crate::core::decode::refused_member(
+                "e",
+                "the event name indexPriceUpdate",
+            ));
+        }
+        if value.get("i").is_none_or(serde_json::Value::is_null) && value.get("s").is_some() {
+            crate::core::decode::decode_part(&value).map(|v| Self::SymbolName(Box::new(v)))
+        } else {
+            crate::core::decode::decode_part(&value).map(|v| Self::IndexName(Box::new(v)))
+        }
+    }
 }
 
 /// Provider-native `IndexPriceStreamEventIndexName` payload.
@@ -1235,11 +1273,11 @@ pub struct MarketLiquidationOrderStreamsEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
-    /// Native `PositionSide` values documented for this product.
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
+    /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<super::enums::PositionSide>,
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
@@ -1603,12 +1641,12 @@ pub struct PartialBookDepthStreamsEvent {
     pub previous_final_update_id: i64,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
-    #[serde(rename = "b", deserialize_with = "super::wire::decimal_rows")]
-    pub b: Vec<Vec<Decimal>>,
+    #[serde(rename = "b")]
+    pub b: Vec<PriceLevel>,
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
-    #[serde(rename = "a", deserialize_with = "super::wire::decimal_rows")]
-    pub a: Vec<Vec<Decimal>>,
+    #[serde(rename = "a")]
+    pub a: Vec<PriceLevel>,
     /// Exact `st` wire field.
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
@@ -1676,10 +1714,10 @@ pub struct AccountUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
@@ -1708,7 +1746,7 @@ pub struct AccountUpdateEventA {
     /// Exact `S` wire field.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
-    pub upper_s: Option<String>,
+    pub upper_s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1721,7 +1759,7 @@ pub struct AccountUpdateEventAUpperBItem {
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Exact `wb` wire field.
     /// Wire key: `wb`; required.
     #[serde(rename = "wb", deserialize_with = "super::wire::decimal")]
@@ -1746,7 +1784,7 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `pa` wire field.
     /// Wire key: `pa`; required.
     #[serde(rename = "pa", deserialize_with = "super::wire::decimal")]
@@ -1830,7 +1868,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `caid` wire field.
     /// Wire key: `caid`; required.
     #[serde(rename = "caid")]
-    pub caid: ClientOrderId,
+    pub caid: crate::StatedIdentity<crate::ClientOrderId>,
     /// Exact `aid` wire field.
     /// Wire key: `aid`; required.
     #[serde(rename = "aid")]
@@ -1846,7 +1884,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -1957,12 +1995,22 @@ pub struct AlgoUpdateEventO {
     pub spt: Option<String>,
     /// Sub price value, only meaningful for CHASE order.
     /// Wire key: `spv`; optional.
-    #[serde(rename = "spv", skip_serializing_if = "Option::is_none")]
-    pub spv: Option<String>,
+    #[serde(
+        rename = "spv",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub spv: Option<Decimal>,
     /// Sub price limit value, only meaningful for CHASE order.
     /// Wire key: `splv`; optional.
-    #[serde(rename = "splv", skip_serializing_if = "Option::is_none")]
-    pub splv: Option<String>,
+    #[serde(
+        rename = "splv",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub splv: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -2000,7 +2048,7 @@ pub struct ConditionalOrderTriggerRejectEventOr {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `i` wire field.
     /// Wire key: `i`; required.
     #[serde(rename = "i")]
@@ -2146,10 +2194,10 @@ pub struct MarginCallEvent {
     /// Wire key: `E`; required.
     #[serde(rename = "E")]
     pub upper_e: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `cw` wire field.
     /// Wire key: `cw`; optional.
     #[serde(
@@ -2175,7 +2223,7 @@ pub struct MarginCallEventPItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `PositionSide` values documented for this product.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
@@ -2250,10 +2298,10 @@ pub struct OrderTradeUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `o` wire field.
     /// Wire key: `o`; required.
     #[serde(rename = "o")]
@@ -2270,11 +2318,11 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c")]
-    pub c: ClientOrderId,
+    pub c: crate::StatedIdentity<crate::ClientOrderId>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -2358,7 +2406,7 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `N` wire field.
     /// Wire key: `N`; optional.
     #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
-    pub upper_n: Option<crate::Asset>,
+    pub upper_n: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `n` wire field.
     /// Wire key: `n`; optional.
     #[serde(

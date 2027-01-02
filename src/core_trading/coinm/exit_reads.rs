@@ -6,11 +6,13 @@
 //! Each method sends the same request as its ordinary counterpart and is admitted as
 //! cancellations and reducing orders are: up to the venue's whole limit, the exit
 //! reserve included. Only these explicit calls draw on the reserve; the ordinary
-//! methods never do, whatever the caller intends. This client does not bind the COIN-M
-//! [conditional cancel-all](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders)
-//! yet ([issue #250](https://github.com/SharurTrading/binance-rs/issues/250)), so an exit
-//! that must reach every conditional order lists them with
-//! [`super::RestClient::open_algo_orders_for_exit`] and cancels each one.
+//! methods never do, whatever the caller intends.
+//!
+//! After [`super::RestClient::cancel_all_algo_open_orders`], whose reply says neither, the
+//! two order reads show what is still open and the position read shows what the account
+//! holds. An order that triggered and filled first is in neither order list. Send the
+//! position read with a `pair` or `marginAsset`; without either it may leave out
+//! contracts that are not in `TRADING` status.
 
 use super::rest_models::{
     CurrentAllOpenOrdersResponse, OpenAlgoOrdersResponse, PositionInformationResponse,
@@ -75,6 +77,10 @@ impl super::RestClient {
     ///
     /// The same read as [`Self::position_information`], for an exit that must learn
     /// the positions it closes. It is sent at most once and never waits for capacity.
+    ///
+    /// Send `marginAsset` or `pair`. Without either, the read may leave out a position on a
+    /// contract that is delivering, settling or halted. [`Self::position_information`] says
+    /// how the venue's notes differ on this.
     ///
     /// # Errors
     /// As [`Self::position_information`].

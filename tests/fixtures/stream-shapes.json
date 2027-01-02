@@ -318,7 +318,7 @@
       "product": "coinm",
       "transport": "streams",
       "operation": "conditionalOrderTriggerReject",
-      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
     },
     {
       "product": "coinm",
@@ -660,7 +660,7 @@
       "product": "portfolio_margin",
       "transport": "streams",
       "operation": "openOrderLoss",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml"
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml"
     },
     {
       "product": "portfolio_margin",
@@ -1432,9 +1432,10 @@
       "id": "stream-0019",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams"
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams",
+        "https://developers.binance.com/legacy-docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams"
       ],
-      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "note": "Reconstructed from official current-schema field examples. They show a level as its price alone; its quantity is from the first level of the whole-body example in the second source.",
       "response": {
         "e": "depthUpdate",
         "E": 1571889248277,
@@ -1445,12 +1446,14 @@
         "pu": 390497794,
         "b": [
           [
-            "7403.89"
+            "7403.89",
+            "0.002"
           ]
         ],
         "a": [
           [
-            "7405.96"
+            "7405.96",
+            "3.340"
           ]
         ],
         "ps": "BTCUSDT",
@@ -1695,7 +1698,7 @@
       "provenance": "current-schema-field-examples",
       "sources": [
         "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -2281,7 +2284,7 @@
       "operation": "indexPriceStream",
       "model": "binance_client::core_trading::coinm::stream_models::IndexPriceStreamEvent",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream",
-      "route": "/{pair}@indexPrice@{updateSpeed}",
+      "route": "/{pair}@indexPrice",
       "id": "stream-0044",
       "provenance": "current-schema-field-examples",
       "sources": [
@@ -2564,9 +2567,10 @@
       "id": "stream-0053",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#partial-book-depth-streams"
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#partial-book-depth-streams",
+        "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams"
       ],
-      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "note": "Reconstructed from official current-schema field examples. They show a level as its price alone; its quantity is from the first level of the whole-body example in the second source.",
       "response": {
         "e": "depthUpdate",
         "E": 1591269996801,
@@ -2578,12 +2582,14 @@
         "pu": 17276678,
         "b": [
           [
-            "9523.0"
+            "9523.0",
+            "5"
           ]
         ],
         "a": [
           [
-            "9524.6"
+            "9524.6",
+            "2"
           ]
         ],
         "st": 1
@@ -2916,7 +2922,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "forceOrder",
         "E": 1568014460893,
@@ -2951,7 +2957,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-mini-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrMiniTicker",
@@ -2982,7 +2988,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-tickers-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrTicker",
@@ -3022,7 +3028,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#continuous-contract-kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "continuous_kline",
         "E": 1607443058651,
@@ -3062,7 +3068,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "contractInfo",
         "E": 1669356423908,
@@ -3099,7 +3105,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "kline",
         "E": 1638747660000,
@@ -3139,7 +3145,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "markPriceUpdate",
         "E": 1562305380000,
@@ -3167,7 +3173,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-book-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "bookTicker",
         "u": 400900217,
@@ -3196,7 +3202,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#all-book-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "bookTicker",
         "u": 17242169,
@@ -3225,7 +3231,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "forceOrder",
         "E": 1591154240950,
@@ -3260,7 +3266,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-mini-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrMiniTicker",
@@ -3291,7 +3297,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-tickers-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrTicker",
@@ -3331,7 +3337,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#continuous-contract-kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "continuous_kline",
         "E": 1591261542539,
@@ -3371,7 +3377,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "contractInfo",
         "E": 1669647330375,
@@ -3409,7 +3415,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "kline",
         "E": 1591261542539,
@@ -3449,7 +3455,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "markPriceUpdate",
         "E": 1596095725000,
@@ -4060,7 +4066,7 @@
       "operation": "indexPriceStream",
       "model": "binance_client::core_trading::coinm::stream_models::IndexPriceStreamEvent",
       "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Index-Price-Stream",
-      "route": "/{pair}@indexPrice@{updateSpeed}",
+      "route": "/{pair}@indexPrice",
       "sources": [
         "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Index-Price-Stream",
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream"
@@ -5569,7 +5575,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Integration permits CM delivery symbols in the all-market mark-price stream; their funding-rate member remains the documented empty string.",
+      "note": "Integration permits CM delivery symbols in the all-market mark-price stream; their funding-rate member remains the documented empty string. The row is of another page, that of the COIN-M stream.",
       "response": [
         {
           "e": "markPriceUpdate",
@@ -6519,7 +6525,7 @@
       "product": "margin",
       "transport": "streams",
       "operation": "eventStreamTerminated",
-      "model": "binance_client::margin::event_payloads::UserPayload",
+      "model": "binance_client::margin::stream_models::EventStreamTerminatedEvent",
       "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated",
       "variant": "official-token-termination-event",
       "response": {
@@ -6532,7 +6538,7 @@
       "product": "margin",
       "transport": "streams",
       "operation": "eventStreamTerminated",
-      "model": "binance_client::margin::event_payloads::UserPayload",
+      "model": "binance_client::margin::stream_models::EventStreamTerminatedEvent",
       "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated",
       "variant": "official-subscription-event-envelope",
       "response": {
@@ -7581,7 +7587,7 @@
         "E": 1678710578788,
         "o": "-310.00000000"
       },
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
       "dispatch_kind": null,
       "expected_variant": "OpenOrderLoss",
@@ -8665,7 +8671,7 @@
       "provenance": "current-schema-field-examples",
       "sources": [
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -8711,12 +8717,12 @@
       "kind": "user",
       "operation": "conditionalOrderTriggerReject",
       "model": "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent",
-      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
       "event": "CONDITIONAL_ORDER_TRIGGER_REJECT",
       "id": "stream-0250",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -8768,7 +8774,7 @@
           "ia": false
         }
       },
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
       "dispatch_kind": null,
       "expected_variant": "AlgoOrderUpdate",
@@ -8777,6 +8783,552 @@
       "transport": "streams",
       "id": "stream-0251",
       "variant": "official-schema.synthetic.coinm"
+    },
+    {
+      "product": "stocks",
+      "kind": "priceStream",
+      "model": "binance_client::advanced_trading::stocks::stream_models::PriceStreamEvent",
+      "response": {
+        "e": "price",
+        "rates": [
+          {
+            "s": "AAPL",
+            "ac": "EQ_AAPL",
+            "p": "182.5",
+            "t": 1710320400000,
+            "pc": "181.2000",
+            "tc": "182.0000",
+            "lrc": "182.0000",
+            "prc": "181.2000",
+            "mp": "O"
+          },
+          {
+            "s": "TSLA",
+            "ac": "EQ_TSLA",
+            "p": "245.12",
+            "t": null,
+            "lrc": "243.5000",
+            "prc": null,
+            "mp": "ON"
+          }
+        ]
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#price-stream",
+      "dispatch": "binance_client::advanced_trading::stocks::event_payloads::decode",
+      "dispatch_kind": "priceStream",
+      "expected_variant": "PriceStream",
+      "route": "/price",
+      "operation": "priceStream",
+      "transport": "streams",
+      "id": "stream-0252"
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "allMarketLiquidationOrderStreams",
+      "model": "binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
+      "route": "/!forceOrder@arr",
+      "id": "stream-0253",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      ],
+      "note": "A row as both markets sent it on 2027-01-02, with its pair and market inside `o`; the times are replaced.",
+      "response": {
+        "e": "forceOrder",
+        "E": 2,
+        "o": {
+          "s": "API3USDT",
+          "S": "SELL",
+          "o": "LIMIT",
+          "f": "IOC",
+          "q": "1091.6",
+          "p": "0.1322",
+          "ap": "0.1340",
+          "X": "FILLED",
+          "l": "591.7",
+          "z": "1091.6",
+          "T": 1,
+          "ps": "API3USDT",
+          "st": 1
+        }
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "allMarketLiquidationOrderStreams",
+      "model": "binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
+      "route": "/!forceOrder@arr",
+      "id": "stream-0254",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
+      ],
+      "note": "A row as both markets sent it on 2027-01-02, with its pair and market inside `o`; the times are replaced.",
+      "response": {
+        "e": "forceOrder",
+        "E": 2,
+        "o": {
+          "s": "API3USDT",
+          "S": "SELL",
+          "o": "LIMIT",
+          "f": "IOC",
+          "q": "1091.6",
+          "p": "0.1322",
+          "ap": "0.1340",
+          "X": "FILLED",
+          "l": "591.7",
+          "z": "1091.6",
+          "T": 1,
+          "ps": "API3USDT",
+          "st": 1
+        }
+      }
+    },
+    {
+      "product": "usdm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "accountUpdate",
+      "model": "binance_client::core_trading::usdm::stream_models::AccountUpdateEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
+      "event": "ACCOUNT_UPDATE",
+      "id": "stream-0255",
+      "provenance": "recorded-demo-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams"
+      ],
+      "note": "The opening update recorded in tests/fixtures/usdm-cross-margin-account-update-2026-10-11.json, which states the margin asset `ma` of a cross position.",
+      "response": {
+        "E": 1791669961689,
+        "T": 1791669961689,
+        "a": {
+          "B": [
+            {
+              "a": "USDT",
+              "bc": "0",
+              "cw": "9999.99999999",
+              "wb": "9999.99999999"
+            }
+          ],
+          "P": [
+            {
+              "bep": "99999.99999999999",
+              "cr": "-0.0999",
+              "ep": "99999.9",
+              "iw": "0",
+              "ma": "USDT",
+              "mt": "cross",
+              "pa": "0.001",
+              "ps": "BOTH",
+              "s": "BTCUSDT",
+              "up": "0"
+            }
+          ],
+          "m": "ORDER"
+        },
+        "e": "ACCOUNT_UPDATE"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "user",
+      "operation": "accountUpdate",
+      "model": "binance_client::core_trading::coinm::stream_models::AccountUpdateEvent",
+      "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+      "event": "ACCOUNT_UPDATE",
+      "id": "stream-0256",
+      "provenance": "recorded-demo-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+      ],
+      "note": "The opening update recorded in tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json, which states the margin asset `ma` of a cross position.",
+      "response": {
+        "E": 1791669971626,
+        "T": 1791669971625,
+        "a": {
+          "B": [
+            {
+              "a": "BTC",
+              "bc": "0",
+              "cw": "0.00999999",
+              "wb": "0.00999999"
+            }
+          ],
+          "P": [
+            {
+              "bep": "99999.99999999",
+              "cr": "-0.00000099",
+              "ep": "99999.9",
+              "iw": "0",
+              "ma": "BTC",
+              "mt": "cross",
+              "pa": "1",
+              "ps": "BOTH",
+              "s": "BTCUSD_PERP",
+              "up": "-0.00000098"
+            }
+          ],
+          "m": "ORDER"
+        },
+        "e": "ACCOUNT_UPDATE"
+      }
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "markPriceOfAllSymbolsOfAPair",
+      "model": "Vec<binance_client::core_trading::coinm::stream_models::MarkPriceOfAllSymbolsOfAPairEventItem>",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair",
+      "route": "/{pair}@markPrice@{updateSpeed}",
+      "id": "stream-0257",
+      "provenance": "current-schema-field-examples",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair"
+      ],
+      "note": "The documented row with the moving average `ap`, which the page does not list. Only the stream of one symbol was recorded with it (stream-0263). The value is synthetic: it is the mark price, as in that recording.",
+      "response": [
+        {
+          "e": "markPriceUpdate",
+          "E": 1596095725000,
+          "s": "BTCUSD_201225",
+          "p": "10934.62615417",
+          "P": "10962.17178236",
+          "i": "10933.62615417",
+          "r": "",
+          "T": 0,
+          "st": 1,
+          "ap": "10934.62615417"
+        }
+      ]
+    },
+    {
+      "product": "portfolio_margin",
+      "kind": "executionReport",
+      "model": "binance_client::advanced_trading::portfolio_margin::stream_models::ExecutionReportEvent",
+      "response": {
+        "e": "executionReport",
+        "E": 1499405658658,
+        "s": "ETHBTC",
+        "c": "mUvoqJxFIILMdfAW5iGSOW",
+        "S": "BUY",
+        "o": "LIMIT",
+        "f": "GTC",
+        "q": "1.00000000",
+        "p": "0.10264410",
+        "P": "0.00000000",
+        "d": 4,
+        "F": "0.00000000",
+        "g": -1,
+        "C": "",
+        "x": "TRADE",
+        "X": "FILLED",
+        "r": "NONE",
+        "i": 4293153,
+        "l": "1.00000000",
+        "z": "1.00000000",
+        "L": "0.10264410",
+        "n": "0.00100000",
+        "N": "ETH",
+        "T": 1499405658657,
+        "t": 4293153,
+        "v": 3,
+        "I": 8641984,
+        "w": false,
+        "m": false,
+        "O": 1499405658657,
+        "Z": "0.10264410",
+        "Y": "0.10264410",
+        "Q": "0.00000000",
+        "D": 1668680518494,
+        "j": 1,
+        "J": 1000000,
+        "W": 1499405658657,
+        "V": "EXPIRE_MAKER",
+        "u": 1,
+        "U": 37,
+        "A": "3.000000",
+        "B": "3.000000",
+        "Cs": "BTCUSDT",
+        "pl": "2.123456",
+        "pL": "0.10000001",
+        "pY": "0.21234562",
+        "eR": "INSUFFICIENT_LIQUIDITY"
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+      "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
+      "dispatch_kind": null,
+      "expected_variant": "ExecutionReport",
+      "route": null,
+      "operation": "executionReport",
+      "transport": "streams",
+      "id": "stream-0258",
+      "variant": "official-example-with-a-commission",
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
+    },
+    {
+      "product": "stocks",
+      "kind": "orderReportStream",
+      "model": "binance_client::advanced_trading::stocks::stream_models::OrderReportStreamEvent",
+      "response": {
+        "e": "orderReport",
+        "E": 1710000000000,
+        "x": "ORDER_UPDATE",
+        "i": "b0b6dd9d-8b9b-48a9-ba46-b9d54906e415",
+        "ai": "4ce9353c-66d1-46c2-898f-fce867ab0247",
+        "b": "EQ_AAPL",
+        "q": "USD",
+        "S": "buy",
+        "o": "market",
+        "p": null,
+        "Q": 0,
+        "N": 1855,
+        "tc": 1856.2,
+        "fq": 5,
+        "FN": 927.5,
+        "Z": 50.0,
+        "n": "Regular",
+        "s": "partially_filled",
+        "T": 1710000000000,
+        "U": 1710000060000
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream",
+      "dispatch": "binance_client::advanced_trading::stocks::event_payloads::decode",
+      "dispatch_kind": "orderReportStream",
+      "expected_variant": "OrderReportStream",
+      "route": "/{listenKey}@orderReport",
+      "operation": "orderReportStream",
+      "transport": "streams",
+      "id": "stream-0259",
+      "variant": "official-example-of-a-market-buy",
+      "note": "The example of the page as a market buy, the one order that states its notional. The notional is synthetic."
+    },
+    {
+      "id": "stream-0260",
+      "product": "margin",
+      "transport": "streams",
+      "operation": "executionReport",
+      "model": "binance_client::margin::stream_models::ExecutionReportEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/ws-streams/~schemas#executionreport",
+      "variant": "official-example-with-a-commission",
+      "response": {
+        "e": "executionReport",
+        "E": 1499405658658,
+        "s": "ETHBTC",
+        "c": "mUvoqJxFIILMdfAW5iGSOW",
+        "S": "BUY",
+        "o": "LIMIT",
+        "f": "GTC",
+        "q": "1.00000000",
+        "p": "0.10264410",
+        "P": "0.00000000",
+        "F": "0.00000000",
+        "g": -1,
+        "C": "",
+        "x": "TRADE",
+        "X": "FILLED",
+        "r": "NONE",
+        "i": 4293153,
+        "l": "1.00000000",
+        "z": "1.00000000",
+        "L": "0.10264410",
+        "n": "0.00100000",
+        "N": "ETH",
+        "T": 1499405658657,
+        "t": 4293153,
+        "I": 8641984,
+        "w": false,
+        "m": false,
+        "M": false,
+        "O": 1499405658657,
+        "Z": "0.10264410",
+        "Y": "0.10264410",
+        "Q": "0.00000000",
+        "W": 1499405658657,
+        "V": "NONE",
+        "d": 4,
+        "D": 1668680518494,
+        "j": 1,
+        "J": 1000000,
+        "v": 3,
+        "A": "3.000000",
+        "B": "3.000000",
+        "u": 1,
+        "U": 37,
+        "Cs": "BTCUSDT",
+        "pl": "2.123456",
+        "pL": "0.10000001",
+        "pY": "0.21234562",
+        "b": "ONE_PARTY_TRADE_REPORT",
+        "a": 1234,
+        "k": "SOR",
+        "uS": true
+      },
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
+    },
+    {
+      "id": "stream-0261",
+      "product": "margin",
+      "transport": "streams",
+      "operation": "executionReport",
+      "model": "binance_client::margin::stream_models::ExecutionReportEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/ws-streams/~schemas#executionreport",
+      "variant": "official-example-of-a-cancellation",
+      "response": {
+        "e": "executionReport",
+        "E": 1499405658658,
+        "s": "ETHBTC",
+        "c": "cancelMyOrder1",
+        "S": "BUY",
+        "o": "LIMIT",
+        "f": "GTC",
+        "q": "1.00000000",
+        "p": "0.10264410",
+        "P": "0.00000000",
+        "F": "0.00000000",
+        "g": -1,
+        "C": "mUvoqJxFIILMdfAW5iGSOW",
+        "x": "CANCELED",
+        "X": "CANCELED",
+        "r": "NONE",
+        "i": 4293153,
+        "l": "0.00000000",
+        "z": "0.00000000",
+        "L": "0.00000000",
+        "n": "0",
+        "N": null,
+        "T": 1499405658657,
+        "t": -1,
+        "I": 8641984,
+        "w": false,
+        "m": false,
+        "M": false,
+        "O": 1499405658657,
+        "Z": "0.00000000",
+        "Y": "0.00000000",
+        "Q": "0.00000000",
+        "W": 1499405658657,
+        "V": "NONE",
+        "d": 4,
+        "D": 1668680518494,
+        "j": 1,
+        "J": 1000000,
+        "v": 3,
+        "A": "3.000000",
+        "B": "3.000000",
+        "u": 1,
+        "U": 37,
+        "Cs": "BTCUSDT",
+        "pl": "2.123456",
+        "pL": "0.10000001",
+        "pY": "0.21234562",
+        "b": "ONE_PARTY_TRADE_REPORT",
+        "a": 1234,
+        "k": "SOR",
+        "uS": true
+      },
+      "note": "The example of the page as a cancellation, the one report that names an original client order ID. The page shows that ID in `c` and an empty `C`, so the value of `C` is synthetic. The new ID in `c` is of the page of an order cancellation."
+    },
+    {
+      "product": "portfolio_margin",
+      "kind": "executionReport",
+      "model": "binance_client::advanced_trading::portfolio_margin::stream_models::ExecutionReportEvent",
+      "response": {
+        "e": "executionReport",
+        "E": 1499405658658,
+        "s": "ETHBTC",
+        "c": "cancelMyOrder1",
+        "S": "BUY",
+        "o": "LIMIT",
+        "f": "GTC",
+        "q": "1.00000000",
+        "p": "0.10264410",
+        "P": "0.00000000",
+        "d": 4,
+        "F": "0.00000000",
+        "g": -1,
+        "C": "mUvoqJxFIILMdfAW5iGSOW",
+        "x": "CANCELED",
+        "X": "CANCELED",
+        "r": "NONE",
+        "i": 4293153,
+        "l": "0.00000000",
+        "z": "0.00000000",
+        "L": "0.00000000",
+        "n": "0",
+        "N": null,
+        "T": 1499405658657,
+        "t": -1,
+        "v": 3,
+        "I": 8641984,
+        "w": false,
+        "m": false,
+        "O": 1499405658657,
+        "Z": "0.00000000",
+        "Y": "0.00000000",
+        "Q": "0.00000000",
+        "D": 1668680518494,
+        "j": 1,
+        "J": 1000000,
+        "W": 1499405658657,
+        "V": "EXPIRE_MAKER",
+        "u": 1,
+        "U": 37,
+        "A": "3.000000",
+        "B": "3.000000",
+        "Cs": "BTCUSDT",
+        "pl": "2.123456",
+        "pL": "0.10000001",
+        "pY": "0.21234562",
+        "eR": "INSUFFICIENT_LIQUIDITY"
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+      "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
+      "dispatch_kind": null,
+      "expected_variant": "ExecutionReport",
+      "route": null,
+      "operation": "executionReport",
+      "transport": "streams",
+      "id": "stream-0262",
+      "variant": "official-example-of-a-cancellation",
+      "note": "The example of the page as a cancellation, the one report that names an original client order ID. The page shows that ID in `c` and an empty `C`, so the value of `C` is synthetic. The new ID in `c` is of the page of an order cancellation."
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "markPriceStream",
+      "model": "binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
+      "route": "/{symbol}@markPrice@{updateSpeed}",
+      "id": "stream-0263",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
+        "https://github.com/SharurTrading/binance-rs/issues/71"
+      ],
+      "note": "The frame of a perpetual contract that issue #71 keeps from the public production stream of 2026-10-10. It has a funding rate, which the page shows empty, and the moving average `ap`, which the page does not list. The times are replaced.",
+      "response": {
+        "e": "markPriceUpdate",
+        "E": 1,
+        "s": "BTCUSD_PERP",
+        "p": "82689.20000000",
+        "ap": "82689.20000000",
+        "P": "82677.74105670",
+        "i": "82725.16581385",
+        "r": "0.00008187",
+        "T": 2,
+        "st": 2
+      }
     }
   ]
 }

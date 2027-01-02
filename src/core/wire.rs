@@ -4,8 +4,12 @@
 //! Product-neutral exact JSON values and retained future evidence.
 
 use crate::{
-    Decimal, Symbol,
-    core::zeroized::{Zeroized, zeroized},
+    Asset, Decimal, SensitiveString, StatedIdentity, Symbol,
+    core::{
+        decode::whole_part,
+        identity::SYMBOL,
+        zeroized::{Zeroized, zeroized},
+    },
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -17,7 +21,12 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
         Value::Number(value) => Cow::Owned(value.to_string()),
         _ => return Err("decimal must be a string or exact JSON number"),
     };
-    Decimal::from_str_exact(&text)
+    parse_decimal_text(&text)
+}
+
+/// Read a number with every digit of its text, which may have an exponent, or refuse it.
+pub(crate) fn parse_decimal_text(text: &str) -> Result<Decimal, &'static str> {
+    Decimal::from_str_exact(text)
         .or_else(|_| {
             let (base, _) = text
                 .split_once(['e', 'E'])
@@ -25,7 +34,7 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
                     "scientific exponent missing".into(),
                 ))?;
             Decimal::from_str_exact(base)?;
-            Decimal::from_scientific(&text)
+            Decimal::from_scientific(text)
         })
         .map_err(|_| "invalid or unrepresentable decimal")
 }
@@ -45,8 +54,7 @@ pub(crate) enum IntegerIdentity {
     Number(i64),
     Text(String),
 }
-// Not derived: the buffer serde reads untagged data into refuses an integer beyond 64
-// bits as "any value", which is not the type expected here.
+// Not derived: serde refuses untagged data without saying what was expected.
 impl<'de> Deserialize<'de> for IntegerIdentity {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
@@ -58,16 +66,9 @@ impl<'de> Deserialize<'de> for IntegerIdentity {
     }
 }
 
-/// One column of a row, decoded in place so that a refusal names the column.
+/// One amount of a row or a map, decoded in place so that a refusal names its place.
 #[derive(Deserialize)]
-struct Column(#[serde(deserialize_with = "decimal")] Decimal);
-
-pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
-    Ok(Vec::<Vec<Column>>::deserialize(d)?
-        .into_iter()
-        .map(|row| row.into_iter().map(|Column(value)| value).collect())
-        .collect())
-}
+pub(crate) struct Amount(#[serde(deserialize_with = "decimal")] pub(crate) Decimal);
 
 /// A book level's price and quantity, decoded in place so that a refusal names the column.
 #[derive(Deserialize)]
@@ -75,6 +76,25 @@ pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<De
 pub(crate) struct PriceRow(
     #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
     #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+);
+
+/// A candlestick's documented twelve columns, decoded in place so that a refusal names the
+/// column. Each product says what its volumes count.
+#[derive(Deserialize)]
+#[serde(expecting = "twelve kline columns")]
+pub(crate) struct KlineRow(
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) Value,
 );
 
 pub(crate) fn decimal<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
@@ -100,12 +120,16 @@ pub(crate) fn decimal_option_empty<'de, D: Deserializer<'de>>(
     }
 }
 
+/// The text that some pages print for a value the reply does not have. Only a field whose own page
+/// prints it may read it as absent: `NULL` is a possible asset, and so is any other spelling.
+const PRINTED_NULL: &str = "null";
+
 pub(crate) fn decimal_option_null_string<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<Decimal>, D::Error> {
     match Option::<Value>::deserialize(d)? {
         None => Ok(None),
-        Some(Value::String(value)) if value == "null" => Ok(None),
+        Some(Value::String(value)) if value == PRINTED_NULL => Ok(None),
         Some(value) => parse_decimal(&value)
             .map(Some)
             .map_err(serde::de::Error::custom),
@@ -125,6 +149,9 @@ pub(crate) fn decimal_empty<'de, D: Deserializer<'de>>(d: D) -> Result<Option<De
 
 /// Unknown future payloads are retained, with redacted Debug output. One can name a listen
 /// key, so its text is zeroized on drop.
+///
+/// `serde_json` reserves the member name `$serde_json::private::Number`. An object whose only
+/// member has that name and holds a number as text is kept as that number.
 #[derive(Clone, PartialEq, Eq)]
 pub struct UnknownMessage(Zeroized<Value>);
 impl UnknownMessage {
@@ -155,7 +182,7 @@ impl serde::Serialize for UnknownMessage {
 }
 impl<'de> Deserialize<'de> for UnknownMessage {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Value::deserialize(d).map(Self::from)
+        whole_part(d).map(Self)
     }
 }
 
@@ -197,6 +224,45 @@ pub(crate) fn integer_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i
         .transpose()
 }
 
+/// Only a field whose page prints the text "null" for an absent integer uses this parser.
+pub(crate) fn integer_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<i64>, D::Error> {
+    Option::<Value>::deserialize(d)?
+        .filter(|value| value != PRINTED_NULL)
+        .map(|value| integer_value(value).map_err(serde::de::Error::custom))
+        .transpose()
+}
+
+/// Only a field whose page prints the text "null" for no asset uses this parser.
+pub(crate) fn asset_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<StatedIdentity<Asset>>, D::Error> {
+    let stated = Option::<StatedIdentity<Asset>>::deserialize(d)?;
+    Ok(stated.filter(|stated| stated.named().map(Asset::as_str) != Some(PRINTED_NULL)))
+}
+
+/// Only a field whose page prints the text "null" for no link uses this parser.
+pub(crate) fn sensitive_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<SensitiveString>, D::Error> {
+    let stated = Option::<SensitiveString>::deserialize(d)?;
+    Ok(stated.filter(|stated| stated.as_str() != PRINTED_NULL))
+}
+
+/// Only a yes-or-no field that its page declares as text, and prints as the text "null", uses this
+/// parser. What text says yes is not documented, so any text is kept, and a boolean as its text.
+pub(crate) fn flag_text_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    match Option::<Value>::deserialize(d)? {
+        None => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text).filter(|text| text != PRINTED_NULL)),
+        Some(Value::Bool(flag)) => Ok(Some(flag.to_string())),
+        Some(_) => Err(refused("text or a boolean")),
+    }
+}
+
 pub(crate) fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     integer_value(Value::deserialize(d)?).map_err(serde::de::Error::custom)
 }
@@ -206,8 +272,20 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
 ) -> Result<Option<Symbol>, D::Error> {
     Option::<String>::deserialize(d)?
         .filter(|s| !s.is_empty())
-        .map(|s| Symbol::new(s).map_err(serde::de::Error::custom))
+        .map(|s| Symbol::new(s).map_err(|_| refused(SYMBOL)))
         .transpose()
+}
+
+/// Only a field whose page shows an empty value for an absent identity uses this parser.
+pub(crate) fn stated_option_empty<'de, D, T>(d: D) -> Result<Option<StatedIdentity<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let stated = Option::<StatedIdentity<T>>::deserialize(d)?;
+    Ok(stated.filter(|stated| {
+        !matches!(stated, StatedIdentity::Unreadable(value) if value.as_value().as_str() == Some(""))
+    }))
 }
 
 #[cfg(test)]
@@ -217,6 +295,7 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
 )]
 mod tests {
     use super::*;
+    use crate::core::exact::{DIGITS, Exact};
 
     #[test]
     fn an_unknown_payload_is_kept_as_received_and_zeroized_on_drop() {
@@ -228,6 +307,55 @@ mod tests {
         crate::core::zeroized::assert_zeroized_on_drop(&message.0);
         message.0.zeroize();
         assert_eq!(message.as_value()["listenKey"], "");
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Order {
+        #[serde(rename = "orderId")]
+        order_id: i64,
+        #[serde(flatten)]
+        extra: UnknownMessage,
+    }
+
+    fn order(reply: &Value) -> Order {
+        Order::deserialize(Exact(reply)).unwrap()
+    }
+
+    #[test]
+    fn a_member_named_like_a_number_costs_no_other_unmodelled_field() {
+        for reserved in [
+            serde_json::json!("7"),
+            serde_json::json!("text"),
+            serde_json::json!(7),
+            serde_json::json!({"deep": [1.5]}),
+        ] {
+            let extra = serde_json::json!({DIGITS: reserved, "futureField": {"a": [1, null]}});
+            let mut reply = extra.clone();
+            reply["orderId"] = 7.into();
+            let order = order(&reply);
+            assert_eq!(order.order_id, 7);
+            assert_eq!(*order.extra.as_value(), extra);
+            // A part that is kept whole is no different, at any depth.
+            let rows = serde_json::json!([extra, [extra]]);
+            let kept = UnknownMessage::deserialize(&rows).unwrap();
+            assert_eq!(*kept.as_value(), rows);
+        }
+        // Alone, it is kept unless it holds a number as text.
+        let order = order(&serde_json::json!({"orderId": 7, DIGITS: 7}));
+        assert_eq!(*order.extra.as_value(), serde_json::json!({DIGITS: 7}));
+    }
+
+    #[test]
+    fn the_reserved_member_alone_with_a_number_as_text_is_read_as_that_number() {
+        let order = order(&serde_json::json!({"orderId": 7, DIGITS: "1.10"}));
+        assert_eq!(order.order_id, 7);
+        assert_eq!(order.extra.as_value().to_string(), "1.10");
+        // The text of a message is read by `serde_json`, which looks at the first member only.
+        let text = |members: &str| serde_json::from_str::<Value>(&format!("{{{members}}}"));
+        assert!(text(&format!(r#""{DIGITS}":"7","orderId":7"#)).is_err());
+        assert!(text(&format!(r#""orderId":7,"{DIGITS}":"7""#)).is_ok());
+        let nested = text(&format!(r#""future":{{"{DIGITS}":"7"}}"#)).unwrap();
+        assert_eq!(nested, serde_json::json!({"future": 7}));
     }
 
     #[derive(Debug, Deserialize)]
@@ -258,6 +386,11 @@ mod tests {
     #[derive(Debug, Deserialize)]
     struct OptionalInteger {
         #[serde(default, deserialize_with = "integer_option")]
+        amount: Option<i64>,
+    }
+    #[derive(Debug, Deserialize)]
+    struct NullSentinelInteger {
+        #[serde(default, deserialize_with = "integer_option_null_string")]
         amount: Option<i64>,
     }
 
@@ -315,6 +448,29 @@ mod tests {
         assert!(serde_json::from_str::<EmptySentinel>(r#"{"amount":"null"}"#).is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>("{}").is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>(r#"{"amount":null}"#).is_err());
+    }
+
+    #[test]
+    fn an_integer_printed_as_the_text_null_is_absent_only_where_a_page_prints_it() {
+        let read = |text| serde_json::from_str::<NullSentinelInteger>(text).map(|row| row.amount);
+        for text in ["{}", r#"{"amount":null}"#, r#"{"amount":"null"}"#] {
+            assert_eq!(read(text).unwrap(), None, "{text}");
+        }
+        for text in [r#"{"amount":3}"#, r#"{"amount":"3"}"#] {
+            assert_eq!(read(text).unwrap(), Some(3), "{text}");
+        }
+        for text in [
+            r#"{"amount":""}"#,
+            r#"{"amount":"NULL"}"#,
+            r#"{"amount":"garbage"}"#,
+            r#"{"amount":1.5}"#,
+            r#"{"amount":true}"#,
+            r#"{"amount":["null"]}"#,
+        ] {
+            assert!(read(text).is_err(), "{text}");
+        }
+        assert!(serde_json::from_str::<OptionalInteger>(r#"{"amount":"null"}"#).is_err());
+        assert!(serde_json::from_str::<RequiredInteger>(r#"{"amount":"null"}"#).is_err());
     }
 
     #[test]

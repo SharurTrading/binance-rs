@@ -141,7 +141,7 @@ async fn spot_api_signature_subscription_delivers_partial_balances_and_shutdown_
         } => {
             assert_eq!(g, generation);
             assert_eq!(p.upper_b.len(), 1);
-            assert_eq!(p.upper_b[0].a.as_str(), "BTC");
+            assert_eq!(p.upper_b[0].a.named().unwrap().as_str(), "BTC");
             assert_eq!(
                 p.upper_b[0].f,
                 Decimal::from_str_exact("1.0000000000000000000000000001").unwrap()
@@ -419,7 +419,7 @@ async fn coinm_market_stream_uses_plain_combined_path_and_joins_retirement() {
         .streams_url(&url)
         .unwrap();
     let stream =
-        coinm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSD_PERP").unwrap(), "100ms")
+        coinm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSD_PERP").unwrap(), Some("100ms"))
             .unwrap();
     let (mut events, driver) = coinm::Streams::connect(config, &[stream]).await.unwrap();
     let driver = tokio::spawn(driver.run());
@@ -505,7 +505,8 @@ async fn usdm_unknown_stream_name_is_retained_and_keeps_the_generation_alive() {
         .streams_url(&url)
         .unwrap();
     let stream =
-        usdm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSDT").unwrap(), "100ms").unwrap();
+        usdm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSDT").unwrap(), Some("100ms"))
+            .unwrap();
     let (mut events, driver) = usdm::Streams::connect(config, usdm::Route::Public, &[stream])
         .await
         .unwrap();
@@ -572,7 +573,7 @@ async fn coinm_unknown_stream_name_is_retained_and_keeps_the_generation_alive() 
         .streams_url(&url)
         .unwrap();
     let stream =
-        coinm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSD_PERP").unwrap(), "100ms")
+        coinm::Stream::diff_book_depth_streams(&Symbol::new("BTCUSD_PERP").unwrap(), Some("100ms"))
             .unwrap();
     let (mut events, driver) = coinm::Streams::connect(config, &[stream]).await.unwrap();
     let driver = tokio::spawn(driver.run());
@@ -623,7 +624,8 @@ async fn spot_unknown_stream_name_is_retained_and_keeps_the_generation_alive() {
         .unwrap()
         .streams_url(&url)
         .unwrap();
-    let stream = spot::Stream::diff_book_depth(&Symbol::new("BTCUSDT").unwrap(), "100ms").unwrap();
+    let stream =
+        spot::Stream::diff_book_depth(&Symbol::new("BTCUSDT").unwrap(), Some("100ms")).unwrap();
     let (mut events, driver) = spot::Streams::connect(config, &[stream]).await.unwrap();
     let driver = tokio::spawn(driver.run());
     let generation = events.generation();
@@ -713,6 +715,7 @@ async fn spot_late_cancel_replace_preserves_both_legs_and_microsecond_generation
         panic!("missing caller ID")
     };
     assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+    assert_eq!(client_order_ids["cancelOrderId"], "9");
     tokio::time::resume();
     release_tx.send(()).unwrap();
     match events.recv().await.unwrap() {
@@ -731,6 +734,7 @@ async fn spot_late_cancel_replace_preserves_both_legs_and_microsecond_generation
                 response.client_order_ids["newClientOrderId"],
                 "caller &/订单"
             );
+            assert_eq!(response.client_order_ids["cancelOrderId"], "9");
         }
         other => panic!("unexpected event {other:?}"),
     }
@@ -1249,7 +1253,7 @@ async fn a_market_stream_is_refused_on_the_public_route() {
         .streams_url(&url)
         .unwrap();
     let symbol = Symbol::new("BTCUSDT").unwrap();
-    let depth = usdm::Stream::diff_book_depth_streams(&symbol, "100ms").unwrap();
+    let depth = usdm::Stream::diff_book_depth_streams(&symbol, Some("100ms")).unwrap();
     let (mut events, driver) = usdm::Streams::connect(config, usdm::Route::Public, &[depth])
         .await
         .unwrap();

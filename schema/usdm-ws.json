@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "e7764484e1841b9475c2f8dd9b7627c84ddccaa8b0285de9dcca3d87e2d30a2a",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "d4f7bc5affc645529733477177804acd25137f33cfb7f8e28c9ec82bdaddd3c7",
   "operations": [
     {
       "tags": [
@@ -147,7 +147,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "walletBalance": {
                               "type": "string",
@@ -232,7 +233,8 @@
                               "x-decimal": true
                             },
                             "leverage": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "isolated": {
                               "type": "boolean"
@@ -432,7 +434,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "walletBalance": {
                               "type": "string",
@@ -516,7 +519,8 @@
                               "x-decimal": true
                             },
                             "isolatedWallet": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "initialMargin": {
                               "type": "string",
@@ -648,10 +652,13 @@
                     "items": {
                       "properties": {
                         "accountAlias": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "balance": {
                           "type": "string",
@@ -795,10 +802,13 @@
                     "items": {
                       "properties": {
                         "accountAlias": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "balance": {
                           "type": "string",
@@ -1997,7 +2007,8 @@
       },
       "path": "/order.modify",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -2063,7 +2074,9 @@
                       "enum": [
                         "IOC",
                         "GTC",
-                        "FOK"
+                        "FOK",
+                        "GTX",
+                        "GTD"
                       ]
                     },
                     "quantity": {
@@ -2704,7 +2717,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "liquidationPrice": {
                           "type": "string",
@@ -2727,7 +2741,8 @@
                           "x-decimal": true
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "symbol": {
                           "type": "string"
@@ -2899,10 +2914,12 @@
                           "x-decimal": true
                         },
                         "marginAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "initialMargin": {
                           "type": "string",

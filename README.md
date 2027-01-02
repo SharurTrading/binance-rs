@@ -37,10 +37,10 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | --- | ---: | ---: | ---: | ---: |
 | USDⓈ-M | 95 | 18 + 3 session methods | 21 | 10 |
 | Spot (JSON catalog) | 48 | 52 + 3 session methods | 15 | 6 |
-| Wallet | 43 | — | — | — |
+| Wallet | 44 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 69 | 10 + 3 session methods | 19 | 9 |
+| COIN-M (initial coverage) | 70 | 12 + 3 session methods | 19 | 9 |
 | Margin | 70 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
@@ -53,7 +53,7 @@ Advanced Trading clients are available under `binance_client::advanced_trading`:
 | Algo Trading (Spot/Futures TWAP and VP) | 12 | — | — |
 | Copy Trading | 2 | — | — |
 | Alpha Trading | 6 | 13 | — |
-| Stocks Trading | 16 | 6 | 1 |
+| Stocks Trading | 18 | 6 | 1 |
 
 [Advanced Trading coverage](docs/advanced-trading-coverage.md) records the native
 routes, protocol sources, quota rules and synthetic verification limits.
@@ -79,7 +79,12 @@ Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
 An order list whose legs or sides the venue's documentation rules out is refused before
-sending; see [Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists).
+sending. Spot and Margin document different rules; see
+[Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists) and
+[Margin order lists](docs/margin-coverage.md#order-lists). An order with a field that its type
+does not have is refused too, for [Spot](docs/spot-coinm-coverage.md#spot-order-types),
+[Margin](docs/margin-coverage.md#order-types) and
+[Portfolio Margin](docs/advanced-trading-coverage.md#portfolio-margin-orders).
 The evidence for COIN-M conditional orders and their user events is in
 [Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,
@@ -157,10 +162,11 @@ async fn main() -> Result<(), Error> {
 }
 ```
 
-Financial fields use `Decimal`, parsed without floats or silent rounding. Futures
-depth arrays apply the same exact parser to every price and quantity token; values
-outside Decimal coefficient or scale limits fail decoding. Request
-builders validate required/conditional inputs on `build()` and again at dispatch.
+Financial fields use `Decimal`, parsed without floats or silent rounding. Every JSON
+depth level is an exact `PriceLevel` of one price and one quantity, in diff and partial
+depth events and in order-book replies. Any other level, or a value outside Decimal
+coefficient or scale limits, fails decoding. Request builders validate
+required/conditional inputs on `build()` and again at dispatch.
 Outgoing enum values are checked; unknown incoming fields remain open to provider
 additions. Contract status and contract type (USDⓈ-M and COIN-M), Spot symbol status
 and the USDⓈ-M funding rate type decode to typed enums in each product's `enums`
@@ -192,17 +198,27 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   single-symbol exchange information read got a complete listing without its symbol.
   The category holds no raw dependency error, response body, or URL. An
   `Error::Transport` from a WebSocket upgrade always names a category. After the
-  upgrade, WebSocket transport errors use `None`, with three exceptions:
+  upgrade, WebSocket transport errors use `None`, with these exceptions:
+  `UnexpectedContentType` for a JSON reply on an SBE connection that does not refuse its
+  request,
   `ResponseDecodeFailed` for a reply matched to its API request, on time or late, whose
-  result does not fit the operation's response type, and `RateEvidenceFailed` when a Spot
+  result does not fit the operation's response type, or which states no usable status or
+  neither a result nor an error, `BinaryDecodeFailed` for such a reply
+  whose SBE result does not decode, and `RateEvidenceFailed` when a Spot
   `exchange_info` result states an unusable limit or a Spot `account_rate_limits_orders`
-  result states an unusable limit or count. Adding this public field changes
+  result states an unusable limit or count. For the three decode failures,
+  `Error::Transport.malformed` names the field at fault and the type expected there, such as
+  `fills[1].price` and `an exact decimal`, and never the value received.
+  Adding these public fields changes
   exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
-  reconciliation. A failure applying
-  rate evidence after a response now reports `Unknown` for a sent mutation or
-  `ReadFailed` for a read, retaining the received metadata and caller IDs; it
-  previously surfaced as a configuration error classified `NotSent`.
+  reconciliation. When the rate evidence of a REST or WebSocket API reply cannot be
+  applied, the request still gets the venue's answer. A WebSocket API
+  generation then ends. It ends with a `Gap` when the client cannot read its clock or
+  cannot use a limit that the reply states. When the client's own rate budget fails, there is
+  no `Gap` before `Retired`, and the driver's `run` returns the error. A reply can fail with
+  `RateEvidenceFailed` instead only if it answers a read of the venue's limits: exchange
+  information or an account's order counts.
   The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
   A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
   the body is kept or classified, the connection is not reused with bytes unread, and a
@@ -245,24 +261,30 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   `Expired("connect")` at this check. The attempt remains charged in its original
   window; no refund, repricing or retry occurs. Raw headers, URLs and server text
   are not exposed.
-  A failed receipt-clock observation returns `RateEvidenceFailed` with received
-  metadata. Later admission reports `ReceiptClockHold` when unavailable receipt
+  If the client cannot read its clock when a WebSocket upgrade is answered, the upgrade fails
+  with `RateEvidenceFailed` and the received metadata. A REST or WebSocket API reply still
+  gives its request the venue's answer, an accepted order included. A WebSocket API generation
+  then ends with a `Gap`.
+  Later admission reports `ReceiptClockHold` when unavailable receipt
   timing holds the pool. Counters and relative retry timing are never dated at
   send time. Restore valid time and resolve the received quota evidence before
   releasing the receipt-clock hold. The hold stays in force across quota
   windows and reserve changes.
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
-  reports one malformed complete WebSocket message without closing the
-  generation. On an API socket that message can be the reply to a pending request, an
-  order included; the request then stays pending until its own deadline. On market
+  reports one malformed complete WebSocket message. The generation stays open, unless
+  that message also ends it, as an SBE reply that reports a revoked API key does; a
+  `Gap` and `Retired` then follow. On an API socket the message can be the reply to a
+  pending request, an order included. If the client cannot match it to the request, the
+  request stays pending until its own deadline, or until the generation ends. On market
   sockets `stream` is the combined-stream name the lost record's envelope carried, such
   as `btcusdt@depth@100ms`, and `None` when the frame was not JSON, named no stream, was
   binary SBE, or came from a user-data socket; the raw payload is never exposed. For a
   known event, `error` is `Error::MalformedEvent`, which names the event kind, the field
   that failed and the type expected there, never the value. Later
-  messages remain deliverable in source order without acknowledgement. Terminal
-  transport/session/control faults still report `Gap` followed by `Retired`.
+  messages on an open generation remain deliverable in source order without
+  acknowledgement. Terminal transport/session/control faults still report `Gap`
+  followed by `Retired`.
 - Market and execution connections are separate. Mixed market routes are refused.
   Spot execution events arrive through WebSocket API subscriptions; Futures use
   listen keys. Renewal and reconnect are explicit caller operations; no automatic
@@ -311,9 +333,9 @@ that venue pool and environment, so every client counts against one weight limit
 | --- | --- | ---: | --- |
 | Spot | Spot | 6,000 | [Spot rate limiters](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#rate-limiters-ratelimittype) |
 | Futures | USDⓈ-M and COIN-M together | 2,400 | [UM/CM integration notice](https://developers.binance.info/docs/derivatives/coin-margined-futures/Important-CM-UM-Integration-Notice), A.3 |
-| Options | Options | 2,400 | [Options rate limiters](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition) |
+| Options | Options | 400 | [What production states](docs/options-coverage.md#rest-and-execution) |
 
-Demo and production never share a pool. Each pool starts at its documented baseline;
+Demo and production never share a pool. Each pool starts at its baseline;
 every REST exchange information reply and Spot WebSocket API `exchangeInfo`
 result hands its `rateLimits` to the pool, and the
 latest stated `REQUEST_WEIGHT` per minute (and Spot's `RAW_REQUESTS` per five
@@ -322,7 +344,8 @@ account order limits (see [Order limits](#order-limits)). A counted window state
 positive limit fails the read with `TransportFailure::RateEvidenceFailed` and leaves the
 pool unchanged; of two statements of one window in a reply, the stricter binds. Every
 `X-MBX-USED-WEIGHT-1M` raises the pool's count, and a `Retry-After` or `418` holds
-every client of the pool. A request the pool cannot take is refused unsent as
+every client of the pool, unless the reply
+[refused an order for the account's order limit](#order-limits). A request the pool cannot take is refused unsent as
 `Error::Admission` with its retry delay.
 
 ### Trade read admission evidence
@@ -409,9 +432,11 @@ Each `Config::new` keeps its own account owner; clone a product `Config` to shar
 budgets between its REST and WebSocket clients. Across products or credentials of
 one account, name the account with an `AccountKey` (see
 [Sharing an account](#sharing-an-account)). Spot shares REST/WS weight,
-daily/ten-second order counts, and connection-attempt limits. Successful ordinary
-Spot submits/cancels release the documented weight reservation; failures remain
-charged and observed venue counters are never reduced.
+daily/ten-second order counts, and connection-attempt limits. A Spot order request
+that Binance makes
+[free on success](docs/behaviour-guide.md#weight-of-successful-spot-order-requests)
+releases its weight reservation; failures remain charged and observed venue counters
+are never reduced.
 
 Spot FIX connection attempts count twice — once against the account's own window
 and once against the IP's — because the venue checks both independently. Two
@@ -423,13 +448,13 @@ never burns an account slot.
 ### Order limits
 
 Binance counts orders per account. Each account owner starts from its pool's
-documented order figures:
+order figures:
 
 | Pool | Ten seconds | Minute | Day | Source |
 | --- | ---: | ---: | ---: | --- |
 | Spot | 50 | none | 160,000 | `rateLimits` examples in the [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md) and [WebSocket API](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md) |
 | Futures | 300 | 1,200 | none | [UM/CM integration notice](https://developers.binance.info/docs/derivatives/coin-margined-futures/Important-CM-UM-Integration-Notice), A.3 |
-| Options | none | 1,200 | none | [Options rate limiters](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition) |
+| Options | 30 | 100 | none | [What production states](docs/options-coverage.md#rest-and-execution) |
 
 Exchange information `rateLimits` lists the venue's `ORDERS` limiters. Every `ORDERS`
 entry for ten seconds, one minute or one day that a client of the pool reads, through
@@ -440,8 +465,38 @@ a window the pool has no figure for adds it; other intervals are not counted. In
 futures pool, USDⓈ-M and COIN-M statements replace one shared set of figures, window
 by window.
 
+An order that the venue refuses with `-1015` is over its account's limit, not the address'. If
+the reply has a `Retry-After`, the client refuses every order of that account owner until the time has
+passed, on REST, the WebSocket API and FIX, those that reduce a position included. Cancels and
+reads of the account, and every request of other accounts, go on.
+A Spot cancel-replace with `orderRateLimitExceededMode=CANCEL_ONLY`, and a FIX one with
+`OrderRateLimitExceededMode=2`, also goes on, because the venue
+[always cancels the old order](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
+for it. It still needs room in the order windows above.
+
+Without a `Retry-After`, a `-1015` makes nothing wait. The client sends the next order as soon as
+its own order windows have room, so stop placing orders yourself until trades occur or the window
+ends. Only the [Spot](https://developers.binance.com/en/docs/products/spot/rest-api#unfilled-order-count)
+pages document the header for this limit. The
+[Margin](https://developers.binance.com/en/docs/products/margin-trading/general-info) page says
+that the refusal comes without it, and the USDⓈ-M, COIN-M, Options and Portfolio Margin pages do
+not mention it.
+
+If USDⓈ-M, COIN-M, Options or Portfolio Margin sends it, the same rule applies, because each page
+says that the limit is counted for each account. It also applies to a Spot cancel-replace whose
+[`429`](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
+says that the cancel failed and the new order was not attempted. The page has that pair of
+results with a `429` only over the order limit. It shows no such reply, so the client goes by the
+pair and the status, and the reply does not have to state `-1015`.
+
+A `Retry-After` makes the whole pool wait in every other case: another code, a `418`, a
+code or a body that cannot be read, or a request that places no order. A REST reply states its
+code after its headers, so the pool also waits from the headers until the body is read. On SAPI a
+`Retry-After` holds one endpoint, for the address or the account that its weight is counted for,
+which for a new Margin order is the account.
+
 > [!NOTE]
-> The documented figures are examples and differ from what production states. On
+> The Spot and Futures figures are documented and can differ from what production states. On
 > 2026-10-11 production `exchangeInfo` stated Spot 100 per ten seconds and 200,000 a
 > day, USDⓈ-M 300 per ten seconds and 1,200 a minute, COIN-M 1,200 a minute only, and
 > Options 30 per ten seconds and 100 a minute. Spot's
@@ -584,7 +639,7 @@ injected clock:
 | `ws_request_weight` | The USDⓈ-M WebSocket API's own minute window, where the pool counts one apart from REST (the futures pool, and explicit `BudgetLimits::usdm()` owners); `None` on pools that count both transports together, whose `request_weight` already includes it |
 | `raw_requests` | `RAW_REQUESTS` per five minutes, where the pool counts them (Spot) |
 | `key` | The pool read, as `pool_key()` names it; `None` for an explicit owner |
-| `limit`, `source` | The latest stated limit (`LimitSource::Stated`), or the documented baseline until a client of the pool reads exchange information or a WebSocket reply states one (`LimitSource::Documented`) |
+| `limit`, `source` | The latest stated limit (`LimitSource::Stated`), or the baseline until a client of the pool reads exchange information or a WebSocket reply states one (`LimitSource::Documented`) |
 | `used` | Spent in the current window: the pool's own count, raised to `X-MBX-USED-WEIGHT-1M` — or a WebSocket reply's `rateLimits` count for the separate window — whenever a reply reports more |
 | `interval`, `resets_in` | The window's length and the time until it starts again, aligned to the epoch as the venue's windows are |
 
@@ -687,7 +742,9 @@ the caller chooses:
 | USDⓈ-M and COIN-M REST/WebSocket API | Exposed pure order/algo cancellations; new orders/algo orders with explicit `reduceOnly=true` or `closePosition=true`; new orders/algo orders with exact `positionSide=LONG, side=SELL` or `positionSide=SHORT, side=BUY`; creation batches only when every member qualifies |
 | Options REST | Pure option/block-order cancellations; `newOrder` with `reduceOnly=true`; nonempty `orders` creation batches whose every member has `reduceOnly=true` |
 | Spot REST/WebSocket API | Pure single-order, order-list and all-open-order cancellations |
+| Portfolio Margin REST | Pure UM, CM and Margin cancellations, regular, algo and conditional; new UM and CM orders, algo orders and CM conditional orders with explicit `reduceOnly=true` or `closePosition=true`, or with the exact hedge-side pairs above |
 | Margin SAPI REST | Pure single-order, OCO and all-open-order cancellations |
+| Algo and Stocks SAPI REST | Pure `cancel_algo_order_spot_algo`, `cancel_algo_order_future_algo`, `cancel_equity_order` and `cancel_all_equity_orders` cancellations |
 | Convert SAPI REST | Pure `cancelLimitOrder` cancellation |
 | Wallet and Sub Account SAPI REST | No exit eligibility; ordinary attempts honor reserves on any scopes they share |
 | Spot FIX/FIX SBE | Pure `CancelOrder` and `CancelAll`, with a separately configured session message reserve |
@@ -696,7 +753,7 @@ Futures batches use native `batchOrders`; Options batches use native `orders`. B
 flags accept the native boolean `true` or exact string `"true"` where the request model
 supports them. Mixed batches, cancel-replace, amendments, modifications, test orders and
 auto-cancel timers remain ordinary. The hedge-side rule applies to Futures regular and
-conditional algo placements, not to Options. A missing or `BOTH`
+conditional algo placements, Portfolio Margin's included, not to Options. A missing or `BOTH`
 position side, the opposite hedge-side pairs, and spot sells remain ordinary.
 Binance identifies the exact hedge-side pairs as reducing for its overload rule;
 eligibility does not establish a held position, venue acceptance, or exemption from
@@ -708,6 +765,7 @@ These classifications follow the official
 [COIN-M trade endpoints](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade),
 [USDⓈ-M overload rule](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info),
 [COIN-M overload rule](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/general-info),
+[Portfolio Margin overload rule](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info),
 [Options trade endpoints](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade),
 [Spot trading endpoints](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade),
 [Margin trade endpoints](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade),
@@ -730,6 +788,9 @@ ordinary.
 | USDⓈ-M REST | `current_all_open_orders_for_exit`, `current_all_algo_open_orders_for_exit`, `position_information_v3_for_exit` |
 | COIN-M REST | `current_all_open_orders_for_exit`, `open_algo_orders_for_exit`, `position_information_for_exit` |
 | Spot REST | `get_open_orders_for_exit` |
+
+Portfolio Margin, Options, Margin, Algo and Stocks have no exit reads. Their reads stay ordinary,
+so size the ordinary share for the ones an exit needs.
 
 Account recovery can explicitly use reserved capacity through the following REST
 methods. Each name below takes the same native request and returns the same response
@@ -796,8 +857,8 @@ waits for capacity. It is refused before sending, with nothing sent, in these ca
 
 | Case | Error |
 | --- | --- |
-| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when the window rolls |
-| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it ends |
+| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when every window that is spent has rolled |
+| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it has ended and every spent window has rolled |
 | A `418` ban the venue gave no timing for stands | `Error::CooldownTimingUnknown`, until `release_unknown_ban()` |
 | Receipt-time rate evidence remains unresolved after a clock failure | `Error::ReceiptClockHold` when there is no active unknown venue hold |
 | The caller's deadline has passed | `Error::Expired` |
@@ -809,12 +870,15 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 | USDⓈ-M or COIN-M open orders | 40 | 1 |
 | USDⓈ-M or COIN-M open algo orders | 40 | 1 |
 | USDⓈ-M position risk V3 | 5 | 5 |
-| COIN-M position risk | 1 | 1 |
+| COIN-M position risk | 5 | 5 |
 | Spot open orders, plus one raw request | 80 | 6 |
 
-Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 81 on
-COIN-M and 80 on Spot. Every account on one IP draws on that IP's single reserve, so an
-exit of several accounts pays its reads once per account.
+Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
+COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
+or `pair` that read may leave out contracts that are not in `TRADING` status, so read once per
+margin asset or pair and add 5 for each read after the first. Every account on one IP
+draws on that IP's single reserve, so an exit of several accounts pays its reads once per
+account.
 
 A FIX session starts with message capacity configured by
 `spot::fix::Config::with_exit_reserve(messages)`. Retain its `Session` handle and call
@@ -880,7 +944,7 @@ of the pool:
 | Event | Reported when |
 | --- | --- |
 | `HoldEvent::Held(HoldCause::Ban)` | A `418` arrives without a usable `Retry-After` |
-| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use |
+| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use, or is an SBE `429` whose retry timing the client could not read. Such a reply may have had none |
 | `HoldEvent::Held(HoldCause::ReceiptClock)` | The client cannot read its clock when a reply arrives |
 | `HoldEvent::Answered` | A REST, SAPI or WebSocket API reply answers with any status but `418` and sets no hold |
 
@@ -905,10 +969,15 @@ reports the number of venue episodes since the last non-ban answer observed
 with neither hold active.
 
 A known relative `Retry-After` received with an unreadable clock starts its
-wait at a fresh clock sample during admission. If the venue gave an absolute
+wait at the fresh clock reading of the next request that reaches admission, whether
+or not it is then refused. That is a request of any client of the pool, or, for an
+[order limit](#order-limits), any request of the same account, a cancel or a read included. Time
+before that request does not count towards the wait. If the venue gave an absolute
 WebSocket deadline after request admission, that deadline remains the
 earliest valid time to send again. The exact receipt instant remains unknown.
-Neither explicit nor conditional release clears these venue cooldowns.
+Neither explicit nor conditional release clears these venue cooldowns. One that refused an
+order for the account's limit holds [the orders of that account](#order-limits), and one that
+the client cannot use holds the pool whatever it was for.
 
 ## Development and verification
 
@@ -938,9 +1007,12 @@ documentation. The rest were recorded from the venue:
 - Public data: exchange listings from production and Demo, and COIN-M funding
   information from Demo.
 - Order replies, an order refusal and user-data events from credentialed Demo sessions.
-  They hold no credentials, real listen keys or account alias. The Futures recordings
-  keep their Demo order IDs, prices and balances. The Spot execution reports use
-  stand-in IDs.
+  Their account identifiers and amounts are stand-ins.
+
+Synthetic fixtures, public recordings, and scrubbed recordings of Demo sessions the
+operator authorized may be committed once an offline check passes. Recordings from a
+production account never are. [CONTRIBUTING.md](CONTRIBUTING.md#recordings) says how to
+record, scrub, check and compare.
 
 Tests that contact Binance are ignored by default and run only when explicitly
 invoked. The credential-free Futures Demo probes verify public metadata, depth and
@@ -950,17 +1022,22 @@ USDⓈ-M stream membership only:
 cargo test --test demo_read_only -- --ignored
 ```
 
-The credentialed tests use Demo only and need the operator's authorization.
-`demo_credentialed` sends a validation-only test order, two tests in
-`advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
-`demo_order_echo_capture` place Demo orders, then cancel or close them. The
-three `demo_` files read `TEST_KEY` and `TEST_SECRET`. A test in the last two also
-refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+The credentialed tests need the operator's authorization. All but the two signed reads in
+`live_keyed_read` use Demo only. `demo_credentialed` sends a validation-only test order, two
+tests in `advanced_live_read_only` read accounts, and `demo_cross_margin_capture`,
+`demo_order_echo_capture`, `demo_coinm_order_capture`, `demo_spot_report_capture` and
+`demo_spot_orders` place Demo orders, then cancel or close them, and fail unless Binance then
+shows nothing left. Those five refuse to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+`demo_credentialed` and the four whose names end in `_capture` write scrubbed recordings. They
+read `TEST_KEY` and `TEST_SECRET`.
 
-Two other ignored tests read public data from production without credentials:
-`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
-`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
-Demo.
+The other ignored tests read public data without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only` reads
+production, and in `enumeration_contract` `record_exchange_information_enum_evidence`
+records listings from production and Demo, and `record_coinm_demo_funding_information`
+records funding information from Demo. Those in `live_public_read` ask what Binance's pages
+leave open. [Live checks](docs/live-checks.md) has their answers, and the exact commands of the
+probes that nobody has run yet.
 
 None of this evidence proves that authenticated execution, account modes or every
 long-tail endpoint works on Demo or production. Human review and separately authorized

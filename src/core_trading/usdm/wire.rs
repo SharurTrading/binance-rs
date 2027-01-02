@@ -7,12 +7,14 @@ use crate::Decimal;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::core::wire::KlineRow;
 pub(crate) use crate::core::wire::{
-    decimal, decimal_option, decimal_option_empty, decimal_option_null_string, decimal_rows,
-    parse_decimal,
+    decimal, decimal_option, decimal_option_empty, decimal_option_null_string, parse_decimal,
 };
 
-pub use super::super::futures_wire::{BatchFailure, BatchResult, MarginAsset, PriceLevel};
+pub use super::super::futures_wire::{
+    BatchFailure, BatchResult, MarginAsset, PriceKline, PriceLevel,
+};
 
 /// A Futures REST candlestick's documented twelve columns.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,36 +66,33 @@ impl Serialize for Kline {
 }
 impl<'de> Deserialize<'de> for Kline {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let v = Vec::<Value>::deserialize(d)?;
-        if v.len() != 12 {
-            return Err(serde::de::Error::custom("expected twelve kline columns"));
-        }
-        let integer = |i| {
-            v.get(i)
-                .and_then(Value::as_i64)
-                .ok_or_else(|| serde::de::Error::custom("integer kline column"))
-        };
-        let dec = |i| {
-            v.get(i)
-                .ok_or_else(|| serde::de::Error::custom("decimal kline column"))
-                .and_then(|v| parse_decimal(v).map_err(serde::de::Error::custom))
-        };
+        let KlineRow(
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
+        ) = KlineRow::deserialize(d)?;
         Ok(Self {
-            open_time: integer(0)?,
-            open: dec(1)?,
-            high: dec(2)?,
-            low: dec(3)?,
-            close: dec(4)?,
-            volume: dec(5)?,
-            close_time: integer(6)?,
-            quote_volume: dec(7)?,
-            trades: integer(8)?,
-            taker_buy_volume: dec(9)?,
-            taker_buy_quote_volume: dec(10)?,
-            reserved: v
-                .get(11)
-                .cloned()
-                .ok_or_else(|| serde::de::Error::custom("reserved kline column"))?,
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
         })
     }
 }

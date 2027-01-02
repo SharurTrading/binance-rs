@@ -13,7 +13,8 @@ use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
 use crate::core::parameters;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::validate_list;
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`accountInformation`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#account-information).
@@ -62,6 +63,7 @@ impl Request for AccountInformation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -135,6 +137,7 @@ impl Request for FuturesAccountBalance {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -208,6 +211,7 @@ impl Request for GetCurrentPositionMode {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -289,6 +293,7 @@ impl Request for ChangePositionMode {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -378,6 +383,7 @@ impl Request for GetDownloadIdForFuturesOrderHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1000,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -467,6 +473,7 @@ impl Request for GetDownloadIdForFuturesTradeHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1000,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -556,6 +563,7 @@ impl Request for GetDownloadIdForFuturesTransactionHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1000,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -637,6 +645,7 @@ impl Request for GetFuturesOrderHistoryDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -718,6 +727,7 @@ impl Request for GetFuturesTradeDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -799,6 +809,7 @@ impl Request for GetFuturesTransactionHistoryDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -912,6 +923,7 @@ impl Request for GetIncomeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1007,6 +1019,7 @@ impl Request for NotionalBracketForPair {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1088,6 +1101,7 @@ impl Request for NotionalBracketForSymbol {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1169,6 +1183,7 @@ impl Request for UserCommissionRate {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1282,6 +1297,7 @@ impl Request for Basis {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1355,6 +1371,7 @@ impl Request for CheckServerTime {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1455,6 +1472,7 @@ impl Request for CompressedAggregateTradesList {
         security: Security::Public,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1568,6 +1586,7 @@ impl Request for ContinuousContractKlineCandlestickData {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1644,6 +1663,7 @@ impl Request for ExchangeInformation {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1736,6 +1756,7 @@ impl Request for GetFundingRateHistoryOfPerpetualFutures {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1800,6 +1821,7 @@ impl Request for FundingInfo {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1876,6 +1898,7 @@ impl Request for IndexPriceAndMarkPrice {
         security: Security::Public,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1976,6 +1999,7 @@ impl Request for IndexPriceKlineCandlestickData {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2087,6 +2111,7 @@ impl Request for KlineCandlestickData {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2206,6 +2231,7 @@ impl Request for LongShortRatio {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2320,6 +2346,7 @@ impl Request for MarkPriceKlineCandlestickData {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2415,6 +2442,7 @@ impl Request for OldTradesLookup {
         security: Security::Key,
         mutation: false,
         weight: 200,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2488,6 +2516,7 @@ impl Request for OpenInterest {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2596,6 +2625,7 @@ impl Request for OpenInterestStatistics {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2686,6 +2716,7 @@ impl Request for OrderBook {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2791,6 +2822,7 @@ impl Request for PremiumIndexKlineData {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2870,6 +2902,7 @@ impl Request for QueryIndexPriceConstituents {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2946,6 +2979,7 @@ impl Request for RecentTradesList {
         security: Security::Public,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3027,6 +3061,7 @@ impl Request for SymbolOrderBookTicker {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3103,6 +3138,7 @@ impl Request for SymbolPriceTicker {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3211,6 +3247,7 @@ impl Request for TakerBuySellVolume {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3284,6 +3321,7 @@ impl Request for TestConnectivity {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3360,6 +3398,7 @@ impl Request for Ticker24hrPriceChangeStatistics {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3468,6 +3507,7 @@ impl Request for TopTraderLongShortRatioAccounts {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3590,6 +3630,7 @@ impl Request for TopTraderLongShortRatioPositions {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3728,6 +3769,7 @@ impl Request for AccountTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3852,6 +3894,7 @@ impl Request for AllOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3972,6 +4015,7 @@ impl Request for QueryAllAlgoOrders {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4061,6 +4105,7 @@ impl Request for AutoCancelAllOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4142,6 +4187,7 @@ impl Request for CancelAllOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4180,7 +4226,7 @@ pub struct CancelMultipleOrders {
         rename = "origClientOrderIdList",
         skip_serializing_if = "Option::is_none"
     )]
-    orig_client_order_id_list: Option<Vec<String>>,
+    orig_client_order_id_list: Option<Vec<crate::ClientOrderId>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -4204,7 +4250,7 @@ impl CancelMultipleOrders {
     }
     /// Set the provider `origClientOrderIdList` parameter (optional).
     #[must_use]
-    pub fn orig_client_order_id_list(mut self, value: Vec<String>) -> Self {
+    pub fn orig_client_order_id_list(mut self, value: Vec<crate::ClientOrderId>) -> Self {
         self.orig_client_order_id_list = Some(value);
         self
     }
@@ -4242,6 +4288,7 @@ impl Request for CancelMultipleOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4259,6 +4306,8 @@ impl Request for CancelMultipleOrders {
             &[],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
         )?;
+        validate_list(p, "orderIdList", 10)?;
+        validate_list(p, "origClientOrderIdList", 10)?;
         super::validation::validate("cancelMultipleOrders", p)
     }
     fn cost_with_parameters(
@@ -4323,6 +4372,7 @@ impl Request for ModifyMultipleOrders {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4404,6 +4454,7 @@ impl Request for PlaceMultipleOrders {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4501,6 +4552,7 @@ impl Request for CancelOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4580,13 +4632,13 @@ impl ModifyOrder {
         self.side = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// Set the provider `price` parameter (required).
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
@@ -4637,7 +4689,8 @@ impl Request for ModifyOrder {
         method: "PUT",
         security: Security::Signed,
         mutation: true,
-        weight: 1,
+        weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4651,7 +4704,7 @@ impl Request for ModifyOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["side", "symbol"],
+            &["price", "quantity", "side", "symbol"],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4761,7 +4814,7 @@ impl NewOrder {
         self.reduce_only = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4873,6 +4926,7 @@ impl Request for NewOrder {
         security: Security::Signed,
         mutation: true,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4886,7 +4940,7 @@ impl Request for NewOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -5007,6 +5061,7 @@ impl Request for QueryOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5096,6 +5151,7 @@ impl Request for ChangeInitialLeverage {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5185,6 +5241,7 @@ impl Request for ChangeMarginType {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5274,6 +5331,7 @@ impl Request for CurrentAllOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5395,6 +5453,7 @@ impl Request for GetOrderModifyHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5511,6 +5570,7 @@ impl Request for GetPositionMarginChangeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5616,6 +5676,7 @@ impl Request for ModifyIsolatedPositionMargin {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5697,6 +5758,7 @@ impl Request for PositionAdlQuantileEstimation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5728,7 +5790,7 @@ impl Request for PositionAdlQuantileEstimation {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PositionInformation {
     #[serde(rename = "marginAsset", skip_serializing_if = "Option::is_none")]
-    margin_asset: Option<String>,
+    margin_asset: Option<crate::Asset>,
     #[serde(rename = "pair", skip_serializing_if = "Option::is_none")]
     pair: Option<Symbol>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
@@ -5742,8 +5804,8 @@ impl PositionInformation {
     }
     /// Set the provider `marginAsset` parameter (optional).
     #[must_use]
-    pub fn margin_asset(mut self, value: impl Into<String>) -> Self {
-        self.margin_asset = Some(value.into());
+    pub fn margin_asset(mut self, value: crate::Asset) -> Self {
+        self.margin_asset = Some(value);
         self
     }
     /// Set the provider `pair` parameter (optional).
@@ -5785,7 +5847,8 @@ impl Request for PositionInformation {
         method: "GET",
         security: Security::Signed,
         mutation: false,
-        weight: 1,
+        weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5883,6 +5946,7 @@ impl Request for QueryCurrentOpenOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5996,6 +6060,7 @@ impl Request for UsersForceOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6063,6 +6128,7 @@ impl Request for CloseUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6122,6 +6188,7 @@ impl Request for KeepaliveUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6181,6 +6248,7 @@ impl Request for StartUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6240,13 +6308,13 @@ pub struct NewAlgoOrder {
     callback_rate: Option<Decimal>,
     #[serde(rename = "clientAlgoId", skip_serializing_if = "Option::is_none")]
     client_algo_id: Option<ClientOrderId>,
+    #[serde(rename = "newOrderRespType", skip_serializing_if = "Option::is_none")]
+    response_type: Option<String>,
     #[serde(
         rename = "selfTradePreventionMode",
         skip_serializing_if = "Option::is_none"
     )]
     self_trade_prevention_mode: Option<String>,
-    #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
-    good_till_date: Option<i64>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -6358,16 +6426,16 @@ impl NewAlgoOrder {
         self.client_algo_id = Some(value);
         self
     }
+    /// Set the provider `newOrderRespType` parameter (optional).
+    #[must_use]
+    pub fn response_type(mut self, value: impl Into<String>) -> Self {
+        self.response_type = Some(value.into());
+        self
+    }
     /// Set the provider `selfTradePreventionMode` parameter (optional).
     #[must_use]
     pub fn self_trade_prevention_mode(mut self, value: impl Into<String>) -> Self {
         self.self_trade_prevention_mode = Some(value.into());
-        self
-    }
-    /// Set the provider `goodTillDate` parameter (optional).
-    #[must_use]
-    pub fn good_till_date(mut self, value: i64) -> Self {
-        self.good_till_date = Some(value);
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -6404,6 +6472,7 @@ impl Request for NewAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6431,7 +6500,7 @@ impl Request for NewAlgoOrder {
                         "TRAILING_STOP_MARKET",
                     ],
                 ),
-                ("timeInForce", &["GTC", "IOC", "FOK", "GTX", "GTD"]),
+                ("timeInForce", &["GTC", "IOC", "FOK", "GTX"]),
                 ("workingType", &["MARK_PRICE", "CONTRACT_PRICE"]),
                 (
                     "priceMatch",
@@ -6449,12 +6518,13 @@ impl Request for NewAlgoOrder {
                 ("closePosition", &["true", "false"]),
                 ("priceProtect", &["true", "false"]),
                 ("reduceOnly", &["true", "false"]),
+                ("newOrderRespType", &["ACK", "RESULT"]),
                 (
                     "selfTradePreventionMode",
                     &["EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH", "NONE"],
                 ),
             ],
-            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+            &[],
         )?;
         super::validation::validate("newAlgoOrder", p)
     }
@@ -6528,6 +6598,7 @@ impl Request for CancelAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6617,6 +6688,7 @@ impl Request for QueryAlgoOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6630,6 +6702,88 @@ impl Request for QueryAlgoOrder {
     ) -> Result<(), Error> {
         validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("queryAlgoOrder", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`cancelAllAlgoOpenOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CancelAllAlgoOpenOrders {
+    #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
+    symbol: Option<Symbol>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl CancelAllAlgoOpenOrders {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set the provider `symbol` parameter (required).
+    #[must_use]
+    pub fn symbol(mut self, value: Symbol) -> Self {
+        self.symbol = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+    /// The weight admission charges this request against its pool's minute weight
+    /// window, as the venue documents it for these parameters; read before sending.
+    ///
+    /// # Errors
+    /// Refuses a request dispatch would refuse before admission.
+    pub fn weight(&self) -> Result<u64, Error> {
+        let p = parameters(self)?;
+        self.validate_with_parameters(&p)?;
+        Ok(self.cost_with_parameters(&p)?.request_weight())
+    }
+}
+impl Request for CancelAllAlgoOpenOrders {
+    type Response = super::rest_models::CancelAllAlgoOpenOrdersResponse;
+    const OP: Operation = Operation {
+        name: "cancelAllAlgoOpenOrders",
+        path: "/dapi/v1/algoOpenOrders",
+        method: "DELETE",
+        security: Security::Signed,
+        mutation: true,
+        weight: 1,
+        scope: WeightScope::Ip,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["symbol"],
+            &[],
+            &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
+        )?;
+        super::validation::validate("cancelAllAlgoOpenOrders", p)
     }
     fn cost_with_parameters(
         &self,
@@ -6709,6 +6863,7 @@ impl Request for OpenAlgoOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7273,6 +7428,14 @@ impl super::RestClient {
 
     /// [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
     ///
+    /// Without `startTime` and `endTime` the venue reads only the latest seven days, and one
+    /// request must cover less than seven days. A reply holds 500 orders unless `limit` asks for
+    /// up to 1000. So an order missing from one reply may be outside its window or past its limit:
+    /// when you know the order's id, prefer [`Self::query_algo_order`].
+    ///
+    /// The venue also leaves out an order created over 90 days ago, and one that ended `CANCELED`
+    /// or `EXPIRED` without a fill and was created over three days ago.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn query_all_algo_orders(
@@ -7480,6 +7643,13 @@ impl super::RestClient {
 
     /// [positionInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information).
     ///
+    /// Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,
+    /// the English note says that the venue returns only symbols in `TRADING` status, so a position
+    /// on a contract that is delivering, settling or halted may be left out. The Chinese note says
+    /// that it returns every listed symbol and those being settled. That a scoped read lists the
+    /// other contracts is inferred from the English note. Take the `pair` from exchange information,
+    /// not from the symbol's spelling.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn position_information(
@@ -7583,6 +7753,52 @@ impl super::RestClient {
         request: &QueryAlgoOrder,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::QueryAlgoOrderResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [cancelAllAlgoOpenOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders).
+    ///
+    /// Asks the venue to cancel every open conditional order of one symbol. Regular orders
+    /// and other symbols are outside the request.
+    ///
+    /// The documented reply is `code` 200 and a message that the operation is done. It names
+    /// no order and gives no count, so it does not show which orders were cancelled, whether
+    /// any was open, or that no conditional order is open now. `Ok` means an HTTP 2xx reply
+    /// whose `code` is not negative; read `code` for 200.
+    ///
+    /// An order may have triggered first. It can then have any of these
+    /// [statuses](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update),
+    /// and this reply reports none of them: `TRIGGERING` (sent to the matching engine),
+    /// `TRIGGERED` (placed there), `FINISHED` (filled or cancelled there) or `REJECTED`
+    /// (denied there).
+    ///
+    /// To learn the result, take each order's status from `ALGO_UPDATE`, read
+    /// [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then
+    /// read [`Self::position_information_for_exit`] with the symbol's `pair` or `marginAsset`:
+    /// without either, that read may leave out a contract that is not in `TRADING` status. Two
+    /// empty lists do not show that an order was cancelled: one that triggered and filled is in neither,
+    /// and it changed the position.
+    ///
+    /// For an order with no `CANCELED` event, read [`Self::query_algo_order`] by its
+    /// `clientAlgoId` or `algoId`. Without an id, read [`Self::query_all_algo_orders`] for the
+    /// symbol. That covers only the latest seven days unless you send `startTime` and `endTime`,
+    /// less than seven days per request, and returns 500 orders unless `limit` asks for up to
+    /// 1000, so read earlier windows for a stop that rested longer. Neither query draws on the
+    /// exit reserve. Not finding the order proves nothing: both also leave out an order created
+    /// over 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created
+    /// over three days ago.
+    ///
+    /// It is admitted from the exit reserve, sent at most once and never retried. After
+    /// [`crate::Outcome::Unknown`] the orders may be cancelled, still open or triggered: make the
+    /// same reads before you send it again.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn cancel_all_algo_open_orders(
+        &self,
+        request: &CancelAllAlgoOpenOrders,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CancelAllAlgoOpenOrdersResponse>, Error> {
         self.inner.execute(request, deadline).await
     }
 

@@ -9,7 +9,7 @@ use crate::ClientOrderId;
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`accountBalance`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-balance).
@@ -59,6 +59,7 @@ impl Request for AccountBalance {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -120,6 +121,7 @@ impl Request for AccountInformation {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -197,6 +199,7 @@ impl Request for BnbTransfer {
         security: Security::Signed,
         mutation: true,
         weight: 750,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -271,6 +274,7 @@ impl Request for ChangeAutoRepayFuturesStatus {
         security: Security::Signed,
         mutation: true,
         weight: 750,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -332,6 +336,7 @@ impl Request for GetAutoRepayFuturesStatus {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -409,6 +414,7 @@ impl Request for ChangeCmInitialLeverage {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -478,6 +484,7 @@ impl Request for ChangeCmPositionMode {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -544,6 +551,7 @@ impl Request for GetCmCurrentPositionMode {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -621,6 +629,7 @@ impl Request for ChangeUmInitialLeverage {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -695,6 +704,7 @@ impl Request for ChangeUmPositionMode {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -761,6 +771,7 @@ impl Request for GetUmCurrentPositionMode {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -830,6 +841,7 @@ impl Request for CmNotionalAndLeverageBrackets {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -891,6 +903,7 @@ impl Request for FundAutoCollection {
         security: Security::Signed,
         mutation: true,
         weight: 750,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -983,6 +996,7 @@ impl Request for FundCollectionByAsset {
         security: Security::Signed,
         mutation: true,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1049,6 +1063,7 @@ impl Request for GetCmAccountDetail {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1150,6 +1165,7 @@ impl Request for GetCmIncomeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1243,6 +1259,7 @@ impl Request for GetDownloadIdForCmFuturesOrderHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1312,6 +1329,7 @@ impl Request for GetCmFuturesOrderDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1389,6 +1407,7 @@ impl Request for GetDownloadIdForCmFuturesTradeHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1458,6 +1477,7 @@ impl Request for GetCmFuturesTradeDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1535,6 +1555,7 @@ impl Request for GetDownloadIdForCmFuturesTransactionHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1604,6 +1625,7 @@ impl Request for GetCmFuturesTransactionDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1681,6 +1703,7 @@ impl Request for GetDownloadIdForUmFuturesOrderHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1758,6 +1781,7 @@ impl Request for GetDownloadIdForUmFuturesTradeHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1835,6 +1859,7 @@ impl Request for GetDownloadIdForUmFuturesTransactionHistory {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1944,6 +1969,7 @@ impl Request for GetMarginBorrowLoanInterestHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2013,6 +2039,7 @@ impl Request for GetUmAccountDetail {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2074,6 +2101,7 @@ impl Request for GetUmAccountDetailV2 {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2143,6 +2171,7 @@ impl Request for GetUmFuturesOrderDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2212,6 +2241,7 @@ impl Request for GetUmFuturesTradeDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2281,6 +2311,7 @@ impl Request for GetUmFuturesTransactionDownloadLinkById {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2382,6 +2413,7 @@ impl Request for GetUmIncomeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2478,6 +2510,7 @@ impl Request for GetUserCommissionRateForCm {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2547,6 +2580,7 @@ impl Request for GetUserCommissionRateForUm {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2616,6 +2650,7 @@ impl Request for MarginMaxBorrow {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2685,6 +2720,7 @@ impl Request for PortfolioMarginUmTradingQuantitativeRulesIndicators {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2762,6 +2798,7 @@ impl Request for QueryCmPositionInformation {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2879,6 +2916,7 @@ impl Request for QueryMarginLoanRecord {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2956,6 +2994,7 @@ impl Request for QueryMarginMaxWithdraw {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3078,6 +3117,7 @@ impl Request for QueryMarginRepayRecord {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3180,6 +3220,7 @@ impl Request for QueryPortfolioMarginNegativeBalanceInterestHistory {
         security: Security::Signed,
         mutation: false,
         weight: 50,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3249,6 +3290,7 @@ impl Request for QueryUmPositionInformation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3326,6 +3368,7 @@ impl Request for QueryUserNegativeBalanceAutoExchangeRecord {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3392,6 +3435,7 @@ impl Request for QueryUserRateLimit {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3453,6 +3497,7 @@ impl Request for RepayFuturesNegativeBalance {
         security: Security::Signed,
         mutation: true,
         weight: 750,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3514,6 +3559,7 @@ impl Request for UmFuturesAccountConfiguration {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3583,6 +3629,7 @@ impl Request for UmFuturesSymbolConfiguration {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3652,6 +3699,7 @@ impl Request for UmNotionalAndLeverageBrackets {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3704,6 +3752,7 @@ impl Request for TestConnectivity {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3773,6 +3822,7 @@ impl Request for CancelAllCmOpenConditionalOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3842,6 +3892,7 @@ impl Request for CancelAllCmOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3911,6 +3962,7 @@ impl Request for CancelAllUmOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3999,6 +4051,7 @@ impl Request for CancelCmConditionalOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4094,7 +4147,7 @@ impl NewCmConditionalOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4175,6 +4228,7 @@ impl Request for NewCmConditionalOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4188,7 +4242,13 @@ impl Request for NewCmConditionalOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientStrategyId", "side", "strategyType", "symbol"],
+            &[
+                "newClientStrategyId",
+                "quantity",
+                "side",
+                "strategyType",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -4281,6 +4341,7 @@ impl Request for CancelCmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4361,13 +4422,18 @@ impl ModifyCmOrder {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also
+    /// says that a price must always be sent.
+    /// Wire key: `price`; optional.
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
         self
     }
-    /// Set the provider `priceMatch` parameter (optional).
+    /// Price the amended order from the book, in place of `price`. The page says in one note that a
+    /// price must always be sent and in another that it cannot be sent with this, so Binance may
+    /// refuse the amendment.
+    /// Wire key: `priceMatch`; optional.
     #[must_use]
     pub fn price_match(mut self, value: impl Into<String>) -> Self {
         self.price_match = Some(value.into());
@@ -4406,6 +4472,7 @@ impl Request for ModifyCmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4512,7 +4579,7 @@ impl NewCmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4575,6 +4642,7 @@ impl Request for NewCmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4588,7 +4656,7 @@ impl Request for NewCmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -4685,6 +4753,7 @@ impl Request for QueryCmOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4754,6 +4823,7 @@ impl Request for CancelMarginAccountAllOpenOrdersOnASymbol {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4852,6 +4922,7 @@ impl Request for CancelMarginAccountOcoOrders {
         security: Security::Signed,
         mutation: true,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4929,6 +5000,7 @@ impl Request for QueryMarginAccountsOco {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5022,6 +5094,7 @@ impl Request for CancelMarginAccountOrder {
         security: Security::Signed,
         mutation: true,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5077,7 +5150,7 @@ pub struct NewMarginOrder {
     )]
     self_trade_prevention_mode: Option<String>,
     #[serde(rename = "autoRepayAtCancel", skip_serializing_if = "Option::is_none")]
-    auto_repay_at_cancel: Option<String>,
+    auto_repay_at_cancel: Option<bool>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -5167,8 +5240,8 @@ impl NewMarginOrder {
     }
     /// Set the provider `autoRepayAtCancel` parameter (optional).
     #[must_use]
-    pub fn auto_repay_at_cancel(mut self, value: impl Into<String>) -> Self {
-        self.auto_repay_at_cancel = Some(value.into());
+    pub fn auto_repay_at_cancel(mut self, value: bool) -> Self {
+        self.auto_repay_at_cancel = Some(value);
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -5198,6 +5271,7 @@ impl Request for NewMarginOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5241,7 +5315,6 @@ impl Request for NewMarginOrder {
                     "selfTradePreventionMode",
                     &["NONE", "EXPIRE_TAKER", "EXPIRE_BOTH", "EXPIRE_MAKER"],
                 ),
-                ("autoRepayAtCancel", &["True", "False"]),
             ],
             &[],
         )?;
@@ -5318,6 +5391,7 @@ impl Request for QueryMarginAccountOrder {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5403,6 +5477,7 @@ impl Request for CancelUmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5483,13 +5558,18 @@ impl ModifyUmOrder {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also
+    /// says that a price must always be sent.
+    /// Wire key: `price`; optional.
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
         self
     }
-    /// Set the provider `priceMatch` parameter (optional).
+    /// Price the amended order from the book, in place of `price`. The page says in one note that a
+    /// price must always be sent and in another that it cannot be sent with this, so Binance may
+    /// refuse the amendment.
+    /// Wire key: `priceMatch`; optional.
     #[must_use]
     pub fn price_match(mut self, value: impl Into<String>) -> Self {
         self.price_match = Some(value.into());
@@ -5528,6 +5608,7 @@ impl Request for ModifyUmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5641,7 +5722,7 @@ impl NewUmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -5716,6 +5797,7 @@ impl Request for NewUmOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5729,7 +5811,7 @@ impl Request for NewUmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -5830,6 +5912,7 @@ impl Request for QueryUmOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5939,6 +6022,7 @@ impl Request for CmAccountTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6008,6 +6092,7 @@ impl Request for CmPositionAdlQuantileEstimation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6069,6 +6154,7 @@ impl Request for GetUmFuturesBnbBurnStatus {
         security: Security::Signed,
         mutation: false,
         weight: 30,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6138,6 +6224,7 @@ impl Request for ToggleBnbBurnOnUmFuturesTrade {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6215,6 +6302,7 @@ impl Request for MarginAccountBorrow {
         security: Security::Signed,
         mutation: true,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6396,6 +6484,7 @@ impl Request for MarginAccountNewOco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6495,6 +6584,7 @@ impl Request for MarginAccountRepay {
         security: Security::Signed,
         mutation: true,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6525,7 +6615,7 @@ pub struct MarginAccountRepayDebt {
     #[serde(rename = "amount", skip_serializing_if = "Option::is_none")]
     amount: Option<Decimal>,
     #[serde(rename = "specifyRepayAssets", skip_serializing_if = "Option::is_none")]
-    specify_repay_assets: Option<String>,
+    specify_repay_assets: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -6547,9 +6637,10 @@ impl MarginAccountRepayDebt {
         self.amount = Some(value);
         self
     }
-    /// Set the provider `specifyRepayAssets` parameter (optional).
+    /// Set the provider `specifyRepayAssets` parameter (optional), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn specify_repay_assets(mut self, value: impl Into<String>) -> Self {
+    pub fn specify_repay_assets(mut self, value: Vec<crate::Asset>) -> Self {
         self.specify_repay_assets = Some(value.into());
         self
     }
@@ -6580,6 +6671,7 @@ impl Request for MarginAccountRepayDebt {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6591,6 +6683,9 @@ impl Request for MarginAccountRepayDebt {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.specify_repay_assets {
+            list.validate()?;
+        }
         validate_parameters(p, &["asset"], &[], &[])?;
         super::validation::validate("marginAccountRepayDebt", p)
     }
@@ -6689,6 +6784,7 @@ impl Request for MarginAccountTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6795,6 +6891,7 @@ impl Request for QueryAllCmConditionalOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6904,6 +7001,7 @@ impl Request for QueryAllCmOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6973,6 +7071,7 @@ impl Request for QueryAllCurrentCmOpenConditionalOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7050,6 +7149,7 @@ impl Request for QueryAllCurrentCmOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7119,6 +7219,7 @@ impl Request for QueryAllCurrentUmOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7220,6 +7321,7 @@ impl Request for QueryAllMarginAccountOrders {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7326,6 +7428,7 @@ impl Request for QueryAllUmOrders {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7419,6 +7522,7 @@ impl Request for QueryCmConditionalOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7528,6 +7632,7 @@ impl Request for QueryCmModifyOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7621,6 +7726,7 @@ impl Request for QueryCurrentCmOpenConditionalOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7706,6 +7812,7 @@ impl Request for QueryCurrentCmOpenOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7784,6 +7891,7 @@ impl Request for QueryCurrentMarginOpenOrder {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7877,6 +7985,7 @@ impl Request for QueryCurrentUmOpenOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7970,6 +8079,7 @@ impl Request for QueryMarginAccountsAllOco {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8031,6 +8141,7 @@ impl Request for QueryMarginAccountsOpenOco {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8140,6 +8251,7 @@ impl Request for QueryUmModifyOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8246,6 +8358,7 @@ impl Request for QueryUsersCmForceOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8344,6 +8457,7 @@ impl Request for QueryUsersMarginForceOrders {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8445,6 +8559,7 @@ impl Request for QueryUsersUmForceOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8551,6 +8666,7 @@ impl Request for UmAccountTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8625,6 +8741,7 @@ impl Request for UmPositionAdlQuantileEstimation {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8849,6 +8966,7 @@ impl Request for NewUmAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -8968,6 +9086,7 @@ impl Request for CancelUmAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9042,6 +9161,7 @@ impl Request for CancelAllUmAlgoOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9124,6 +9244,7 @@ impl Request for QueryCurrentUmOpenAlgoOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9214,6 +9335,7 @@ impl Request for QueryAllCurrentUmOpenAlgoOrders {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9320,6 +9442,7 @@ impl Request for QueryUmAlgoOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9545,6 +9668,7 @@ impl Request for NewCmAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9664,6 +9788,7 @@ impl Request for CancelCmAlgoOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9738,6 +9863,7 @@ impl Request for CancelAllCmAlgoOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9820,6 +9946,7 @@ impl Request for QueryCurrentCmOpenAlgoOrder {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -9910,6 +10037,7 @@ impl Request for QueryAllCurrentCmOpenAlgoOrders {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10016,6 +10144,7 @@ impl Request for QueryCmAlgoOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10085,6 +10214,7 @@ impl Request for FuturesTradfiPerpsContract {
         security: Security::Signed,
         mutation: true,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10143,6 +10273,7 @@ impl Request for CloseUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10196,6 +10327,7 @@ impl Request for KeepaliveUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10248,6 +10380,7 @@ impl Request for StartUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -10744,6 +10877,12 @@ impl super::RestClient {
     }
 
     /// [queryCmPositionInformation](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information).
+    ///
+    /// Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,
+    /// the English note says that the venue returns only symbols in `TRADING` status, so a position
+    /// on a contract that is delivering, settling or halted may be left out. The Chinese note says
+    /// that it returns every listed symbol and those being settled. That a scoped read lists the
+    /// other contracts is inferred from the English note.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

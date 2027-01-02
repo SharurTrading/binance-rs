@@ -8,7 +8,7 @@
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`adjustCrossMarginMaxLeverage`](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#adjust-cross-margin-max-leverage).
@@ -47,6 +47,7 @@ impl Request for AdjustCrossMarginMaxLeverage {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: Some(1),
         validate_time: super::validation::validate_time,
@@ -113,6 +114,7 @@ impl Request for DisableIsolatedMarginAccount {
         security: Security::Signed,
         mutation: true,
         weight: 300,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -184,6 +186,7 @@ impl Request for EnableIsolatedMarginAccount {
         security: Security::Signed,
         mutation: true,
         weight: 300,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -215,7 +218,7 @@ impl Request for EnableIsolatedMarginAccount {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct QueryIsolatedMarginAccountInfo {
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<String>,
+    symbols: Option<crate::core::CommaSeparated<crate::Symbol>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -225,9 +228,10 @@ impl QueryIsolatedMarginAccountInfo {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `symbols` parameter (optional).
+    /// Set the provider `symbols` parameter (optional), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn symbols(mut self, value: impl Into<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value.into());
         self
     }
@@ -255,6 +259,7 @@ impl Request for QueryIsolatedMarginAccountInfo {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -266,6 +271,9 @@ impl Request for QueryIsolatedMarginAccountInfo {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.symbols {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &[],
@@ -318,6 +326,7 @@ impl Request for GetBnbBurnStatus {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -381,6 +390,7 @@ impl Request for GetSummaryOfMarginAccount {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -501,6 +511,7 @@ impl Request for QueryCrossIsolatedMarginCapitalFlow {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -647,6 +658,7 @@ impl Request for QueryCrossIsolatedMarginCapitalFlowV2 {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -733,6 +745,7 @@ impl Request for QueryCrossMarginAccountDetails {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -812,6 +825,7 @@ impl Request for QueryCrossMarginFeeData {
         security: Security::Signed,
         mutation: false,
         weight: 5,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -875,6 +889,7 @@ impl Request for QueryEnabledIsolatedMarginAccountLimit {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -954,6 +969,7 @@ impl Request for QueryIsolatedMarginFeeData {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -985,7 +1001,7 @@ impl Request for QueryIsolatedMarginFeeData {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct GetFutureHourlyInterestRate {
     #[serde(rename = "assets", skip_serializing_if = "Option::is_none")]
-    assets: Option<String>,
+    assets: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "isIsolated", skip_serializing_if = "Option::is_none")]
     is_isolated: Option<String>,
 }
@@ -995,9 +1011,10 @@ impl GetFutureHourlyInterestRate {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `assets` parameter (required).
+    /// Set the provider `assets` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn assets(mut self, value: impl Into<String>) -> Self {
+    pub fn assets(mut self, value: Vec<crate::Asset>) -> Self {
         self.assets = Some(value.into());
         self
     }
@@ -1025,6 +1042,7 @@ impl Request for GetFutureHourlyInterestRate {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1036,6 +1054,9 @@ impl Request for GetFutureHourlyInterestRate {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.assets {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &["assets", "isIsolated"],
@@ -1136,6 +1157,7 @@ impl Request for GetInterestHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1243,6 +1265,7 @@ impl Request for MarginAccountBorrowRepay {
         security: Security::Signed,
         mutation: true,
         weight: 1500,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1373,6 +1396,7 @@ impl Request for QueryBorrowRepayRecordsInMarginAccount {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1472,6 +1496,7 @@ impl Request for QueryMarginInterestRateHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1551,6 +1576,7 @@ impl Request for QueryMaxBorrow {
         security: Security::Signed,
         mutation: false,
         weight: 750,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1605,6 +1631,7 @@ impl Request for CrossMarginCollateralRatio {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1663,6 +1690,7 @@ impl Request for GetAllCrossMarginPairs {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1729,6 +1757,7 @@ impl Request for GetAllIsolatedMarginSymbol {
         security: Security::Key,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1792,6 +1821,7 @@ impl Request for GetAllMarginAssets {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1850,6 +1880,7 @@ impl Request for GetDelistSchedule {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1904,6 +1935,7 @@ impl Request for GetLimitPricePairs {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1962,6 +1994,7 @@ impl Request for GetListSchedule {
         security: Security::Key,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2016,6 +2049,7 @@ impl Request for GetMarginAssetRiskBasedLiquidationRatio {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2065,6 +2099,7 @@ impl Request for GetMarginRestrictedAssets {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2139,6 +2174,7 @@ impl Request for QueryIsolatedMarginTierData {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2202,6 +2238,7 @@ impl Request for QueryMarginAvailableInventory {
         security: Security::Signed,
         mutation: false,
         weight: 50,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2260,6 +2297,7 @@ impl Request for QueryMarginPriceindex {
         security: Security::Key,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2310,6 +2348,7 @@ impl Request for CloseUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2369,6 +2408,7 @@ impl Request for KeepaliveUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2418,6 +2458,7 @@ impl Request for StartUserDataStream {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2468,6 +2509,7 @@ impl Request for CloseUserDataStreamV2 {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2518,6 +2560,7 @@ impl Request for KeepaliveUserDataStreamV2 {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2567,6 +2610,7 @@ impl Request for StartUserDataStreamV2 {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2665,6 +2709,7 @@ impl Request for CreateSpecialKey {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2753,6 +2798,7 @@ impl Request for DeleteSpecialKey {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2832,6 +2878,7 @@ impl Request for QuerySpecialKey {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2920,6 +2967,7 @@ impl Request for EditIpForSpecialKey {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2983,6 +3031,7 @@ impl Request for ExitSpecialKeyMode {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3086,6 +3135,7 @@ impl Request for GetForceLiquidationRecord {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3153,6 +3203,7 @@ impl Request for GetSmallLiabilityExchangeCoinList {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3184,7 +3235,7 @@ impl Request for GetSmallLiabilityExchangeCoinList {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SmallLiabilityExchange {
     #[serde(rename = "assetNames", skip_serializing_if = "Option::is_none")]
-    asset_names: Option<String>,
+    asset_names: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -3194,9 +3245,10 @@ impl SmallLiabilityExchange {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `assetNames` parameter (required).
+    /// Set the provider `assetNames` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn asset_names(mut self, value: impl Into<String>) -> Self {
+    pub fn asset_names(mut self, value: Vec<crate::Asset>) -> Self {
         self.asset_names = Some(value.into());
         self
     }
@@ -3225,6 +3277,7 @@ impl Request for SmallLiabilityExchange {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3236,6 +3289,9 @@ impl Request for SmallLiabilityExchange {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.asset_names {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &["assetNames"],
@@ -3320,6 +3376,7 @@ impl Request for GetSmallLiabilityExchangeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3403,6 +3460,7 @@ impl Request for MarginAccountCancelAllOpenOrdersOnASymbol {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3491,6 +3549,7 @@ impl Request for QueryMarginAccountsOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3602,6 +3661,7 @@ impl Request for MarginAccountCancelOco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3697,6 +3757,7 @@ impl Request for QueryMarginAccountsOco {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3800,6 +3861,7 @@ impl Request for MarginAccountCancelOrder {
         security: Security::Signed,
         mutation: true,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3994,6 +4056,7 @@ impl Request for MarginAccountNewOrder {
         security: Security::Signed,
         mutation: true,
         weight: 6,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4119,6 +4182,7 @@ impl Request for QueryMarginAccountsOrder {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4324,6 +4388,7 @@ impl Request for MarginAccountNewOco {
         security: Security::Signed,
         mutation: true,
         weight: 6,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4470,7 +4535,10 @@ impl MarginAccountNewOto {
         self.response_type = Some(value.into());
         self
     }
-    /// Set the provider `sideEffectType` parameter (optional).
+    /// Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on
+    /// this list, so do not rely on an exit in it to repay the loan. The page does not say so, the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.
+    /// Wire key: `sideEffectType`; optional.
     #[must_use]
     pub fn side_effect_type(mut self, value: impl Into<String>) -> Self {
         self.side_effect_type = Some(value.into());
@@ -4602,6 +4670,7 @@ impl Request for MarginAccountNewOto {
         security: Security::Signed,
         mutation: true,
         weight: 6,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -4787,7 +4856,10 @@ impl MarginAccountNewOtoco {
         self.is_isolated = Some(value.into());
         self
     }
-    /// Set the provider `sideEffectType` parameter (optional).
+    /// Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on
+    /// this list, so do not rely on an exit in it to repay the loan. The page does not say so, the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.
+    /// Wire key: `sideEffectType`; optional.
     #[must_use]
     pub fn side_effect_type(mut self, value: impl Into<String>) -> Self {
         self.side_effect_type = Some(value.into());
@@ -4973,6 +5045,7 @@ impl Request for MarginAccountNewOtoco {
         security: Security::Signed,
         mutation: true,
         weight: 6,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5090,6 +5163,7 @@ impl Request for MarginManualLiquidation {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5169,6 +5243,7 @@ impl Request for QueryCurrentMarginOrderCountUsage {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5280,6 +5355,7 @@ impl Request for QueryMarginAccountsAllOco {
         security: Security::Signed,
         mutation: false,
         weight: 200,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5394,6 +5470,7 @@ impl Request for QueryMarginAccountsAllOrders {
         security: Security::Signed,
         mutation: false,
         weight: 200,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5476,6 +5553,7 @@ impl Request for QueryMarginAccountsOpenOco {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5517,7 +5595,8 @@ impl QueryMarginAccountsOpenOtootocoOrderLists {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `symbol` parameter (optional).
+    /// One trading pair, which has to be a cross margin one: the page supports no other symbol here.
+    /// Wire key: `symbol`; optional.
     #[must_use]
     pub fn symbol(mut self, value: Symbol) -> Self {
         self.symbol = Some(value);
@@ -5547,6 +5626,7 @@ impl Request for QueryMarginAccountsOpenOtootocoOrderLists {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::future_open_order_lists,
@@ -5666,6 +5746,7 @@ impl Request for QueryMarginAccountsTradeList {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5775,6 +5856,7 @@ impl Request for QueryPreventedMatches {
         security: Security::Signed,
         mutation: false,
         weight: 10,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5846,6 +5928,7 @@ impl Request for QuerySpecialKeyList {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5909,6 +5992,7 @@ impl Request for QueryLiquidationLoan {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -5988,6 +6072,7 @@ impl Request for LiquidationLoanRepay {
         security: Security::Signed,
         mutation: true,
         weight: 100,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6083,6 +6168,7 @@ impl Request for QueryLiquidationLoanRepayHistory {
         security: Security::Signed,
         mutation: false,
         weight: 100,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6202,6 +6288,7 @@ impl Request for GetCrossMarginTransferHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6285,6 +6372,7 @@ impl Request for QueryMaxTransferOutAmount {
         security: Security::Signed,
         mutation: false,
         weight: 50,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -6364,6 +6452,7 @@ impl Request for CreateUserListenToken {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7144,6 +7233,18 @@ impl super::RestClient {
 
     /// [queryMarginAccountsOpenOco](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco).
     ///
+    /// The open order lists, of every kind since 2026-10-14. After Binance has migrated an account, this
+    /// read returns only the orders that are already working. A pending order is left out, so a missing
+    /// one does not prove that the list has no protective order.
+    ///
+    /// On a migrated account, read the OTO and OTOCO lists of cross margin with
+    /// [`query_margin_accounts_open_otootoco_order_lists`](Self::query_margin_accounts_open_otootoco_order_lists).
+    /// Binance documents no open-list read that shows the pending orders of an isolated list, or of an
+    /// OPO or OPOCO list. Read such a list by its own ID with
+    /// [`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with
+    /// `isIsolated` and `symbol`, before you conclude that an exit is missing. See the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn query_margin_accounts_open_oco(
@@ -7156,6 +7257,17 @@ impl super::RestClient {
     }
 
     /// [queryMarginAccountsOpenOtootocoOrderLists](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists).
+    ///
+    /// The open OTO and OTOCO lists with their working and pending orders. Only an account that Binance
+    /// has migrated can use it. Any other gets a refusal with code `-3118` and reads its lists with
+    /// [`query_margin_accounts_open_oco`](Self::query_margin_accounts_open_oco). See the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).
+    ///
+    /// The read has no `isIsolated` parameter, and its page supports a `symbol` of cross margin only. It
+    /// is documented for OTO and OTOCO, not for OPO and OPOCO. So an empty answer does not prove that an
+    /// isolated list, or a list of another kind, has no protective order. Read such a list by its own ID
+    /// with [`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with
+    /// `isIsolated` and `symbol`.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

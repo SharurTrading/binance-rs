@@ -5,7 +5,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "accountConfigUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "ACCOUNT_CONFIG_UPDATE",
         "fs": "UM",
@@ -21,7 +21,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "accountUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "ACCOUNT_UPDATE",
         "fs": "UM",
@@ -57,7 +57,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "algoOrderUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "ALGO_UPDATE",
         "T": 1,
@@ -97,7 +97,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "balanceUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "balanceUpdate",
         "E": 1,
@@ -111,7 +111,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "conditionalOrderTradeUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "CONDITIONAL_ORDER_TRADE_UPDATE",
         "T": 1,
@@ -146,7 +146,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "executionReport",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "executionReport",
         "E": 1,
@@ -201,7 +201,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "liabilityChange",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "liabilityChange",
         "E": 1,
@@ -217,7 +217,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "listenKeyExpired",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "listenKeyExpired",
         "E": 1
@@ -227,7 +227,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "openOrderLoss",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "openOrderLoss",
         "E": 1,
@@ -238,7 +238,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "orderTradeUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "ORDER_TRADE_UPDATE",
         "fs": "UM",
@@ -283,7 +283,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "outboundAccountPosition",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "outboundAccountPosition",
         "E": 1,
@@ -302,7 +302,7 @@
       "product": "portfolio_margin",
       "kind": null,
       "name": "riskLevelChange",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "riskLevelChange",
         "E": 1,
@@ -317,7 +317,7 @@
       "product": "portfolio_margin_pro",
       "kind": null,
       "name": "pmProAccountUpdate",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "PM_PRO_ACCOUNT_UPDATE",
         "E": 1,
@@ -334,7 +334,7 @@
       "product": "portfolio_margin_pro",
       "kind": null,
       "name": "risklevelchange",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
       "frame": {
         "e": "riskLevelChange",
         "E": 1,
@@ -642,6 +642,8 @@
             "t": null,
             "pc": "181.2000",
             "tc": "182.0000",
+            "lrc": "182.0000",
+            "prc": null,
             "mp": "C"
           }
         ]

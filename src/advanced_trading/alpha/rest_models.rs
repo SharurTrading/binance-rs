@@ -196,7 +196,7 @@ pub struct GetExchangeInfoResponseDataAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -217,11 +217,11 @@ pub struct GetExchangeInfoResponseDataSymbolsItem {
     /// Exact `baseAsset` wire field.
     /// Wire key: `baseAsset`; required.
     #[serde(rename = "baseAsset")]
-    pub base_asset: crate::Asset,
+    pub base_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `pricePrecision` wire field.
     /// Wire key: `pricePrecision`; optional.
     #[serde(rename = "pricePrecision", skip_serializing_if = "Option::is_none")]
@@ -628,10 +628,10 @@ pub struct TokenListResponseDataItem {
     /// Wire key: `chainName`; optional.
     #[serde(rename = "chainName", skip_serializing_if = "Option::is_none")]
     pub chain_name: Option<String>,
-    /// Exact `contractAddress` wire field.
+    /// Contract address, which Binance documents as text without a grammar.
     /// Wire key: `contractAddress`; optional.
     #[serde(rename = "contractAddress", skip_serializing_if = "Option::is_none")]
-    pub contract_address: Option<String>,
+    pub contract_address: Option<crate::StatedIdentity<String>>,
     /// Exact `name` wire field.
     /// Wire key: `name`; optional.
     #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
@@ -639,7 +639,7 @@ pub struct TokenListResponseDataItem {
     /// Exact `symbol` wire field.
     /// Wire key: `symbol`; optional.
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
-    pub symbol: Option<Symbol>,
+    pub symbol: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `iconUrl` wire field.
     /// Wire key: `iconUrl`; optional.
     #[serde(rename = "iconUrl", skip_serializing_if = "Option::is_none")]

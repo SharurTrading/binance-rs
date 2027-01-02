@@ -1,0 +1,13 @@
+{
+  "run": "demo-usdm-test-order",
+  "observedAt": "2026-10-03",
+  "credentialed": true,
+  "endpoint": "https://demo-fapi.binance.com",
+  "scrub": "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.",
+  "events": [
+    {
+      "reply": "POST order/test",
+      "raw": "{\"orderId\":0,\"symbol\":\"\",\"status\":\"\",\"clientOrderId\":\"\",\"price\":\"\",\"origQty\":\"\",\"executedQty\":\"\",\"timeInForce\":\"\",\"type\":\"\",\"reduceOnly\":false,\"closePosition\":false,\"side\":\"\",\"stopPrice\":\"\",\"priceProtect\":false,\"origType\":\"\",\"updateTime\":0}"
+    }
+  ]
+}

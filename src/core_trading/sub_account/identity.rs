@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use crate::Error;
+use crate::core::wire::refused;
 use serde::{Deserialize, Serialize};
 
 fn identity(value: impl Into<String>) -> Result<String, Error> {
@@ -44,7 +45,8 @@ impl std::fmt::Debug for AccountEmail {
 
 impl<'de> Deserialize<'de> for AccountEmail {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+        Self::new(String::deserialize(d)?)
+            .map_err(|_| refused("a nonempty account email without control characters"))
     }
 }
 

@@ -40,10 +40,10 @@ fn coinm_contract_info_bracket_update_keeps_its_brackets() {
     let brackets = event.bks.unwrap();
     assert_eq!(brackets.len(), 1);
     assert_eq!(brackets[0].bs, Some(1));
-    assert_eq!(brackets[0].bnf, Some(0));
-    assert_eq!(brackets[0].bnc, Some(500_000));
+    assert_eq!(brackets[0].bnf, Some(Decimal::ZERO));
+    assert_eq!(brackets[0].bnc, Some(Decimal::from(500_000)));
     assert_eq!(brackets[0].mmr, Some(Decimal::new(65, 4)));
-    assert_eq!(brackets[0].cf, Some(75));
+    assert_eq!(brackets[0].cf, Some(Decimal::from(75)));
     assert_eq!(brackets[0].mi, Some(51));
     assert_eq!(brackets[0].ma, Some(75));
 }
@@ -64,13 +64,25 @@ fn usdm_contract_info_listing_without_brackets_decodes() {
         "dt":1_798_185_600_000_i64,"ot":1_782_979_200_000_i64,"cs":"PENDING_TRADING","st":1
     }))
     .unwrap();
-    assert_eq!(event.s, "BTCUSDT_261225");
+    assert_eq!(event.s.as_str(), "BTCUSDT_261225");
     assert_eq!(event.ct, usdm::enums::ContractType::CurrentQuarter);
     assert_eq!(event.dt, 1_798_185_600_000);
     assert_eq!(event.ot, 1_782_979_200_000);
     assert_eq!(event.cs, usdm::enums::ContractStatus::PendingTrading);
     assert_eq!(event.st, Some(1));
     assert_eq!(event.bks, None);
+}
+
+/// The stream carries the contracts of both markets since their integration.
+#[test]
+fn usdm_contract_info_names_the_pair_of_a_coin_margined_contract() {
+    let event: usdm::stream_models::ContractInfoStreamEvent =
+        serde_json::from_str(SETTLEMENT_WITHOUT_BRACKETS).unwrap();
+    assert_eq!(
+        event.ps.as_ref().map(binance_client::Symbol::as_str),
+        Some("BTCUSD")
+    );
+    assert_eq!(event.st, Some(2));
 }
 
 #[test]

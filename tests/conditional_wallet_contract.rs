@@ -42,7 +42,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
         assert_eq!(decoded.a.m, usdm::enums::AccountUpdateReason::Order);
         let raw_balance = &raw["a"]["B"][0];
         let balances = decoded.a.balances.as_ref().unwrap();
-        assert_eq!(balances[0].a, "USDT");
+        assert_eq!(balances[0].a.named().unwrap().as_str(), "USDT");
         for (field, decoded_balance) in [
             ("wb", balances[0].wb),
             ("cw", balances[0].cw),
@@ -56,7 +56,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
         }
         let raw_position = &raw["a"]["P"][0];
         let position = &decoded.a.positions.as_ref().unwrap()[0];
-        assert_eq!(position.s, "BTCUSDT");
+        assert_eq!(position.s.named().unwrap().as_str(), "BTCUSDT");
         assert_eq!(position.mt, "cross");
         assert_eq!(position.ps, usdm::enums::PositionSide::Both);
         assert_eq!(position.iw, Some(binance_client::Decimal::ZERO));
@@ -81,7 +81,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
             position.ma.as_ref().and_then(|ma| ma.as_str()),
             Some("USDT")
         );
-        assert!(!position.extra.contains_key("ma"));
+        assert!(position.extra.as_value().get("ma").is_none());
         for field in ["ep", "cr", "up"] {
             let exact =
                 binance_client::Decimal::from_str_exact(raw_position[field].as_str().unwrap())
@@ -118,7 +118,7 @@ fn captured_coinm_cross_margin_update_decodes_exactly() {
         assert_eq!(decoded.a.m, Some(coinm::enums::AccountUpdateReason::Order));
         let raw_balance = &raw["a"]["B"][0];
         let balances = decoded.a.balances.as_ref().unwrap();
-        assert_eq!(balances[0].a.as_str(), "BTC");
+        assert_eq!(balances[0].a.named().unwrap().as_str(), "BTC");
         for (field, decoded_balance) in [
             ("wb", balances[0].wb),
             ("cw", balances[0].cw),
@@ -132,7 +132,7 @@ fn captured_coinm_cross_margin_update_decodes_exactly() {
         }
         let raw_position = &raw["a"]["P"][0];
         let position = &decoded.a.positions.as_ref().unwrap()[0];
-        assert_eq!(position.s.as_str(), "BTCUSD_PERP");
+        assert_eq!(position.s.named().unwrap().as_str(), "BTCUSD_PERP");
         assert_eq!(position.mt, "cross");
         assert_eq!(position.ps, coinm::enums::PositionSide::Both);
         assert_eq!(position.iw, Some(binance_client::Decimal::ZERO));

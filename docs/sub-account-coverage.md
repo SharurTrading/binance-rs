@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT-0
 
 # Sub Account REST coverage and protocol evidence
 
-Checked **2026-12-27** against the official catalog: five SAPI REST operations for a
+Checked **2027-01-02** against the official catalog: five SAPI REST operations for a
 master account. No credentialed or live probe was run.
 
 `sub_account::RestClient` lists the master's own sub-accounts, moves an asset between
@@ -68,7 +68,9 @@ or neither is spent. A `Retry-After` on a transfer holds both, because the reply
 say which limit ran out. The transfer and its history share one path and so one IP counter.
 
 `schema/sub-account-error-codes.json` sorts every code of the product's error-code page
-into refusals and codes that leave the outcome open, and is machine-checked. Failed or
+into refusals and codes that leave the outcome open, and is machine-checked. `-9000`
+stays open too. That page leaves it out, and the catalog states it as `Unsupported operation`
+only for API-key permissions, while Wallet uses it for a busy system. Failed or
 pending transfers, unknown codes, HTTP 408 and every 5xx stay `Unknown`.
 
 ## Sources and verification

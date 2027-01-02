@@ -170,7 +170,8 @@
       "path": "/bapi/defi/v1/public/alpha-trade/fullDepth",
       "cases": [
         "json-0683",
-        "json-0689"
+        "json-0689",
+        "json-1068"
       ]
     },
     {
@@ -318,7 +319,8 @@
       "cases": [
         "json-0171",
         "json-0172",
-        "json-0692"
+        "json-0692",
+        "json-1097"
       ]
     },
     {
@@ -332,7 +334,8 @@
       "cases": [
         "json-0173",
         "json-0174",
-        "json-0693"
+        "json-0693",
+        "json-1098"
       ]
     },
     {
@@ -346,7 +349,8 @@
       "cases": [
         "json-0175",
         "json-0176",
-        "json-0694"
+        "json-0694",
+        "json-1099"
       ]
     },
     {
@@ -459,7 +463,8 @@
       "path": "/dapi/v1/exchangeInfo",
       "cases": [
         "json-0188",
-        "json-0698"
+        "json-0698",
+        "json-1108"
       ]
     },
     {
@@ -484,7 +489,8 @@
       "method": "GET",
       "path": "/dapi/v1/fundingInfo",
       "cases": [
-        "json-0189"
+        "json-0189",
+        "json-1060"
       ]
     },
     {
@@ -1034,7 +1040,9 @@
       "path": "/dapi/v1/algoOrder",
       "cases": [
         "json-0953",
-        "json-1013"
+        "json-1013",
+        "json-1072",
+        "json-1085"
       ]
     },
     {
@@ -1053,13 +1061,27 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::CancelAllAlgoOpenOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "method": "DELETE",
+      "path": "/dapi/v1/algoOpenOrders",
+      "cases": [
+        "json-1016"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "queryAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
       "method": "GET",
       "path": "/dapi/v1/algoOrder",
       "cases": [
-        "json-1008"
+        "json-1008",
+        "json-1056",
+        "json-1086"
       ]
     },
     {
@@ -1072,7 +1094,10 @@
       "path": "/dapi/v1/openAlgoOrders",
       "cases": [
         "json-0955",
-        "json-1015"
+        "json-1015",
+        "json-1061",
+        "json-1076",
+        "json-1087"
       ]
     },
     {
@@ -1084,7 +1109,9 @@
       "method": "GET",
       "path": "/dapi/v1/allAlgoOrders",
       "cases": [
-        "json-0982"
+        "json-0982",
+        "json-1062",
+        "json-1088"
       ]
     },
     {
@@ -1120,7 +1147,20 @@
       "method": "POST",
       "path": "/order.cancel",
       "cases": [
-        "json-0207"
+        "json-0207",
+        "json-1059"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.cancel",
+      "cases": [
+        "json-1017"
       ]
     },
     {
@@ -1132,7 +1172,8 @@
       "method": "POST",
       "path": "/order.modify",
       "cases": [
-        "json-0208"
+        "json-0208",
+        "json-1058"
       ]
     },
     {
@@ -1144,7 +1185,21 @@
       "method": "POST",
       "path": "/order.place",
       "cases": [
-        "json-0161"
+        "json-0161",
+        "json-1057"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.place",
+      "cases": [
+        "json-1018",
+        "json-1089"
       ]
     },
     {
@@ -2273,7 +2328,8 @@
       "path": "/eapi/v1/exchangeInfo",
       "cases": [
         "json-0477",
-        "json-0760"
+        "json-0760",
+        "json-1063"
       ]
     },
     {
@@ -3087,7 +3143,9 @@
       "path": "/papi/v1/balance",
       "cases": [
         "json-0546",
-        "json-0547"
+        "json-0547",
+        "json-1078",
+        "json-1079"
       ]
     },
     {
@@ -3100,7 +3158,8 @@
       "path": "/papi/v1/account",
       "cases": [
         "json-0619",
-        "json-0781"
+        "json-0781",
+        "json-1106"
       ]
     },
     {
@@ -3357,7 +3416,8 @@
       "cases": [
         "json-0641",
         "json-0642",
-        "json-0785"
+        "json-0785",
+        "json-1100"
       ]
     },
     {
@@ -3371,7 +3431,8 @@
       "cases": [
         "json-0644",
         "json-0645",
-        "json-0786"
+        "json-0786",
+        "json-1101"
       ]
     },
     {
@@ -3385,7 +3446,8 @@
       "cases": [
         "json-0646",
         "json-0647",
-        "json-0787"
+        "json-0787",
+        "json-1102"
       ]
     },
     {
@@ -3795,7 +3857,8 @@
       "path": "/papi/v1/margin/order",
       "cases": [
         "json-0591",
-        "json-0796"
+        "json-0796",
+        "json-1065"
       ]
     },
     {
@@ -4029,7 +4092,8 @@
       "path": "/papi/v1/margin/allOrders",
       "cases": [
         "json-0580",
-        "json-0801"
+        "json-0801",
+        "json-1066"
       ]
     },
     {
@@ -4104,7 +4168,8 @@
       "path": "/papi/v1/margin/openOrders",
       "cases": [
         "json-0587",
-        "json-0803"
+        "json-0803",
+        "json-1067"
       ]
     },
     {
@@ -4229,7 +4294,9 @@
       "path": "/papi/v1/um/algo/order",
       "cases": [
         "json-0572",
-        "json-0808"
+        "json-0808",
+        "json-1074",
+        "json-1090"
       ]
     },
     {
@@ -4266,7 +4333,8 @@
       "path": "/papi/v1/um/algo/algoOrder",
       "cases": [
         "json-0593",
-        "json-0809"
+        "json-0809",
+        "json-1091"
       ]
     },
     {
@@ -4279,7 +4347,8 @@
       "path": "/papi/v1/um/algo/openAlgoOrders",
       "cases": [
         "json-0578",
-        "json-0810"
+        "json-0810",
+        "json-1092"
       ]
     },
     {
@@ -4292,7 +4361,8 @@
       "path": "/papi/v1/um/algo/allAlgoOrders",
       "cases": [
         "json-0594",
-        "json-0811"
+        "json-0811",
+        "json-1093"
       ]
     },
     {
@@ -4365,7 +4435,8 @@
       "path": "/papi/v1/cm/order/asyn/id",
       "cases": [
         "json-0993",
-        "json-0994"
+        "json-0994",
+        "json-1103"
       ]
     },
     {
@@ -4390,7 +4461,8 @@
       "path": "/papi/v1/cm/trade/asyn/id",
       "cases": [
         "json-0996",
-        "json-0997"
+        "json-0997",
+        "json-1104"
       ]
     },
     {
@@ -4415,7 +4487,8 @@
       "path": "/papi/v1/cm/income/asyn/id",
       "cases": [
         "json-0999",
-        "json-1000"
+        "json-1000",
+        "json-1105"
       ]
     },
     {
@@ -4427,7 +4500,8 @@
       "method": "POST",
       "path": "/papi/v1/cm/algo/order",
       "cases": [
-        "json-1001"
+        "json-1001",
+        "json-1075"
       ]
     },
     {
@@ -4547,7 +4621,9 @@
       "method": "DELETE",
       "path": "/api/v3/openOrders",
       "cases": [
-        "json-0039"
+        "json-0039",
+        "json-1032",
+        "json-1051"
       ]
     },
     {
@@ -4571,7 +4647,8 @@
       "method": "DELETE",
       "path": "/api/v3/order",
       "cases": [
-        "json-0038"
+        "json-0038",
+        "json-1053"
       ]
     },
     {
@@ -4587,7 +4664,8 @@
         "json-0034",
         "json-0035",
         "json-0980",
-        "json-0981"
+        "json-0981",
+        "json-1031"
       ]
     },
     {
@@ -4920,7 +4998,8 @@
       "method": "DELETE",
       "path": "/api/v3/orderList",
       "cases": [
-        "json-0049"
+        "json-0049",
+        "json-1033"
       ]
     },
     {
@@ -5024,7 +5103,8 @@
       "method": "POST",
       "path": "/api/v3/order/cancelReplace",
       "cases": [
-        "json-0040"
+        "json-0040",
+        "json-1028"
       ]
     },
     {
@@ -5036,7 +5116,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/oco",
       "cases": [
-        "json-0044"
+        "json-0044",
+        "json-1035"
       ]
     },
     {
@@ -5048,7 +5129,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/opo",
       "cases": [
-        "json-0047"
+        "json-0047",
+        "json-1038"
       ]
     },
     {
@@ -5060,7 +5142,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/opoco",
       "cases": [
-        "json-0048"
+        "json-0048",
+        "json-1039"
       ]
     },
     {
@@ -5072,7 +5155,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/oto",
       "cases": [
-        "json-0045"
+        "json-0045",
+        "json-1036"
       ]
     },
     {
@@ -5084,7 +5168,8 @@
       "method": "POST",
       "path": "/api/v3/orderList/otoco",
       "cases": [
-        "json-0046"
+        "json-0046",
+        "json-1037"
       ]
     },
     {
@@ -5096,7 +5181,8 @@
       "method": "POST",
       "path": "/api/v3/order/oco",
       "cases": [
-        "json-0043"
+        "json-0043",
+        "json-1034"
       ]
     },
     {
@@ -5108,7 +5194,8 @@
       "method": "POST",
       "path": "/api/v3/sor/order",
       "cases": [
-        "json-0050"
+        "json-0050",
+        "json-1040"
       ]
     },
     {
@@ -5220,7 +5307,8 @@
         "json-0069",
         "json-0850",
         "json-0851",
-        "json-0852"
+        "json-0852",
+        "json-1054"
       ]
     },
     {
@@ -5459,7 +5547,9 @@
       "method": "POST",
       "path": "/openOrders.cancelAll",
       "cases": [
-        "json-0107"
+        "json-0107",
+        "json-1042",
+        "json-1052"
       ]
     },
     {
@@ -5472,7 +5562,9 @@
       "path": "/order.cancel",
       "cases": [
         "json-0102",
-        "json-0103"
+        "json-0103",
+        "json-1041",
+        "json-1064"
       ]
     },
     {
@@ -5675,7 +5767,8 @@
       "method": "POST",
       "path": "/order.cancelReplace",
       "cases": [
-        "json-0104"
+        "json-0104",
+        "json-1029"
       ]
     },
     {
@@ -5687,7 +5780,8 @@
       "method": "POST",
       "path": "/orderList.cancel",
       "cases": [
-        "json-0114"
+        "json-0114",
+        "json-1049"
       ]
     },
     {
@@ -5699,7 +5793,8 @@
       "method": "POST",
       "path": "/orderList.place",
       "cases": [
-        "json-0108"
+        "json-0108",
+        "json-1043"
       ]
     },
     {
@@ -5711,7 +5806,8 @@
       "method": "POST",
       "path": "/orderList.place.oco",
       "cases": [
-        "json-0109"
+        "json-0109",
+        "json-1044"
       ]
     },
     {
@@ -5723,7 +5819,8 @@
       "method": "POST",
       "path": "/orderList.place.opo",
       "cases": [
-        "json-0112"
+        "json-0112",
+        "json-1047"
       ]
     },
     {
@@ -5735,7 +5832,8 @@
       "method": "POST",
       "path": "/orderList.place.opoco",
       "cases": [
-        "json-0113"
+        "json-0113",
+        "json-1048"
       ]
     },
     {
@@ -5747,7 +5845,8 @@
       "method": "POST",
       "path": "/orderList.place.oto",
       "cases": [
-        "json-0110"
+        "json-0110",
+        "json-1045"
       ]
     },
     {
@@ -5759,7 +5858,8 @@
       "method": "POST",
       "path": "/orderList.place.otoco",
       "cases": [
-        "json-0111"
+        "json-0111",
+        "json-1046"
       ]
     },
     {
@@ -5771,7 +5871,9 @@
       "method": "POST",
       "path": "/sor.order.place",
       "cases": [
-        "json-0115"
+        "json-0115",
+        "json-1030",
+        "json-1050"
       ]
     },
     {
@@ -5796,7 +5898,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/market/exchangeInfo",
       "cases": [
-        "json-0669"
+        "json-0669",
+        "json-1069"
       ]
     },
     {
@@ -5870,7 +5973,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/order/open-orders",
       "cases": [
-        "json-0677"
+        "json-0677",
+        "json-1070"
       ]
     },
     {
@@ -5895,7 +5999,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/order/detail",
       "cases": [
-        "json-0678"
+        "json-0678",
+        "json-1071"
       ]
     },
     {
@@ -5919,7 +6024,8 @@
       "method": "POST",
       "path": "/sapi/v1/equity/tokenized/mint",
       "cases": [
-        "json-0604"
+        "json-0604",
+        "json-1019"
       ]
     },
     {
@@ -5931,7 +6037,8 @@
       "method": "POST",
       "path": "/sapi/v1/equity/tokenized/redeem",
       "cases": [
-        "json-0674"
+        "json-0674",
+        "json-1020"
       ]
     },
     {
@@ -5944,7 +6051,8 @@
       "path": "/sapi/v1/equity/tokenized/convert-status",
       "cases": [
         "json-0672",
-        "json-0673"
+        "json-0673",
+        "json-1021"
       ]
     },
     {
@@ -5957,7 +6065,34 @@
       "path": "/sapi/v1/equity/tokenized/history",
       "cases": [
         "json-0671",
-        "json-0874"
+        "json-0874",
+        "json-1022"
+      ]
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::CorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/equity/corp-action/history",
+      "cases": [
+        "json-1023",
+        "json-1024"
+      ]
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::BstocksCorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/bstocks/corp-action/history",
+      "cases": [
+        "json-1025",
+        "json-1026"
       ]
     },
     {
@@ -6182,7 +6317,8 @@
       "cases": [
         "json-0270",
         "json-0271",
-        "json-0878"
+        "json-0878",
+        "json-1094"
       ]
     },
     {
@@ -6196,7 +6332,8 @@
       "cases": [
         "json-0272",
         "json-0273",
-        "json-0879"
+        "json-0879",
+        "json-1095"
       ]
     },
     {
@@ -6210,7 +6347,8 @@
       "cases": [
         "json-0274",
         "json-0275",
-        "json-0880"
+        "json-0880",
+        "json-1096"
       ]
     },
     {
@@ -6350,7 +6488,8 @@
       "method": "GET",
       "path": "/futures/data/basis",
       "cases": [
-        "json-0293"
+        "json-0293",
+        "json-1077"
       ]
     },
     {
@@ -6412,7 +6551,8 @@
       "path": "/fapi/v1/exchangeInfo",
       "cases": [
         "json-0299",
-        "json-0888"
+        "json-0888",
+        "json-1107"
       ]
     },
     {
@@ -6827,7 +6967,9 @@
       "path": "/fapi/v1/algoOrder",
       "cases": [
         "json-0242",
-        "json-0900"
+        "json-0900",
+        "json-1073",
+        "json-1080"
       ]
     },
     {
@@ -6840,7 +6982,9 @@
       "path": "/fapi/v1/algoOrder",
       "cases": [
         "json-0249",
-        "json-0901"
+        "json-0901",
+        "json-1055",
+        "json-1081"
       ]
     },
     {
@@ -6991,7 +7135,8 @@
       "path": "/fapi/v1/openAlgoOrders",
       "cases": [
         "json-0235",
-        "json-0908"
+        "json-0908",
+        "json-1082"
       ]
     },
     {
@@ -7107,7 +7252,8 @@
       "path": "/fapi/v1/allAlgoOrders",
       "cases": [
         "json-0250",
-        "json-0915"
+        "json-0915",
+        "json-1083"
       ]
     },
     {
@@ -7320,7 +7466,8 @@
       "path": "/algoOrder.place",
       "cases": [
         "json-0333",
-        "json-0921"
+        "json-0921",
+        "json-1084"
       ]
     },
     {
@@ -7881,6 +8028,18 @@
     {
       "product": "wallet",
       "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "model": "binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "method": "GET",
+      "path": "/sapi/v1/asset/get-p2p-asset",
+      "cases": [
+        "json-1027"
+      ]
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
       "operation": "submitDepositQuestionnaire",
       "model": "binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#submit-deposit-questionnaire",
@@ -8126,8 +8285,8 @@
       ]
     }
   ],
-  "count": 648,
-  "cases": 1015,
+  "count": 654,
+  "cases": 1108,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [
@@ -8149,7 +8308,8 @@
         "cases": [
           "stream-0002",
           "stream-0072",
-          "stream-0118"
+          "stream-0118",
+          "stream-0253"
         ]
       },
       {
@@ -8362,7 +8522,8 @@
           "stream-0024",
           "stream-0025",
           "stream-0026",
-          "stream-0108"
+          "stream-0108",
+          "stream-0255"
         ]
       },
       {
@@ -8475,7 +8636,8 @@
         "cases": [
           "stream-0037",
           "stream-0063",
-          "stream-0088"
+          "stream-0088",
+          "stream-0254"
         ]
       },
       {
@@ -8620,7 +8782,8 @@
         "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair",
         "cases": [
           "stream-0051",
-          "stream-0103"
+          "stream-0103",
+          "stream-0257"
         ]
       },
       {
@@ -8631,7 +8794,8 @@
         "cases": [
           "stream-0052",
           "stream-0069",
-          "stream-0102"
+          "stream-0102",
+          "stream-0263"
         ]
       },
       {
@@ -8663,7 +8827,8 @@
           "stream-0055",
           "stream-0056",
           "stream-0057",
-          "stream-0080"
+          "stream-0080",
+          "stream-0256"
         ]
       },
       {
@@ -8679,7 +8844,7 @@
         "product": "coinm",
         "transport": "streams",
         "operation": "conditionalOrderTriggerReject",
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
         "cases": [
           "stream-0250"
         ]
@@ -8778,7 +8943,9 @@
         "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/ws-streams/~schemas#executionreport",
         "cases": [
           "stream-0141",
-          "stream-0176"
+          "stream-0176",
+          "stream-0260",
+          "stream-0261"
         ]
       },
       {
@@ -9212,14 +9379,16 @@
         "operation": "executionReport",
         "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-Margin-Order-Update",
         "cases": [
-          "stream-0207"
+          "stream-0207",
+          "stream-0258",
+          "stream-0262"
         ]
       },
       {
         "product": "portfolio_margin",
         "transport": "streams",
         "operation": "openOrderLoss",
-        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
         "cases": [
           "stream-0208"
         ]
@@ -9248,7 +9417,8 @@
         "operation": "orderReportStream",
         "source": "https://developers.binance.com/legacy-docs/stocks/user-data-streams/Order-Report",
         "cases": [
-          "stream-0211"
+          "stream-0211",
+          "stream-0259"
         ]
       },
       {
@@ -9275,7 +9445,8 @@
         "operation": "priceStream",
         "source": "https://developers.binance.com/legacy-docs/stocks/websocket-streams/Price-Stream",
         "cases": [
-          "stream-0214"
+          "stream-0214",
+          "stream-0252"
         ]
       },
       {
@@ -9503,7 +9674,7 @@
         ]
       }
     ],
-    "cases": 251
+    "cases": 263
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

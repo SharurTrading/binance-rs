@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "e9c1714959e0f8c31411330b089a353de1576c572484514b3cc826908bc71227",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "6ba899e576a855a9c4f460af6ac6b5aefe63cc3394392492cecbf49b0a81a128",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -286,7 +286,7 @@
                           "properties": {
                             "asset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             }
                           },
                           "required": [
@@ -307,11 +307,11 @@
                             },
                             "baseAsset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "quoteAsset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "pricePrecision": {
                               "type": "integer"
@@ -742,13 +742,16 @@
                           "type": "string"
                         },
                         "contractAddress": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Contract address, which Binance documents as text without a grammar."
                         },
                         "name": {
                           "type": "string"
                         },
                         "symbol": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "iconUrl": {
                           "type": "string"

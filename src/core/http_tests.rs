@@ -452,6 +452,7 @@ fn assert_body_timeout_evidence(error: Error, usage: super::super::PoolUsage) {
         operation: "newOrder",
         outcome: Outcome::Unknown,
         failure: Some(TransportFailure::ResponseBodyTimeout),
+        malformed: None,
         meta: Some(meta),
     } = error
     else {

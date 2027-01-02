@@ -10,7 +10,7 @@
 use super::event_payloads::UnknownMessage;
 use super::rest_models;
 use crate::Symbol;
-use crate::core::decode::{Refused, decode_named};
+use crate::core::decode::{Refused, decode_named, whole_part};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
@@ -60,8 +60,8 @@ impl IsolatedAccountRead {
 
 impl<'de> Deserialize<'de> for IsolatedAccountRead {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let row = Value::deserialize(deserializer)?;
-        Ok(match decode_named("(account)", &row) {
+        let row = whole_part(deserializer)?;
+        Ok(match decode_named("(account)", &**row) {
             Ok(account) => Self::Account(Box::new(account)),
             Err(Refused { field, expected }) => {
                 let symbol = row
@@ -72,7 +72,7 @@ impl<'de> Deserialize<'de> for IsolatedAccountRead {
                     symbol,
                     field,
                     expected,
-                    row: row.into(),
+                    row: UnknownMessage::kept(row),
                 }))
             }
         })

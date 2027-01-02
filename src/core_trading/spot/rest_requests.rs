@@ -10,7 +10,8 @@ use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
 use crate::core::parameters;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::validate_list;
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`accountCommission`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account).
@@ -59,6 +60,7 @@ impl Request for AccountCommission {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -167,6 +169,7 @@ impl Request for AllOrders {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -248,6 +251,7 @@ impl Request for GetAccount {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -324,6 +328,7 @@ impl Request for GetOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -400,11 +405,12 @@ impl Request for DeleteOpenOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -492,6 +498,7 @@ impl Request for GetOrder {
         security: Security::Signed,
         mutation: false,
         weight: 4,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -600,11 +607,12 @@ impl Request for DeleteOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -828,11 +836,12 @@ impl Request for NewOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -981,6 +990,7 @@ impl Request for MyTrades {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1054,6 +1064,7 @@ impl Request for RateLimitOrder {
         security: Security::Signed,
         mutation: false,
         weight: 40,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1082,7 +1093,7 @@ pub struct ExchangeInfo {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "permissions", skip_serializing_if = "Option::is_none")]
     permissions: Option<Vec<String>>,
     #[serde(rename = "showPermissionSets", skip_serializing_if = "Option::is_none")]
@@ -1104,7 +1115,7 @@ impl ExchangeInfo {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1154,6 +1165,7 @@ impl Request for ExchangeInfo {
         security: Security::Public,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1187,7 +1199,7 @@ pub struct ExecutionRules {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -1205,7 +1217,7 @@ impl ExecutionRules {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -1243,6 +1255,7 @@ impl Request for ExecutionRules {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1307,6 +1320,7 @@ impl Request for Ping {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1366,6 +1380,7 @@ impl Request for Time {
         security: Security::Public,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1466,6 +1481,7 @@ impl Request for AggTrades {
         security: Security::Public,
         mutation: false,
         weight: 4,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1539,6 +1555,7 @@ impl Request for AvgPrice {
         security: Security::Public,
         mutation: false,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1624,6 +1641,7 @@ impl Request for Depth {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1705,6 +1723,7 @@ impl Request for GetTrades {
         security: Security::Public,
         mutation: false,
         weight: 25,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1794,6 +1813,7 @@ impl Request for HistoricalTrades {
         security: Security::Public,
         mutation: false,
         weight: 25,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1883,6 +1903,7 @@ impl Request for HistoricalBlockTrades {
         security: Security::Key,
         mutation: false,
         weight: 25,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1996,6 +2017,7 @@ impl Request for Klines {
         security: Security::Public,
         mutation: false,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2035,7 +2057,7 @@ pub struct Ticker {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "windowSize", skip_serializing_if = "Option::is_none")]
     window_size: Option<String>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
@@ -2057,7 +2079,7 @@ impl Ticker {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -2107,6 +2129,7 @@ impl Request for Ticker {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2141,6 +2164,7 @@ impl Request for Ticker {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("ticker", p)
     }
     fn cost_with_parameters(
@@ -2157,7 +2181,7 @@ pub struct Ticker24hr {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     type_value: Option<String>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
@@ -2177,7 +2201,7 @@ impl Ticker24hr {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -2221,6 +2245,7 @@ impl Request for Ticker24hr {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2241,6 +2266,7 @@ impl Request for Ticker24hr {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("ticker24hr", p)
     }
     fn cost_with_parameters(
@@ -2257,7 +2283,7 @@ pub struct TickerBookTicker {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -2275,7 +2301,7 @@ impl TickerBookTicker {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -2313,6 +2339,7 @@ impl Request for TickerBookTicker {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2346,7 +2373,7 @@ pub struct TickerPrice {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "symbolStatus", skip_serializing_if = "Option::is_none")]
     symbol_status: Option<String>,
 }
@@ -2364,7 +2391,7 @@ impl TickerPrice {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -2402,6 +2429,7 @@ impl Request for TickerPrice {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2435,7 +2463,7 @@ pub struct TickerTradingDay {
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
     symbol: Option<Symbol>,
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<Vec<String>>,
+    symbols: Option<Vec<crate::Symbol>>,
     #[serde(rename = "timeZone", skip_serializing_if = "Option::is_none")]
     time_zone: Option<Decimal>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
@@ -2457,7 +2485,7 @@ impl TickerTradingDay {
     }
     /// Set the provider `symbols` parameter (optional).
     #[must_use]
-    pub fn symbols(mut self, value: Vec<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value);
         self
     }
@@ -2507,6 +2535,7 @@ impl Request for TickerTradingDay {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2527,6 +2556,7 @@ impl Request for TickerTradingDay {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("tickerTradingDay", p)
     }
     fn cost_with_parameters(
@@ -2623,6 +2653,7 @@ impl Request for UiKlines {
         security: Security::Public,
         mutation: false,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2702,6 +2733,7 @@ impl Request for ReferencePrice {
         security: Security::Public,
         mutation: false,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -2778,6 +2810,7 @@ impl Request for ReferencePriceCalculation {
         security: Security::Public,
         mutation: false,
         weight: 2,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3017,6 +3050,7 @@ impl Request for OrderTest {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3151,6 +3185,7 @@ impl Request for AllOrderList {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3235,6 +3270,7 @@ impl Request for GetOrderList {
         security: Security::Signed,
         mutation: false,
         weight: 4,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3335,11 +3371,12 @@ impl Request for DeleteOrderList {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -3451,6 +3488,7 @@ impl Request for MyAllocations {
         security: Security::Signed,
         mutation: false,
         weight: 20,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3532,6 +3570,7 @@ impl Request for MyFilters {
         security: Security::Signed,
         mutation: false,
         weight: 40,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3643,6 +3682,7 @@ impl Request for MyPreventedMatches {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3716,6 +3756,7 @@ impl Request for OpenOrderList {
         security: Security::Signed,
         mutation: false,
         weight: 6,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3816,6 +3857,7 @@ impl Request for OrderAmendments {
         security: Security::Signed,
         mutation: false,
         weight: 4,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -3883,7 +3925,7 @@ impl OrderAmendKeepPriority {
         self.orig_client_order_id = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -3929,18 +3971,19 @@ impl Request for OrderAmendKeepPriority {
         security: Security::Signed,
         mutation: true,
         weight: 4,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free_if_exhausted),
         partial: None,
     };
     fn validate_with_parameters(
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &["newQty", "symbol"], &[], &[])?;
+        validate_parameters(p, &["newClientOrderId", "newQty", "symbol"], &[], &[])?;
         super::validation::validate("orderAmendKeepPriority", p)
     }
     fn cost_with_parameters(
@@ -4091,7 +4134,7 @@ impl OrderCancelReplace {
         self.cancel_order_id = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -4209,11 +4252,12 @@ impl Request for OrderCancelReplace {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: Some(super::validation::partial),
     };
     fn validate_with_parameters(
@@ -4222,7 +4266,13 @@ impl Request for OrderCancelReplace {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["cancelReplaceMode", "side", "symbol", "type"],
+            &[
+                "cancelReplaceMode",
+                "newClientOrderId",
+                "side",
+                "symbol",
+                "type",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4365,7 +4415,7 @@ impl OrderListOco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -4389,7 +4439,7 @@ impl OrderListOco {
         self.above_type = Some(value.into());
         self
     }
-    /// Set the provider `aboveClientOrderId` parameter (optional).
+    /// Set the provider `aboveClientOrderId` parameter (required).
     #[must_use]
     pub fn above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.above_client_order_id = Some(value);
@@ -4461,7 +4511,7 @@ impl OrderListOco {
         self.below_type = Some(value.into());
         self
     }
-    /// Set the provider `belowClientOrderId` parameter (optional).
+    /// Set the provider `belowClientOrderId` parameter (required).
     #[must_use]
     pub fn below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.below_client_order_id = Some(value);
@@ -4585,11 +4635,12 @@ impl Request for OrderListOco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -4598,7 +4649,16 @@ impl Request for OrderListOco {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["aboveType", "belowType", "quantity", "side", "symbol"],
+            &[
+                "aboveClientOrderId",
+                "aboveType",
+                "belowClientOrderId",
+                "belowType",
+                "listClientOrderId",
+                "quantity",
+                "side",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4769,7 +4829,7 @@ impl OrderListOpo {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -4799,7 +4859,7 @@ impl OrderListOpo {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -4871,7 +4931,7 @@ impl OrderListOpo {
         self.pending_side = Some(value.into());
         self
     }
-    /// Set the provider `pendingClientOrderId` parameter (optional).
+    /// Set the provider `pendingClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_client_order_id = Some(value);
@@ -4977,11 +5037,12 @@ impl Request for OrderListOpo {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -4991,9 +5052,12 @@ impl Request for OrderListOpo {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingClientOrderId",
                 "pendingSide",
                 "pendingType",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -5229,7 +5293,7 @@ impl OrderListOpoco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -5259,7 +5323,7 @@ impl OrderListOpoco {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -5331,7 +5395,7 @@ impl OrderListOpoco {
         self.pending_above_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingAboveClientOrderId` parameter (optional).
+    /// Set the provider `pendingAboveClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_above_client_order_id = Some(value);
@@ -5397,13 +5461,13 @@ impl OrderListOpoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingBelowClientOrderId` parameter (optional).
+    /// Set the provider `pendingBelowClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_below_client_order_id = Some(value);
@@ -5509,11 +5573,12 @@ impl Request for OrderListOpoco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5523,9 +5588,14 @@ impl Request for OrderListOpoco {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingAboveClientOrderId",
                 "pendingAboveType",
+                "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingSide",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -5712,7 +5782,7 @@ impl OrderListOto {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -5742,7 +5812,7 @@ impl OrderListOto {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -5814,7 +5884,7 @@ impl OrderListOto {
         self.pending_side = Some(value.into());
         self
     }
-    /// Set the provider `pendingClientOrderId` parameter (optional).
+    /// Set the provider `pendingClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_client_order_id = Some(value);
@@ -5932,11 +6002,12 @@ impl Request for OrderListOto {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5946,10 +6017,13 @@ impl Request for OrderListOto {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingClientOrderId",
                 "pendingQuantity",
                 "pendingSide",
                 "pendingType",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -6197,7 +6271,7 @@ impl OrderListOtoco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -6227,7 +6301,7 @@ impl OrderListOtoco {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -6305,7 +6379,7 @@ impl OrderListOtoco {
         self.pending_above_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingAboveClientOrderId` parameter (optional).
+    /// Set the provider `pendingAboveClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_above_client_order_id = Some(value);
@@ -6371,13 +6445,13 @@ impl OrderListOtoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingBelowClientOrderId` parameter (optional).
+    /// Set the provider `pendingBelowClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_below_client_order_id = Some(value);
@@ -6495,11 +6569,12 @@ impl Request for OrderListOtoco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6509,10 +6584,15 @@ impl Request for OrderListOtoco {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingAboveClientOrderId",
                 "pendingAboveType",
+                "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingQuantity",
                 "pendingSide",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -6638,7 +6718,7 @@ impl OrderOco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -6656,7 +6736,7 @@ impl OrderOco {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `limitClientOrderId` parameter (optional).
+    /// Set the provider `limitClientOrderId` parameter (required).
     #[must_use]
     pub fn limit_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.limit_client_order_id = Some(value);
@@ -6692,7 +6772,7 @@ impl OrderOco {
         self.trailing_delta = Some(value);
         self
     }
-    /// Set the provider `stopClientOrderId` parameter (optional).
+    /// Set the provider `stopClientOrderId` parameter (required).
     #[must_use]
     pub fn stop_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.stop_client_order_id = Some(value);
@@ -6780,11 +6860,12 @@ impl Request for OrderOco {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6793,7 +6874,16 @@ impl Request for OrderOco {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["price", "quantity", "side", "stopPrice", "symbol"],
+            &[
+                "limitClientOrderId",
+                "listClientOrderId",
+                "price",
+                "quantity",
+                "side",
+                "stopClientOrderId",
+                "stopPrice",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("stopLimitTimeInForce", &["GTC", "IOC", "FOK"]),
@@ -6897,7 +6987,7 @@ impl SorOrder {
         self.price = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -6967,11 +7057,12 @@ impl Request for SorOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6980,7 +7071,7 @@ impl Request for SorOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["quantity", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("type", &["MARKET", "LIMIT"]),
@@ -7096,7 +7187,7 @@ impl SorOrderTest {
         self.price = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -7166,6 +7257,7 @@ impl Request for SorOrderTest {
         security: Security::Signed,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -7179,7 +7271,7 @@ impl Request for SorOrderTest {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["quantity", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("type", &["MARKET", "LIMIT"]),
@@ -7757,6 +7849,7 @@ impl super::RestClient {
     }
 
     /// [orderOco](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco).
+    /// Binance [deprecates this operation](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02) from 2024-04-02.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

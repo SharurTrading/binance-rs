@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "d42545b340c2cea3a21a805e1ef3181000248e72b18d049e5f58992a02ace195",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "10517334b7fa13cb528ee66a03200fc6811bcd1560dd9d2c77363b6d7576fe7b",
   "operations": [
     {
       "tags": [
@@ -480,7 +480,7 @@
                           "properties": {
                             "asset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "free": {
                               "type": "string",
@@ -507,6 +507,27 @@
                       "uid": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "tradeGroupId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-evidence": {
+                          "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                        }
+                      },
+                      "reduceOnlyAssets": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
+                        },
+                        "x-evidence": {
+                          "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                        }
                       }
                     },
                     "required": [
@@ -776,6 +797,14 @@
                         },
                         "expiryReason": {
                           "type": "string"
+                        },
+                        "orderCapacity": {
+                          "type": "string",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
                         }
                       }
                     }
@@ -814,7 +843,8 @@
       },
       "path": "/allOrders",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -1002,7 +1032,8 @@
       "path": "/myTrades",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- `fromId` cannot be used together with `startTime` and `endTime`.\n- `startTime` and `endTime` cannot be used together with `orderId`."
     },
     {
       "tags": [
@@ -1213,6 +1244,14 @@
                         },
                         "expiryReason": {
                           "type": "string"
+                        },
+                        "orderCapacity": {
+                          "type": "string",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
                         }
                       }
                     }
@@ -1471,6 +1510,14 @@
                       },
                       "expiryReason": {
                         "type": "string"
+                      },
+                      "orderCapacity": {
+                        "type": "string",
+                        "x-evidence": {
+                          "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                        }
                       }
                     },
                     "required": [
@@ -1547,7 +1594,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "permissions": {
@@ -1640,7 +1688,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -1700,16 +1749,20 @@
                                     "type": "string"
                                   },
                                   "bidLimitMultUp": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "bidLimitMultDown": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "askLimitMultUp": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "askLimitMultDown": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   }
                                 }
                               }
@@ -2489,8 +2542,10 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
-                      }
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
+                      },
+                      "maxItems": 200
                     },
                     "type": {
                       "type": "string",
@@ -2839,7 +2894,8 @@
       "path": "/ticker",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- Maximum number of symbols in one request: 200."
     },
     {
       "tags": [
@@ -2873,7 +2929,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "type": {
@@ -3211,7 +3268,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -3414,7 +3472,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -3593,7 +3652,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "timeZone": {
@@ -3969,7 +4029,8 @@
       },
       "path": "/trades.aggregate",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
+      "x-parameters-notes": "- `fromId` cannot be used together with `startTime` and `endTime`."
     },
     {
       "tags": [
@@ -5076,6 +5137,14 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           },
                           "required": [
@@ -5255,6 +5324,14 @@
                                   },
                                   "selfTradePreventionMode": {
                                     "$ref": "#/components/schemas/SelfTradePreventionMode"
+                                  },
+                                  "orderCapacity": {
+                                    "type": "string",
+                                    "x-evidence": {
+                                      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                      "checked": "2027-01-02",
+                                      "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                                    }
                                   }
                                 }
                               }
@@ -5432,7 +5509,8 @@
       },
       "path": "/openOrders.cancelAll",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -5657,6 +5735,14 @@
                           },
                           "expiryReason": {
                             "type": "string"
+                          },
+                          "orderCapacity": {
+                            "type": "string",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
                           }
                         },
                         "required": [
@@ -5840,6 +5926,14 @@
                                 },
                                 "expiryReason": {
                                   "type": "string"
+                                },
+                                "orderCapacity": {
+                                  "type": "string",
+                                  "x-evidence": {
+                                    "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                    "checked": "2027-01-02",
+                                    "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                                  }
                                 }
                               }
                             }
@@ -6011,7 +6105,8 @@
       },
       "path": "/order.cancel",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -6388,8 +6483,42 @@
                             "tradeId": {
                               "type": "integer",
                               "format": "int64"
+                            },
+                            "matchType": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "allocId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
+                        }
+                      },
+                      "orderCapacity": {
+                        "type": "string",
+                        "x-evidence": {
+                          "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                        }
+                      },
+                      "tradeGroupId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-evidence": {
+                          "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
                         }
                       }
                     },
@@ -6432,7 +6561,8 @@
       },
       "path": "/order.place",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -6776,6 +6906,15 @@
                         "subscriptionId": {
                           "type": "integer",
                           "format": "int64"
+                        },
+                        "expirationTime": {
+                          "type": "integer",
+                          "format": "int64",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
                         }
                       }
                     }
@@ -7291,7 +7430,8 @@
       },
       "path": "/allOrderLists",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -7427,7 +7567,8 @@
                           "x-decimal": true
                         },
                         "commissionAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Asset"
                         },
                         "time": {
                           "type": "integer",
@@ -7441,6 +7582,33 @@
                         },
                         "isAllocator": {
                           "type": "boolean"
+                        },
+                        "sourceTradeId": {
+                          "type": "integer",
+                          "format": "int64",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
+                        },
+                        "sourceAllocationId": {
+                          "type": "integer",
+                          "format": "int64",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
+                        },
+                        "sourceSymbol": {
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol",
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                            "checked": "2027-01-02",
+                            "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                          }
                         }
                       }
                     }
@@ -7479,7 +7647,8 @@
       },
       "path": "/myAllocations",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- Supported parameter combinations: `symbol`; `symbol` + `startTime`; `symbol` + `endTime`; `symbol` + `startTime` + `endTime`; `symbol` + `fromAllocationId`; `symbol` + `orderId`; `symbol` + `orderId` + `fromAllocationId`"
     },
     {
       "tags": [
@@ -7692,6 +7861,15 @@
                         "price": {
                           "type": "string",
                           "x-decimal": true
+                        },
+                        "takerPreventedQuantity": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                            "checked": "2027-01-02",
+                            "reason": "The catalog schema omits this field; the STP FAQ documents it for EXPIRE_TAKER, EXPIRE_BOTH and DECREMENT."
+                          }
                         },
                         "makerPreventedQuantity": {
                           "type": "string",
@@ -8454,6 +8632,14 @@
                           },
                           "expiryReason": {
                             "type": "string"
+                          },
+                          "orderCapacity": {
+                            "type": "string",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
                           }
                         }
                       },
@@ -8497,6 +8683,129 @@
                             }
                           }
                         }
+                      },
+                      "relatedOrders": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "symbol": {
+                              "type": "string"
+                            },
+                            "orderId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "orderListId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "clientOrderId": {
+                              "type": "string",
+                              "x-rust-type": "super::ClientOrderId"
+                            },
+                            "price": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "qty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "quoteNotionalLimit": {
+                              "type": "string",
+                              "x-decimal": true,
+                              "description": "Most quote asset the order may spend; present only when the order was placed with a quote notional limit."
+                            },
+                            "executedQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "preventedQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "cumulativeQuoteQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "status": {
+                              "$ref": "#/components/schemas/OrderStatus"
+                            },
+                            "timeInForce": {
+                              "$ref": "#/components/schemas/TimeInForce"
+                            },
+                            "type": {
+                              "$ref": "#/components/schemas/OrderType"
+                            },
+                            "side": {
+                              "$ref": "#/components/schemas/OrderSide"
+                            },
+                            "stopPrice": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "trailingDelta": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "trailingTime": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "icebergQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "workingTime": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "strategyId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "strategyType": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "workingFloor": {
+                              "$ref": "#/components/schemas/WorkingFloor"
+                            },
+                            "selfTradePreventionMode": {
+                              "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "usedSor": {
+                              "type": "boolean"
+                            },
+                            "pegPriceType": {
+                              "type": "string"
+                            },
+                            "pegOffsetType": {
+                              "type": "string"
+                            },
+                            "pegOffsetValue": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "peggedPrice": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "orderCapacity": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "orderId"
+                          ]
+                        },
+                        "description": "Orders reported beside the amended one; only an SBE reply carries them.",
+                        "x-evidence": {
+                          "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "No JSON page documents this group; SBE template 317 defines it with these fields. Only orderId is required."
+                        }
                       }
                     }
                   },
@@ -8534,7 +8843,8 @@
       },
       "path": "/order.amend.keepPriority",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-amend-keep-priority"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-amend-keep-priority",
+      "x-weight-free": "exhausted-amendment"
     },
     {
       "tags": [
@@ -8881,6 +9191,14 @@
                           },
                           "expiryReason": {
                             "type": "string"
+                          },
+                          "orderCapacity": {
+                            "type": "string",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
                           }
                         },
                         "x-batch-member": true
@@ -8948,6 +9266,15 @@
                           },
                           "side": {
                             "$ref": "#/components/schemas/OrderSide"
+                          },
+                          "workingTime": {
+                            "type": "integer",
+                            "format": "int64",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-and-replace-order-trade",
+                              "checked": "2027-01-02",
+                              "reason": "The catalog states this field of the new order only in the reply with status 409; the Markdown page says that the format is identical to order.place."
+                            }
                           },
                           "selfTradePreventionMode": {
                             "$ref": "#/components/schemas/SelfTradePreventionMode"
@@ -9020,6 +9347,23 @@
                                 "tradeId": {
                                   "type": "integer",
                                   "format": "int64"
+                                },
+                                "matchType": {
+                                  "type": "string",
+                                  "x-evidence": {
+                                    "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                    "checked": "2027-01-02",
+                                    "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                                  }
+                                },
+                                "allocId": {
+                                  "type": "integer",
+                                  "format": "int64",
+                                  "x-evidence": {
+                                    "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                    "checked": "2027-01-02",
+                                    "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                                  }
                                 }
                               }
                             },
@@ -9083,6 +9427,23 @@
                           },
                           "expiryReason": {
                             "type": "string"
+                          },
+                          "orderCapacity": {
+                            "type": "string",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
+                          },
+                          "tradeGroupId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
                           }
                         },
                         "x-batch-member": true,
@@ -9131,7 +9492,8 @@
       "path": "/order.cancelReplace",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-cancel-replace",
-      "x-partial-result": true
+      "x-partial-result": true,
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -9386,6 +9748,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "origClientOrderId": {
+                              "type": "string",
+                              "x-rust-type": "super::ClientOrderId",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -9426,7 +9805,8 @@
       },
       "path": "/orderList.cancel",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-cancel"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-cancel",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -9700,6 +10080,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -9798,6 +10218,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -9838,7 +10275,12 @@
       },
       "path": "/orderList.place",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place",
+      "x-deprecated": {
+        "from": "2024-04-02",
+        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02"
+      },
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -10211,6 +10653,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -10309,6 +10791,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -10349,7 +10848,8 @@
       },
       "path": "/orderList.place.oco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -10705,6 +11205,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -10807,6 +11347,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -10821,7 +11378,8 @@
       },
       "path": "/orderList.place.opo",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opo",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -11235,6 +11793,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -11337,6 +11935,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -11351,7 +11966,8 @@
       },
       "path": "/orderList.place.opoco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -11720,6 +12336,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -11818,6 +12474,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -11858,7 +12531,8 @@
       },
       "path": "/orderList.place.oto",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oto"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-oto",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -12289,6 +12963,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -12387,6 +13101,23 @@
                             },
                             "expiryReason": {
                               "type": "string"
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           }
                         }
@@ -12427,7 +13158,8 @@
       },
       "path": "/orderList.place.otoco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-otoco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -12635,6 +13367,50 @@
                           "selfTradePreventionMode": {
                             "$ref": "#/components/schemas/SelfTradePreventionMode"
                           },
+                          "preventedMatches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "preventedMatchId": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "makerSymbol": {
+                                  "type": "string",
+                                  "x-rust-type": "crate::Symbol"
+                                },
+                                "makerOrderId": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "price": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "takerPreventedQuantity": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "makerPreventedQuantity": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "effectiveSelfTradePreventionMode": {
+                                  "$ref": "#/components/schemas/SelfTradePreventionMode",
+                                  "description": "Self-trade prevention mode the venue applied to this prevented match; present only when it differs from the order's own mode."
+                                }
+                              },
+                              "required": [
+                                "preventedMatchId"
+                              ]
+                            },
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                              "checked": "2027-01-02",
+                              "reason": "The catalog schema omits this array; the STP FAQ documents it on FULL order responses, and SBE template 302 is the FULL reply of both new-order operations. Only preventedMatchId is required, as the template encodes it."
+                            }
+                          },
                           "stopPrice": {
                             "type": "string",
                             "x-decimal": true
@@ -12724,6 +13500,23 @@
                                 }
                               }
                             }
+                          },
+                          "orderCapacity": {
+                            "type": "string",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
+                          },
+                          "tradeGroupId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                              "checked": "2027-01-02",
+                              "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                            }
                           }
                         },
                         "required": [
@@ -12794,6 +13587,50 @@
                             },
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "preventedMatches": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "preventedMatchId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "makerSymbol": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Symbol"
+                                  },
+                                  "makerOrderId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "takerPreventedQuantity": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "makerPreventedQuantity": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "effectiveSelfTradePreventionMode": {
+                                    "$ref": "#/components/schemas/SelfTradePreventionMode",
+                                    "description": "Self-trade prevention mode the venue applied to this prevented match; present only when it differs from the order's own mode."
+                                  }
+                                },
+                                "required": [
+                                  "preventedMatchId"
+                                ]
+                              },
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                                "checked": "2027-01-02",
+                                "reason": "The catalog schema omits this array; the STP FAQ documents it on FULL order responses, and SBE template 302 is the FULL reply of both new-order operations. Only preventedMatchId is required, as the template encodes it."
+                              }
                             },
                             "stopPrice": {
                               "type": "string",
@@ -12884,6 +13721,23 @@
                                   }
                                 }
                               }
+                            },
+                            "orderCapacity": {
+                              "type": "string",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
+                            },
+                            "tradeGroupId": {
+                              "type": "integer",
+                              "format": "int64",
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "The SBE schema states this field on this reply; the JSON page does not show it."
+                              }
                             }
                           },
                           "required": [
@@ -12932,7 +13786,8 @@
       },
       "path": "/sor.order.place",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#sor-order-place"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#sor-order-place",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -13084,21 +13939,43 @@
                         "type": "object",
                         "properties": {
                           "maker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           "taker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
+                        }
+                      },
+                      "specialCommissionForOrder": {
+                        "type": "object",
+                        "properties": {
+                          "maker": {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          "taker": {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        },
+                        "x-evidence": {
+                          "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The page of this operation omits these rates; SBE template 315 is the reply of both test operations and encodes them."
                         }
                       },
                       "taxCommissionForOrder": {
                         "type": "object",
                         "properties": {
                           "maker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           "taker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
                         }
                       },
@@ -13112,10 +13989,12 @@
                             "type": "boolean"
                           },
                           "discountAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "discount": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
                         }
                       }
@@ -14131,6 +15010,14 @@
           },
           "eR": {
             "type": "string"
+          },
+          "y": {
+            "type": "string",
+            "x-evidence": {
+              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+              "checked": "2027-01-02",
+              "reason": "The SBE schema states the order capacity under this key; the JSON page does not show it."
+            }
           }
         }
       },

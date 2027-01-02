@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "ebf476dcb489d2d0d345f4f4ea0a6789a777892763143df297a72d9c06a44038",
-  "checked": "2026-10-10",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -249,7 +249,8 @@
           "schema": {
             "type": "string",
             "description": "Max 5 symbols can be sent; separated by \",\".",
-            "maximum": 5
+            "maximum": 5,
+            "x-comma-separated": "crate::Symbol"
           }
         },
         {
@@ -867,11 +868,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow",
       "x-quota-evidence": {
         "x-ip-weight": 100
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2027-01-01"
       }
     },
     {
@@ -1091,11 +1087,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
       "x-quota-evidence": {
         "x-ip-weight": 100
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2027-01-01"
       }
     },
     {
@@ -1203,7 +1194,7 @@
                         "asset": {
                           "type": "string",
                           "description": "asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "borrowed": {
                           "type": "string",
@@ -1624,7 +1615,8 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "List of assets, separated by commas, up to 20"
+            "description": "List of assets, separated by commas, up to 20",
+            "x-comma-separated": "crate::Asset"
           }
         },
         {
@@ -2465,7 +2457,8 @@
                     "assetNames": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "asset Names list."
                     }
@@ -2718,7 +2711,8 @@
                     },
                     "assetName": {
                       "type": "string",
-                      "description": "asset Name."
+                      "description": "asset Name.",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "isBorrowable": {
                       "type": "boolean",
@@ -2818,7 +2812,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -2944,7 +2939,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -3000,7 +2996,7 @@
                     "asset": {
                       "type": "string",
                       "description": "asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "riskBasedLiquidationRatio": {
                       "type": "string",
@@ -3049,14 +3045,16 @@
                   "openLongRestrictedAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "open Long Restricted Asset list."
                   },
                   "maxCollateralExceededAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "max Collateral Exceeded Asset list."
                   }
@@ -3471,12 +3469,7 @@
       "x-quota-evidence": {
         "x-ip-weight": 1
       },
-      "x-empty-response": true,
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
-      }
+      "x-empty-response": true
     },
     {
       "summary": "Keepalive User Data Stream V2 (USER_STREAM)",
@@ -3502,12 +3495,7 @@
       "x-quota-evidence": {
         "x-ip-weight": 1
       },
-      "x-empty-response": true,
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
-      }
+      "x-empty-response": true
     },
     {
       "summary": "Start User Data Stream V2 (USER_STREAM)",
@@ -3550,11 +3538,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
       "x-quota-evidence": {
         "x-ip-weight": 1
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
       }
     },
     {
@@ -4195,7 +4178,7 @@
                     "asset": {
                       "type": "string",
                       "description": "asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "interest": {
                       "type": "string",
@@ -4210,7 +4193,7 @@
                     "liabilityAsset": {
                       "type": "string",
                       "description": "liability Asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "liabilityQty": {
                       "type": "number",
@@ -4266,7 +4249,8 @@
               "properties": {
                 "assetNames": {
                   "type": "string",
-                  "description": "The assets list of small liability exchange"
+                  "description": "The assets list of small liability exchange",
+                  "x-comma-separated": "crate::Asset"
                 },
                 "recvWindow": {
                   "type": "integer",
@@ -4395,7 +4379,7 @@
                         "asset": {
                           "type": "string",
                           "description": "asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -4405,7 +4389,7 @@
                         "targetAsset": {
                           "type": "string",
                           "description": "target Asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "targetAmount": {
                           "type": "string",
@@ -4843,6 +4827,7 @@
                       ]
                     }
                   ],
+                  "x-unknown-variant": true,
                   "x-order-list-discriminator": true
                 }
               }
@@ -6606,6 +6591,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -6927,6 +6913,11 @@
         "source": "https://developers.binance.com/legacy-docs/margin_trading/trade/Margin-Account-New-OTO",
         "checked": "2026-10-11",
         "pending_trailing_delta_type": "DECIMAL"
+      },
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "checked": "2027-01-02",
+        "reason": "From 2026-10-14 the change log limits each UID to 200 open combination orders in total. The catalog page does not repeat it."
       }
     },
     {
@@ -6979,6 +6970,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -7354,6 +7346,11 @@
         "checked": "2026-10-11",
         "pending_trailing_delta_type": "DECIMAL",
         "pending_below_type_required": false
+      },
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "checked": "2027-01-02",
+        "reason": "From 2026-10-14 the change log limits each UID to 200 open combination orders in total. The catalog page does not repeat it."
       }
     },
     {
@@ -7419,7 +7416,7 @@
                   "asset": {
                     "type": "string",
                     "description": "asset.",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "interest": {
                     "type": "string",
@@ -7434,7 +7431,7 @@
                   "liabilityAsset": {
                     "type": "string",
                     "description": "liability Asset.",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "liabilityQty": {
                     "type": "number",
@@ -7995,6 +7992,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOco",
+      "x-method-doc": "The open order lists, of every kind since 2026-10-14. After Binance has migrated an account, this\nread returns only the orders that are already working. A pending order is left out, so a missing\none does not prove that the list has no protective order.\n\nOn a migrated account, read the OTO and OTOCO lists of cross margin with\n[`query_margin_accounts_open_otootoco_order_lists`](Self::query_margin_accounts_open_otootoco_order_lists).\nBinance documents no open-list read that shows the pending orders of an isolated list, or of an\nOPO or OPOCO list. Read such a list by its own ID with\n[`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with\n`isIsolated` and `symbol`, before you conclude that an exit is missing. See the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco"
       },
@@ -8152,6 +8150,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOtootocoOrderLists",
+      "x-method-doc": "The open OTO and OTOCO lists with their working and pending orders. Only an account that Binance\nhas migrated can use it. Any other gets a refusal with code `-3118` and reads its lists with\n[`query_margin_accounts_open_oco`](Self::query_margin_accounts_open_oco). See the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).\n\nThe read has no `isIsolated` parameter, and its page supports a `symbol` of cross margin only. It\nis documented for OTO and OTOCO, not for OPO and OPOCO. So an empty answer does not prove that an\nisolated list, or a list of another kind, has no protective order. Read such a list by its own ID\nwith [`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with\n`isIsolated` and `symbol`.",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists"
       },
@@ -8165,7 +8164,8 @@
           "required": false,
           "schema": {
             "type": "string",
-            "description": "Only support for cross margin symbol query"
+            "description": "Only support for cross margin symbol query",
+            "x-setter-doc": "One trading pair, which has to be a cross margin one: the page supports no other symbol here."
           }
         },
         {
@@ -8806,7 +8806,7 @@
                   "asset": {
                     "type": "string",
                     "description": "The asset of the liquidation loan (USDC by default)",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "amount": {
                     "type": "string",
@@ -8912,7 +8912,7 @@
                   "asset": {
                     "type": "string",
                     "description": "Asset used for repayment",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "amount": {
                     "type": "string",
@@ -9052,7 +9052,7 @@
                         "asset": {
                           "type": "string",
                           "description": "Asset used for repayment",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -9446,12 +9446,13 @@
         }
       },
       "x-security-evidence": {
-        "source": "https://developers.binance.com/legacy-docs/margin_trading/trade-data-stream/Listen-Token-Websocket-API",
-        "sha256": "df7a3296a5d74104afb8914bd3ba0dd5afbc1052e9fb7346ea137d3ab6ae72dc",
-        "checked": "2026-10-11",
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream.md",
+        "sha256": "91e9da5278607d4cc76e8d5341d2be5bffaac6bf887a35c3cd5cd03d9a215254",
+        "checked": "2027-01-02",
         "security_type": "USER_STREAM",
         "authentication": "API key only",
-        "general_source": "https://developers.binance.com/legacy-docs/margin_trading/general-info"
+        "general_source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
+        "reason": "The page lists neither timestamp nor signature. Its predecessor, read on 2026-10-11 and now redirected to it, named the type USER_STREAM."
       }
     }
   ],

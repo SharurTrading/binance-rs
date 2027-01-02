@@ -3,6 +3,10 @@
 
 #![doc = include_str!("../README.md")]
 
+/// Generated test dispatch names the models as an external test does.
+#[cfg(test)]
+extern crate self as binance_client;
+
 pub mod advanced_trading;
 pub mod core_trading;
 pub use core_trading::{coinm, convert, margin, options, spot, sub_account, usdm, wallet};
@@ -14,9 +18,9 @@ pub use core::{
     PoolUsage, VenuePool, WeightPools, WindowUsage,
 };
 pub use core::{
-    Asset, ClientOrderId, Clock, Credentials, Error, OperationLeg, Outcome, PartialOperation,
-    RateEvidence, RequestAdmission, RequestId, RequestReceipt, Response, ResponseMeta,
-    SensitiveString, Signer, StreamControl, Symbol, SystemClock, TimeUnit, TransportFailure,
-    VenueFailure, VenueMessage,
+    Asset, ClientOrderId, Clock, Credentials, Error, MalformedField, OperationLeg, Outcome,
+    PartialOperation, RateEvidence, RequestAdmission, RequestId, RequestReceipt, Response,
+    ResponseMeta, SensitiveString, Signer, StatedIdentity, StreamControl, Symbol, SystemClock,
+    TimeUnit, TransportFailure, VenueFailure, VenueMessage,
 };
 pub use rust_decimal::Decimal;

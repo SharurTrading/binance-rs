@@ -483,7 +483,7 @@ pub struct QueryCrossMarginAccountDetailsResponseUserAssetsItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// borrowed.
     /// Wire key: `borrowed`; required.
     #[serde(rename = "borrowed", deserialize_with = "super::wire::decimal")]
@@ -838,7 +838,7 @@ pub struct CrossMarginCollateralRatioResponseItem {
     /// asset Names list.
     /// Wire key: `assetNames`; required.
     #[serde(rename = "assetNames")]
-    pub asset_names: Vec<String>,
+    pub asset_names: Vec<crate::StatedIdentity<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -964,7 +964,7 @@ pub struct GetAllMarginAssetsResponseItem {
     /// asset Name.
     /// Wire key: `assetName`; required.
     #[serde(rename = "assetName")]
-    pub asset_name: String,
+    pub asset_name: crate::StatedIdentity<crate::Asset>,
     /// is Borrowable.
     /// Wire key: `isBorrowable`; required.
     #[serde(rename = "isBorrowable")]
@@ -1004,7 +1004,7 @@ pub struct GetDelistScheduleResponseItem {
     /// cross Margin Assets list.
     /// Wire key: `crossMarginAssets`; required.
     #[serde(rename = "crossMarginAssets")]
-    pub cross_margin_assets: Vec<String>,
+    pub cross_margin_assets: Vec<crate::StatedIdentity<crate::Asset>>,
     /// isolated Margin Symbols list.
     /// Wire key: `isolatedMarginSymbols`; required.
     #[serde(rename = "isolatedMarginSymbols")]
@@ -1041,7 +1041,7 @@ pub struct GetListScheduleResponseItem {
     /// cross Margin Assets list.
     /// Wire key: `crossMarginAssets`; required.
     #[serde(rename = "crossMarginAssets")]
-    pub cross_margin_assets: Vec<String>,
+    pub cross_margin_assets: Vec<crate::StatedIdentity<crate::Asset>>,
     /// isolated Margin Symbols list.
     /// Wire key: `isolatedMarginSymbols`; required.
     #[serde(rename = "isolatedMarginSymbols")]
@@ -1061,7 +1061,7 @@ pub struct GetMarginAssetRiskBasedLiquidationRatioResponseItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// risk Based Liquidation Ratio.
     /// Wire key: `riskBasedLiquidationRatio`; required.
     #[serde(
@@ -1085,11 +1085,11 @@ pub struct GetMarginRestrictedAssetsResponse {
     /// open Long Restricted Asset list.
     /// Wire key: `openLongRestrictedAsset`; required.
     #[serde(rename = "openLongRestrictedAsset")]
-    pub open_long_restricted_asset: Vec<String>,
+    pub open_long_restricted_asset: Vec<crate::StatedIdentity<crate::Asset>>,
     /// max Collateral Exceeded Asset list.
     /// Wire key: `maxCollateralExceededAsset`; required.
     #[serde(rename = "maxCollateralExceededAsset")]
-    pub max_collateral_exceeded_asset: Vec<String>,
+    pub max_collateral_exceeded_asset: Vec<crate::StatedIdentity<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1397,7 +1397,7 @@ pub struct GetSmallLiabilityExchangeCoinListResponseItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// interest.
     /// Wire key: `interest`; required.
     #[serde(rename = "interest", deserialize_with = "super::wire::decimal")]
@@ -1409,7 +1409,7 @@ pub struct GetSmallLiabilityExchangeCoinListResponseItem {
     /// liability Asset.
     /// Wire key: `liabilityAsset`; required.
     #[serde(rename = "liabilityAsset")]
-    pub liability_asset: crate::Asset,
+    pub liability_asset: crate::StatedIdentity<crate::Asset>,
     /// liability Qty.
     /// Wire key: `liabilityQty`; required.
     #[serde(rename = "liabilityQty", deserialize_with = "super::wire::decimal")]
@@ -1456,7 +1456,7 @@ pub struct GetSmallLiabilityExchangeHistoryResponseRowsItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// amount.
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
@@ -1464,7 +1464,7 @@ pub struct GetSmallLiabilityExchangeHistoryResponseRowsItem {
     /// target Asset.
     /// Wire key: `targetAsset`; required.
     #[serde(rename = "targetAsset")]
-    pub target_asset: crate::Asset,
+    pub target_asset: crate::StatedIdentity<crate::Asset>,
     /// target Amount.
     /// Wire key: `targetAmount`; required.
     #[serde(rename = "targetAmount", deserialize_with = "super::wire::decimal")]
@@ -1491,10 +1491,12 @@ pub enum MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
     Variant1(Box<MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant1>),
     /// Wire alternative 2.
     Variant2(Box<MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant2>),
+    /// Unrecognized member, retained without discarding sibling receipts.
+    Unknown(super::event_payloads::UnknownMessage),
 }
 impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -1506,11 +1508,12 @@ impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant2 as serde::Deserialize>::deserialize(&value).map(|v|Self::Variant2(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::Variant2(Box::new(v)))
         } else {
-            <MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant1 as serde::Deserialize>::deserialize(&value).map(|v|Self::Variant1(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::Variant1(Box::new(v)))
         };
-        decoded.map_err(serde::de::Error::custom)
+        Ok(decoded
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 
@@ -2951,7 +2954,7 @@ pub struct MarginManualLiquidationResponse {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// interest.
     /// Wire key: `interest`; required.
     #[serde(rename = "interest", deserialize_with = "super::wire::decimal")]
@@ -2963,7 +2966,7 @@ pub struct MarginManualLiquidationResponse {
     /// liability Asset.
     /// Wire key: `liabilityAsset`; required.
     #[serde(rename = "liabilityAsset")]
-    pub liability_asset: crate::Asset,
+    pub liability_asset: crate::StatedIdentity<crate::Asset>,
     /// liability Qty.
     /// Wire key: `liabilityQty`; required.
     #[serde(rename = "liabilityQty", deserialize_with = "super::wire::decimal")]
@@ -3475,7 +3478,7 @@ pub struct QueryLiquidationLoanResponse {
     /// The asset of the liquidation loan (USDC by default)
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Total liquidation loan amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
@@ -3504,7 +3507,7 @@ pub struct LiquidationLoanRepayResponse {
     /// Asset used for repayment
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Actual repayment amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
@@ -3550,7 +3553,7 @@ pub struct QueryLiquidationLoanRepayHistoryResponseRowsItem {
     /// Asset used for repayment
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// The repayment amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]

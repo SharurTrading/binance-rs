@@ -185,9 +185,12 @@ fn options_partial_balance_event_retains_native_assets_without_replacing_account
     match payload {
         options::event_payloads::UserPayload::BalancePositionUpdate(v) => {
             assert_eq!(v.upper_b.len(), 1);
-            assert_eq!(v.upper_b[0].a.as_str(), "USDT");
+            assert_eq!(v.upper_b[0].a.named().unwrap().as_str(), "USDT");
             assert_eq!(v.upper_p[0].c, Decimal::NEGATIVE_ONE);
-            assert_eq!(v.upper_p[0].s.as_str(), "BTC-261030-90000-C");
+            assert_eq!(
+                v.upper_p[0].s.named().unwrap().as_str(),
+                "BTC-261030-90000-C"
+            );
         }
         _ => panic!("wrong event kind"),
     }
@@ -435,8 +438,9 @@ fn options_order_update_preserves_commission_asset_and_caller_identity() {
         .unwrap();
     match payload {
         options::event_payloads::UserPayload::OrderTradeUpdate(v) => {
-            assert_eq!(v.o.c, "caller-1");
-            assert_eq!(v.o.upper_n.as_ref().unwrap().as_str(), "BNB");
+            assert_eq!(v.o.c.named().unwrap().as_str(), "caller-1");
+            let commission_asset = v.o.upper_n.as_ref().unwrap().named().unwrap();
+            assert_eq!(commission_asset.as_str(), "BNB");
             assert_eq!(v.o.n, Decimal::new(-1, 2));
         }
         _ => panic!("wrong event kind"),
@@ -530,6 +534,145 @@ fn options_stream_underlying_identity_is_distinct_and_case_normalized() {
     assert_eq!(open_interest.name(), "btcusdt@optionOpenInterest@221125");
     assert_eq!(open_interest.route(), options::Route::Market);
     assert!(options::Stream::open_interest(&underlying, "").is_err());
+}
+
+/// The form in which production answers `GET /eapi/v1/exchangeInfo`, read on 2027-01-02. The page
+/// puts `nakedSell` on the symbol, and the reply on the contract.
+#[test]
+fn options_exchange_information_reads_a_symbol_without_naked_sell() {
+    let reply = json!({
+        "timezone":"UTC","serverTime":1,
+        "optionContracts":[{"baseAsset":"ETH","quoteAsset":"USDT","underlying":"ETHUSDT","settleAsset":"USDT","nakedSell":false}],
+        "optionAssets":[{"name":"USDT"}],
+        "optionSymbols":[{"expiryDate":2,"filters":[{"filterType":"PRICE_FILTER","minPrice":"0.2000","maxPrice":"30.0000","tickSize":"0.2000"},{"filterType":"LOT_SIZE","minQty":"0.01","maxQty":"2500","stepSize":"0.01"}],"symbol":"ETH-270326-5500-C","side":"CALL","strikePrice":"5500.0000","underlying":"ETHUSDT","unit":1,"liquidationFeeRate":"0.001900","minQty":"0.01","maxQty":"2500","initialMargin":"0.15000000","maintenanceMargin":"0.07500000","minInitialMargin":"0.10000000","minMaintenanceMargin":"0.05000000","priceScale":4,"quantityScale":2,"quoteAsset":"USDT","status":"TRADING","contractType":"CRYPTO_OPTIONS","underlyingType":"CRYPTO"}],
+        "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":400},{"rateLimitType":"ORDERS","interval":"MINUTE","intervalNum":1,"limit":100},{"rateLimitType":"ORDERS","interval":"SECOND","intervalNum":10,"limit":30}]
+    });
+    let mut info: options::rest_models::ExchangeInformationResponse =
+        serde_json::from_value(reply.clone()).unwrap();
+    // What the venue left out is not taken for a refusal to sell.
+    assert_eq!(info.option_symbols[0].naked_sell, None);
+    assert_eq!(info.option_contracts[0].naked_sell, Some(false));
+    let limits = options::budget_limits(&info).unwrap();
+    assert_eq!(limits.weight_per_minute, 400);
+    assert_eq!(limits.orders_per_minute, 100);
+    assert_eq!(limits.orders_per_ten_seconds, 30);
+    let mut as_the_page_shows = reply;
+    as_the_page_shows["optionSymbols"][0]["nakedSell"] = json!(true);
+    info = serde_json::from_value(as_the_page_shows).unwrap();
+    assert_eq!(info.option_symbols[0].naked_sell, Some(true));
+}
+
+/// The test environment left `riskFreeInterest` out of some rows of `GET /eapi/v1/mark` on
+/// 2027-01-02. One contract without it must not cost the caller every other mark price.
+#[test]
+fn options_mark_prices_survive_a_contract_without_a_risk_free_rate() {
+    let rows: options::rest_models::OptionMarkPriceResponse = serde_json::from_value(json!([
+        {"symbol":"BTC-270326-100000-C","markPrice":"1222.855","bidIV":"-1.0","askIV":"-1.0","markIV":"1.1","delta":"0.1225251","theta":"-30.30818703","gamma":"0.00000817","vega":"45.85296846","highPriceLimit":"1834.283","lowPriceLimit":"611.427","riskFreeInterest":"0.0"},
+        {"symbol":"BTC-260731-62500-P","markPrice":"0","bidIV":"0","askIV":"0","markIV":"0","delta":"0","theta":"0","gamma":"0","vega":"0","highPriceLimit":"0","lowPriceLimit":"0"}
+    ]))
+    .unwrap();
+    assert_eq!(rows[0].mark_price, Decimal::new(1_222_855, 3));
+    // A stated zero and an absent rate stay apart.
+    assert_eq!(rows[0].risk_free_interest, Some(Decimal::new(0, 1)));
+    assert_eq!(rows[1].risk_free_interest, None);
+}
+
+/// The form in which production sends `<underlying>@optionOpenInterest@<expirationDate>`, read on
+/// 2027-01-02, with an amount as long as the longest one seen.
+#[test]
+fn options_open_interest_keeps_every_digit_the_venue_sends() {
+    let rows: Vec<options::stream_models::OpenInterestEventItem> = serde_json::from_str(
+        r#"[{"e":"openInterest","E":1,"s":"BTC-270326-96000-P","o":"0.96","h":"45419.3083534848"},{"e":"openInterest","E":1,"s":"BTC-270326-58000-C","o":"39.550000000000004","h":"1871180.88060450418924711813952"}]"#,
+    )
+    .unwrap();
+    assert_eq!(rows[1].o, Decimal::new(39_550_000_000_000_004, 15));
+    assert_eq!(rows[1].h.as_str(), "1871180.88060450418924711813952");
+    // Thirty digits are more than a Decimal holds, and the client does not round them away.
+    assert_eq!(rows[1].h.to_decimal(), None);
+    assert_eq!(
+        rows[0].h.to_decimal(),
+        Some(Decimal::new(454_193_083_534_848, 10))
+    );
+    assert_eq!(
+        serde_json::to_value(&rows[1]).unwrap()["h"],
+        "1871180.88060450418924711813952"
+    );
+}
+
+#[test]
+fn options_open_interest_reads_the_same_amount_from_rest() {
+    let reply: options::rest_models::OpenInterestResponse = serde_json::from_value(json!([
+        {"symbol":"BTC-270326-58000-C","sumOpenInterest":"39.55","sumOpenInterestUsd":"1871180.88060450418924711813952","timestamp":"1"}
+    ]))
+    .unwrap();
+    assert_eq!(
+        reply[0].sum_open_interest_usd.as_str(),
+        "1871180.88060450418924711813952"
+    );
+}
+
+/// A `WideDecimal` is only wider than a `Decimal`: it reads every form in which any other Options
+/// amount may come, here the open interest in contracts beside it.
+#[test]
+fn a_wide_decimal_reads_every_form_of_a_decimal_and_refuses_what_is_no_number() {
+    use options::rest_models::OpenInterestResponse;
+    let reply = |contracts: &str, usd: &str| {
+        serde_json::from_str::<OpenInterestResponse>(&format!(
+            r#"[{{"symbol":"BTC-270326-58000-C","sumOpenInterest":{contracts},"sumOpenInterestUsd":{usd},"timestamp":"1"}}]"#
+        ))
+    };
+    for number in [
+        "0", "-1.5", "0.10", "+1", "1.", ".5", "0E-9", "1E+3", "1.2E-7", "1e5",
+    ] {
+        let text = format!("\"{number}\"");
+        let row = &reply(&text, &text).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), number);
+        let read = row.sum_open_interest_usd.to_decimal();
+        assert_eq!(read, Some(row.sum_open_interest), "{number}");
+    }
+    // A JSON number keeps its digits too, and its exponent in one spelling.
+    for (number, kept) in [
+        ("0", "0"),
+        ("-12.50", "-12.50"),
+        ("1E3", "1e+3"),
+        ("1.2e-7", "1.2e-7"),
+    ] {
+        let row = &reply(number, number).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), kept);
+        let read = row.sum_open_interest_usd.to_decimal();
+        assert_eq!(read, Some(row.sum_open_interest), "{number}");
+    }
+    for wide in [
+        "\"123456789012345678901234567890.1\"",
+        "123456789012345678901234567890.1",
+        "\"1E-40\"",
+    ] {
+        assert!(reply(wide, "0").is_err(), "{wide}");
+        let row = &reply("0", wide).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), wide.trim_matches('"'));
+        assert_eq!(row.sum_open_interest_usd.to_decimal(), None, "{wide}");
+    }
+    for other in [
+        json!(""),
+        json!("-"),
+        json!("."),
+        json!("1.2.3"),
+        json!("--1"),
+        json!("1e"),
+        json!("e5"),
+        json!("1e5.0"),
+        json!("1e+-5"),
+        json!("NaN"),
+        json!(" 1"),
+        json!("\u{661}"),
+        json!(true),
+        json!([1]),
+        json!(null),
+    ] {
+        let other = other.to_string();
+        assert!(reply(&other, "0").is_err(), "{other}");
+        assert!(reply("0", &other).is_err(), "{other}");
+    }
 }
 
 #[test]

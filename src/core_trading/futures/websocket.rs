@@ -182,6 +182,7 @@ impl<P: ApiProduct> WsClient<P> {
             },
             mutation,
             weight: 2,
+            scope: crate::core::WeightScope::Ip,
             requests_per_second: None,
             requests_per_minute: None,
             success_weight: None,
@@ -221,7 +222,12 @@ pub enum ApiEvent<P: ApiProduct> {
         /// Exact response evidence.
         result: Result<Response<P::ApiPayload>, Error>,
     },
-    /// Uncorrelated or future API event, explicitly preserved.
+    /// An API event that this client does not model, or the whole reply to a request.
+    ///
+    /// A reply that names no pending request arrives here. So can the reply to a pending
+    /// request when it ends the generation, for example because the client cannot read its clock
+    /// or cannot use a rate limit that the reply states. That request was answered first, on
+    /// time or as [`Self::LateResponse`], so do not count such a reply a second time.
     Unknown {
         /// Socket generation.
         generation: u64,
@@ -259,7 +265,8 @@ impl<P: ApiProduct> ApiEvents<P> {
     /// Drain the next event. Keep draining after close to receive the accepted prefix.
     pub async fn recv(&mut self) -> Option<ApiEvent<P>> {
         Some(match self.inner.recv().await? {
-            SocketEvent::NativeBinary { generation, .. } => {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => {
                 self.inner.stop();
                 ApiEvent::Gap {
                     generation,
@@ -291,35 +298,11 @@ impl<P: ApiProduct> ApiEvents<P> {
                 generation,
                 id,
                 op,
-                mut value,
-                meta,
+                answer,
             } => {
-                let result = if !(200..300).contains(&meta.status)
-                    || value
-                        .get("code")
-                        .and_then(serde_json::Value::as_i64)
-                        .is_some_and(|c| c < 0)
-                {
-                    Err(
-                        crate::core::error::failure_for(*op, meta.status, &value, meta.rates)
-                            .with_order_ids(meta.client_order_ids),
-                    )
-                } else {
-                    match P::api_payload(op.name, value.take()) {
-                        Ok(data) => Ok(Response { data, meta }),
-                        Err(_) => Err(Error::Transport {
-                            client_order_ids: meta.client_order_ids.clone(),
-                            operation: op.name,
-                            outcome: if op.mutation {
-                                crate::Outcome::Unknown
-                            } else {
-                                crate::Outcome::ReadFailed
-                            },
-                            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
-                            meta: Some(Box::new(meta)),
-                        }),
-                    }
-                };
+                let result = answer.and_then(|(value, meta)| {
+                    crate::core::http::late(*op, value, meta, P::api_payload)
+                });
                 ApiEvent::LateResponse {
                     generation,
                     id,

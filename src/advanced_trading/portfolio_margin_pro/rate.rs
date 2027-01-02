@@ -3,41 +3,18 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{Cost, Operation, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
+    // The pinned weight is that of every asset; naming one asset costs less.
     let weight = match op.name {
-        "queryPortfolioMarginAssetIndexPrice" => {
-            if p.contains_key("asset") {
-                1
-            } else {
-                50
-            }
-        }
+        "queryPortfolioMarginAssetIndexPrice" if p.contains_key("asset") => 1,
         _ => op.weight,
     };
-    if weight == 0 {
-        return Err(Error::Configuration("missing native endpoint weight"));
-    }
     Ok(Cost {
-        sapi: Some(crate::core::sapi::SapiCost {
-            endpoint: op.path,
-            weight: crate::core::sapi::SapiWeight::single(
-                matches!(
-                    op.name,
-                    "getPortfolioMarginProAccountInfo"
-                        | "portfolioMarginProBankruptcyLoanRepay"
-                        | "queryPortfolioMarginProBankruptcyLoanAmount"
-                        | "transferLdusdtRwusdForPortfolioMargin"
-                ),
-                weight,
-            ),
-            requests_per_second: op.requests_per_second,
-            requests_per_minute: op.requests_per_minute,
-        }),
-        weight: 0,
+        sapi: Some(SapiCost::new(&op, weight)?),
         rolling: match op.name {
             "bnbTransfer" => Some(crate::core::rate::RollingLimit {
                 endpoint: op.path,
@@ -53,4 +30,29 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         },
         ..Cost::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::advanced_trading::portfolio_margin_pro::rest_requests::QueryPortfolioMarginAssetIndexPrice;
+    use crate::core::{Budgets, Request};
+
+    /// The read of every asset costs 50 by IP and the read of one asset 1, of 12,000 a minute.
+    #[test]
+    fn naming_one_asset_costs_a_fiftieth_of_reading_every_asset() {
+        let one = BTreeMap::from([("asset".to_owned(), Value::from("BTC"))]);
+        for (parameters, reads) in [(BTreeMap::new(), 240), (one, 12_000)] {
+            let budgets = Budgets::sapi().unwrap();
+            let cost = cost(QueryPortfolioMarginAssetIndexPrice::OP, &parameters).unwrap();
+            // Another account draws on the same counter: the weight counts by IP.
+            for _ in 0..reads {
+                budgets.for_account().admit(cost, 0).unwrap();
+            }
+            assert!(
+                matches!(budgets.admit(cost, 0), Err(Error::Admission { .. })),
+                "{reads}"
+            );
+        }
+    }
 }

@@ -1,6 +1,6 @@
 {
-  "checked": "2027-01-01",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/1.0.0/schema.yaml",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "63f7f42abe5dd98ca14aae882c62439a9068316ed8f8082f21a663148c94a4d3",
   "operations": [
     {
@@ -1056,7 +1056,9 @@
                     },
                     "h": {
                       "type": "string",
-                      "x-decimal": true
+                      "x-decimal": true,
+                      "x-rust-type": "super::wire::WideDecimal",
+                      "x-evidence": "Production `btcusdt@optionOpenInterest@270326` sent 30 digits on 2027-01-02, more than Decimal holds."
                     }
                   },
                   "required": [
@@ -1102,7 +1104,9 @@
                         },
                         "h": {
                           "type": "string",
-                          "x-decimal": true
+                          "x-decimal": true,
+                          "x-rust-type": "super::wire::WideDecimal",
+                          "x-evidence": "Production `btcusdt@optionOpenInterest@270326` sent 30 digits on 2027-01-02, more than Decimal holds."
                         }
                       },
                       "required": [
@@ -2466,7 +2470,7 @@
               "properties": {
                 "a": {
                   "type": "string",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "b": {
                   "type": "string",
@@ -2491,7 +2495,7 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::core_trading::options::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::Symbol>"
                 },
                 "c": {
                   "type": "string",
@@ -2626,11 +2630,11 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::core_trading::options::Symbol"
+                "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "String"
+                "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::ClientOrderId>"
               },
               "S": {
                 "type": "string",
@@ -2705,7 +2709,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "crate::Asset",
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>",
                 "nullable": true
               },
               "n": {

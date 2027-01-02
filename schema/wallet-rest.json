@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "bdad0a6ddab5a6e21fb5906c767664b99a3bc19cbae73479b29e8f9e0c6d2c1e",
-  "checked": "2026-10-10",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "SystemStatus": {
@@ -129,21 +129,27 @@
         "type": "integer",
         "enum": [
           0,
+          1,
           2,
           3,
           4,
-          6
+          6,
+          7
         ],
         "description": "Native `WithdrawStatus` values documented for this product.",
         "x-sources": [
-          "https://developers.binance.com/legacy-docs/wallet/capital/withdraw-history"
+          "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw-history",
+          "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v1",
+          "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v2"
         ],
         "x-rust-variants": {
           "0": "EmailSent",
+          "1": "Cancelled",
           "2": "AwaitingApproval",
           "3": "Rejected",
           "4": "Processing",
-          "6": "Completed"
+          "6": "Completed",
+          "7": "PendingTopUp"
         }
       },
       "UniversalTransferType": {
@@ -179,7 +185,11 @@
           "FUNDING_OPTION",
           "OPTION_FUNDING",
           "MAIN_PORTFOLIO_MARGIN",
-          "PORTFOLIO_MARGIN_MAIN"
+          "PORTFOLIO_MARGIN_MAIN",
+          "MAIN_P2P",
+          "P2P_MAIN",
+          "FUNDING_P2P",
+          "P2P_FUNDING"
         ],
         "description": "Native `UniversalTransferType` values documented for this product.",
         "x-sources": [
@@ -534,7 +544,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "free": {
                                     "type": "string",
@@ -570,7 +580,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "borrowed": {
                                     "type": "string",
@@ -602,7 +612,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "marginBalance": {
                                     "type": "string",
@@ -672,7 +682,8 @@
       "path": "/sapi/v1/accountSnapshot",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- The query time period must be less then 30 days\n- Support query within the last one month only"
     },
     {
       "tags": [
@@ -1086,7 +1097,8 @@
       "path": "/sapi/v1/asset/assetDividend",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#asset-dividend-record",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- There cannot be more than 180 days between parameter `startTime` and `endTime`."
     },
     {
       "tags": [
@@ -1096,9 +1108,9 @@
       "x-removal": {
         "effective": "2026-10-30",
         "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log",
-        "checked": "2027-01-01",
+        "checked": "2027-01-02",
         "replacement": "dustTransfer",
-        "note": "The Wallet catalog still lists it and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost."
+        "note": "The Wallet catalog, republished on 2026-12-25, still lists it, and the Wallet change log does not mention the removal. The replacement converts to BNB only, so the choice of `targetAsset` is lost."
       },
       "x-security-type": "USER_DATA",
       "x-signed": true,
@@ -1182,7 +1194,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -1294,7 +1306,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "assetFullName": {
                           "type": "string"
@@ -1459,11 +1471,11 @@
                               },
                               "fromAsset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               },
                               "targetAsset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               }
                             }
                           }
@@ -1480,7 +1492,8 @@
       "path": "/sapi/v1/asset/dribblet",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Only return last 100 records\n- Only return records after 2020/12/01"
     },
     {
       "tags": [
@@ -1562,7 +1575,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "operateTime": {
                           "type": "integer",
@@ -1654,7 +1667,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "free": {
                       "type": "string",
@@ -1725,7 +1738,7 @@
                   "properties": {
                     "assetCode": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "assetName": {
                       "type": "string"
@@ -1814,7 +1827,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "assetFullName": {
                           "type": "string"
@@ -2054,6 +2067,106 @@
       "path": "/sapi/v1/spot/open-symbol-list",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-open-symbol-list",
+      "x-mutation": false
+    },
+    {
+      "tags": [
+        "asset"
+      ],
+      "operationId": "p2pFundsWallet",
+      "x-ip-weight": 1,
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-method-doc": "The balances of the P2P Funds wallet, which [`funding_wallet`](Self::funding_wallet) leaves out.\nWithout `asset` it returns every asset. The list is empty when the wallet is not opened.",
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "asset",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "x-rust-type": "crate::Asset"
+          }
+        },
+        {
+          "name": "needBtcValuation",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 60000
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
+                    },
+                    "free": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "locked": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "freeze": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "withdrawing": {
+                      "type": "string",
+                      "x-decimal": true
+                    },
+                    "btcValuation": {
+                      "type": "string",
+                      "x-decimal": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v1/asset/get-p2p-asset",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
       "x-mutation": false
     },
     {
@@ -2326,7 +2439,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -2358,7 +2471,8 @@
       "path": "/sapi/v1/asset/transfer",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Support query within the last 6 months only"
     },
     {
       "tags": [
@@ -2424,7 +2538,11 @@
                     "FUNDING_OPTION",
                     "OPTION_FUNDING",
                     "MAIN_PORTFOLIO_MARGIN",
-                    "PORTFOLIO_MARGIN_MAIN"
+                    "PORTFOLIO_MARGIN_MAIN",
+                    "MAIN_P2P",
+                    "P2P_MAIN",
+                    "FUNDING_P2P",
+                    "P2P_FUNDING"
                   ]
                 },
                 "asset": {
@@ -2561,7 +2679,7 @@
                         "properties": {
                           "asset": {
                             "type": "string",
-                            "x-rust-type": "crate::Asset"
+                            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                           },
                           "assetName": {
                             "type": "string"
@@ -2815,7 +2933,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "free": {
                       "type": "string",
@@ -2901,7 +3019,7 @@
                   "properties": {
                     "coin": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "depositAllEnable": {
                       "type": "boolean"
@@ -2957,7 +3075,7 @@
                           },
                           "coin": {
                             "type": "string",
-                            "x-rust-type": "crate::Asset"
+                            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                           },
                           "withdrawIntegerMultiple": {
                             "type": "string",
@@ -3041,7 +3159,9 @@
                             "type": "string"
                           },
                           "contractAddress": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::StatedIdentity<String>",
+                            "description": "Contract address, which Binance documents as text without a grammar."
                           },
                           "denomination": {
                             "type": "integer",
@@ -3351,7 +3471,8 @@
       "path": "/sapi/v1/capital/deposit/hisrec",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#deposit-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 90 days."
     },
     {
       "tags": [
@@ -3757,6 +3878,74 @@
       "tags": [
         "capital"
       ],
+      "operationId": "cancelWithdraw",
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "x-uid-weight": 900,
+      "parameters": [
+        {
+          "name": "X-MBX-APIKEY",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/x-www-form-urlencoded": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "id",
+                "timestamp"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "recvWindow": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 60000
+                },
+                "timestamp": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "success": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/sapi/v1/capital/withdraw/cancel",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#cancel-withdraw",
+      "x-mutation": true,
+      "x-excluded-reason": "External-wallet withdrawal cancellation is outside the crate scope."
+    },
+    {
+      "tags": [
+        "capital"
+      ],
       "operationId": "withdrawHistory",
       "x-security-type": "USER_DATA",
       "x-signed": true,
@@ -3794,7 +3983,8 @@
           "required": false,
           "schema": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "x-setter-doc": "Return only the withdrawals in one status. The codes are those of\n[`WithdrawStatus`](super::enums::WithdrawStatus), such as `WithdrawStatus::PendingTopUp.value()`."
           }
         },
         {
@@ -3940,7 +4130,8 @@
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#withdraw-history",
       "x-mutation": false,
-      "x-requests-per-second": 10
+      "x-requests-per-second": 10,
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime`are sent, time between `startTime`and `endTime`must be less than 90 days.\n- If `withdrawOrderId` is sent, time between `startTime` and `endTime` must be less than 7 days.\n- Maximum support `idList` number is 45."
     },
     {
       "tags": [
@@ -4503,7 +4694,8 @@
       "path": "/sapi/v1/localentity/deposit/history",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-travel-rule",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 90 days."
     },
     {
       "tags": [
@@ -4694,7 +4886,8 @@
       "path": "/sapi/v2/localentity/deposit/history",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-v2",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 90 days."
     },
     {
       "tags": [
@@ -5361,8 +5554,7 @@
                       "x-rust-type": "crate::Asset"
                     },
                     "withdrawalStatus": {
-                      "type": "integer",
-                      "format": "int64"
+                      "$ref": "#/components/schemas/WithdrawStatus"
                     },
                     "travelRuleStatus": {
                       "$ref": "#/components/schemas/TravelRuleStatus"
@@ -5423,7 +5615,8 @@
       "path": "/sapi/v1/localentity/withdraw/history",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#withdraw-history-v1",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime`are sent, time between `startTime`and `endTime`must be less than 90 days."
     },
     {
       "tags": [
@@ -5581,8 +5774,7 @@
                       "x-rust-type": "crate::Asset"
                     },
                     "withdrawalStatus": {
-                      "type": "integer",
-                      "format": "int64"
+                      "$ref": "#/components/schemas/WithdrawStatus"
                     },
                     "travelRuleStatus": {
                       "$ref": "#/components/schemas/TravelRuleStatus"
@@ -5648,11 +5840,7 @@
         "x-ip-weight": 1,
         "changelog": "2025-01-15: weight description changed from IP to UID, no weight stated; 2025-08-25: weight description updated, change not stated"
       },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344",
-        "checked": "2027-01-01"
-      }
+      "x-parameters-notes": "- Please notice the default `startTime` and `endTime` to make sure that time interval is within 0-90 days.\n- If both `startTime` and `endTime`are sent, time between `startTime`and `endTime`must be less than 90 days.\n- If withdrawOrderId is sent, time between startTime and endTime must be less than 7 days.\n- Maximum support trId,txId number is 45.\n- WithdrawOrderId only support 1."
     },
     {
       "tags": [

@@ -288,6 +288,7 @@ const SUBSCRIBE: Operation = Operation {
     security: Security::Public,
     mutation: true,
     weight: 2,
+    scope: crate::core::WeightScope::Ip,
     requests_per_second: None,
     requests_per_minute: None,
     success_weight: None,
@@ -301,14 +302,18 @@ fn decode_subscription(
 ) -> Result<Response<Subscription>, Error> {
     let result: Response<Subscription> =
         crate::core::http::decode(SUBSCRIBE, meta.status, value, meta)?;
-    if result.data.subscription_id < 0 || result.data.expiration_time < 0 {
-        return Err(Error::Transport {
-            client_order_ids: result.meta.client_order_ids.clone(),
-            operation: SUBSCRIBE.name,
-            outcome: crate::Outcome::Unknown,
-            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
-            meta: Some(Box::new(result.meta)),
-        });
+    let negative = [
+        ("subscriptionId", result.data.subscription_id),
+        ("expirationTime", result.data.expiration_time),
+    ]
+    .into_iter()
+    .find(|(_, value)| *value < 0);
+    if let Some((field, _)) = negative {
+        return Err(crate::core::http::refused_response(
+            &result.meta,
+            SUBSCRIBE.unconfirmed(),
+            crate::core::decode::malformed_field(field, "a nonnegative 64-bit integer"),
+        ));
     }
     Ok(result)
 }
@@ -414,7 +419,13 @@ pub enum ApiEvent {
         /// Native typed subscription answer or typed provider failure.
         result: Result<Response<Subscription>, Error>,
     },
-    /// Future API evidence, retained without a continuity claim.
+    /// An API message that this client does not model, or the whole reply to a request. It makes
+    /// no claim of continuity.
+    ///
+    /// A reply that names no pending request arrives here. So can the reply to a pending
+    /// request when it ends the generation, for example because the client cannot read its clock
+    /// or cannot use a rate limit that the reply states. That request was answered first, on
+    /// time or as [`Self::Late`], so do not count such a reply a second time.
     Unknown {
         /// Source socket generation.
         generation: u64,
@@ -537,14 +548,13 @@ impl ApiEvents {
                 generation,
                 id,
                 op,
-                value,
-                meta,
+                answer,
             } => {
                 if op.name == SUBSCRIBE.name {
                     ApiEvent::Late {
                         generation,
                         id,
-                        result: decode_subscription(&value, meta),
+                        result: answer.and_then(|(value, meta)| decode_subscription(&value, meta)),
                     }
                 } else {
                     self.inner.stop();
@@ -554,7 +564,8 @@ impl ApiEvents {
                     }
                 }
             }
-            SocketEvent::NativeBinary { generation, .. } => ApiEvent::Gap {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => ApiEvent::Gap {
                 generation,
                 error: stopped(&self.inner, UNEXPECTED_BINARY),
             },
@@ -646,7 +657,8 @@ impl RiskStream {
                 RiskEvent::RecordLoss { generation, error }
             }
             SocketEvent::Gap { generation, error } => RiskEvent::Gap { generation, error },
-            SocketEvent::NativeBinary { generation, .. } => RiskEvent::Gap {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => RiskEvent::Gap {
                 generation,
                 error: stopped(&self.events, UNEXPECTED_BINARY),
             },

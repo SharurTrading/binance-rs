@@ -11,7 +11,6 @@ use crate::Decimal;
 use crate::SensitiveString;
 use crate::Symbol;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Provider-native `AccountInformationResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -152,9 +151,9 @@ pub struct AccountInformationResponse {
     /// Wire key: `positions`; optional.
     #[serde(rename = "positions", skip_serializing_if = "Option::is_none")]
     pub positions: Option<Vec<AccountInformationResponsePositionsItem>>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountInformationResponseAssetsItem` payload.
@@ -164,7 +163,7 @@ pub struct AccountInformationResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -272,9 +271,9 @@ pub struct AccountInformationResponseAssetsItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountInformationResponsePositionsItem` payload.
@@ -332,8 +331,13 @@ pub struct AccountInformationResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `isolated` wire field.
     /// Wire key: `isolated`; optional.
     #[serde(rename = "isolated", skip_serializing_if = "Option::is_none")]
@@ -400,9 +404,9 @@ pub struct AccountInformationResponsePositionsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub break_even_price: Option<Decimal>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountInformationV2Response` payload.
@@ -516,9 +520,9 @@ pub struct AccountInformationV2Response {
     /// Wire key: `positions`; optional.
     #[serde(rename = "positions", skip_serializing_if = "Option::is_none")]
     pub positions: Option<Vec<AccountInformationV2ResponsePositionsItem>>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountInformationV2ResponseAssetsItem` payload.
@@ -528,7 +532,7 @@ pub struct AccountInformationV2ResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -636,9 +640,9 @@ pub struct AccountInformationV2ResponseAssetsItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountInformationV2ResponsePositionsItem` payload.
@@ -691,8 +695,13 @@ pub struct AccountInformationV2ResponsePositionsItem {
     pub notional: Option<Decimal>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(
@@ -715,23 +724,23 @@ pub struct AccountInformationV2ResponsePositionsItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `FuturesAccountBalanceResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FuturesAccountBalanceResponseItem {
-    /// Exact `accountAlias` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `accountAlias`; optional.
     #[serde(rename = "accountAlias", skip_serializing_if = "Option::is_none")]
-    pub account_alias: Option<String>,
+    pub account_alias: Option<crate::StatedIdentity<String>>,
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; optional.
     #[serde(
@@ -785,9 +794,9 @@ pub struct FuturesAccountBalanceResponseItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Exact response for `futuresAccountBalance`.
@@ -797,14 +806,14 @@ pub type FuturesAccountBalanceResponse = Vec<FuturesAccountBalanceResponseItem>;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FuturesAccountBalanceV2ResponseItem {
-    /// Exact `accountAlias` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `accountAlias`; optional.
     #[serde(rename = "accountAlias", skip_serializing_if = "Option::is_none")]
-    pub account_alias: Option<String>,
+    pub account_alias: Option<crate::StatedIdentity<String>>,
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; optional.
     #[serde(
@@ -858,9 +867,9 @@ pub struct FuturesAccountBalanceV2ResponseItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Exact response for `futuresAccountBalanceV2`.
@@ -890,13 +899,13 @@ pub struct OrderBookResponse {
     /// Wire key: `asks`; required.
     #[serde(rename = "asks")]
     pub asks: Vec<PriceLevel>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider alternatives for `SymbolOrderBookTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolOrderBookTickerResponse {
@@ -904,6 +913,15 @@ pub enum SymbolOrderBookTickerResponse {
     Variant1(Box<SymbolOrderBookTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolOrderBookTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolOrderBookTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolOrderBookTickerResponseVariant1` payload.
@@ -958,9 +976,9 @@ pub struct SymbolOrderBookTickerResponseVariant1 {
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
     pub time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `SymbolOrderBookTickerResponseVariant2Item` payload.
@@ -1015,13 +1033,13 @@ pub struct SymbolOrderBookTickerResponseVariant2Item {
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
     pub time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider alternatives for `SymbolPriceTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolPriceTickerResponse {
@@ -1029,6 +1047,15 @@ pub enum SymbolPriceTickerResponse {
     Variant1(Box<SymbolPriceTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolPriceTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolPriceTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolPriceTickerResponseVariant1` payload.
@@ -1052,9 +1079,9 @@ pub struct SymbolPriceTickerResponseVariant1 {
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
     pub time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `SymbolPriceTickerResponseVariant2Item` payload.
@@ -1078,9 +1105,9 @@ pub struct SymbolPriceTickerResponseVariant2Item {
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]
     pub time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `CancelAlgoOrderResponse` payload.
@@ -1103,9 +1130,9 @@ pub struct CancelAlgoOrderResponse {
     /// Wire key: `msg`; optional.
     #[serde(rename = "msg", skip_serializing_if = "Option::is_none")]
     pub msg: Option<SensitiveString>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `CancelOrderResponse` payload.
@@ -1246,9 +1273,9 @@ pub struct CancelOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ModifyOrderResponse` payload.
@@ -1375,9 +1402,9 @@ pub struct ModifyOrderResponse {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `NewAlgoOrderResponse` payload.
@@ -1499,9 +1526,9 @@ pub struct NewAlgoOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `NewOrderResponse` payload.
@@ -1624,9 +1651,9 @@ pub struct NewOrderResponse {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `PositionInformationResponseItem` payload.
@@ -1670,8 +1697,13 @@ pub struct PositionInformationResponseItem {
     pub isolated_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `liquidationPrice` wire field.
     /// Wire key: `liquidationPrice`; optional.
     #[serde(
@@ -1719,8 +1751,13 @@ pub struct PositionInformationResponseItem {
     pub notional: Option<Decimal>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `symbol` wire field.
     /// Wire key: `symbol`; optional.
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
@@ -1742,9 +1779,9 @@ pub struct PositionInformationResponseItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Exact response for `positionInformation`.
@@ -1837,11 +1874,16 @@ pub struct PositionInformationV2ResponseItem {
     /// Exact `marginAsset` wire field.
     /// Wire key: `marginAsset`; optional.
     #[serde(rename = "marginAsset", skip_serializing_if = "Option::is_none")]
-    pub margin_asset: Option<String>,
+    pub margin_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(
@@ -1904,9 +1946,9 @@ pub struct PositionInformationV2ResponseItem {
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
     pub update_time: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Exact response for `positionInformationV2`.
@@ -2063,9 +2105,9 @@ pub struct QueryOrderResponse {
     /// Wire key: `goodTillDate`; optional.
     #[serde(rename = "goodTillDate", skip_serializing_if = "Option::is_none")]
     pub good_till_date: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider empty object receipt with retained future fields.
@@ -2085,9 +2127,9 @@ pub struct KeepaliveUserDataStreamResponse {
     /// Wire key: `listenKey`; optional.
     #[serde(rename = "listenKey", skip_serializing_if = "Option::is_none")]
     pub listen_key: Option<SensitiveString>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `StartUserDataStreamResponse` payload.
@@ -2098,7 +2140,7 @@ pub struct StartUserDataStreamResponse {
     /// Wire key: `listenKey`; optional.
     #[serde(rename = "listenKey", skip_serializing_if = "Option::is_none")]
     pub listen_key: Option<SensitiveString>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }

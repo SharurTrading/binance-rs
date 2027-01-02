@@ -3,36 +3,27 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{Cost, Operation, rate::reserve::ExitEligibility, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
-    let weight = op.weight;
-    if weight == 0 {
-        return Err(Error::Configuration("missing native endpoint weight"));
-    }
     Ok(Cost {
-        sapi: Some(crate::core::sapi::SapiCost {
-            endpoint: op.path,
-            weight: crate::core::sapi::SapiWeight::Ip(weight),
-            requests_per_second: op.requests_per_second,
-            requests_per_minute: op.requests_per_minute,
-        }),
-        weight: 0,
+        exit: ExitEligibility::from_flag(matches!(
+            op.name,
+            "cancelEquityOrder" | "cancelAllEquityOrders"
+        )),
+        sapi: Some(SapiCost::new(&op, op.weight)?),
         rolling: match op.name {
-            "placeEquityOrder" => Some(crate::core::rate::RollingLimit {
+            // The redeem limit was 50 until the change log of 2026-07-30 raised it to 200, as the
+            // endpoint's catalog page states: <https://developers.binance.com/en/docs/products/stocks/change-log>.
+            // The general-info page still gives the 50 of the first release.
+            "placeEquityOrder" | "tokenizedRedeem" => Some(crate::core::rate::RollingLimit {
                 endpoint: op.path,
                 window_millis: 60_000,
                 requests: 200,
             }),
-            // Binance's pages disagree on the redeem limit. The general-info page says 50:
-            // <https://developers.binance.com/en/docs/products/stocks/general-info>. The change
-            // log of 2026-07-30 and the endpoint's catalog page say 200:
-            // <https://developers.binance.com/en/docs/products/stocks/change-log>. The lower
-            // figure is safe under either and holds until
-            // <https://github.com/SharurTrading/binance-rs/issues/252> settles it.
-            "tokenizedMint" | "tokenizedRedeem" => Some(crate::core::rate::RollingLimit {
+            "tokenizedMint" => Some(crate::core::rate::RollingLimit {
                 endpoint: op.path,
                 window_millis: 60_000,
                 requests: 50,
@@ -55,7 +46,7 @@ mod tests {
         for (op, limit) in [
             (PlaceEquityOrder::OP, 200),
             (TokenizedMint::OP, 50),
-            (TokenizedRedeem::OP, 50),
+            (TokenizedRedeem::OP, 200),
         ] {
             let budgets = Budgets::sapi().unwrap();
             let cost = cost(op, &BTreeMap::new()).unwrap();

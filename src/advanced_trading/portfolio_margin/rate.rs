@@ -3,7 +3,13 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{
+        Cost, Operation,
+        rate::{
+            DownloadQuota,
+            reserve::{ExitEligibility, futures_reducing_placement},
+        },
+    },
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -30,6 +36,7 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
     }
     Ok(Cost {
         weight,
+        exit: ExitEligibility::from_flag(exits(op.name, p)),
         rolling: match op.name {
             "bnbTransfer" => Some(crate::core::rate::RollingLimit {
                 endpoint: op.path,
@@ -58,17 +65,50 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         // Each job kind states its own monthly limit. Only the Futures products
         // document a transaction-history quota shared by both markets.
         download: match op.name {
-            "getDownloadIdForUmFuturesOrderHistory" => 1,
-            "getDownloadIdForUmFuturesTradeHistory" => 2,
-            "getDownloadIdForUmFuturesTransactionHistory" => 7,
-            "getDownloadIdForCmFuturesOrderHistory" => 8,
-            "getDownloadIdForCmFuturesTradeHistory" => 9,
-            "getDownloadIdForCmFuturesTransactionHistory" => 10,
-            _ => 0,
+            "getDownloadIdForUmFuturesOrderHistory" => Some(DownloadQuota::Orders),
+            "getDownloadIdForUmFuturesTradeHistory" => Some(DownloadQuota::Trades),
+            "getDownloadIdForUmFuturesTransactionHistory" => {
+                Some(DownloadQuota::PortfolioUmTransactions)
+            }
+            "getDownloadIdForCmFuturesOrderHistory" => Some(DownloadQuota::PortfolioCmOrders),
+            "getDownloadIdForCmFuturesTradeHistory" => Some(DownloadQuota::PortfolioCmTrades),
+            "getDownloadIdForCmFuturesTransactionHistory" => {
+                Some(DownloadQuota::PortfolioCmTransactions)
+            }
+            _ => None,
         },
         ..Cost::default()
     })
 }
+
+/// Whether a request only cancels orders or places one that can only reduce a Futures position.
+///
+/// The page names the Futures orders that reduce exposure:
+/// <https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info>.
+/// A Margin order states no such condition, whatever it repays.
+fn exits(operation: &str, p: &BTreeMap<String, Value>) -> bool {
+    match operation {
+        "cancelUmOrder"
+        | "cancelAllUmOpenOrders"
+        | "cancelUmAlgoOrder"
+        | "cancelAllUmAlgoOpenOrders"
+        | "cancelCmOrder"
+        | "cancelAllCmOpenOrders"
+        | "cancelCmAlgoOrder"
+        | "cancelAllCmAlgoOpenOrders"
+        | "cancelCmConditionalOrder"
+        | "cancelAllCmOpenConditionalOrders"
+        | "cancelMarginAccountOrder"
+        | "cancelMarginAccountOcoOrders"
+        | "cancelMarginAccountAllOpenOrdersOnASymbol" => true,
+        "newUmOrder" | "newCmOrder" | "newCmConditionalOrder" => {
+            futures_reducing_placement("newOrder", p)
+        }
+        "newUmAlgoOrder" | "newCmAlgoOrder" => futures_reducing_placement("newAlgoOrder", p),
+        _ => false,
+    }
+}
+
 pub(crate) fn open_orders_cost(
     op: Operation,
     p: &BTreeMap<String, Value>,
@@ -86,4 +126,87 @@ pub(crate) fn open_orders_cost(
         cost.authority_expiry = Some(authority.expires_at_millis());
     }
     Ok(cost)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{advanced_trading::portfolio_margin::rest_requests as rest, core::Request};
+
+    #[test]
+    fn every_cancel_is_eligible_without_placing_orders() {
+        let empty = BTreeMap::new();
+        for op in [
+            rest::CancelUmOrder::OP,
+            rest::CancelAllUmOpenOrders::OP,
+            rest::CancelUmAlgoOrder::OP,
+            rest::CancelAllUmAlgoOpenOrders::OP,
+            rest::CancelCmOrder::OP,
+            rest::CancelAllCmOpenOrders::OP,
+            rest::CancelCmAlgoOrder::OP,
+            rest::CancelAllCmAlgoOpenOrders::OP,
+            rest::CancelCmConditionalOrder::OP,
+            rest::CancelAllCmOpenConditionalOrders::OP,
+            rest::CancelMarginAccountOrder::OP,
+            rest::CancelMarginAccountOcoOrders::OP,
+            rest::CancelMarginAccountAllOpenOrdersOnASymbol::OP,
+        ] {
+            let cost = cost(op, &empty).unwrap();
+            assert!(cost.exit.is_eligible(), "{}", op.name);
+            assert_eq!(cost.placements(), 0, "{}", op.name);
+        }
+    }
+
+    /// An amendment can grow an order, and a Margin order states no condition that it reduces.
+    #[test]
+    fn only_a_futures_order_that_must_reduce_is_eligible() {
+        let with = |pairs: &[(&str, &str)]| -> BTreeMap<String, Value> {
+            pairs
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), Value::from(*value)))
+                .collect()
+        };
+        let reducing = [
+            with(&[("side", "SELL"), ("reduceOnly", "true")]),
+            with(&[("side", "SELL"), ("positionSide", "LONG")]),
+            with(&[("side", "BUY"), ("positionSide", "SHORT")]),
+        ];
+        let plain = [
+            with(&[("side", "SELL")]),
+            with(&[("side", "SELL"), ("reduceOnly", "false")]),
+            with(&[("side", "SELL"), ("positionSide", "BOTH")]),
+            with(&[("side", "BUY"), ("positionSide", "LONG")]),
+        ];
+        for op in [
+            rest::NewUmOrder::OP,
+            rest::NewCmOrder::OP,
+            rest::NewCmConditionalOrder::OP,
+            rest::NewUmAlgoOrder::OP,
+            rest::NewCmAlgoOrder::OP,
+        ] {
+            for p in &reducing {
+                assert!(cost(op, p).unwrap().exit.is_eligible(), "{} {p:?}", op.name);
+            }
+            for p in &plain {
+                assert!(
+                    !cost(op, p).unwrap().exit.is_eligible(),
+                    "{} {p:?}",
+                    op.name
+                );
+            }
+        }
+        for op in [
+            rest::ModifyUmOrder::OP,
+            rest::ModifyCmOrder::OP,
+            rest::NewMarginOrder::OP,
+            rest::MarginAccountNewOco::OP,
+        ] {
+            for p in &reducing {
+                assert!(!cost(op, p).unwrap().exit.is_eligible(), "{}", op.name);
+            }
+        }
+        let repaying = with(&[("side", "SELL"), ("sideEffectType", "AUTO_REPAY")]);
+        let cost = cost(rest::NewMarginOrder::OP, &repaying).unwrap();
+        assert!(!cost.exit.is_eligible());
+    }
 }

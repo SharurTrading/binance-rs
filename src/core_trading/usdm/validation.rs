@@ -1,10 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Error, core::ParameterView};
+use crate::{
+    Error,
+    core::{
+        ParameterView,
+        interval::{DAY, HOUR, Interval, YEAR, id_excludes_times},
+        selection::at_least_one,
+    },
+};
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth};
+use crate::core_trading::futures::validation::{
+    required, str_field, truth, validate_cancel_batch, validate_close_position, validate_enums,
+    validate_price_protection, validate_type_fields,
+};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -22,6 +32,7 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     validate_batch(op, p)?;
     if matches!(op, "newOrder" | "testOrder") {
         validate_standard_order(op, p)?;
+        validate_type_fields(p)?;
     }
     if op == "rpiOrderBook" && p.get("limit").is_some_and(|v| v.as_i64() != Some(1000)) {
         return Err(Error::Validation("RPI depth supports only 1000 levels"));
@@ -47,6 +58,8 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             Some("TRAILING_STOP_MARKET") => required(p, &["quantity", "callbackRate"])?,
             _ => return Err(Error::Validation("algo order type")),
         }
+        validate_type_fields(p)?;
+        validate_price_protection(p, &["STOP_MARKET", "TAKE_PROFIT_MARKET"])?;
     }
     if op == "modifyOrder" {
         // Native pinned REST/WS catalogs and the migrated COIN-M contract
@@ -56,7 +69,11 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     }
     if matches!(
         op,
-        "cancelOrder" | "queryOrder" | "queryCurrentOpenOrder" | "modifyOrder"
+        "cancelOrder"
+            | "queryOrder"
+            | "queryCurrentOpenOrder"
+            | "modifyOrder"
+            | "getOrderModifyHistory"
     ) && !p.contains_key("orderId")
         && !p.contains_key("origClientOrderId")
     {
@@ -68,30 +85,53 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     {
         return Err(Error::Validation("algo identity required"));
     }
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status
+    if op == "orderStatus" {
+        at_least_one(
+            p,
+            &["orderId", "quoteId"],
+            "conversion order or quote identity required",
+        )?;
+    }
     if p.contains_key("price") && p.contains_key("priceMatch") {
         return Err(Error::Validation("price conflicts with priceMatch"));
     }
     if str_field(p, "positionSide").is_some_and(|s| s != "BOTH") && p.contains_key("reduceOnly") {
         return Err(Error::Validation("reduceOnly is forbidden in hedge mode"));
     }
-    if truth(p, "closePosition") && (p.contains_key("quantity") || p.contains_key("reduceOnly")) {
-        return Err(Error::Validation(
-            "closePosition conflicts with quantity/reduceOnly",
-        ));
-    }
+    validate_close_position(p)?;
     if str_field(p, "timeInForce") == Some("GTD") {
         required(p, &["goodTillDate"])?;
     }
     if op == "sendQuoteRequest" && p.contains_key("fromAmount") == p.contains_key("toAmount") {
         return Err(Error::Validation("exactly one conversion amount"));
     }
-    if op == "cancelMultipleOrders"
-        && !p.contains_key("orderIdList")
-        && !p.contains_key("origClientOrderIdList")
-    {
-        return Err(Error::Validation("batch cancellation identities"));
+    if op == "cancelMultipleOrders" {
+        validate_cancel_batch(p)?;
+    }
+    if let Some(interval) = history_interval(op) {
+        interval.check(p)?;
+    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list
+    if op == "accountTradeList" {
+        id_excludes_times(p, &["fromId"])?;
     }
     Ok(())
+}
+
+/// The longest time each read may span, as the notes of its operation state it:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api>.
+fn history_interval(op: &str) -> Option<Interval> {
+    match op {
+        "compressedAggregateTradesList" => Some(Interval::Under(HOUR)),
+        "allOrders" | "queryAllAlgoOrders" => Some(Interval::Under(7 * DAY)),
+        "accountTradeList" => Some(Interval::AtMost(7 * DAY)),
+        "getPositionMarginChangeHistory" => Some(Interval::AtMost(30 * DAY)),
+        "getDownloadIdForFuturesOrderHistory"
+        | "getDownloadIdForFuturesTradeHistory"
+        | "getDownloadIdForFuturesTransactionHistory" => Some(Interval::AtMost(YEAR)),
+        _ => None,
+    }
 }
 
 fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
@@ -127,33 +167,7 @@ fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
 }
 
 fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
-    crate::core::validate_parameters(
-        p,
-        &[],
-        &[
-            ("side", &["BUY", "SELL"]),
-            ("positionSide", &["BOTH", "LONG", "SHORT"]),
-            ("timeInForce", &["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"]),
-            ("reduceOnly", &["true", "false"]),
-            ("closePosition", &["true", "false"]),
-            (
-                "priceMatch",
-                &[
-                    "NONE",
-                    "OPPONENT",
-                    "OPPONENT_5",
-                    "OPPONENT_10",
-                    "OPPONENT_20",
-                    "QUEUE",
-                    "QUEUE_5",
-                    "QUEUE_10",
-                    "QUEUE_20",
-                ],
-            ),
-            ("newOrderRespType", &["ACK", "RESULT"]),
-        ],
-        &[],
-    )?;
+    validate_enums(p, &["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"])?;
     // An algo order trails by 0.1 to 20 percent; the validation-only order keeps
     // its own legacy ceiling of 5.
     if let Some(value) = p.get("callbackRate") {

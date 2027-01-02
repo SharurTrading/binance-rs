@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "b73d1742126778707e132a51ace65df3e7fae277f72b5da1c63f699bb4229296",
-  "checked": "2026-10-10",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "c28d522b7d22900ddd56d97b4920b07244a400982d62175347738640638eba9b",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "OrderStatus": {
@@ -139,7 +139,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "fraction": {
                       "type": "integer",
@@ -407,7 +407,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "fromAmount": {
                           "type": "string",
@@ -415,7 +415,7 @@
                         },
                         "toAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "toAmount": {
                           "type": "string",
@@ -460,7 +460,8 @@
       "path": "/sapi/v1/convert/tradeFlow",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
     },
     {
       "tags": [
@@ -763,7 +764,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "fromAmount": {
                           "type": "string",
@@ -771,7 +772,7 @@
                         },
                         "toAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "toAmount": {
                           "type": "string",
@@ -872,12 +873,7 @@
                   "enum": [
                     "10s",
                     "30s"
-                  ],
-                  "x-evidence": {
-                    "source": "https://developers.binance.com/en/docs/products/convert/change-log",
-                    "checked": "2027-01-01",
-                    "reason": "The entry of 2026-12-23 withdraws 1m, which the catalog pinned above still listed."
-                  }
+                  ]
                 },
                 "recvWindow": {
                   "type": "integer",

@@ -1,7 +1,7 @@
 {
   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
   "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7",
-  "checked": "2026-12-27",
+  "checked": "2027-01-02",
   "request_cost": {
     "operation": "universalTransfer",
     "ip_weight": 1,
@@ -407,7 +407,7 @@
                         },
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -454,7 +454,8 @@
       "path": "/sapi/v1/sub-account/universalTransfer",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- The query time range must be less than 7 days."
     },
     {
       "tags": [
@@ -524,7 +525,7 @@
                         },
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "free": {
                           "type": "string",
@@ -636,7 +637,7 @@
                           "properties": {
                             "asset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "initialMargin": {
                               "type": "string",
@@ -747,7 +748,7 @@
                           "properties": {
                             "asset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "initialMargin": {
                               "type": "string",

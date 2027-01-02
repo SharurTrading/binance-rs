@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Provider alternatives for `AccountBalanceResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum AccountBalanceResponse {
@@ -21,6 +21,15 @@ pub enum AccountBalanceResponse {
     Multiple(Box<Vec<AccountBalanceResponseMultipleItem>>),
     /// Wire alternative 2.
     Single(Box<AccountBalanceResponseSingle>),
+}
+impl<'de> Deserialize<'de> for AccountBalanceResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Single(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Multiple(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `AccountBalanceResponseMultipleItem` payload.
@@ -30,7 +39,7 @@ pub struct AccountBalanceResponseMultipleItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -144,7 +153,7 @@ pub struct AccountBalanceResponseSingle {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -586,7 +595,7 @@ pub struct GetCmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -709,8 +718,13 @@ pub struct GetCmAccountDetailResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `positionSide` wire field.
     /// Wire key: `positionSide`; required.
     #[serde(rename = "positionSide")]
@@ -828,9 +842,14 @@ pub struct GetCmFuturesOrderDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -843,9 +862,15 @@ pub struct GetCmFuturesOrderDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -888,9 +913,14 @@ pub struct GetCmFuturesTradeDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -903,9 +933,15 @@ pub struct GetCmFuturesTradeDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -948,9 +984,14 @@ pub struct GetCmFuturesTransactionDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -963,9 +1004,15 @@ pub struct GetCmFuturesTransactionDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1132,7 +1179,7 @@ pub struct GetUmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1251,8 +1298,13 @@ pub struct GetUmAccountDetailResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `entryPrice` wire field.
     /// Wire key: `entryPrice`; required.
     #[serde(rename = "entryPrice", deserialize_with = "super::wire::decimal")]
@@ -1325,7 +1377,7 @@ pub struct GetUmAccountDetailV2ResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1466,9 +1518,14 @@ pub struct GetUmFuturesOrderDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1481,9 +1538,15 @@ pub struct GetUmFuturesOrderDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1506,9 +1569,14 @@ pub struct GetUmFuturesTradeDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1521,9 +1589,15 @@ pub struct GetUmFuturesTradeDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1546,9 +1620,14 @@ pub struct GetUmFuturesTransactionDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1561,9 +1640,15 @@ pub struct GetUmFuturesTransactionDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1825,8 +1910,13 @@ pub struct QueryCmPositionInformationResponseItem {
     pub liquidation_price: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `positionSide` wire field.
     /// Wire key: `positionSide`; required.
     #[serde(rename = "positionSide")]
@@ -2060,8 +2150,13 @@ pub struct QueryUmPositionInformationResponseItem {
     pub entry_price: Decimal,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `markPrice` wire field.
     /// Wire key: `markPrice`; optional.
     #[serde(
@@ -2176,7 +2271,7 @@ pub struct QueryUserNegativeBalanceAutoExchangeRecordResponseRowsItemDetailsItem
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `negativeBalance` wire field.
     /// Wire key: `negativeBalance`; optional.
     #[serde(
@@ -3032,7 +3127,7 @@ pub enum CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
 }
 impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -3044,14 +3139,12 @@ impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderList as serde::Deserialize>::deserialize(&value).map(|v|Self::OrderList(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrder as serde::Deserialize>::deserialize(&value).map(|v|Self::Order(Box::new(v)))
+            crate::core::decode::part_as(&value).map(|v| Self::Order(Box::new(v)))
         };
-        match decoded {
-            Ok(v) => Ok(v),
-            Err(_) => Ok(Self::Unknown(value.into())),
-        }
+        Ok(decoded
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 
@@ -3332,6 +3425,15 @@ pub struct CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderListOrderRe
         skip_serializing_if = "Option::is_none"
     )]
     pub stop_price: Option<Decimal>,
+    /// Exact `icebergQty` wire field.
+    /// Wire key: `icebergQty`; optional.
+    #[serde(
+        rename = "icebergQty",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_qty: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -3854,8 +3956,13 @@ pub struct QueryMarginAccountOrderResponse {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option_null_string"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(
@@ -4635,11 +4742,11 @@ pub struct MarginAccountRepayDebtResponse {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `specifyRepayAssets` wire field.
     /// Wire key: `specifyRepayAssets`; optional.
     #[serde(rename = "specifyRepayAssets", skip_serializing_if = "Option::is_none")]
-    pub specify_repay_assets: Option<Vec<String>>,
+    pub specify_repay_assets: Option<Vec<crate::StatedIdentity<crate::Asset>>>,
     /// Exact `updateTime` wire field.
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]
@@ -5348,8 +5455,13 @@ pub struct QueryAllMarginAccountOrdersResponseItem {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option_null_string"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(
@@ -5669,12 +5781,22 @@ pub struct QueryCmModifyOrderHistoryResponseItemAmendment {
 pub struct QueryCmModifyOrderHistoryResponseItemAmendmentPrice {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5686,12 +5808,22 @@ pub struct QueryCmModifyOrderHistoryResponseItemAmendmentPrice {
 pub struct QueryCmModifyOrderHistoryResponseItemAmendmentOrigQty {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -5996,8 +6128,13 @@ pub struct QueryCurrentMarginOpenOrderResponseItem {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option_null_string"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(
@@ -6324,12 +6461,22 @@ pub struct QueryUmModifyOrderHistoryResponseItemAmendment {
 pub struct QueryUmModifyOrderHistoryResponseItemAmendmentPrice {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6341,12 +6488,22 @@ pub struct QueryUmModifyOrderHistoryResponseItemAmendmentPrice {
 pub struct QueryUmModifyOrderHistoryResponseItemAmendmentOrigQty {
     /// Exact `before` wire field.
     /// Wire key: `before`; optional.
-    #[serde(rename = "before", skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    #[serde(
+        rename = "before",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub before: Option<Decimal>,
     /// Exact `after` wire field.
     /// Wire key: `after`; optional.
-    #[serde(rename = "after", skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
+    #[serde(
+        rename = "after",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -6827,6 +6984,15 @@ pub struct NewUmAlgoOrderResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option_null_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7003,6 +7169,55 @@ pub struct QueryCurrentUmOpenAlgoOrderResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option_null_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7100,6 +7315,19 @@ pub struct QueryAllCurrentUmOpenAlgoOrdersResponseItem {
     /// Wire key: `algoStatus`; optional.
     #[serde(rename = "algoStatus", skip_serializing_if = "Option::is_none")]
     pub algo_status: Option<String>,
+    /// Exact `actualOrderId` wire field.
+    /// Wire key: `actualOrderId`; optional.
+    #[serde(rename = "actualOrderId", skip_serializing_if = "Option::is_none")]
+    pub actual_order_id: Option<String>,
+    /// Exact `actualPrice` wire field.
+    /// Wire key: `actualPrice`; optional.
+    #[serde(
+        rename = "actualPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub actual_price: Option<Decimal>,
     /// Exact `triggerPrice` wire field.
     /// Wire key: `triggerPrice`; optional.
     #[serde(
@@ -7118,6 +7346,55 @@ pub struct QueryAllCurrentUmOpenAlgoOrdersResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option_null_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(
@@ -7249,6 +7526,55 @@ pub struct QueryUmAlgoOrderHistoryResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub price: Option<Decimal>,
+    /// Exact `icebergQuantity` wire field.
+    /// Wire key: `icebergQuantity`; optional.
+    #[serde(
+        rename = "icebergQuantity",
+        default,
+        deserialize_with = "super::wire::decimal_option_null_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub iceberg_quantity: Option<Decimal>,
+    /// Exact `tpTriggerPrice` wire field.
+    /// Wire key: `tpTriggerPrice`; optional.
+    #[serde(
+        rename = "tpTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_trigger_price: Option<Decimal>,
+    /// Exact `tpPrice` wire field.
+    /// Wire key: `tpPrice`; optional.
+    #[serde(
+        rename = "tpPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tp_price: Option<Decimal>,
+    /// Exact `slTriggerPrice` wire field.
+    /// Wire key: `slTriggerPrice`; optional.
+    #[serde(
+        rename = "slTriggerPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_trigger_price: Option<Decimal>,
+    /// Exact `slPrice` wire field.
+    /// Wire key: `slPrice`; optional.
+    #[serde(
+        rename = "slPrice",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sl_price: Option<Decimal>,
+    /// Exact `tpOrderType` wire field.
+    /// Wire key: `tpOrderType`; optional.
+    #[serde(rename = "tpOrderType", skip_serializing_if = "Option::is_none")]
+    pub tp_order_type: Option<String>,
     /// Exact `selfTradePreventionMode` wire field.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(

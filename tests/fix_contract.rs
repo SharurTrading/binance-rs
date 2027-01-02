@@ -519,7 +519,10 @@ fn quote_notional_limit_is_a_quote_amount_for_buy_orders_that_may_take() {
     let notional = Value::Amount("250.5".parse().unwrap());
     assert!(matches!(
         limit("1").field("QuoteNotionalLimit", Value::Price("250.5".parse().unwrap())),
-        Err(Error::Validation("FIX field value type"))
+        Err(Error::FixField {
+            tag: 25057,
+            reason: "FIX field value type"
+        })
     ));
     let order = limit("1")
         .field("TimeInForce", Value::Code("1".into()))
@@ -553,9 +556,26 @@ fn quote_notional_limit_is_a_quote_amount_for_buy_orders_that_may_take() {
             .unwrap()
             .field("SOR", Value::Boolean(true))
             .unwrap()
-            .field("QuoteNotionalLimit", notional)
+            .field("QuoteNotionalLimit", notional.clone())
             .unwrap()
             .build(),
+        Err(Error::Validation("FIX quote notional limit combination"))
+    ));
+    let spend = [
+        ("ClOrdID", Value::ClientId(ClientId::new("spend").unwrap())),
+        ("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap())),
+        ("Side", Value::Code("1".into())),
+        ("OrdType", Value::Code("1".into())),
+        ("CashOrderQty", Value::Amount("250".parse().unwrap())),
+    ]
+    .into_iter()
+    .fold(
+        Request::builder(Role::OrderEntry, RequestKind::NewOrderSingle),
+        |order, (name, value)| order.field(name, value).unwrap(),
+    );
+    spend.clone().build().unwrap();
+    assert!(matches!(
+        spend.field("QuoteNotionalLimit", notional).unwrap().build(),
         Err(Error::Validation("FIX quote notional limit combination"))
     ));
 }
@@ -593,6 +613,39 @@ fn buy_leg(id: &str, limit: Option<&str>) -> Vec<(&'static str, Value)> {
         fields.push(("QuoteNotionalLimit", Value::Amount(limit.parse().unwrap())));
     }
     fields
+}
+
+/// The page leaves `CancelClOrdID` optional. The reports name a request only by its ids, so the
+/// client asks for it, and says which field is missing.
+#[test]
+fn a_cancel_replace_without_an_id_for_its_cancel_is_refused_by_name() {
+    use binance_client::spot::fix::{ClientId, Request, RequestKind};
+    let request = |cancel: Option<&str>| {
+        let id = |id: &str| Value::ClientId(ClientId::new(id).unwrap());
+        let mut fields = buy_leg("new", None);
+        fields.push(("OrigClOrdID", id("old")));
+        fields.push((
+            "OrderCancelRequestAndNewOrderSingleMode",
+            Value::Code("1".into()),
+        ));
+        fields.extend(cancel.map(|cancel| ("CancelClOrdID", id(cancel))));
+        fields
+            .into_iter()
+            .fold(
+                Request::builder(Role::OrderEntry, RequestKind::CancelReplace),
+                |request, (name, value)| request.field(name, value).unwrap(),
+            )
+            .build()
+    };
+    assert!(request(Some("cancel")).is_ok());
+    let refusal = request(None);
+    assert!(
+        matches!(
+            refusal,
+            Err(binance_client::Error::FixField { tag: 25034, .. })
+        ),
+        "{refusal:?}"
+    );
 }
 
 /// The spending cap must reach the venue on every binary order that can carry it:
@@ -920,6 +973,68 @@ async fn both_binary_session_modes_authenticate_and_logout_without_invented_head
         assert!(matches!(events.recv().await, Some(Event::Retired(_))));
         owner.await.unwrap().unwrap();
         server.await.unwrap();
+    }
+}
+
+/// The framing header arrives first and is refused by itself: a wrong one says nothing
+/// reliable about how many bytes to wait for. It is the six bytes of the
+/// [SBE layout](https://developers.binance.com/en/docs/products/spot/fix-api#fix-sbe-encoding-layout),
+/// whose length counts itself and the twenty bytes of the message header.
+#[tokio::test]
+async fn a_wrong_binary_framing_header_is_reported_with_its_place() {
+    use binance_client::{
+        Error,
+        spot::fix::{Encoding, Event, Session},
+    };
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    for mode in [Encoding::AsciiSbe, Encoding::Sbe] {
+        for (length, encoding, place) in [
+            (0_u32, 0xeb50_u16, 0),
+            (25, 0xeb50, 0),
+            (26, 0x50eb, 4),
+            (1_000_000, 0x50eb, 4),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("tcp://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                if mode == Encoding::Sbe {
+                    read_sbe(&mut stream).await;
+                } else {
+                    read_fix(&mut stream).await;
+                }
+                let framing = [&length.to_le_bytes()[..], &encoding.to_le_bytes()].concat();
+                stream.write_all(&framing).await.unwrap();
+                // Hold the connection until the client ends it.
+                let _ = stream.read_to_end(&mut Vec::new()).await;
+            });
+            // Choosing an encoding also chooses its port.
+            let config = native_config(Role::OrderEntry, &endpoint)
+                .encoding(mode)
+                .endpoint(&endpoint)
+                .unwrap();
+            let (_session, mut events, driver) = Session::connect(config).await.unwrap();
+            let owner = tokio::spawn(driver.run());
+            let first = tokio::time::timeout(std::time::Duration::from_secs(3), events.recv())
+                .await
+                .expect("the refusal does not wait for the rest of the message");
+            assert!(
+                matches!(
+                    first,
+                    Some(Event::Gap {
+                        error: Error::FixDecode { tag: None, offset, .. },
+                        ..
+                    }) if offset == place
+                ),
+                "{mode:?} {length} {encoding:#x}: {first:?}"
+            );
+            assert!(matches!(events.recv().await, Some(Event::Retired(_))));
+            owner.await.unwrap().unwrap();
+            server.await.unwrap();
+        }
     }
 }
 

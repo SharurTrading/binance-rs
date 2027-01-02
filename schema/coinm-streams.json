@@ -1,6 +1,6 @@
 {
-  "checked": "2027-01-01",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "b74162e37e01ade6e2c71ac1fd315ba2160573233fb0ba955ba9564dad921dbb",
   "operations": [
     {
@@ -482,11 +482,11 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "ps": {
-                        "x-rust-type": "crate::Symbol",
-                        "$ref": "#/components/schemas/PositionSide"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -523,8 +523,17 @@
                       "T": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "st": {
+                        "type": "integer",
+                        "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                       }
                     }
+                  },
+                  "ps": {
+                    "type": "string",
+                    "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
+                    "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
                   },
                   "st": {
                     "type": "integer"
@@ -566,11 +575,11 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "ps": {
-                            "x-rust-type": "crate::Symbol",
-                            "$ref": "#/components/schemas/PositionSide"
+                            "type": "string",
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -607,8 +616,17 @@
                           "T": {
                             "type": "integer",
                             "format": "int64"
+                          },
+                          "st": {
+                            "type": "integer",
+                            "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                           }
                         }
+                      },
+                      "ps": {
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>",
+                        "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
                       },
                       "st": {
                         "type": "integer"
@@ -1556,11 +1574,13 @@
                         },
                         "bnf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "bnc": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mmr": {
                           "type": "number",
@@ -1568,7 +1588,8 @@
                         },
                         "cf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mi": {
                           "type": "integer",
@@ -1653,11 +1674,13 @@
                             },
                             "bnf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "bnc": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mmr": {
                               "type": "number",
@@ -1665,7 +1688,8 @@
                             },
                             "cf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mi": {
                               "type": "integer",
@@ -1740,7 +1764,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -2388,17 +2413,6 @@
           "schema": {
             "type": "string"
           }
-        },
-        {
-          "name": "updateSpeed",
-          "in": "path",
-          "required": false,
-          "schema": {
-            "type": "string",
-            "enum": [
-              "1s"
-            ]
-          }
         }
       ],
       "requestBody": {
@@ -2593,13 +2607,18 @@
           }
         }
       },
-      "path": "/{pair}@indexPrice@{updateSpeed}",
+      "path": "/{pair}@indexPrice",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream",
       "tags": [
         "market"
       ],
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-06-30",
+        "checked": "2027-01-02",
+        "reason": "The change log removes the `@1s` name and leaves `<pair>@indexPrice` at 1000ms. The catalog still lists `@1s` beside a slower default."
+      }
     },
     {
       "operationId": "individualSymbolBookTickerStreams",
@@ -3701,11 +3720,11 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "ps": {
-                        "x-rust-type": "crate::Symbol",
-                        "$ref": "#/components/schemas/PositionSide"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -3782,11 +3801,11 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "ps": {
-                            "x-rust-type": "crate::Symbol",
-                            "$ref": "#/components/schemas/PositionSide"
+                            "type": "string",
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -4183,7 +4202,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3000ms"
         }
       ],
       "requestBody": {
@@ -4414,7 +4434,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3000ms"
         }
       ],
       "requestBody": {
@@ -4654,7 +4675,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -4750,20 +4772,70 @@
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "a": {
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "st": {
@@ -4850,9 +4922,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },
@@ -4860,9 +4952,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },
@@ -4959,7 +5071,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "a": {
             "type": "object",
@@ -4974,7 +5088,7 @@
                   "properties": {
                     "a": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "wb": {
                       "type": "string",
@@ -4999,7 +5113,7 @@
                 "x-rust-name": "balances",
                 "description": "Partial balance statements; this event does not replace the full account.",
                 "x-sources": [
-                  "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+                  "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
                 ]
               },
               "P": {
@@ -5009,7 +5123,7 @@
                   "properties": {
                     "s": {
                       "type": "string",
-                      "x-rust-type": "crate::Symbol"
+                      "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                     },
                     "pa": {
                       "type": "string",
@@ -5039,7 +5153,7 @@
                       "x-decimal": true,
                       "description": "Isolated wallet when supplied by the venue; absence is retained, never interpreted as zero.",
                       "x-evidence": {
-                        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
                         "checked": "2026-10-11",
                         "issue": "https://github.com/SharurTrading/binance-rs/issues/69",
                         "reason": "Official schema leaves this conditional isolated-position field optional; no client-only required constraint. The 2026-10-11 authorized demo capture for issue #69 (one-way cross-margin round trip, tests/fixtures/coinm-cross-margin-account-update-2026-10-11.json) observed the venue supplying iw 0 on every cross-margin position push: present with reported zero rather than absent."
@@ -5073,11 +5187,12 @@
                 "x-rust-name": "positions",
                 "description": "Partial position statements, retaining the native position mode.",
                 "x-sources": [
-                  "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+                  "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
                 ]
               },
               "S": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               }
             }
           }
@@ -5109,7 +5224,7 @@
             "properties": {
               "caid": {
                 "type": "string",
-                "x-rust-type": "ClientOrderId"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer",
@@ -5123,7 +5238,7 @@
               },
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5199,31 +5314,33 @@
                 "type": "string",
                 "description": "Sub price type, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2027-01-01",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
                 }
               },
               "spv": {
                 "type": "string",
                 "description": "Sub price value, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2027-01-01",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               },
               "splv": {
                 "type": "string",
                 "description": "Sub price limit value, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2027-01-01",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/215",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               }
             },
             "type": "object",
@@ -5267,7 +5384,7 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "i": {
                 "type": "integer",
@@ -5404,7 +5521,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "cw": {
             "type": "string",
@@ -5417,7 +5536,7 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                 },
                 "ps": {
                   "$ref": "#/components/schemas/PositionSide"
@@ -5472,18 +5591,20 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "o": {
             "type": "object",
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::Symbol"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "ClientOrderId"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5542,7 +5663,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "crate::Asset"
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
               },
               "n": {
                 "type": "string",
@@ -5964,12 +6085,14 @@
           "IOC",
           "FOK",
           "GTX",
+          "GTD",
           "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition",
-          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders"
         ],
         "x-evidence": {
           "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",

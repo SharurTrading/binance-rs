@@ -7,7 +7,8 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::wire::PriceRow;
+use crate::core::decode::{part_as, whole_part};
+use crate::core::wire::{KlineRow, PriceRow};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -92,36 +93,33 @@ impl Serialize for Kline {
 }
 impl<'de> Deserialize<'de> for Kline {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let v = Vec::<Value>::deserialize(d)?;
-        if v.len() != 12 {
-            return Err(serde::de::Error::custom("expected twelve kline columns"));
-        }
-        let integer = |i| {
-            v.get(i)
-                .and_then(Value::as_i64)
-                .ok_or_else(|| serde::de::Error::custom("integer kline column"))
-        };
-        let dec = |i| {
-            v.get(i)
-                .ok_or_else(|| serde::de::Error::custom("decimal kline column"))
-                .and_then(|v| parse_decimal(v).map_err(serde::de::Error::custom))
-        };
+        let KlineRow(
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
+        ) = KlineRow::deserialize(d)?;
         Ok(Self {
-            open_time: integer(0)?,
-            open: dec(1)?,
-            high: dec(2)?,
-            low: dec(3)?,
-            close: dec(4)?,
-            volume: dec(5)?,
-            close_time: integer(6)?,
-            quote_volume: dec(7)?,
-            trades: integer(8)?,
-            taker_buy_volume: dec(9)?,
-            taker_buy_quote_volume: dec(10)?,
-            reserved: v
-                .get(11)
-                .cloned()
-                .ok_or_else(|| serde::de::Error::custom("reserved kline column"))?,
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
         })
     }
 }
@@ -141,19 +139,16 @@ pub enum BatchResult<T> {
 }
 impl<'de, T: DeserializeOwned> Deserialize<'de> for BatchResult<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(d)?;
-        if value
+        let value = whole_part(d)?;
+        let refused = value
             .get("code")
             .and_then(Value::as_i64)
-            .is_some_and(|code| code < 0)
-        {
-            return Ok(serde::Deserialize::deserialize(&value)
-                .map_or_else(|_| Self::Unknown(value.into()), Self::Failure));
-        }
-        Ok(serde::Deserialize::deserialize(&value)
+            .is_some_and(|code| code < 0);
+        let success = if refused { None } else { part_as(&value) };
+        Ok(success
             .map(Self::Success)
-            .or_else(|_| serde::Deserialize::deserialize(&value).map(Self::Failure))
-            .unwrap_or_else(|_| Self::Unknown(value.into())))
+            .or_else(|| part_as(&value).map(Self::Failure))
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 
@@ -165,6 +160,15 @@ pub struct BatchFailure {
     pub code: i64,
     /// Raw provider diagnostic, available only through explicit sensitive-string access.
     pub msg: Option<SensitiveString>,
+    /// When the venue answered, in microseconds. Only an SBE reply has it here.
+    #[serde(rename = "serverTime", skip_serializing_if = "Option::is_none")]
+    pub server_time: Option<i64>,
+    /// When to retry, in microseconds. Only an SBE reply has it here.
+    #[serde(rename = "retryAfter", skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<i64>,
+    /// The message an SBE error can carry, as sent and with redacted Debug output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<super::event_payloads::UnknownMessage>,
     /// Additional provider evidence, with redacted Debug output.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

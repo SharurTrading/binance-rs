@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "66c28bbd5ce6a9b454af32e4bcbe9b6271e0bd5241e0af6e77a82396d13a692a",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "eefdc4976a8403dd247f149f2c09e1c8df9ea602264b48651807eebac040eb61",
   "operations": [
     {
       "tags": [
@@ -122,7 +122,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "walletBalance": {
                           "type": "string",
@@ -207,7 +208,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "isolated": {
                           "type": "boolean"
@@ -346,7 +348,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "walletBalance": {
                           "type": "string",
@@ -503,10 +506,13 @@
                 "items": {
                   "properties": {
                     "accountAlias": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<String>",
+                      "description": "Account alias, which Binance documents as text without a grammar."
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "balance": {
                       "type": "string",
@@ -593,10 +599,13 @@
                 "items": {
                   "properties": {
                     "accountAlias": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<String>",
+                      "description": "Account alias, which Binance documents as text without a grammar."
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "balance": {
                       "type": "string",
@@ -1274,7 +1283,8 @@
       },
       "path": "/fapi/v1/order/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history",
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -1353,7 +1363,8 @@
       },
       "path": "/fapi/v1/trade/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-trade-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-trade-history",
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -1432,7 +1443,8 @@
       },
       "path": "/fapi/v1/income/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-transaction-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-transaction-history",
+      "x-parameters-notes": "- The request limit is 100 times per month, shared across the front end download page and rest api, as well as between USDⓈ-M and COIN-M contracts.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -1503,7 +1515,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1514,7 +1528,8 @@
       },
       "path": "/fapi/v1/order/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1585,7 +1600,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1596,7 +1613,8 @@
       },
       "path": "/fapi/v1/trade/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1667,7 +1685,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1678,7 +1698,8 @@
       },
       "path": "/fapi/v1/income/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1810,7 +1831,8 @@
                       "x-decimal": true
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "info": {
                       "type": "string"
@@ -1836,7 +1858,8 @@
       },
       "path": "/fapi/v1/income",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history",
+      "x-parameters-notes": "- Income history only contains data for the last three months."
     },
     {
       "tags": [
@@ -1980,7 +2003,8 @@
                             },
                             "cum": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             }
                           },
                           "type": "object"
@@ -2314,7 +2338,8 @@
           "in": "query",
           "required": false,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         },
         {
@@ -2322,7 +2347,8 @@
           "in": "query",
           "required": false,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         }
       ],
@@ -2335,10 +2361,12 @@
                 "items": {
                   "properties": {
                     "fromAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "toAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "fromAssetMinAmount": {
                       "type": "string",
@@ -2425,14 +2453,16 @@
                     "type": "string"
                   },
                   "fromAsset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "fromAmount": {
                     "type": "string",
                     "x-decimal": true
                   },
                   "toAsset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "toAmount": {
                     "type": "string",
@@ -2486,10 +2516,12 @@
             "schema": {
               "properties": {
                 "fromAsset": {
-                  "type": "string"
+                  "type": "string",
+                  "x-rust-type": "crate::Asset"
                 },
                 "toAsset": {
-                  "type": "string"
+                  "type": "string",
+                  "x-rust-type": "crate::Asset"
                 },
                 "fromAmount": {
                   "type": "number",
@@ -2755,7 +2787,8 @@
       },
       "path": "/futures/data/basis",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -2824,10 +2857,12 @@
                       "items": {
                         "properties": {
                           "baseAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "quoteAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "weightInQuantity": {
                             "type": "string",
@@ -2956,7 +2991,8 @@
       },
       "path": "/fapi/v1/aggTrades",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list",
+      "x-parameters-notes": "- only trade histories within the past 48 hours (counted from now) can be queried\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 1 hour."
     },
     {
       "tags": [
@@ -3211,7 +3247,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginAvailable": {
                           "type": "boolean"
@@ -3257,13 +3294,16 @@
                           "x-decimal": true
                         },
                         "baseAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "quoteAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "pricePrecision": {
                           "type": "integer",
@@ -3346,7 +3386,8 @@
                                 "x-decimal": true
                               },
                               "multiplierDecimal": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               }
                             },
                             "type": "object"
@@ -3395,7 +3436,7 @@
         "market-data"
       ],
       "operationId": "getFundingRateHistory",
-      "x-weight": "share 500/5min/IP rate limit with GET /fapi/v1/fundingInfo",
+      "x-weight": "When `limit` ≤ 200: share 500/5min/IP rate limit with `GET /fapi/v1/fundingInfo`\n\nWhen `limit` > 200: 100/5min/IP rate limit",
       "parameters": [
         {
           "name": "symbol",
@@ -3687,7 +3728,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }
@@ -3968,10 +4010,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -3988,7 +4032,8 @@
       },
       "path": "/futures/data/globalLongShortAccountRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#long-short-ratio"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#long-short-ratio",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -4266,7 +4311,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }
@@ -4497,7 +4543,8 @@
       },
       "path": "/fapi/v1/historicalTrades",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#old-trades-lookup"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#old-trades-lookup",
+      "x-parameters-notes": "- Only supports data from within the last one month"
     },
     {
       "tags": [
@@ -4645,7 +4692,8 @@
       },
       "path": "/futures/data/openInterestHist",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#open-interest-statistics"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#open-interest-statistics",
+      "x-parameters-notes": "- Only the data of the latest 1 month is available."
     },
     {
       "tags": [
@@ -4932,7 +4980,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }
@@ -5085,7 +5134,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
                             },
                             "marginBalance": {
                               "type": "string",
@@ -5117,7 +5167,8 @@
                           "items": {
                             "properties": {
                               "asset": {
-                                "type": "string"
+                                "type": "string",
+                                "x-rust-type": "crate::Asset"
                               },
                               "marginBalance": {
                                 "type": "string",
@@ -5490,7 +5541,10 @@
       },
       "path": "/fapi/v1/ticker/price",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker",
+      "x-deprecated": {
+        "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker"
+      }
     },
     {
       "tags": [
@@ -5658,7 +5712,8 @@
       },
       "path": "/futures/data/takerlongshortRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#taker-buy-sell-volume"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#taker-buy-sell-volume",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -5933,10 +5988,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -5953,7 +6010,8 @@
       },
       "path": "/futures/data/topLongShortAccountRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-accounts"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-accounts",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -6044,10 +6102,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -6064,7 +6124,8 @@
       },
       "path": "/futures/data/topLongShortPositionRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-positions"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-positions",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -6205,6 +6266,30 @@
                         },
                         "type": "object"
                       },
+                      "TW_EQUITY": {
+                        "properties": {
+                          "sessions": {
+                            "type": "array",
+                            "items": {
+                              "properties": {
+                                "startTime": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "endTime": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "type": "object"
+                      },
                       "FX": {
                         "properties": {
                           "sessions": {
@@ -6265,7 +6350,8 @@
           "in": "query",
           "required": true,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         },
         {
@@ -6299,7 +6385,8 @@
                     "x-decimal": true
                   },
                   "asset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "maxWithdrawAmount": {
                     "type": "string",
@@ -6424,7 +6511,8 @@
                       "x-decimal": true
                     },
                     "commissionAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "id": {
                       "type": "integer",
@@ -6454,7 +6542,8 @@
                       "x-decimal": true
                     },
                     "marginAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "realizedPnl": {
                       "type": "string",
@@ -6486,7 +6575,8 @@
       },
       "path": "/fapi/v1/userTrades",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- Only support querying trade in the past 3 months\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`."
     },
     {
       "tags": [
@@ -6686,7 +6776,8 @@
       },
       "path": "/fapi/v1/allOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders",
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days)."
     },
     {
       "tags": [
@@ -7133,7 +7224,12 @@
       },
       "path": "/fapi/v1/algoOrder",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-29",
+        "checked": "2027-01-02",
+        "reason": "The change log limits an account to 200 conditional orders across all symbols. The catalog page does not repeat it, and exchange information no longer states it."
+      }
     },
     {
       "tags": [
@@ -7494,7 +7590,8 @@
             "type": "array",
             "maxLength": 10,
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::ClientOrderId"
             }
           }
         },
@@ -7842,7 +7939,8 @@
       },
       "path": "/fapi/v1/batchOrders",
       "method": "PUT",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-multiple-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-multiple-orders",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -8447,7 +8545,8 @@
       },
       "path": "/fapi/v1/order",
       "method": "PUT",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -9533,7 +9632,8 @@
                         "price": {
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
                               "type": "string",
@@ -9545,10 +9645,12 @@
                         "origQty": {
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           },
                           "type": "object"
@@ -9574,7 +9676,8 @@
       },
       "path": "/fapi/v1/orderAmendment",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-order-modify-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-order-modify-history",
+      "x-parameters-notes": "- Order modify history longer than 3 month is not avaliable"
     },
     {
       "tags": [
@@ -9681,7 +9784,8 @@
                       "x-decimal": true
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "time": {
                       "type": "integer",
@@ -9700,7 +9804,8 @@
       },
       "path": "/fapi/v1/positionMargin/history",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history",
+      "x-parameters-notes": "- Support querying future histories that are not older than 30 days\n- The time between `startTime` and `endTime`can't be more than 30 days"
     },
     {
       "tags": [
@@ -9955,7 +10060,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "liquidationPrice": {
                       "type": "string",
@@ -9978,7 +10084,8 @@
                       "x-decimal": true
                     },
                     "isolatedWallet": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "symbol": {
                       "type": "string"
@@ -10098,10 +10205,12 @@
                       "x-decimal": true
                     },
                     "marginAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "isolatedWallet": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "initialMargin": {
                       "type": "string",
@@ -10352,7 +10461,8 @@
       },
       "path": "/fapi/v1/allAlgoOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days)."
     },
     {
       "tags": [
@@ -11000,7 +11110,13 @@
       },
       "path": "/fapi/v1/forceOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders",
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
+      }
     },
     {
       "tags": [

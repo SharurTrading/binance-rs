@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "aba622d64d8a44684ad3741e32d293c82a866b2804d43f49875e24d546b57fb8",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -117,7 +117,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedAssets",
@@ -139,7 +144,8 @@
                   "type": "object",
                   "properties": {
                     "assetCode": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "assetName": {
                       "type": "string"
@@ -161,7 +167,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "latestQuote",
@@ -225,7 +236,12 @@
       },
       "x-ip-weight": 1,
       "x-empty-response": true,
-      "x-empty-response-null": true
+      "x-empty-response-null": true,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "placeEquityOrder",
@@ -361,6 +377,20 @@
           }
         },
         {
+          "name": "tokenizedAssetSettleWalletType",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "MAIN",
+              "CARD"
+            ],
+            "default": "CARD",
+            "x-setter-doc": "Choose the wallet that receives the tokenized asset minted after a `BUY` fills: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance ignores it for `SELL` and when `tokenize` is `false`. Binance refuses `MAIN` while Spot wallet settlement is not enabled."
+          }
+        },
+        {
           "name": "recvWindow",
           "in": "query",
           "required": false,
@@ -404,7 +434,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "cancelEquityOrder",
@@ -465,7 +500,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "cancelAllEquityOrders",
@@ -515,7 +555,12 @@
         }
       },
       "x-ip-weight": 1,
-      "x-partial-result": true
+      "x-partial-result": true,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "currentOpenOrders",
@@ -562,7 +607,7 @@
                     },
                     "quote": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "side": {
                       "type": "string"
@@ -626,7 +671,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityOrderHistory",
@@ -764,17 +814,20 @@
                           "type": "string"
                         },
                         "orderType": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "`MARKET` or `LIMIT`. A stop-limit order placed in the app is `STOP_LOSS_LIMIT` or `TAKE_PROFIT_LIMIT`, and one not placed through Binance is `STOP_LIMIT`."
                         },
                         "limitPrice": {
                           "type": "string",
                           "x-decimal": true,
-                          "nullable": true
+                          "nullable": true,
+                          "description": "Limit price in USD that the broker reports for `LIMIT` and stop-limit orders; absent for `MARKET`."
                         },
                         "avgFilledPrice": {
                           "type": "string",
                           "x-decimal": true,
-                          "nullable": true
+                          "nullable": true,
+                          "description": "Average fill price in USD that the broker reports for every order type; absent until the first fill."
                         },
                         "qty": {
                           "type": "string",
@@ -824,7 +877,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityOrderDetail",
@@ -974,7 +1032,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityTradeHistory",
@@ -1135,7 +1198,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedMint",
@@ -1176,6 +1244,20 @@
           }
         },
         {
+          "name": "tokenizedAssetSettleWalletType",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "MAIN",
+              "CARD"
+            ],
+            "default": "CARD",
+            "x-setter-doc": "Choose the wallet that receives the minted asset: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance refuses `MAIN` while Spot wallet settlement is not enabled."
+          }
+        },
+        {
           "name": "recvWindow",
           "in": "query",
           "required": false,
@@ -1209,6 +1291,10 @@
                       "S",
                       "F"
                     ]
+                  },
+                  "tokenizedAssetSettleWalletType": {
+                    "type": "string",
+                    "description": "Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet."
                   }
                 },
                 "required": [
@@ -1220,7 +1306,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedRedeem",
@@ -1261,6 +1352,20 @@
           }
         },
         {
+          "name": "tokenizedAssetSettleWalletType",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "MAIN",
+              "CARD"
+            ],
+            "default": "CARD",
+            "x-setter-doc": "Choose the wallet the tokenized asset is taken from: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance refuses `MAIN` while Spot wallet settlement is not enabled."
+          }
+        },
+        {
           "name": "recvWindow",
           "in": "query",
           "required": false,
@@ -1294,6 +1399,10 @@
                       "S",
                       "F"
                     ]
+                  },
+                  "tokenizedAssetSettleWalletType": {
+                    "type": "string",
+                    "description": "Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet."
                   }
                 },
                 "required": [
@@ -1305,7 +1414,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedConvertStatus",
@@ -1397,6 +1511,10 @@
                   },
                   "updatedAt": {
                     "type": "integer"
+                  },
+                  "tokenizedAssetSettleWalletType": {
+                    "type": "string",
+                    "description": "Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet."
                   }
                 }
               }
@@ -1404,7 +1522,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedConvertHistory",
@@ -1480,7 +1603,7 @@
                       "properties": {
                         "underlyingAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "underlyingAssetAmount": {
                           "type": "string",
@@ -1488,7 +1611,7 @@
                         },
                         "tokenizedAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "tokenizedAssetAmount": {
                           "type": "string",
@@ -1513,6 +1636,10 @@
                         },
                         "updatedAt": {
                           "type": "integer"
+                        },
+                        "tokenizedAssetSettleWalletType": {
+                          "type": "string",
+                          "description": "Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet."
                         }
                       }
                     }
@@ -1529,7 +1656,276 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
+    },
+    {
+      "operationId": "corporateActionRecords",
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/sapi/v1/equity/corp-action/history",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "tags": [
+        "tokenized"
+      ],
+      "x-method-doc": "Reads the balance changes that corporate actions, such as splits and cash dividends, made on\nthis account, latest modification first. For the next page send `nextTime` and `nextId` as\n`lastTime` and `lastId`. A reply without them is the last page.\n\nBinance calls this read equivalent to [`Self::bstocks_corporate_action_records`], yet\ndocuments different asset codes: an `EQ_` prefix here, as in `EQ_AAPL`, and `AAPLB` there.\nWhether one returns the records of the other is not established, so do not add them together.",
+      "parameters": [
+        {
+          "name": "limit",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "x-setter-doc": "Records on one page, from 1 to 100. Binance requires it."
+          }
+        },
+        {
+          "name": "lastTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "x-setter-doc": "Continue after the previous page: send its `nextTime`, together with `lastId`."
+          }
+        },
+        {
+          "name": "lastId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "x-setter-doc": "Continue after the previous page: send its `nextId`, together with `lastTime`."
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "description": "Unique record ID."
+                        },
+                        "userId": {
+                          "type": "integer"
+                        },
+                        "assetCode": {
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>",
+                          "description": "Asset whose balance changed. Binance documents an `EQ_` prefix on every code here, as in `EQ_AAPL`."
+                        },
+                        "eventType": {
+                          "type": "string",
+                          "description": "Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete."
+                        },
+                        "amount": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "description": "Signed change of the asset quantity, free and frozen balances together."
+                        },
+                        "dbModifyTime": {
+                          "type": "integer",
+                          "description": "Last modification time in milliseconds."
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "assetCode",
+                        "dbModifyTime",
+                        "eventType",
+                        "id"
+                      ]
+                    }
+                  },
+                  "nextTime": {
+                    "type": "integer",
+                    "description": "The `lastTime` of the next page; absent on the last page."
+                  },
+                  "nextId": {
+                    "type": "integer",
+                    "description": "The `lastId` of the next page; absent on the last page."
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
+    },
+    {
+      "operationId": "bstocksCorporateActionRecords",
+      "x-security-type": "USER_DATA",
+      "x-signed": true,
+      "path": "/sapi/v1/bstocks/corp-action/history",
+      "method": "GET",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "tags": [
+        "tokenized"
+      ],
+      "x-method-doc": "Reads the balance changes that corporate actions, such as splits and cash dividends, made on\nthis account, latest modification first. For the next page send `nextTime` and `nextId` as\n`lastTime` and `lastId`. A reply without them is the last page.\n\nBinance calls this read equivalent to [`Self::corporate_action_records`], yet\ndocuments different asset codes: `AAPLB` here, and an `EQ_` prefix there, as in `EQ_AAPL`.\nWhether one returns the records of the other is not established, so do not add them together.",
+      "parameters": [
+        {
+          "name": "limit",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "x-setter-doc": "Records on one page, from 1 to 100. Binance requires it."
+          }
+        },
+        {
+          "name": "lastTime",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "x-setter-doc": "Continue after the previous page: send its `nextTime`, together with `lastId`."
+          }
+        },
+        {
+          "name": "lastId",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "x-setter-doc": "Continue after the previous page: send its `nextId`, together with `lastTime`."
+          }
+        },
+        {
+          "name": "recvWindow",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "timestamp",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "description": "Unique record ID."
+                        },
+                        "userId": {
+                          "type": "integer"
+                        },
+                        "assetCode": {
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>",
+                          "description": "Asset whose balance changed, such as `AAPLB`."
+                        },
+                        "eventType": {
+                          "type": "string",
+                          "description": "Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete."
+                        },
+                        "amount": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "description": "Signed change of the asset quantity, free and frozen balances together."
+                        },
+                        "dbModifyTime": {
+                          "type": "integer",
+                          "description": "Last modification time in milliseconds."
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "assetCode",
+                        "dbModifyTime",
+                        "eventType",
+                        "id"
+                      ]
+                    }
+                  },
+                  "nextTime": {
+                    "type": "integer",
+                    "description": "The `lastTime` of the next page; absent on the last page."
+                  },
+                  "nextId": {
+                    "type": "integer",
+                    "description": "The `lastId` of the next page; absent on the last page."
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "signUsEquityDisclaimer",
@@ -1578,7 +1974,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "createRenewListenKey",
@@ -1627,7 +2028,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     }
   ]
 }

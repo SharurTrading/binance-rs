@@ -3,76 +3,89 @@
   "description": "Synthetic/source-derived native wire shapes, independent of generated response types; credentials and URLs sanitized.",
   "sources": [
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "74996f918d98c0a8a56df05f6525c9f71180d04df013b1b447d96109b7f7d378"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "dd5d52abc58022a253e13874d69c0e0d726a32846a6b82f3efb1a086e3e5daab",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "e9c1714959e0f8c31411330b089a353de1576c572484514b3cc826908bc71227"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "6ba899e576a855a9c4f460af6ac6b5aefe63cc3394392492cecbf49b0a81a128",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "184d11f7a9d36267930861783cd72770e519465f844ce14f4e5b70f2ed40eae2"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "d2c5d38e47633d9494c96871169b643bfe80bfa59dffc8e56f82818f2442d550",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "e0f3dd8fea8008bb9a2d11f4c023baced0157177b24c177e35e9fc60027de61b"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "b73d1742126778707e132a51ace65df3e7fae277f72b5da1c63f699bb4229296"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "968fcf27ca10e5642e972358291283323e96313c3bebf8cd298953bf11a90348"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "ebf476dcb489d2d0d345f4f4ea0a6789a777892763143df297a72d9c06a44038"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "c28d522b7d22900ddd56d97b4920b07244a400982d62175347738640638eba9b",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "57615ba88bf3507e1ff35c49b100ee04237278a1cf3f76a95c6a7168a9dd7f09",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "eefdc4976a8403dd247f149f2c09e1c8df9ea602264b48651807eebac040eb61",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "7f5758f422aeae2a1441c17eec18647eb5e45532ece3caa969aff9f96430d38a"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "d4f7bc5affc645529733477177804acd25137f33cfb7f8e28c9ec82bdaddd3c7",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "ff018c93e89f71cbcf2c41de0f534d5867c1e71db91fa0d2122d0809d2fc933b"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "aba622d64d8a44684ad3741e32d293c82a866b2804d43f49875e24d546b57fb8"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "fbfce917ff7c65064bce9a3c68266b342dcebe6d96ceea6773e1bc9aae27597b",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "0b5c1667bb13aa74912ef66349b108d552e99b518f16b66e89a9edc060a82bab"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "10517334b7fa13cb528ee66a03200fc6811bcd1560dd9d2c77363b6d7576fe7b",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "307cbf971319f564cf084c8016db096d659196c8a652aacb41f507826aace4a2"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "bdad0a6ddab5a6e21fb5906c767664b99a3bc19cbae73479b29e8f9e0c6d2c1e"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344",
+      "checked": "2027-01-02"
     },
     {
       "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7"
+      "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7",
+      "checked": "2027-01-02"
     }
   ],
   "operations": [
@@ -835,6 +848,15 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::CancelAllAlgoOpenOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "method": "DELETE",
+      "path": "/dapi/v1/algoOpenOrders"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "queryAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
@@ -889,6 +911,15 @@
     {
       "product": "coinm",
       "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.cancel"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
       "operation": "modifyOrder",
       "model": "binance_client::core_trading::coinm::ws_models::ModifyOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order",
@@ -903,6 +934,15 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-order",
       "method": "POST",
       "path": "/order.place"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.place"
     },
     {
       "product": "coinm",
@@ -4354,6 +4394,24 @@
     {
       "product": "stocks",
       "transport": "rest",
+      "operation": "corporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::CorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/equity/corp-action/history"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::BstocksCorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/bstocks/corp-action/history"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
       "operation": "signUsEquityDisclaimer",
       "model": "binance_client::advanced_trading::stocks::rest_models::SignUsEquityDisclaimerResponse",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/account#sign-us-equity-disclaimer",
@@ -5718,6 +5776,15 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#get-region-list",
       "method": "GET",
       "path": "/sapi/v1/localentity/region/list"
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "model": "binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "method": "GET",
+      "path": "/sapi/v1/asset/get-p2p-asset"
     },
     {
       "product": "wallet",
@@ -16387,6 +16454,15 @@
                 "type": "REGULAR"
               }
             ]
+          },
+          "TW_EQUITY": {
+            "sessions": [
+              {
+                "startTime": 1779955200000,
+                "endTime": 1780018200000,
+                "type": "NO_TRADING"
+              }
+            ]
           }
         }
       },
@@ -26118,12 +26194,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1571110484038,
+          "updateTime": 1571110484038
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0710"
+      "id": "json-0710",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26155,12 +26234,15 @@
           "origType": "LIMIT",
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0711"
+      "id": "json-0711",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26193,12 +26275,15 @@
           "workingType": "CONTRACT_PRICE",
           "priceProtect": false,
           "priceMatch": "NONE",
-          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "selfTradePreventionMode": "EXPIRE_MAKER"
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0712"
+      "id": "json-0712",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -27400,7 +27485,10 @@
                 "filterType": "PRICE_FILTER",
                 "minPrice": "0.02",
                 "maxPrice": "80000.01",
-                "tickSize": "0.01",
+                "tickSize": "0.01"
+              },
+              {
+                "filterType": "LOT_SIZE",
                 "minQty": "0.01",
                 "maxQty": "100",
                 "stepSize": "0.01"
@@ -27436,7 +27524,8 @@
           }
         ]
       },
-      "id": "json-0760"
+      "id": "json-0760",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "options",
@@ -32966,7 +33055,17 @@
       "variant": "official-schema.synthetic.0",
       "response": {
         "updateTime": 1761286643918,
-        "marketSchedules": {}
+        "marketSchedules": {
+          "TW_EQUITY": {
+            "sessions": [
+              {
+                "startTime": 1779955200000,
+                "endTime": 1780018200000,
+                "type": "NO_TRADING"
+              }
+            ]
+          }
+        }
       },
       "id": "json-0899"
     },
@@ -33074,12 +33173,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 0,
+          "goodTillDate": 0
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0902"
+      "id": "json-0902",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33112,12 +33214,15 @@
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
           "goodTillDate": 0,
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0903"
+      "id": "json-0903",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33148,12 +33253,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 1693207680000,
+          "goodTillDate": 1693207680000
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0904"
+      "id": "json-0904",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -35139,7 +35247,7 @@
         "subAccounts": [
           {
             "subUserId": 123456,
-            "email": "testsub@gmail.com",
+            "email": "testsub@test.com",
             "remark": "remark",
             "isFreeze": false,
             "createTime": 1544433328000,
@@ -35172,8 +35280,8 @@
         "result": [
           {
             "tranId": 92275823339,
-            "fromEmail": "abctest@gmail.com",
-            "toEmail": "deftest@gmail.com",
+            "fromEmail": "abctest@test.com",
+            "toEmail": "deftest@test.com",
             "asset": "BNB",
             "amount": "0.01",
             "createTimeStamp": 1640317374000,
@@ -35284,6 +35392,7 @@
       "operation": "getCmFuturesOrderDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35330,6 +35439,7 @@
       "operation": "getCmFuturesTradeDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35376,6 +35486,7 @@
       "operation": "getCmFuturesTransactionDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35796,6 +35907,4486 @@
         }
       ],
       "id": "json-1015"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "code": 200,
+        "msg": "The operation of cancel all open order is done."
+      },
+      "id": "json-1016"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "variant": "official-schema.result.synthetic.0",
+      "response": {
+        "algoId": 2000000002162519,
+        "clientAlgoId": "rDMG8WSde6LkyMNtk6s825",
+        "code": "200",
+        "msg": "success"
+      },
+      "id": "json-1017"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "variant": "official-schema.result.synthetic.0",
+      "response": {
+        "algoId": 3000000000003505,
+        "clientAlgoId": "0Xkl1p621E4EryvufmYre1",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "SHORT",
+        "timeInForce": "GTC",
+        "quantity": "1.000",
+        "algoStatus": "NEW",
+        "triggerPrice": "120000.00",
+        "price": "160000.00",
+        "icebergQuantity": "null",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1762507264142,
+        "updateTime": 1762507264143,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1018"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedMint",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-mint",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+        "status": "P",
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1019"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedRedeem",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-redeem",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "issuerRequestId": "redeem-20260505-a1b2c3d4e5f6",
+        "status": "P",
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1020"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedConvertStatus",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-status",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "underlyingAsset": "AAPL",
+        "underlyingAssetAmount": "1.000000000",
+        "tokenizedAsset": "AAPLB",
+        "tokenizedAssetAmount": "1.000000000",
+        "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+        "convertType": "MINT",
+        "status": "S",
+        "createdAt": 1735900000000,
+        "updatedAt": 1735900060000,
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1021"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedConvertHistory",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "rows": [
+          {
+            "underlyingAsset": "AAPL",
+            "underlyingAssetAmount": "1.000000000",
+            "tokenizedAsset": "AAPLB",
+            "tokenizedAssetAmount": "1.000000000",
+            "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+            "convertType": "MINT",
+            "status": "S",
+            "createdAt": 1735900000000,
+            "updatedAt": 1735900060000,
+            "tokenizedAssetSettleWalletType": "CARD"
+          }
+        ],
+        "hasMore": true,
+        "nextLastId": 10020
+      },
+      "id": "json-1022"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "EQ_AAPL",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ],
+        "nextTime": 1795593600000,
+        "nextId": 123456
+      },
+      "id": "json-1023"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "EQ_AAPL",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ]
+      },
+      "id": "json-1024"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "AAPLB",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ],
+        "nextTime": 1795593600000,
+        "nextId": 123456
+      },
+      "id": "json-1025"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "AAPLB",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ]
+      },
+      "id": "json-1026"
+    },
+    {
+      "product": "wallet",
+      "transport": "rest",
+      "operation": "p2pFundsWallet",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet",
+      "variant": "official-schema.synthetic.0",
+      "response": [
+        {
+          "asset": "USDT",
+          "free": "100",
+          "locked": "0",
+          "freeze": "0",
+          "withdrawing": "0",
+          "btcValuation": "0.001"
+        }
+      ],
+      "id": "json-1027"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderCancelReplace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-an-existing-order-and-send-a-new-order-trade",
+      "variant": "official-markdown.lines.2992-3012.status-409-data",
+      "response": {
+        "cancelResult": "FAILURE",
+        "newOrderResult": "SUCCESS",
+        "cancelResponse": {
+          "code": -2011,
+          "msg": "Unknown order sent."
+        },
+        "newOrderResponse": {
+          "symbol": "BTCUSDT",
+          "orderId": 11,
+          "orderListId": -1,
+          "clientOrderId": "pfojJMg6IMNDKuJqDxvoxN",
+          "transactTime": 1648540168818
+        }
+      },
+      "source_line": 2992,
+      "source_sha256": "4929c0b0b48f59f636997304364a22a974da331223b7f7ab43fc2989669a5740",
+      "source_heading": "Cancel an Existing Order and Send a New Order (TRADE)",
+      "id": "json-1028"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderCancelReplace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-and-replace-order-trade",
+      "variant": "official-markdown.lines.4886-4945.status-409-data",
+      "response": {
+        "cancelResult": "FAILURE",
+        "newOrderResult": "SUCCESS",
+        "cancelResponse": {
+          "code": -2011,
+          "msg": "Unknown order sent."
+        },
+        "newOrderResponse": {
+          "symbol": "BTCUSDT",
+          "orderId": 12569099453,
+          "orderListId": -1,
+          "clientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+          "transactTime": 1660813156959,
+          "price": "23416.10000000",
+          "origQty": "0.00847000",
+          "executedQty": "0.00000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.00000000",
+          "status": "NEW",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "SELL",
+          "workingTime": 1669693344508,
+          "fills": [],
+          "selfTradePreventionMode": "NONE"
+        }
+      },
+      "source_line": 4886,
+      "source_sha256": "47446c55dbacf7e76baf3dc7743fe36769b3629906d49505cda798a5e77a5fc7",
+      "source_heading": "Cancel and replace order (TRADE)",
+      "id": "json-1029"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "sorOrderPlace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+      "variant": "official-example-with-the-fields-of-sbe-template-302",
+      "note": "The order in the example of the page, with each field that SBE template 302 has. The values that the page does not show are synthetic.",
+      "response": [
+        {
+          "symbol": "BTCUSDT",
+          "orderId": 2,
+          "orderListId": -1,
+          "clientOrderId": "sBI1KM6nNtOfj5tccZSKly",
+          "transactTime": 1689149087774,
+          "price": "31000.00000000",
+          "origQty": "0.50000000",
+          "executedQty": "0.50000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "14000.00000000",
+          "status": "FILLED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "BUY",
+          "workingTime": 1689149087774,
+          "fills": [
+            {
+              "matchType": "ONE_PARTY_TRADE_REPORT",
+              "price": "28000.00000000",
+              "qty": "0.50000000",
+              "commission": "0.00000000",
+              "commissionAsset": "BTC",
+              "tradeId": -1,
+              "allocId": 0
+            }
+          ],
+          "workingFloor": "SOR",
+          "selfTradePreventionMode": "NONE",
+          "usedSor": true,
+          "stopPrice": "0.00000000",
+          "trailingDelta": 10,
+          "icebergQty": "0.00000000",
+          "strategyId": 1,
+          "strategyType": 1000000,
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "trailingTime": -1,
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY",
+          "orderCapacity": "PRINCIPAL",
+          "tradeGroupId": 1,
+          "preventedMatches": [
+            {
+              "preventedMatchId": 1,
+              "makerOrderId": 1,
+              "price": "28000.00000000",
+              "takerPreventedQuantity": "0.10000000",
+              "makerPreventedQuantity": "0.10000000",
+              "effectiveSelfTradePreventionMode": "DECREMENT",
+              "makerSymbol": "BTCUSDT"
+            }
+          ]
+        }
+      ],
+      "id": "json-1030"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "newOrder",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "symbol": "BTCUSDT",
+        "orderId": 28,
+        "orderListId": -1,
+        "clientOrderId": "6gCrw2kRUAF9CvJDGP16IP",
+        "transactTime": 1507725176595,
+        "price": "1.00000000",
+        "origQty": "10.00000000",
+        "executedQty": "10.00000000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "10.00000000",
+        "status": "FILLED",
+        "timeInForce": "GTC",
+        "type": "MARKET",
+        "side": "SELL",
+        "workingTime": 1507725176595,
+        "selfTradePreventionMode": "NONE",
+        "fills": [
+          {
+            "price": "4000.00000000",
+            "qty": "1.00000000",
+            "commission": "4.00000000",
+            "commissionAsset": "USDT",
+            "tradeId": 56
+          },
+          {
+            "price": "3999.00000000",
+            "qty": "5.00000000",
+            "commission": "19.99500000",
+            "commissionAsset": "USDT",
+            "tradeId": 57
+          },
+          {
+            "price": "3998.00000000",
+            "qty": "2.00000000",
+            "commission": "7.99600000",
+            "commissionAsset": "USDT",
+            "tradeId": 58
+          },
+          {
+            "price": "3997.00000000",
+            "qty": "1.00000000",
+            "commission": "3.99700000",
+            "commissionAsset": "USDT",
+            "tradeId": 59
+          },
+          {
+            "price": "3995.00000000",
+            "qty": "1.00000000",
+            "commission": "3.99500000",
+            "commissionAsset": "USDT",
+            "tradeId": 60
+          }
+        ],
+        "icebergQty": "0.00000000",
+        "quoteNotionalLimit": "250.00000000",
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "stopPrice": "23500.00000000",
+        "strategyId": 37463720,
+        "strategyType": 1000000,
+        "trailingDelta": 10,
+        "trailingTime": -1,
+        "usedSor": true,
+        "workingFloor": "SOR",
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY"
+      },
+      "id": "json-1031"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "deleteOpenOrders",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-all-open-orders-on-a-symbol-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": [
+        {
+          "symbol": "BTCUSDT",
+          "origClientOrderId": "E6APeyTJvkMvLMYMqu1KQ4",
+          "orderId": 11,
+          "orderListId": -1,
+          "clientOrderId": "pXLV6Hz6mprAcVYpVMTGgx",
+          "transactTime": 1684804350068,
+          "price": "0.089853",
+          "origQty": "0.178622",
+          "executedQty": "0.000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.000000",
+          "status": "CANCELED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "BUY",
+          "selfTradePreventionMode": "NONE",
+          "icebergQty": "0.00000000",
+          "quoteNotionalLimit": "250.00000000",
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "stopPrice": "23500.00000000",
+          "strategyId": 37463720,
+          "strategyType": 1000000,
+          "trailingDelta": 10,
+          "trailingTime": -1,
+          "usedSor": true,
+          "workingFloor": "SOR",
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY"
+        },
+        {
+          "symbol": "BTCUSDT",
+          "origClientOrderId": "A3EF2HCwxgZPFMrfwbgrhv",
+          "orderId": 13,
+          "orderListId": -1,
+          "clientOrderId": "pXLV6Hz6mprAcVYpVMTGgx",
+          "transactTime": 1684804350069,
+          "price": "0.090430",
+          "origQty": "0.178622",
+          "executedQty": "0.000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.000000",
+          "status": "CANCELED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "BUY",
+          "selfTradePreventionMode": "NONE"
+        },
+        {
+          "orderListId": 1929,
+          "contingencyType": "OCO",
+          "listStatusType": "ALL_DONE",
+          "listOrderStatus": "ALL_DONE",
+          "listClientOrderId": "2inzWQdDvZLHbbAmAozX2N",
+          "transactionTime": 1585230948299,
+          "symbol": "BTCUSDT",
+          "orders": [
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 20,
+              "clientOrderId": "CwOOIPHSmYywx6jZX77TdL"
+            },
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 21,
+              "clientOrderId": "461cPg51vQjV3zIMOXNz39"
+            }
+          ],
+          "orderReports": [
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "CwOOIPHSmYywx6jZX77TdL",
+              "orderId": 20,
+              "orderListId": 1929,
+              "clientOrderId": "pXLV6Hz6mprAcVYpVMTGgx",
+              "transactTime": 1688005070874,
+              "price": "0.668611",
+              "origQty": "0.690354",
+              "executedQty": "0.000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "STOP_LOSS_LIMIT",
+              "side": "BUY",
+              "stopPrice": "0.378131",
+              "icebergQty": "0.017083",
+              "selfTradePreventionMode": "NONE",
+              "quoteNotionalLimit": "250.00000000",
+              "preventedMatchId": 0,
+              "preventedQuantity": "1.200000",
+              "strategyId": 37463720,
+              "strategyType": 1000000,
+              "trailingDelta": 10,
+              "trailingTime": -1,
+              "usedSor": true,
+              "workingFloor": "SOR",
+              "pegPriceType": "PRIMARY_PEG",
+              "pegOffsetType": "PRICE_LEVEL",
+              "pegOffsetValue": 5,
+              "peggedPrice": "87523.83710000",
+              "expiryReason": "INSUFFICIENT_LIQUIDITY"
+            },
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "461cPg51vQjV3zIMOXNz39",
+              "orderId": 21,
+              "orderListId": 1929,
+              "clientOrderId": "pXLV6Hz6mprAcVYpVMTGgx",
+              "transactTime": 1688005070874,
+              "price": "0.008791",
+              "origQty": "0.690354",
+              "executedQty": "0.000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "LIMIT_MAKER",
+              "side": "BUY",
+              "icebergQty": "0.639962",
+              "selfTradePreventionMode": "NONE"
+            }
+          ]
+        }
+      ],
+      "id": "json-1032"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "deleteOrderList",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-order-list-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 0,
+        "contingencyType": "OCO",
+        "listStatusType": "ALL_DONE",
+        "listOrderStatus": "ALL_DONE",
+        "listClientOrderId": "C3wyj4WVEktd7u9aVBRXcN",
+        "transactionTime": 1574040868128,
+        "symbol": "LTCBTC",
+        "orders": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 2,
+            "clientOrderId": "pO9ufTiFGg3nw2fOdgeOXa"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 3,
+            "clientOrderId": "TXOvglzXuaubXAaENpaRCB"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBTC",
+            "origClientOrderId": "pO9ufTiFGg3nw2fOdgeOXa",
+            "orderId": 2,
+            "orderListId": 0,
+            "clientOrderId": "unfWT8ig8i0uj6lPuYLez6",
+            "transactTime": 1688005070874,
+            "price": "1.00000000",
+            "origQty": "10.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "1.00000000",
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBTC",
+            "origClientOrderId": "TXOvglzXuaubXAaENpaRCB",
+            "orderId": 3,
+            "orderListId": 0,
+            "clientOrderId": "unfWT8ig8i0uj6lPuYLez6",
+            "transactTime": 1688005070874,
+            "price": "3.00000000",
+            "origQty": "10.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1033"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderOco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-oco---deprecated-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that a legacy OCO refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
+      "response": {
+        "orderListId": 0,
+        "contingencyType": "OCO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "JYVpp3F0f5CAG15DhtrqLp",
+        "transactionTime": 1563417480525,
+        "symbol": "LTCBTC",
+        "orders": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 2,
+            "clientOrderId": "Kk7sqHb9J6mJWTMDVW7Vos"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 3,
+            "clientOrderId": "xTXKaGYd4bluPVp78IVRvl"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 2,
+            "orderListId": 0,
+            "clientOrderId": "Kk7sqHb9J6mJWTMDVW7Vos",
+            "transactTime": 1563417480525,
+            "price": "0.000000",
+            "origQty": "0.624363",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS",
+            "side": "BUY",
+            "stopPrice": "0.960664",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 3,
+            "orderListId": 0,
+            "clientOrderId": "xTXKaGYd4bluPVp78IVRvl",
+            "transactTime": 1563417480525,
+            "price": "0.036435",
+            "origQty": "0.624363",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "BUY",
+            "workingTime": 1563417480525,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1034"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderListOco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 1,
+        "contingencyType": "OCO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "lH1YDkuQKWiXVXHPSKYEIp",
+        "transactionTime": 1710485608839,
+        "symbol": "LTCBTC",
+        "orders": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 10,
+            "clientOrderId": "44nZvqpemY7sVYgPYbvPih"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 11,
+            "clientOrderId": "NuMp0nVYnciDiFmVqfpBqK"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 10,
+            "orderListId": 1,
+            "clientOrderId": "44nZvqpemY7sVYgPYbvPih",
+            "transactTime": 1710485608839,
+            "price": "1.00000000",
+            "origQty": "5.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "1.00000000",
+            "workingTime": -1,
+            "icebergQty": "1.00000000",
+            "selfTradePreventionMode": "NONE",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 11,
+            "orderListId": 1,
+            "clientOrderId": "NuMp0nVYnciDiFmVqfpBqK",
+            "transactTime": 1710485608839,
+            "price": "3.00000000",
+            "origQty": "5.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "workingTime": 1710485608839,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1035"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderListOto",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 0,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "yl2ERtcar1o25zcWtqVBTC",
+        "transactionTime": 1712289389158,
+        "symbol": "LTCBTC",
+        "orders": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 4,
+            "clientOrderId": "Bq17mn9fP6vyCn75Jw1xya"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 5,
+            "clientOrderId": "arLFo0zGJVDE69cvGBaU0d"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 4,
+            "orderListId": 0,
+            "clientOrderId": "Bq17mn9fP6vyCn75Jw1xya",
+            "transactTime": 1712289389158,
+            "price": "1.00000000",
+            "origQty": "1.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "SELL",
+            "workingTime": 1712289389158,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 5,
+            "orderListId": 0,
+            "clientOrderId": "arLFo0zGJVDE69cvGBaU0d",
+            "transactTime": 1712289389158,
+            "price": "0.00000000",
+            "origQty": "5.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "MARKET",
+            "side": "BUY",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1036"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderListOtoco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---otoco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 1,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "RumwQpBaDctlUu5jyG5rs0",
+        "transactionTime": 1712291372842,
+        "symbol": "LTCBTC",
+        "orders": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 6,
+            "clientOrderId": "fM9Y4m23IFJVCQmIrlUmMK"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 7,
+            "clientOrderId": "6pcQbFIzTXGZQ1e2MkGDq4"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 8,
+            "clientOrderId": "r4JMv9cwAYYUwwBZfbussx"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBTC",
+            "orderId": 6,
+            "orderListId": 1,
+            "clientOrderId": "fM9Y4m23IFJVCQmIrlUmMK",
+            "transactTime": 1712291372842,
+            "price": "1.00000000",
+            "origQty": "1.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "SELL",
+            "workingTime": 1712291372842,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 7,
+            "orderListId": 1,
+            "clientOrderId": "6pcQbFIzTXGZQ1e2MkGDq4",
+            "transactTime": 1712291372842,
+            "price": "1.00000000",
+            "origQty": "5.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "IOC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "BUY",
+            "stopPrice": "6.00000000",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          },
+          {
+            "symbol": "LTCBTC",
+            "orderId": 8,
+            "orderListId": 1,
+            "clientOrderId": "r4JMv9cwAYYUwwBZfbussx",
+            "transactTime": 1712291372842,
+            "price": "3.00000000",
+            "origQty": "5.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "BUY",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1037"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderListOpo",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---opo-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 0,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "H94qCqO27P74OEiO4X8HOG",
+        "transactionTime": 1762998011671,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 2,
+            "clientOrderId": "JX6xfdjo0wysiGumfHNmPu"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 3,
+            "clientOrderId": "2ZJCY0IjOhuYIMLGN8kU8S"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 2,
+            "orderListId": 0,
+            "clientOrderId": "JX6xfdjo0wysiGumfHNmPu",
+            "transactTime": 1762998011671,
+            "price": "102264.00000000",
+            "origQty": "0.00060000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "BUY",
+            "workingTime": 1762998011671,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 3,
+            "orderListId": 0,
+            "clientOrderId": "2ZJCY0IjOhuYIMLGN8kU8S",
+            "transactTime": 1762998011671,
+            "price": "0.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "MARKET",
+            "side": "SELL",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1038"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderListOpoco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---opoco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 2,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "bcedxMpQG6nFrZUPQyshoL",
+        "transactionTime": 1763000506354,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 9,
+            "clientOrderId": "OLSBhMWaIlLSzZ9Zm7fnKB"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 10,
+            "clientOrderId": "mfif39yPTHsB3C0FIXznR2"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 11,
+            "clientOrderId": "yINkaXSJeoi3bU5vWMY8Z8"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 9,
+            "orderListId": 2,
+            "clientOrderId": "OLSBhMWaIlLSzZ9Zm7fnKB",
+            "transactTime": 1763000506354,
+            "price": "102496.00000000",
+            "origQty": "0.00170000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "BUY",
+            "workingTime": 1763000506354,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 10,
+            "orderListId": 2,
+            "clientOrderId": "mfif39yPTHsB3C0FIXznR2",
+            "transactTime": 1763000506354,
+            "price": "101613.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "10100.00000000",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 11,
+            "orderListId": 2,
+            "clientOrderId": "yINkaXSJeoi3bU5vWMY8Z8",
+            "transactTime": 1763000506354,
+            "price": "104261.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1039"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "sorOrder",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-using-sor-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that an order through smart order routing refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
+      "response": {
+        "symbol": "BTCUSDT",
+        "orderId": 2,
+        "orderListId": -1,
+        "clientOrderId": "sBI1KM6nNtOfj5tccZSKly",
+        "transactTime": 1689149087774,
+        "price": "31000.00000000",
+        "origQty": "0.50000000",
+        "executedQty": "0.50000000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "14000.00000000",
+        "status": "FILLED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "BUY",
+        "workingTime": 1689149087774,
+        "fills": [
+          {
+            "matchType": "ONE_PARTY_TRADE_REPORT",
+            "price": "28000.00000000",
+            "qty": "0.50000000",
+            "commission": "0.00000000",
+            "commissionAsset": "BTC",
+            "tradeId": -1,
+            "allocId": 0
+          }
+        ],
+        "workingFloor": "SOR",
+        "selfTradePreventionMode": "NONE",
+        "usedSor": true,
+        "icebergQty": "0.00000000",
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "stopPrice": "23500.00000000",
+        "strategyId": 37463720,
+        "strategyType": 1000000,
+        "trailingDelta": 10,
+        "trailingTime": -1,
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY"
+      },
+      "id": "json-1040"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderCancel",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "symbol": "BTCUSDT",
+        "origClientOrderId": "4d96324ff9d44481926157",
+        "orderId": 12569099453,
+        "orderListId": 19431,
+        "clientOrderId": "91fe37ce9e69c90d6358c0",
+        "transactTime": 1684804350068,
+        "price": "23416.10000000",
+        "origQty": "0.00847000",
+        "executedQty": "0.00001000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "0.23416100",
+        "status": "CANCELED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "SELL",
+        "stopPrice": "0.00000000",
+        "trailingDelta": 10,
+        "icebergQty": "0.00000000",
+        "strategyId": 1,
+        "strategyType": 1000000,
+        "selfTradePreventionMode": "NONE",
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "trailingTime": -1,
+        "usedSor": true,
+        "workingFloor": "SOR",
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY",
+        "contingencyType": "OCO",
+        "listStatusType": "ALL_DONE",
+        "listOrderStatus": "ALL_DONE",
+        "listClientOrderId": "iuVNVJYYrByz6C4yGOPPK0",
+        "transactionTime": 1660803702431,
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569099453,
+            "clientOrderId": "bX5wROblo6YeDwa9iTLeyY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569099454,
+            "clientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "origClientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+            "orderId": 12569099453,
+            "orderListId": 19431,
+            "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+            "transactTime": 1684804350068,
+            "price": "23450.50000000",
+            "origQty": "0.00850000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "BUY",
+            "stopPrice": "23430.00000000",
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "origClientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW",
+            "orderId": 12569099454,
+            "orderListId": 19431,
+            "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+            "transactTime": 1684804350068,
+            "price": "23400.00000000",
+            "origQty": "0.00850000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "BUY",
+            "selfTradePreventionMode": "NONE"
+          }
+        ],
+        "quoteNotionalLimit": "250.00000000"
+      },
+      "id": "json-1041"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "openOrdersCancelAll",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-open-orders-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": [
+        {
+          "symbol": "BTCUSDT",
+          "origClientOrderId": "4d96324ff9d44481926157",
+          "orderId": 12569099453,
+          "orderListId": -1,
+          "clientOrderId": "91fe37ce9e69c90d6358c0",
+          "transactTime": 1684804350068,
+          "price": "23416.10000000",
+          "origQty": "0.00847000",
+          "executedQty": "0.00001000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.23416100",
+          "status": "CANCELED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "SELL",
+          "stopPrice": "0.00000000",
+          "trailingDelta": 0,
+          "trailingTime": -1,
+          "icebergQty": "0.00000000",
+          "strategyId": 37463720,
+          "strategyType": 1000000,
+          "selfTradePreventionMode": "NONE",
+          "quoteNotionalLimit": "250.00000000",
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "usedSor": true,
+          "workingFloor": "SOR",
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY"
+        },
+        {
+          "orderListId": 19431,
+          "contingencyType": "OCO",
+          "listStatusType": "ALL_DONE",
+          "listOrderStatus": "ALL_DONE",
+          "listClientOrderId": "iuVNVJYYrByz6C4yGOPPK0",
+          "transactionTime": 1660803702431,
+          "symbol": "BTCUSDT",
+          "orders": [
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 12569099453,
+              "clientOrderId": "bX5wROblo6YeDwa9iTLeyY"
+            },
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 12569099454,
+              "clientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW"
+            }
+          ],
+          "orderReports": [
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+              "orderId": 12569099453,
+              "orderListId": 19431,
+              "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+              "transactTime": 1684804350068,
+              "price": "23450.50000000",
+              "origQty": "0.00850000",
+              "executedQty": "0.00000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.00000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "STOP_LOSS_LIMIT",
+              "side": "BUY",
+              "stopPrice": "23430.00000000",
+              "selfTradePreventionMode": "NONE",
+              "icebergQty": "0.00000000",
+              "quoteNotionalLimit": "250.00000000",
+              "preventedMatchId": 0,
+              "preventedQuantity": "1.200000",
+              "strategyId": 37463720,
+              "strategyType": 1000000,
+              "trailingDelta": 10,
+              "trailingTime": -1,
+              "usedSor": true,
+              "workingFloor": "SOR",
+              "pegPriceType": "PRIMARY_PEG",
+              "pegOffsetType": "PRICE_LEVEL",
+              "pegOffsetValue": 5,
+              "peggedPrice": "87523.83710000",
+              "expiryReason": "INSUFFICIENT_LIQUIDITY"
+            },
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW",
+              "orderId": 12569099454,
+              "orderListId": 19431,
+              "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+              "transactTime": 1684804350068,
+              "price": "23400.00000000",
+              "origQty": "0.00850000",
+              "executedQty": "0.00000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.00000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "LIMIT_MAKER",
+              "side": "BUY",
+              "selfTradePreventionMode": "NONE"
+            }
+          ]
+        }
+      ],
+      "id": "json-1042"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-oco---deprecated-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that a legacy OCO refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
+      "response": {
+        "orderListId": 1274512,
+        "contingencyType": "OCO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "08985fedd9ea2cf6b28996",
+        "transactionTime": 1660801713793,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138901,
+            "clientOrderId": "BqtFCj5odMoWtSqGk2X9tU"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138902,
+            "clientOrderId": "jLnZpj5enfMXTuhKB1d0us"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138901,
+            "orderListId": 1274512,
+            "clientOrderId": "BqtFCj5odMoWtSqGk2X9tU",
+            "transactTime": 1660801713793,
+            "price": "23410.00000000",
+            "origQty": "0.00650000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "23405.00000000",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138902,
+            "orderListId": 1274512,
+            "clientOrderId": "jLnZpj5enfMXTuhKB1d0us",
+            "transactTime": 1660801713793,
+            "price": "23420.00000000",
+            "origQty": "0.00650000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "workingTime": 1660801713793,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1043"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlaceOco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 2,
+        "contingencyType": "OCO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "cKPMnDCbcLQILtDYM4f4fX",
+        "transactionTime": 1711062760648,
+        "symbol": "LTCBNB",
+        "orders": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 2,
+            "clientOrderId": "0m6I4wfxvTUrOBSMUl0OPU"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 3,
+            "clientOrderId": "Z2IMlR79XNY5LU0tOxrWyW"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 2,
+            "orderListId": 2,
+            "clientOrderId": "0m6I4wfxvTUrOBSMUl0OPU",
+            "transactTime": 1711062760648,
+            "price": "1.50000000",
+            "origQty": "1.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "BUY",
+            "stopPrice": "1.50000001",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 3,
+            "orderListId": 2,
+            "clientOrderId": "Z2IMlR79XNY5LU0tOxrWyW",
+            "transactTime": 1711062760648,
+            "price": "1.49999999",
+            "origQty": "1.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "BUY",
+            "workingTime": 1711062760648,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1044"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlaceOto",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oto-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 626,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "KA4EBjGnzvSwSCQsDdTrlf",
+        "transactionTime": 1712544395981,
+        "symbol": "LTCBNB",
+        "orders": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 13,
+            "clientOrderId": "YiAUtM9yJjl1a2jXHSp9Ny"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 14,
+            "clientOrderId": "9MxJSE1TYkmyx5lbGLve7R"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 13,
+            "orderListId": 626,
+            "clientOrderId": "YiAUtM9yJjl1a2jXHSp9Ny",
+            "transactTime": 1712544395981,
+            "price": "1.000000",
+            "origQty": "1.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "SELL",
+            "workingTime": 1712544395981,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 14,
+            "orderListId": 626,
+            "clientOrderId": "9MxJSE1TYkmyx5lbGLve7R",
+            "transactTime": 1712544395981,
+            "price": "0.000000",
+            "origQty": "1.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "MARKET",
+            "side": "BUY",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1045"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlaceOtoco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 629,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "GaeJHjZPasPItFj4x7Mqm6",
+        "transactionTime": 1712544408537,
+        "symbol": "LTCBNB",
+        "orders": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 23,
+            "clientOrderId": "OVQOpKwfmPCfaBTD0n7e7H"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 24,
+            "clientOrderId": "YcCPKCDMQIjNvLtNswt82X"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 25,
+            "clientOrderId": "ilpIoShcFZ1ZGgSASKxMPt"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "LTCBNB",
+            "orderId": 23,
+            "orderListId": 629,
+            "clientOrderId": "OVQOpKwfmPCfaBTD0n7e7H",
+            "transactTime": 1712544408537,
+            "price": "1.500000",
+            "origQty": "1.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "BUY",
+            "workingTime": 1712544408537,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 24,
+            "orderListId": 629,
+            "clientOrderId": "YcCPKCDMQIjNvLtNswt82X",
+            "transactTime": 1712544408537,
+            "price": "0.000000",
+            "origQty": "5.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS",
+            "side": "SELL",
+            "stopPrice": "0.500000",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          },
+          {
+            "symbol": "LTCBNB",
+            "orderId": 25,
+            "orderListId": 629,
+            "clientOrderId": "ilpIoShcFZ1ZGgSASKxMPt",
+            "transactTime": 1712544408537,
+            "price": "5.000000",
+            "origQty": "5.000000",
+            "executedQty": "0.000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1046"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlaceOpo",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opo-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 2,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "OiOgqvRagBefpzdM5gjYX3",
+        "transactionTime": 1762941318142,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 2,
+            "clientOrderId": "pUzhKBbc0ZVdMScIRAqitH"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 3,
+            "clientOrderId": "x7ISSjywZxFXOdzwsThNnd"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 2,
+            "orderListId": 2,
+            "clientOrderId": "pUzhKBbc0ZVdMScIRAqitH",
+            "transactTime": 1762941318142,
+            "price": "101496.00000000",
+            "origQty": "0.00070000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "BUY",
+            "workingTime": 1762941318142,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 3,
+            "orderListId": 2,
+            "clientOrderId": "x7ISSjywZxFXOdzwsThNnd",
+            "transactTime": 1762941318142,
+            "price": "0.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "MARKET",
+            "side": "SELL",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1047"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListPlaceOpoco",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opoco-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 1,
+        "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED",
+        "listOrderStatus": "EXECUTING",
+        "listClientOrderId": "TVbG6ymkYMXTj7tczbOsBf",
+        "transactionTime": 1763000139104,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 6,
+            "clientOrderId": "3czuJSeyjPwV9Xo28j1Dv3"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 7,
+            "clientOrderId": "kyIKnMLKQclE5FmyYgaMSo"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 8,
+            "clientOrderId": "i76cGJWN9J1FpADS56TtQZ"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 6,
+            "orderListId": 1,
+            "clientOrderId": "3czuJSeyjPwV9Xo28j1Dv3",
+            "transactTime": 1763000139104,
+            "price": "102496.00000000",
+            "origQty": "0.00170000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT",
+            "side": "BUY",
+            "workingTime": 1763000139104,
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "stopPrice": "23500.00000000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 7,
+            "orderListId": 1,
+            "clientOrderId": "kyIKnMLKQclE5FmyYgaMSo",
+            "transactTime": 1763000139104,
+            "price": "101613.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "IOC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "10100.00000000",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 8,
+            "orderListId": 1,
+            "clientOrderId": "i76cGJWN9J1FpADS56TtQZ",
+            "transactTime": 1763000139104,
+            "price": "104261.00000000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.00000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "PENDING_NEW",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "workingTime": -1,
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1048"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderListCancel",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-list-trade",
+      "variant": "official-example-with-conditional-fields",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "orderListId": 1274512,
+        "contingencyType": "OCO",
+        "listStatusType": "ALL_DONE",
+        "listOrderStatus": "ALL_DONE",
+        "listClientOrderId": "6023531d7edaad348f5aff",
+        "transactionTime": 1660801720215,
+        "symbol": "BTCUSDT",
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138901,
+            "clientOrderId": "BqtFCj5odMoWtSqGk2X9tU"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138902,
+            "clientOrderId": "jLnZpj5enfMXTuhKB1d0us"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138901,
+            "orderListId": 1274512,
+            "clientOrderId": "BqtFCj5odMoWtSqGk2X9tU",
+            "transactTime": 1660801720215,
+            "price": "23410.00000000",
+            "origQty": "0.00650000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "SELL",
+            "stopPrice": "23405.00000000",
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569138902,
+            "orderListId": 1274512,
+            "clientOrderId": "jLnZpj5enfMXTuhKB1d0us",
+            "transactTime": 1660801720215,
+            "price": "23420.00000000",
+            "origQty": "0.00650000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "SELL",
+            "selfTradePreventionMode": "NONE"
+          }
+        ]
+      },
+      "id": "json-1049"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "sorOrderPlace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-using-sor-trade",
+      "variant": "official-example-with-conditional-fields.one-object",
+      "note": "The order of the example of the page, as the one object of SBE template 302, with each field that the table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that an order through smart order routing refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
+      "response": {
+        "symbol": "BTCUSDT",
+        "orderId": 2,
+        "orderListId": -1,
+        "clientOrderId": "sBI1KM6nNtOfj5tccZSKly",
+        "transactTime": 1689149087774,
+        "price": "31000.00000000",
+        "origQty": "0.50000000",
+        "executedQty": "0.50000000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "14000.00000000",
+        "status": "FILLED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "BUY",
+        "workingTime": 1689149087774,
+        "fills": [
+          {
+            "matchType": "ONE_PARTY_TRADE_REPORT",
+            "price": "28000.00000000",
+            "qty": "0.50000000",
+            "commission": "0.00000000",
+            "commissionAsset": "BTC",
+            "tradeId": -1,
+            "allocId": 0
+          }
+        ],
+        "workingFloor": "SOR",
+        "selfTradePreventionMode": "NONE",
+        "usedSor": true,
+        "stopPrice": "0.00000000",
+        "trailingDelta": 10,
+        "icebergQty": "0.00000000",
+        "strategyId": 1,
+        "strategyType": 1000000,
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "trailingTime": -1,
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY"
+      },
+      "id": "json-1050"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "deleteOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#delete-open-orders",
+      "variant": "official-schema.synthetic.0",
+      "note": "The page lists the fields of a cancelled order and of a cancelled order list as one object. The quote notional limit is from the table of conditional fields.",
+      "response": [
+        {
+          "orderListId": -1,
+          "contingencyType": "OCO",
+          "listStatusType": "ALL_DONE",
+          "listOrderStatus": "ALL_DONE",
+          "listClientOrderId": "iuVNVJYYrByz6C4yGOPPK0",
+          "transactionTime": 1660803702431,
+          "symbol": "BTCUSDT",
+          "orders": [
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 12569099453,
+              "clientOrderId": "bX5wROblo6YeDwa9iTLeyY"
+            }
+          ],
+          "orderReports": [
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+              "orderId": 12569099453,
+              "orderListId": 19431,
+              "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+              "transactTime": 1684804350068,
+              "price": "23450.50000000",
+              "origQty": "0.00850000",
+              "executedQty": "0.00000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.00000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "STOP_LOSS_LIMIT",
+              "side": "BUY",
+              "selfTradePreventionMode": "NONE",
+              "icebergQty": "0.00000000",
+              "preventedMatchId": 0,
+              "preventedQuantity": "1.200000",
+              "stopPrice": "0.00000000",
+              "strategyId": 1,
+              "strategyType": 1000000,
+              "trailingDelta": 10,
+              "trailingTime": -1,
+              "usedSor": true,
+              "workingFloor": "SOR",
+              "pegPriceType": "PRIMARY_PEG",
+              "pegOffsetType": "PRICE_LEVEL",
+              "pegOffsetValue": 5,
+              "peggedPrice": "87523.83710000",
+              "expiryReason": "INSUFFICIENT_LIQUIDITY"
+            }
+          ],
+          "origClientOrderId": "4d96324ff9d44481926157",
+          "orderId": 12569099453,
+          "clientOrderId": "91fe37ce9e69c90d6358c0",
+          "transactTime": 1684804350068,
+          "price": "23416.10000000",
+          "origQty": "0.00847000",
+          "executedQty": "0.00001000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.23416100",
+          "status": "CANCELED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "SELL",
+          "stopPrice": "0.00000000",
+          "trailingDelta": 10,
+          "trailingTime": -1,
+          "icebergQty": "0.00000000",
+          "strategyId": 1,
+          "strategyType": 1000000,
+          "selfTradePreventionMode": "NONE",
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "usedSor": true,
+          "workingFloor": "SOR",
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY",
+          "quoteNotionalLimit": "250.00000000"
+        }
+      ],
+      "id": "json-1051"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "openOrdersCancelAll",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#open-orders-cancel-all",
+      "variant": "official-schema.result.synthetic.0",
+      "note": "The page lists the fields of a cancelled order and of a cancelled order list as one object. The quote notional limit is from the table of conditional fields.",
+      "response": [
+        {
+          "orderListId": -1,
+          "contingencyType": "OCO",
+          "listStatusType": "ALL_DONE",
+          "listOrderStatus": "ALL_DONE",
+          "listClientOrderId": "iuVNVJYYrByz6C4yGOPPK0",
+          "transactionTime": 1660803702431,
+          "symbol": "BTCUSDT",
+          "orders": [
+            {
+              "symbol": "BTCUSDT",
+              "orderId": 12569099453,
+              "clientOrderId": "bX5wROblo6YeDwa9iTLeyY"
+            }
+          ],
+          "orderReports": [
+            {
+              "symbol": "BTCUSDT",
+              "origClientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+              "orderId": 12569099453,
+              "orderListId": 19431,
+              "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+              "transactTime": 1684804350068,
+              "price": "23450.50000000",
+              "origQty": "0.00850000",
+              "executedQty": "0.00000000",
+              "origQuoteOrderQty": "0.000000",
+              "cummulativeQuoteQty": "0.00000000",
+              "status": "CANCELED",
+              "timeInForce": "GTC",
+              "type": "STOP_LOSS_LIMIT",
+              "side": "BUY",
+              "selfTradePreventionMode": "NONE",
+              "icebergQty": "0.00000000",
+              "preventedMatchId": 0,
+              "preventedQuantity": "1.200000",
+              "stopPrice": "0.00000000",
+              "strategyId": 1,
+              "strategyType": 1000000,
+              "trailingDelta": 10,
+              "trailingTime": -1,
+              "usedSor": true,
+              "workingFloor": "SOR",
+              "pegPriceType": "PRIMARY_PEG",
+              "pegOffsetType": "PRICE_LEVEL",
+              "pegOffsetValue": 5,
+              "peggedPrice": "87523.83710000",
+              "expiryReason": "INSUFFICIENT_LIQUIDITY"
+            }
+          ],
+          "origClientOrderId": "4d96324ff9d44481926157",
+          "orderId": 12569099453,
+          "clientOrderId": "91fe37ce9e69c90d6358c0",
+          "transactTime": 1684804350068,
+          "price": "23416.10000000",
+          "origQty": "0.00847000",
+          "executedQty": "0.00001000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.23416100",
+          "status": "CANCELED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "SELL",
+          "stopPrice": "0.00000000",
+          "trailingDelta": 10,
+          "trailingTime": -1,
+          "icebergQty": "0.00000000",
+          "strategyId": 1,
+          "strategyType": 1000000,
+          "selfTradePreventionMode": "NONE",
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "usedSor": true,
+          "workingFloor": "SOR",
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY",
+          "quoteNotionalLimit": "250.00000000"
+        }
+      ],
+      "id": "json-1052"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "deleteOrder",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
+      "variant": "official-websocket-example-with-conditional-fields",
+      "note": "The REST page shows no cancelled order list. This is the reply of the same request on another page, that of the WebSocket API.",
+      "response": {
+        "symbol": "BTCUSDT",
+        "origClientOrderId": "4d96324ff9d44481926157",
+        "orderId": 12569099453,
+        "orderListId": 19431,
+        "clientOrderId": "91fe37ce9e69c90d6358c0",
+        "transactTime": 1684804350068,
+        "price": "23416.10000000",
+        "origQty": "0.00847000",
+        "executedQty": "0.00001000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "0.23416100",
+        "status": "CANCELED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "SELL",
+        "stopPrice": "0.00000000",
+        "trailingDelta": 10,
+        "icebergQty": "0.00000000",
+        "strategyId": 1,
+        "strategyType": 1000000,
+        "selfTradePreventionMode": "NONE",
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "trailingTime": -1,
+        "usedSor": true,
+        "workingFloor": "SOR",
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY",
+        "contingencyType": "OCO",
+        "listStatusType": "ALL_DONE",
+        "listOrderStatus": "ALL_DONE",
+        "listClientOrderId": "iuVNVJYYrByz6C4yGOPPK0",
+        "transactionTime": 1660803702431,
+        "orders": [
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569099453,
+            "clientOrderId": "bX5wROblo6YeDwa9iTLeyY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "orderId": 12569099454,
+            "clientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW"
+          }
+        ],
+        "orderReports": [
+          {
+            "symbol": "BTCUSDT",
+            "origClientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+            "orderId": 12569099453,
+            "orderListId": 19431,
+            "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+            "transactTime": 1684804350068,
+            "price": "23450.50000000",
+            "origQty": "0.00850000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "STOP_LOSS_LIMIT",
+            "side": "BUY",
+            "stopPrice": "23430.00000000",
+            "selfTradePreventionMode": "NONE",
+            "icebergQty": "0.00000000",
+            "quoteNotionalLimit": "250.00000000",
+            "preventedMatchId": 0,
+            "preventedQuantity": "1.200000",
+            "strategyId": 37463720,
+            "strategyType": 1000000,
+            "trailingDelta": 10,
+            "trailingTime": -1,
+            "usedSor": true,
+            "workingFloor": "SOR",
+            "pegPriceType": "PRIMARY_PEG",
+            "pegOffsetType": "PRICE_LEVEL",
+            "pegOffsetValue": 5,
+            "peggedPrice": "87523.83710000",
+            "expiryReason": "INSUFFICIENT_LIQUIDITY"
+          },
+          {
+            "symbol": "BTCUSDT",
+            "origClientOrderId": "Tnu2IP0J5Y4mxw3IATBfmW",
+            "orderId": 12569099454,
+            "orderListId": 19431,
+            "clientOrderId": "OFFXQtxVFZ6Nbcg4PgE2DA",
+            "transactTime": 1684804350068,
+            "price": "23400.00000000",
+            "origQty": "0.00850000",
+            "executedQty": "0.00000000",
+            "origQuoteOrderQty": "0.000000",
+            "cummulativeQuoteQty": "0.00000000",
+            "status": "CANCELED",
+            "timeInForce": "GTC",
+            "type": "LIMIT_MAKER",
+            "side": "BUY",
+            "selfTradePreventionMode": "NONE"
+          }
+        ],
+        "quoteNotionalLimit": "250.00000000"
+      },
+      "id": "json-1053"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "exchangeInfo",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/general",
+      "variant": "official-schema.result.synthetic.4",
+      "response": {
+        "timezone": "UTC",
+        "serverTime": 1655969291181,
+        "rateLimits": [
+          {
+            "rateLimitType": "REQUEST_WEIGHT",
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 6000,
+            "count": 40
+          }
+        ],
+        "exchangeFilters": [
+          {
+            "filterType": "EXCHANGE_MAX_NUM_ALGO_ORDERS",
+            "maxNumAlgoOrders": 200
+          }
+        ],
+        "symbols": [
+          {
+            "symbol": "BNBBTC",
+            "status": "TRADING",
+            "baseAsset": "BNB",
+            "baseAssetPrecision": 8,
+            "quoteAsset": "BTC",
+            "quotePrecision": 8,
+            "quoteAssetPrecision": 8,
+            "baseCommissionPrecision": 8,
+            "quoteCommissionPrecision": 8,
+            "orderTypes": [
+              "LIMIT",
+              "LIMIT_MAKER",
+              "MARKET",
+              "STOP_LOSS_LIMIT",
+              "TAKE_PROFIT_LIMIT"
+            ],
+            "icebergAllowed": true,
+            "ocoAllowed": true,
+            "otoAllowed": true,
+            "opoAllowed": true,
+            "quoteOrderQtyMarketAllowed": true,
+            "allowTrailingStop": true,
+            "cancelReplaceAllowed": true,
+            "amendAllowed": false,
+            "pegInstructionsAllowed": true,
+            "isSpotTradingAllowed": true,
+            "isMarginTradingAllowed": true,
+            "filters": [
+              {
+                "filterType": "PRICE_FILTER",
+                "priceExponent": 8,
+                "minPrice": "0.00000100",
+                "maxPrice": "100000.00000000",
+                "tickSize": "0.00000100"
+              },
+              {
+                "filterType": "PERCENT_PRICE",
+                "multiplierExponent": 4,
+                "multiplierUp": "1.3000",
+                "multiplierDown": "0.7000",
+                "avgPriceMins": 5
+              },
+              {
+                "filterType": "PERCENT_PRICE_BY_SIDE",
+                "multiplierExponent": 4,
+                "bidMultiplierUp": "1.2000",
+                "bidMultiplierDown": "0.8000",
+                "askMultiplierUp": "1.2000",
+                "askMultiplierDown": "0.8000",
+                "avgPriceMins": 5
+              },
+              {
+                "filterType": "LOT_SIZE",
+                "qtyExponent": 8,
+                "minQty": "0.00010000",
+                "maxQty": "100000.00000000",
+                "stepSize": "0.00010000"
+              },
+              {
+                "filterType": "MIN_NOTIONAL",
+                "priceExponent": 8,
+                "minNotional": "10.00000000",
+                "applyToMarket": true,
+                "avgPriceMins": 5
+              },
+              {
+                "filterType": "NOTIONAL",
+                "priceExponent": 8,
+                "minNotional": "10.00000000",
+                "applyMinToMarket": true,
+                "maxNotional": "100000.00000000",
+                "applyMaxToMarket": false,
+                "avgPriceMins": 5
+              },
+              {
+                "filterType": "ICEBERG_PARTS",
+                "limit": 10
+              },
+              {
+                "filterType": "MARKET_LOT_SIZE",
+                "qtyExponent": 8,
+                "minQty": "0.00000000",
+                "maxQty": "1000.00000000",
+                "stepSize": "0.00000000"
+              },
+              {
+                "filterType": "MAX_NUM_ORDERS",
+                "maxNumOrders": 200
+              },
+              {
+                "filterType": "MAX_NUM_ALGO_ORDERS",
+                "maxNumAlgoOrders": 10
+              },
+              {
+                "filterType": "MAX_NUM_ICEBERG_ORDERS",
+                "maxNumIcebergOrders": 5
+              },
+              {
+                "filterType": "MAX_POSITION",
+                "qtyExponent": 8,
+                "maxPosition": "100.00000000"
+              },
+              {
+                "filterType": "TRAILING_DELTA",
+                "minTrailingAboveDelta": 10,
+                "maxTrailingAboveDelta": 2000,
+                "minTrailingBelowDelta": 10,
+                "maxTrailingBelowDelta": 2000
+              },
+              {
+                "filterType": "T_PLUS_SELL",
+                "endTime": 1741672924895
+              },
+              {
+                "filterType": "MAX_NUM_ORDER_LISTS",
+                "maxNumOrderLists": 20
+              },
+              {
+                "filterType": "MAX_NUM_ORDER_AMENDS",
+                "maxNumOrderAmends": 10
+              }
+            ],
+            "permissions": [
+              "SPOT"
+            ],
+            "permissionSets": [
+              [
+                "SPOT",
+                "MARGIN",
+                "TRD_GRP_004"
+              ]
+            ],
+            "defaultSelfTradePreventionMode": "NONE",
+            "allowedSelfTradePreventionModes": [
+              "NONE"
+            ]
+          }
+        ],
+        "sors": [
+          {
+            "baseAsset": "BTC",
+            "symbols": [
+              "BTCUSDT",
+              "BTCUSDC"
+            ]
+          }
+        ]
+      },
+      "id": "json-1054"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order",
+      "variant": "recorded.demo-gte-gtc-2026-12-12",
+      "provenance": "recorded-demo",
+      "response": {
+        "algoId": 1000000000000001,
+        "clientAlgoId": "id0000000001",
+        "algoType": "CONDITIONAL",
+        "orderType": "STOP_MARKET",
+        "symbol": "BTCUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTE_GTC",
+        "quantity": "0.0000",
+        "algoStatus": "NEW",
+        "actualOrderId": "",
+        "actualPrice": "0.000000",
+        "triggerPrice": "42037.00",
+        "price": "0.00",
+        "icebergQuantity": null,
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": true,
+        "priceProtect": false,
+        "reduceOnly": true,
+        "createTime": 1797024201956,
+        "updateTime": 1797024201956,
+        "triggerTime": 0,
+        "goodTillDate": 0,
+        "isActivated": false
+      },
+      "id": "json-1055"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
+      "variant": "recorded.demo-gte-gtc-2026-12-12",
+      "provenance": "recorded-demo",
+      "response": {
+        "algoId": 1000000000000001,
+        "clientAlgoId": "id000000000001",
+        "algoType": "CONDITIONAL",
+        "orderType": "STOP_MARKET",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTE_GTC",
+        "quantity": "0",
+        "algoStatus": "NEW",
+        "actualOrderId": "",
+        "actualPrice": "0.0",
+        "triggerPrice": "41973.0",
+        "price": "0.0",
+        "icebergQuantity": null,
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": true,
+        "priceProtect": false,
+        "reduceOnly": true,
+        "createTime": 1797024279629,
+        "updateTime": 1797024279633,
+        "triggerTime": 0,
+        "goodTillDate": 0,
+        "isActivated": false
+      },
+      "id": "json-1056"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newOrder",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/trade/websocket-api",
+      "variant": "recorded.demo-coinm-ws-order-echo-2026-12-12",
+      "provenance": "recorded-demo",
+      "response": {
+        "orderId": 1000000001,
+        "symbol": "BTCUSD_PERP",
+        "status": "NEW",
+        "clientOrderId": "id000000001",
+        "price": "40000.0",
+        "origQty": "1",
+        "executedQty": "0",
+        "cumQty": "0",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "reduceOnly": false,
+        "closePosition": false,
+        "side": "BUY",
+        "positionSide": "BOTH",
+        "stopPrice": "0.0",
+        "workingType": "CONTRACT_PRICE",
+        "priceProtect": false,
+        "origType": "LIMIT",
+        "priceMatch": "NONE",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "goodTillDate": 0,
+        "pair": "BTCUSD",
+        "updateTime": 1797024237640
+      },
+      "id": "json-1057"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "modifyOrder",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/trade/websocket-api/Modify-Order",
+      "variant": "recorded.demo-coinm-ws-order-echo-2026-12-12",
+      "provenance": "recorded-demo",
+      "response": {
+        "orderId": 1000000001,
+        "symbol": "BTCUSD_PERP",
+        "status": "NEW",
+        "clientOrderId": "id000000001",
+        "price": "40000.0",
+        "origQty": "2",
+        "executedQty": "0",
+        "cumQty": "0",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "reduceOnly": false,
+        "closePosition": false,
+        "side": "BUY",
+        "positionSide": "BOTH",
+        "stopPrice": "0.0",
+        "workingType": "CONTRACT_PRICE",
+        "priceProtect": false,
+        "origType": "LIMIT",
+        "priceMatch": "NONE",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "goodTillDate": 0,
+        "pair": "BTCUSD",
+        "updateTime": 1797024237775
+      },
+      "id": "json-1058"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "cancelOrder",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/trade/websocket-api/Cancel-Order",
+      "variant": "recorded.demo-coinm-ws-order-echo-2026-12-12",
+      "provenance": "recorded-demo",
+      "response": {
+        "orderId": 1000000001,
+        "symbol": "BTCUSD_PERP",
+        "status": "CANCELED",
+        "clientOrderId": "id000000001",
+        "price": "40000.0",
+        "origQty": "2",
+        "executedQty": "0",
+        "cumQty": "0",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "reduceOnly": false,
+        "closePosition": false,
+        "side": "BUY",
+        "positionSide": "BOTH",
+        "stopPrice": "0.0",
+        "workingType": "CONTRACT_PRICE",
+        "priceProtect": false,
+        "origType": "LIMIT",
+        "priceMatch": "NONE",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "goodTillDate": 0,
+        "pair": "BTCUSD",
+        "updateTime": 1797024237909
+      },
+      "id": "json-1059"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "fundingInfo",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/market-data/rest-api/Get-Funding-Info",
+      "variant": "recorded.demo-coinm-funding-info-2026-10-03",
+      "provenance": "recorded-demo",
+      "response": [
+        {
+          "symbol": "SUSHIUSDT",
+          "adjustedFundingRateCap": "0.0075",
+          "adjustedFundingRateFloor": "-0.0075",
+          "fundingIntervalHours": 8,
+          "disclaimer": true,
+          "updateTime": null
+        }
+      ],
+      "id": "json-1060"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "recorded.demo-coinm-algo-lifecycle-2026-10-03",
+      "provenance": "recorded-demo",
+      "response": [
+        {
+          "algoId": 1000000000000001,
+          "clientAlgoId": "id000001",
+          "algoType": "CONDITIONAL",
+          "orderType": "STOP_MARKET",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "1.0",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualQty": "0.0",
+          "triggerPrice": "10000.0",
+          "price": "0.0",
+          "icebergQuantity": null,
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1790996069407,
+          "updateTime": 1790996069407,
+          "triggerTime": 0,
+          "goodTillDate": 0,
+          "isActivated": false
+        }
+      ],
+      "id": "json-1061"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "variant": "official-catalog.synthetic.trailing-stop-with-the-fields-of-an-open-order",
+      "note": "The page does not list `actualQty` or `isActivated`, which a recorded open order states, nor `activatePrice` or `callbackRate`, which the reply to a new order has. A trailing stop is the one order that has the last two. The values of these two, the zero `triggerPrice` and `price`, and both identities are synthetic.",
+      "response": [
+        {
+          "algoId": 42,
+          "clientAlgoId": "synthetic-ended-algo",
+          "algoType": "CONDITIONAL",
+          "orderType": "TRAILING_STOP_MARKET",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "CANCELED",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "0.000",
+          "price": "0.000",
+          "icebergQuantity": null,
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750485492076,
+          "updateTime": 1750514545091,
+          "triggerTime": 0,
+          "goodTillDate": 0,
+          "activatePrice": "760.000",
+          "callbackRate": "1.0",
+          "actualQty": "0.0",
+          "isActivated": false
+        }
+      ],
+      "id": "json-1062"
+    },
+    {
+      "product": "options",
+      "transport": "rest",
+      "operation": "exchangeInformation",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/market-data#exchange-information",
+      "variant": "official-schema.synthetic.as-observed-2027-01-02",
+      "note": "The page shows nakedSell on the symbol. Production and the test environment sent it on the contract.",
+      "response": {
+        "timezone": "UTC",
+        "serverTime": 1592387337630,
+        "optionContracts": [
+          {
+            "baseAsset": "BTC",
+            "quoteAsset": "USDT",
+            "underlying": "BTCUSDT",
+            "settleAsset": "USDT",
+            "nakedSell": false
+          }
+        ],
+        "optionAssets": [
+          {
+            "name": "USDT"
+          }
+        ],
+        "optionSymbols": [
+          {
+            "expiryDate": 1660521600000,
+            "filters": [
+              {
+                "filterType": "PRICE_FILTER",
+                "minPrice": "0.02",
+                "maxPrice": "80000.01",
+                "tickSize": "0.01"
+              },
+              {
+                "filterType": "LOT_SIZE",
+                "minQty": "0.01",
+                "maxQty": "100",
+                "stepSize": "0.01"
+              }
+            ],
+            "symbol": "BTC-220815-50000-C",
+            "side": "CALL",
+            "strikePrice": "50000",
+            "underlying": "BTCUSDT",
+            "unit": 1,
+            "liquidationFeeRate": "0.0019000",
+            "minQty": "0.01",
+            "maxQty": "100",
+            "initialMargin": "0.15",
+            "maintenanceMargin": "0.075",
+            "minInitialMargin": "0.1",
+            "minMaintenanceMargin": "0.05",
+            "priceScale": 2,
+            "quantityScale": 2,
+            "quoteAsset": "USDT",
+            "contractType": "CRYPTO_OPTIONS",
+            "underlyingType": "CRYPTO",
+            "status": "TRADING"
+          }
+        ],
+        "rateLimits": [
+          {
+            "rateLimitType": "REQUEST_WEIGHT",
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 2400
+          }
+        ]
+      },
+      "id": "json-1063"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderCancel",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
+      "variant": "official-example-with-conditional-fields.one-order",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "symbol": "BTCUSDT",
+        "origClientOrderId": "4d96324ff9d44481926157",
+        "orderId": 12569099453,
+        "orderListId": -1,
+        "clientOrderId": "91fe37ce9e69c90d6358c0",
+        "transactTime": 1684804350068,
+        "price": "23416.10000000",
+        "origQty": "0.00847000",
+        "executedQty": "0.00001000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "0.23416100",
+        "status": "CANCELED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "SELL",
+        "stopPrice": "0.00000000",
+        "trailingDelta": 0,
+        "icebergQty": "0.00000000",
+        "strategyId": 37463720,
+        "strategyType": 1000000,
+        "selfTradePreventionMode": "NONE",
+        "quoteNotionalLimit": "250.00000000",
+        "trailingTime": -1,
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "usedSor": true,
+        "workingFloor": "SOR",
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY"
+      },
+      "id": "json-1064"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryMarginAccountOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-margin-account-order",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page after self-trade prevention, with the id as the integer that the order event of this product and the Margin and Spot replies show. The id and the quantity are synthetic.",
+      "response": {
+        "clientOrderId": "ZwfQzuDIGpceVhKW5DvCmO",
+        "cummulativeQuoteQty": "0.00000000",
+        "executedQty": "0.00000000",
+        "icebergQty": "0.00000000",
+        "isWorking": false,
+        "orderId": 213205622,
+        "origQty": "0.30000000",
+        "price": "0.00493630",
+        "side": "SELL",
+        "status": "EXPIRED_IN_MATCH",
+        "stopPrice": "0.00000000",
+        "symbol": "BNBBTC",
+        "time": 1562133008725,
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "updateTime": 1562133008725,
+        "accountId": 152950866,
+        "selfTradePreventionMode": "EXPIRE_TAKER",
+        "preventedMatchId": 3,
+        "preventedQuantity": "0.30000000"
+      },
+      "id": "json-1065"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryAllMarginAccountOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-margin-account-orders",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page after self-trade prevention, with the id as the integer that the order event of this product and the Margin and Spot replies show. The id and the quantity are synthetic.",
+      "response": [
+        {
+          "clientOrderId": "D2KDy4DIeS56PvkM13f8cP",
+          "cummulativeQuoteQty": "0.00000000",
+          "executedQty": "0.00000000",
+          "icebergQty": "0.00000000",
+          "isWorking": false,
+          "orderId": 41295,
+          "origQty": "5.31000000",
+          "price": "0.22500000",
+          "side": "SELL",
+          "status": "EXPIRED_IN_MATCH",
+          "stopPrice": "0.18000000",
+          "symbol": "BNBBTC",
+          "time": 1565769338806,
+          "timeInForce": "GTC",
+          "type": "TAKE_PROFIT_LIMIT",
+          "updateTime": 1565769342148,
+          "accountId": 152950866,
+          "selfTradePreventionMode": "EXPIRE_TAKER",
+          "preventedMatchId": 3,
+          "preventedQuantity": "0.30000000"
+        }
+      ],
+      "id": "json-1066"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryCurrentMarginOpenOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-margin-open-order",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page, which lists both fields for an open order too, with the id as the integer that the order event of this product and the Margin and Spot replies show. The id and the quantity are synthetic.",
+      "response": [
+        {
+          "clientOrderId": "qhcZw71gAkCCTv0t0k8LUK",
+          "cummulativeQuoteQty": "0.00000000",
+          "executedQty": "0.00000000",
+          "icebergQty": "0.00000000",
+          "isWorking": true,
+          "orderId": 211842552,
+          "origQty": "0.30000000",
+          "price": "0.00475010",
+          "side": "SELL",
+          "status": "NEW",
+          "stopPrice": "0.00000000",
+          "symbol": "BNBBTC",
+          "time": 1562040170089,
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "updateTime": 1562040170089,
+          "accountId": 152950866,
+          "selfTradePreventionMode": "EXPIRE_TAKER",
+          "preventedMatchId": 3,
+          "preventedQuantity": "0.10000000"
+        }
+      ],
+      "id": "json-1067"
+    },
+    {
+      "product": "alpha",
+      "transport": "rest",
+      "operation": "fullDepth",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#full-depth",
+      "variant": "official-schema.synthetic.1",
+      "note": "The two messages as the empty text of another page of this API, that of the token list.",
+      "response": {
+        "code": "000000",
+        "message": "",
+        "messageDetail": "",
+        "success": true,
+        "data": {
+          "lastUpdateId": 47534656223,
+          "symbol": "ALPHA_175USDT",
+          "bids": [
+            [
+              "0.00040161",
+              "365980.85000000"
+            ]
+          ],
+          "asks": [
+            [
+              "0.00046996",
+              "61994.70000000"
+            ]
+          ],
+          "E": 1775027836086,
+          "T": 1775027836072
+        }
+      },
+      "id": "json-1068"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "exchangeInfo",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#exchange-info",
+      "variant": "official-example-with-a-scheduled-delisting",
+      "note": "The example of the page, with a synthetic time of delisting, which it shows as null.",
+      "response": {
+        "timezone": "UTC",
+        "symbols": [
+          {
+            "symbol": "AAPL",
+            "tradability": "BUY_SELL",
+            "tradabilityUpdateTime": 1735900000000,
+            "overnightSupported": true,
+            "fractionable": true,
+            "fractionableEh": false,
+            "extendedSession": true,
+            "maxNumOrders": 200,
+            "stepSize": "0.000000001",
+            "multiplierUp": "1.10",
+            "multiplierDown": "0.90",
+            "minQty": "0.000000001",
+            "maxQty": "100000.00000000",
+            "minNotional": "1.00",
+            "maxNotional": "1000000.00",
+            "listingTime": 1700000000000,
+            "delistingTime": 1767225600000
+          }
+        ]
+      },
+      "id": "json-1069"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "currentOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders",
+      "variant": "official-example-of-a-market-buy",
+      "note": "The market buy in the example of the legacy page of the order history (https://developers.binance.com/legacy-docs/stocks/trade/Equity-Order-History), whose rows have the same fields, partly filled. Its filled quantity, filled total and fee are synthetic.",
+      "response": [
+        {
+          "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
+          "symbol": "TSLA",
+          "quote": "USDC",
+          "side": "BUY",
+          "orderType": "MARKET",
+          "limitPrice": null,
+          "avgFilledPrice": "245.30",
+          "qty": null,
+          "notional": "1000.00",
+          "filledQty": "2",
+          "filledTotal": "490.60",
+          "fee": "0.25",
+          "session": null,
+          "status": "PARTIALLY_FILLED",
+          "createdAt": 1735810000000,
+          "updatedAt": 1735810000500
+        }
+      ],
+      "id": "json-1070"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "equityOrderDetail",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#equity-order-detail",
+      "variant": "official-example-of-a-market-buy",
+      "note": "The market buy in the example of the legacy page of the order history (https://developers.binance.com/legacy-docs/stocks/trade/Equity-Order-History), whose rows have the same fields. The identity and the time of its trade are synthetic.",
+      "response": {
+        "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
+        "clientOrderId": "web_2c9c92b74f1e4a7c8f3b9e1a2d3c4b5a",
+        "symbol": "TSLA",
+        "quote": "USDC",
+        "side": "BUY",
+        "orderType": "MARKET",
+        "limitPrice": null,
+        "avgFilledPrice": "245.30",
+        "qty": null,
+        "notional": "1000.00",
+        "filledQty": "4.076",
+        "filledTotal": "1000.00",
+        "fee": "0.50",
+        "session": null,
+        "status": "FILLED",
+        "createdAt": 1735810000000,
+        "updatedAt": 1735810000500,
+        "trades": [
+          {
+            "executionId": "exec-20260504-0002",
+            "executionAt": 1735810000400,
+            "price": "245.30",
+            "qty": "4.076"
+          }
+        ]
+      },
+      "id": "json-1071"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "icebergQuantity": null,
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1072"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "icebergQuantity": null,
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1073"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newUmAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1074"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newCmAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "1",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1075"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The page lists neither, but the reply to a new order does. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TRAILING_STOP_MARKET",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "0.000",
+          "price": "0.000",
+          "icebergQuantity": null,
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0,
+          "activatePrice": "760.000",
+          "callbackRate": "1.0"
+        }
+      ],
+      "id": "json-1076"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "basis",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis",
+      "variant": "official-example-of-a-delivery-contract",
+      "note": "The example of the page with the contract type and the annualized rate of another page, that of COIN-M, because a perpetual contract has no such rate.",
+      "response": [
+        {
+          "indexPrice": "34400.15945055",
+          "contractType": "CURRENT_QUARTER",
+          "basisRate": "0.0004",
+          "futuresPrice": "34414.10",
+          "annualizedBasisRate": "0.0283",
+          "basis": "13.94054945",
+          "pair": "BTCUSDT",
+          "timestamp": 1698742800000
+        }
+      ],
+      "id": "json-1077"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "accountBalance",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-balance",
+      "variant": "official-example-with-a-coin-m-profit",
+      "note": "The example of the page with a synthetic unrealized profit in COIN-M, in the form that it shows for USDⓈ-M.",
+      "response": [
+        {
+          "asset": "USDT",
+          "totalWalletBalance": "126.72469206",
+          "crossMarginAsset": "103.00000000",
+          "crossMarginBorrowed": "10.00000000",
+          "crossMarginFree": "100.00000000",
+          "crossMarginInterest": "0.72469206",
+          "crossMarginLocked": "3.00000000",
+          "umWalletBalance": "0.00000000",
+          "umUnrealizedPNL": "23.72469206",
+          "cmWalletBalance": "23.72469206",
+          "cmUnrealizedPNL": "-1.50000000",
+          "updateTime": 1617939110373,
+          "negativeBalance": "0"
+        }
+      ],
+      "id": "json-1078"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "accountBalance",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-balance",
+      "variant": "official-example-with-a-coin-m-profit",
+      "note": "The example of the page with a synthetic unrealized profit in COIN-M, in the form that it shows for USDⓈ-M.",
+      "response": {
+        "asset": "USDT",
+        "totalWalletBalance": "126.72469206",
+        "crossMarginBorrowed": "10.00000000",
+        "crossMarginFree": "100.00000000",
+        "crossMarginInterest": "0.72469206",
+        "crossMarginLocked": "3.00000000",
+        "umWalletBalance": "0.00000000",
+        "umUnrealizedPNL": "23.72469206",
+        "cmWalletBalance": "23.72469206",
+        "cmUnrealizedPNL": "-1.50000000",
+        "updateTime": 1617939110373,
+        "negativeBalance": "0"
+      },
+      "id": "json-1079"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "",
+        "callbackRate": "",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1080"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "CANCELED",
+        "actualOrderId": "",
+        "actualPrice": "0.00000",
+        "actualType": "LIMIT",
+        "actualQty": "0.01",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1750485492076,
+        "updateTime": 1750514545091,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1081"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "currentAllAlgoOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BNBUSDT",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1082"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": [
+        {
+          "algoId": 2146760,
+          "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BNBUSDT",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "CANCELED",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750485492076,
+          "updateTime": 1750514545091,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1083"
+    },
+    {
+      "product": "usdm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#new-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 3000000000003505,
+        "clientAlgoId": "0Xkl1p621E4EryvufmYre1",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSDT",
+        "side": "SELL",
+        "positionSide": "SHORT",
+        "timeInForce": "GTC",
+        "quantity": "1.000",
+        "algoStatus": "NEW",
+        "triggerPrice": "120000.00",
+        "price": "160000.00",
+        "icebergQuantity": "0.005",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1762507264142,
+        "updateTime": 1762507264143,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1084"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "",
+        "callbackRate": "",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1085"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "CANCELED",
+        "actualOrderId": "",
+        "actualPrice": "0.00000",
+        "actualType": "LIMIT",
+        "actualQty": "0.01",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1750485492076,
+        "updateTime": 1750514545091,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1086"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1087"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "queryAllAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": [
+        {
+          "algoId": 2146760,
+          "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "CANCELED",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750485492076,
+          "updateTime": 1750514545091,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1088"
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, a reserved field that every page and recording shows as null.",
+      "response": {
+        "algoId": 3000000000003505,
+        "clientAlgoId": "0Xkl1p621E4EryvufmYre1",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "SHORT",
+        "timeInForce": "GTC",
+        "quantity": "1.000",
+        "algoStatus": "NEW",
+        "triggerPrice": "120000.00",
+        "price": "160000.00",
+        "icebergQuantity": "0.005",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1762507264142,
+        "updateTime": 1762507264143,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1089"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newUmAlgoOrder",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/New-UM-Algo-Order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, which the page shows as null. The USDⓈ-M page gives its type.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "",
+        "callbackRate": "",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1090"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryCurrentUmOpenAlgoOrder",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, which the page shows as null. The USDⓈ-M page gives its type.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TAKE_PROFIT",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "CANCELED",
+        "actualOrderId": "",
+        "actualPrice": "0.00000",
+        "triggerPrice": "750.000",
+        "price": "750.000",
+        "icebergQuantity": "0.005",
+        "tpTriggerPrice": "0.000",
+        "tpPrice": "0.000",
+        "slTriggerPrice": "0.000",
+        "slPrice": "0.000",
+        "tpOrderType": "",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "createTime": 1750485492076,
+        "updateTime": 1750514545091,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1091"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryAllCurrentUmOpenAlgoOrders",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, which the page shows as null. The USDⓈ-M page gives its type.",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BNBUSDT",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1092"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "queryUmAlgoOrderHistory",
+      "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic iceberg quantity, which the page shows as null. The USDⓈ-M page gives its type.",
+      "response": [
+        {
+          "algoId": 2146760,
+          "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+          "algoType": "CONDITIONAL",
+          "orderType": "TAKE_PROFIT",
+          "symbol": "BNBUSDT",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "CANCELED",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "750.000",
+          "price": "750.000",
+          "icebergQuantity": "0.005",
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750485492076,
+          "updateTime": 1750514545091,
+          "triggerTime": 0,
+          "goodTillDate": 0
+        }
+      ],
+      "id": "json-1093"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "getFuturesOrderHistoryDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1094"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "getFuturesTradeDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "www.binance.com",
+        "notified": false,
+        "expirationTimestamp": 1645009771000,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1095"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "getFuturesTransactionHistoryDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "www.binance.com",
+        "notified": false,
+        "expirationTimestamp": 1645009771000,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1096"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "getFuturesOrderHistoryDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1097"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "getFuturesTradeDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1098"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "getFuturesTransactionHistoryDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1099"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getUmFuturesOrderDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-futures-order-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1100"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getUmFuturesTradeDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-futures-trade-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1101"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getUmFuturesTransactionDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-futures-transaction-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1102"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesOrderDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1103"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTradeDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1104"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTransactionDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "synthetic",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "synthetic"
+      },
+      "id": "json-1105"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "accountInformation",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-information",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with synthetic amounts for the two fields that it shows empty.",
+      "response": {
+        "uniMMR": "5167.92171923",
+        "accountEquity": "73.47428058",
+        "actualEquity": "122607.35137903",
+        "accountInitialMargin": "23.72469206",
+        "accountMaintMargin": "23.72469206",
+        "accountStatus": "NORMAL",
+        "virtualMaxWithdrawAmount": "1627523.32459208",
+        "totalAvailableBalance": "70.00000000",
+        "totalMarginOpenLoss": "1.50000000",
+        "updateTime": 1657707212154
+      },
+      "id": "json-1106"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "exchangeInformation",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic exchange filter, because the page shows an empty list.",
+      "response": {
+        "exchangeFilters": [
+          "SYNTHETIC_FILTER"
+        ],
+        "rateLimits": [
+          {
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 2400,
+            "rateLimitType": "REQUEST_WEIGHT"
+          }
+        ],
+        "serverTime": 1565613908500,
+        "assets": [
+          {
+            "asset": "BTC",
+            "marginAvailable": true,
+            "autoAssetExchange": "-0.10"
+          }
+        ],
+        "symbols": [
+          {
+            "symbol": "BLZUSDT",
+            "pair": "BLZUSDT",
+            "contractType": "PERPETUAL",
+            "deliveryDate": 4133404800000,
+            "onboardDate": 1598252400000,
+            "status": "TRADING",
+            "maintMarginPercent": "2.5000",
+            "requiredMarginPercent": "5.0000",
+            "baseAsset": "BLZ",
+            "quoteAsset": "USDT",
+            "marginAsset": "USDT",
+            "pricePrecision": 5,
+            "quantityPrecision": 0,
+            "baseAssetPrecision": 8,
+            "quotePrecision": 8,
+            "underlyingType": "COIN",
+            "underlyingSubType": [
+              "STORAGE"
+            ],
+            "settlePlan": 0,
+            "triggerProtect": "0.15",
+            "filters": [
+              {
+                "filterType": "PRICE_FILTER",
+                "maxPrice": "300",
+                "minPrice": "0.0001",
+                "tickSize": "0.0001",
+                "maxQty": "10000000",
+                "minQty": "1",
+                "stepSize": "1",
+                "limit": 200,
+                "notional": "5.0",
+                "multiplierUp": "1.1500",
+                "multiplierDown": "0.8500",
+                "multiplierDecimal": "4"
+              }
+            ],
+            "orderTypes": [
+              "LIMIT"
+            ],
+            "timeInForce": [
+              "GTC"
+            ],
+            "liquidationFee": "0.010000",
+            "marketTakeBound": "0.30"
+          }
+        ],
+        "timezone": "UTC"
+      },
+      "id": "json-1107"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "exchangeInformation",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information",
+      "variant": "official-example.synthetic-value",
+      "note": "The example of the page with a synthetic exchange filter, because the page shows an empty list, and with the underlying subtype that the USDⓈ-M page shows.",
+      "response": {
+        "exchangeFilters": [
+          "SYNTHETIC_FILTER"
+        ],
+        "rateLimits": [
+          {
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 2400,
+            "rateLimitType": "REQUEST_WEIGHT"
+          }
+        ],
+        "serverTime": 1565613908500,
+        "symbols": [
+          {
+            "filters": [
+              {
+                "filterType": "PRICE_FILTER",
+                "maxPrice": "100000",
+                "minPrice": "0.1",
+                "tickSize": "0.1",
+                "maxQty": "100000",
+                "minQty": "1",
+                "stepSize": "1",
+                "limit": 200,
+                "multiplierUp": "1.0500",
+                "multiplierDown": "0.9500",
+                "multiplierDecimal": "4"
+              }
+            ],
+            "orderTypes": [
+              "LIMIT"
+            ],
+            "timeInForce": [
+              "GTC"
+            ],
+            "liquidationFee": "0.010000",
+            "marketTakeBound": "0.30",
+            "symbol": "BTCUSD_200925",
+            "pair": "BTCUSD",
+            "contractType": "CURRENT_QUARTER",
+            "deliveryDate": 1601020800000,
+            "onboardDate": 1590739200000,
+            "contractStatus": "TRADING",
+            "contractSize": 100,
+            "quoteAsset": "USD",
+            "baseAsset": "BTC",
+            "marginAsset": "BTC",
+            "pricePrecision": 1,
+            "quantityPrecision": 0,
+            "baseAssetPrecision": 8,
+            "quotePrecision": 8,
+            "equalQtyPrecision": 4,
+            "triggerProtect": "0.0500",
+            "maintMarginPercent": "2.5000",
+            "requiredMarginPercent": "5.0000",
+            "underlyingType": "COIN",
+            "underlyingSubType": [
+              "STORAGE"
+            ]
+          }
+        ],
+        "timezone": "UTC"
+      },
+      "id": "json-1108"
     }
   ]
 }

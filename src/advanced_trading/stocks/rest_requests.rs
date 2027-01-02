@@ -8,7 +8,7 @@
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`exchangeInfo`](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#exchange-info).
@@ -50,6 +50,7 @@ impl Request for ExchangeInfo {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -102,6 +103,7 @@ impl Request for TokenizedAssets {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -165,6 +167,7 @@ impl Request for LatestQuote {
         security: Security::Key,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -214,6 +217,11 @@ pub struct PlaceEquityOrder {
     client_order_id: Option<super::ClientOrderId>,
     #[serde(rename = "tokenize", skip_serializing_if = "Option::is_none")]
     tokenize: Option<bool>,
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    tokenized_asset_settle_wallet_type: Option<String>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -295,6 +303,13 @@ impl PlaceEquityOrder {
         self.tokenize = Some(value);
         self
     }
+    /// Choose the wallet that receives the tokenized asset minted after a `BUY` fills: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance ignores it for `SELL` and when `tokenize` is `false`. Binance refuses `MAIN` while Spot wallet settlement is not enabled.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[must_use]
+    pub fn tokenized_asset_settle_wallet_type(mut self, value: impl Into<String>) -> Self {
+        self.tokenized_asset_settle_wallet_type = Some(value.into());
+        self
+    }
     /// Set the provider `recvWindow` parameter (optional).
     #[must_use]
     pub fn recv_window(mut self, value: i64) -> Self {
@@ -322,6 +337,7 @@ impl Request for PlaceEquityOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -342,6 +358,7 @@ impl Request for PlaceEquityOrder {
                 ("timeInForce", &["DAY", "GTC"]),
                 ("tradingSession", &["RTH", "EXTENDED", "24H"]),
                 ("walletType", &["CARD", "MAIN"]),
+                ("tokenizedAssetSettleWalletType", &["MAIN", "CARD"]),
             ],
             &[],
         )?;
@@ -402,6 +419,7 @@ impl Request for CancelEquityOrder {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -463,6 +481,7 @@ impl Request for CancelAllEquityOrders {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -524,6 +543,7 @@ impl Request for CurrentOpenOrders {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -649,6 +669,7 @@ impl Request for EquityOrderHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -734,6 +755,7 @@ impl Request for EquityOrderDetail {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -851,6 +873,7 @@ impl Request for EquityTradeHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -890,6 +913,11 @@ pub struct TokenizedMint {
     underlying_asset_amount: Option<Decimal>,
     #[serde(rename = "clientOrderId", skip_serializing_if = "Option::is_none")]
     client_order_id: Option<super::ClientOrderId>,
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    tokenized_asset_settle_wallet_type: Option<String>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -915,6 +943,13 @@ impl TokenizedMint {
     #[must_use]
     pub fn client_order_id(mut self, value: super::ClientOrderId) -> Self {
         self.client_order_id = Some(value);
+        self
+    }
+    /// Choose the wallet that receives the minted asset: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance refuses `MAIN` while Spot wallet settlement is not enabled.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[must_use]
+    pub fn tokenized_asset_settle_wallet_type(mut self, value: impl Into<String>) -> Self {
+        self.tokenized_asset_settle_wallet_type = Some(value.into());
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -944,6 +979,7 @@ impl Request for TokenizedMint {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -958,7 +994,7 @@ impl Request for TokenizedMint {
         validate_parameters(
             p,
             &["clientOrderId", "underlyingAsset", "underlyingAssetAmount"],
-            &[],
+            &[("tokenizedAssetSettleWalletType", &["MAIN", "CARD"])],
             &[],
         )?;
         super::validation::validate("tokenizedMint", p)
@@ -983,6 +1019,11 @@ pub struct TokenizedRedeem {
     tokenized_asset_amount: Option<Decimal>,
     #[serde(rename = "clientOrderId", skip_serializing_if = "Option::is_none")]
     client_order_id: Option<super::ClientOrderId>,
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    tokenized_asset_settle_wallet_type: Option<String>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -1008,6 +1049,13 @@ impl TokenizedRedeem {
     #[must_use]
     pub fn client_order_id(mut self, value: super::ClientOrderId) -> Self {
         self.client_order_id = Some(value);
+        self
+    }
+    /// Choose the wallet the tokenized asset is taken from: `CARD`, the Funding wallet and Binance's default, or `MAIN`, the Spot wallet. Binance refuses `MAIN` while Spot wallet settlement is not enabled.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[must_use]
+    pub fn tokenized_asset_settle_wallet_type(mut self, value: impl Into<String>) -> Self {
+        self.tokenized_asset_settle_wallet_type = Some(value.into());
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -1037,6 +1085,7 @@ impl Request for TokenizedRedeem {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1051,7 +1100,7 @@ impl Request for TokenizedRedeem {
         validate_parameters(
             p,
             &["clientOrderId", "tokenizedAsset", "tokenizedAssetAmount"],
-            &[],
+            &[("tokenizedAssetSettleWalletType", &["MAIN", "CARD"])],
             &[],
         )?;
         super::validation::validate("tokenizedRedeem", p)
@@ -1119,6 +1168,7 @@ impl Request for TokenizedConvertStatus {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1217,6 +1267,7 @@ impl Request for TokenizedConvertHistory {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1230,6 +1281,202 @@ impl Request for TokenizedConvertHistory {
     ) -> Result<(), Error> {
         validate_parameters(p, &[], &[], &[])?;
         super::validation::validate("tokenizedConvertHistory", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`corporateActionRecords`](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CorporateActionRecords {
+    #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
+    limit: Option<i64>,
+    #[serde(rename = "lastTime", skip_serializing_if = "Option::is_none")]
+    last_time: Option<i64>,
+    #[serde(rename = "lastId", skip_serializing_if = "Option::is_none")]
+    last_id: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl CorporateActionRecords {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Records on one page, from 1 to 100. Binance requires it.
+    /// Wire key: `limit`; required.
+    #[must_use]
+    pub fn limit(mut self, value: i64) -> Self {
+        self.limit = Some(value);
+        self
+    }
+    /// Continue after the previous page: send its `nextTime`, together with `lastId`.
+    /// Wire key: `lastTime`; optional.
+    #[must_use]
+    pub fn last_time(mut self, value: i64) -> Self {
+        self.last_time = Some(value);
+        self
+    }
+    /// Continue after the previous page: send its `nextId`, together with `lastTime`.
+    /// Wire key: `lastId`; optional.
+    #[must_use]
+    pub fn last_id(mut self, value: i64) -> Self {
+        self.last_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for CorporateActionRecords {
+    type Response = super::rest_models::CorporateActionRecordsResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "corporateActionRecords",
+        path: "/sapi/v1/equity/corp-action/history",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        scope: WeightScope::Ip,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["limit"],
+            &[],
+            &[
+                ("limit", 1, 100),
+                ("lastTime", 0, 9_223_372_036_854_775_807),
+                ("lastId", 1, 9_223_372_036_854_775_807),
+            ],
+        )?;
+        super::validation::validate("corporateActionRecords", p)
+    }
+    fn cost_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<crate::core::Cost, Error> {
+        super::rate::cost(Self::OP, p)
+    }
+}
+
+/// Validated request builder for [`bstocksCorporateActionRecords`](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct BstocksCorporateActionRecords {
+    #[serde(rename = "limit", skip_serializing_if = "Option::is_none")]
+    limit: Option<i64>,
+    #[serde(rename = "lastTime", skip_serializing_if = "Option::is_none")]
+    last_time: Option<i64>,
+    #[serde(rename = "lastId", skip_serializing_if = "Option::is_none")]
+    last_id: Option<i64>,
+    #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
+    recv_window: Option<i64>,
+}
+impl BstocksCorporateActionRecords {
+    /// Start a request builder. Required inputs are checked by `build` and by dispatch.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Records on one page, from 1 to 100. Binance requires it.
+    /// Wire key: `limit`; required.
+    #[must_use]
+    pub fn limit(mut self, value: i64) -> Self {
+        self.limit = Some(value);
+        self
+    }
+    /// Continue after the previous page: send its `nextTime`, together with `lastId`.
+    /// Wire key: `lastTime`; optional.
+    #[must_use]
+    pub fn last_time(mut self, value: i64) -> Self {
+        self.last_time = Some(value);
+        self
+    }
+    /// Continue after the previous page: send its `nextId`, together with `lastTime`.
+    /// Wire key: `lastId`; optional.
+    #[must_use]
+    pub fn last_id(mut self, value: i64) -> Self {
+        self.last_id = Some(value);
+        self
+    }
+    /// Set the provider `recvWindow` parameter (optional).
+    #[must_use]
+    pub fn recv_window(mut self, value: i64) -> Self {
+        self.recv_window = Some(value);
+        self
+    }
+    /// Validate this request before dispatch.
+    ///
+    /// # Errors
+    /// Refuses missing, invalid, or contradictory provider parameters.
+    pub fn build(self) -> Result<Self, Error> {
+        self.validate()?;
+        Ok(self)
+    }
+}
+impl Request for BstocksCorporateActionRecords {
+    type Response = super::rest_models::BstocksCorporateActionRecordsResponse;
+    fn response_failed(value: &serde_json::Value) -> bool {
+        super::validation::response_failed(Self::OP.name, value)
+    }
+    const OP: Operation = Operation {
+        name: "bstocksCorporateActionRecords",
+        path: "/sapi/v1/bstocks/corp-action/history",
+        method: "GET",
+        security: Security::Signed,
+        mutation: false,
+        weight: 1,
+        scope: WeightScope::Ip,
+        requests_per_second: None,
+        requests_per_minute: None,
+        validate_time: super::validation::validate_time,
+        definitive: super::validation::definitive,
+        success_weight: None,
+        partial: None,
+    };
+    fn validate_with_parameters(
+        &self,
+        p: &std::collections::BTreeMap<String, serde_json::Value>,
+    ) -> Result<(), Error> {
+        validate_parameters(
+            p,
+            &["limit"],
+            &[],
+            &[
+                ("limit", 1, 100),
+                ("lastTime", 0, 9_223_372_036_854_775_807),
+                ("lastId", 1, 9_223_372_036_854_775_807),
+            ],
+        )?;
+        super::validation::validate("bstocksCorporateActionRecords", p)
     }
     fn cost_with_parameters(
         &self,
@@ -1278,6 +1525,7 @@ impl Request for SignUsEquityDisclaimer {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1339,6 +1587,7 @@ impl Request for CreateRenewListenKey {
         security: Security::Key,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1527,6 +1776,47 @@ impl super::RestClient {
         request: &TokenizedConvertHistory,
         deadline: tokio::time::Instant,
     ) -> Result<crate::Response<super::rest_models::TokenizedConvertHistoryResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [corporateActionRecords](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records).
+    ///
+    /// Reads the balance changes that corporate actions, such as splits and cash dividends, made on
+    /// this account, latest modification first. For the next page send `nextTime` and `nextId` as
+    /// `lastTime` and `lastId`. A reply without them is the last page.
+    ///
+    /// Binance calls this read equivalent to [`Self::bstocks_corporate_action_records`], yet
+    /// documents different asset codes: an `EQ_` prefix here, as in `EQ_AAPL`, and `AAPLB` there.
+    /// Whether one returns the records of the other is not established, so do not add them together.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn corporate_action_records(
+        &self,
+        request: &CorporateActionRecords,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::CorporateActionRecordsResponse>, Error> {
+        self.inner.execute(request, deadline).await
+    }
+
+    /// [bstocksCorporateActionRecords](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records).
+    ///
+    /// Reads the balance changes that corporate actions, such as splits and cash dividends, made on
+    /// this account, latest modification first. For the next page send `nextTime` and `nextId` as
+    /// `lastTime` and `lastId`. A reply without them is the last page.
+    ///
+    /// Binance calls this read equivalent to [`Self::corporate_action_records`], yet
+    /// documents different asset codes: `AAPLB` here, and an `EQ_` prefix there, as in `EQ_AAPL`.
+    /// Whether one returns the records of the other is not established, so do not add them together.
+    ///
+    /// # Errors
+    /// Returns input/admission errors before sending, or typed venue/transport evidence.
+    pub async fn bstocks_corporate_action_records(
+        &self,
+        request: &BstocksCorporateActionRecords,
+        deadline: tokio::time::Instant,
+    ) -> Result<crate::Response<super::rest_models::BstocksCorporateActionRecordsResponse>, Error>
+    {
         self.inner.execute(request, deadline).await
     }
 

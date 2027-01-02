@@ -409,6 +409,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order"
     },
     {
+      "name": "cancelAllAlgoOpenOrders",
+      "method": "DELETE",
+      "path": "/dapi/v1/algoOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders"
+    },
+    {
       "name": "openAlgoOrders",
       "method": "GET",
       "path": "/dapi/v1/openAlgoOrders",
@@ -429,6 +435,12 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/account#futures-account-balance"
     },
     {
+      "name": "cancelAlgoOrder",
+      "method": "POST",
+      "path": "/algoOrder.cancel",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order"
+    },
+    {
       "name": "cancelOrder",
       "method": "POST",
       "path": "/order.cancel",
@@ -439,6 +451,12 @@
       "method": "POST",
       "path": "/order.modify",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order"
+    },
+    {
+      "name": "newAlgoOrder",
+      "method": "POST",
+      "path": "/algoOrder.place",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order"
     },
     {
       "name": "newOrder",
@@ -534,7 +552,7 @@
     },
     {
       "name": "IndexPriceStream",
-      "path": "/{pair}@indexPrice@{updateSpeed}",
+      "path": "/{pair}@indexPrice",
       "route": "market",
       "type": "IndexPriceStreamEvent"
     },

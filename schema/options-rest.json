@@ -1,6 +1,6 @@
 {
-  "checked": "2027-01-01",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
   "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5",
   "operations": [
     {
@@ -187,7 +187,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginBalance": {
                           "type": "string",
@@ -359,11 +359,11 @@
                       "properties": {
                         "baseAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "quoteAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "underlying": {
                           "type": "string",
@@ -371,7 +371,11 @@
                         },
                         "settleAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
+                        },
+                        "nakedSell": {
+                          "type": "boolean",
+                          "x-evidence": "Production and the test environment sent this field on every contract and on no symbol on 2027-01-02. The page shows it only on the symbol."
                         }
                       },
                       "required": [
@@ -389,7 +393,7 @@
                       "properties": {
                         "name": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         }
                       },
                       "required": [
@@ -527,7 +531,7 @@
                         },
                         "quoteAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "contractType": {
                           "type": "string"
@@ -536,7 +540,8 @@
                           "type": "string"
                         },
                         "nakedSell": {
-                          "type": "boolean"
+                          "type": "boolean",
+                          "x-evidence": "Production and the test environment sent this field on every contract and on no symbol on 2027-01-02. The page shows it only on the symbol."
                         },
                         "status": {
                           "type": "string"
@@ -562,7 +567,6 @@
                         "quoteAsset",
                         "contractType",
                         "underlyingType",
-                        "nakedSell",
                         "status"
                       ]
                     }
@@ -979,7 +983,9 @@
                     },
                     "sumOpenInterestUsd": {
                       "type": "string",
-                      "x-decimal": true
+                      "x-decimal": true,
+                      "x-rust-type": "super::wire::WideDecimal",
+                      "x-evidence": "The stream of the same amount sent 30 digits on 2027-01-02, more than Decimal holds. This reply was not read."
                     },
                     "timestamp": {
                       "type": "string"
@@ -1072,7 +1078,8 @@
                     },
                     "riskFreeInterest": {
                       "type": "string",
-                      "x-decimal": true
+                      "x-decimal": true,
+                      "x-evidence": "The test environment left this field out of 2 of 678 rows on 2027-01-02. The page marks no field as required."
                     }
                   },
                   "required": [
@@ -1084,7 +1091,6 @@
                     "lowPriceLimit",
                     "markIV",
                     "markPrice",
-                    "riskFreeInterest",
                     "symbol",
                     "theta",
                     "vega"
@@ -2444,7 +2450,8 @@
               ],
               "properties": {
                 "underlyings": {
-                  "type": "string"
+                  "type": "string",
+                  "x-comma-separated": "crate::Symbol"
                 },
                 "recvWindow": {
                   "type": "integer",
@@ -4330,7 +4337,7 @@
                     },
                     "quoteAsset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "time": {
                       "type": "integer",

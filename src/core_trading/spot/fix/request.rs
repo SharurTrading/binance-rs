@@ -3,13 +3,16 @@
 
 use super::{
     Fields, Header, Role, Value,
-    codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
-    order_lists,
+    codec::{
+        Dictionary, MISSING, Rules, dictionary, missing_required, native_tag, validate_value,
+        wire_value,
+    },
+    order_fields, order_lists,
 };
-use crate::{Decimal, Error};
+use crate::{Decimal, Error, core::zeroized::written};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
+    io::Write,
 };
 use zeroize::Zeroizing;
 
@@ -134,6 +137,13 @@ impl Request {
             | RequestKind::MarketData => Ok(0),
         }
     }
+    /// Whether the venue cancels for this request even when the order limit refuses its new
+    /// order: `OrderRateLimitExceededMode <25038>` is `2`, `CANCEL_ONLY`.
+    /// <https://developers.binance.com/en/docs/products/spot/fix-api>
+    pub(super) fn cancels_past_order_limit(&self) -> bool {
+        self.kind == RequestKind::CancelReplace
+            && self.fields.get("OrderRateLimitExceededMode") == Some(&Value::Code("2".into()))
+    }
     /// Caller identities by native field path, retained for outcome attribution.
     #[must_use]
     pub fn identities(&self) -> BTreeMap<String, String> {
@@ -155,9 +165,18 @@ impl RequestBuilder {
     ///
     /// # Errors
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
-    /// unsupported enum values, malformed list/trigger relationships, order lists whose
-    /// orders or sides the venue does not document, a `MarketDepth` outside 1 to 7,500,
-    /// and invalid money.
+    /// unsupported enum values, malformed list/trigger relationships, fields that the type
+    /// of the order does not have, order lists whose orders or sides the venue does not
+    /// document, a `MarketDepth` outside 1 to 7,500, and invalid money.
+    ///
+    /// When the message, the type of the order or another of its fields needs a field that is
+    /// missing, the refusal is an [`Error::FixField`] with the tag of that field. Where any of
+    /// several fields would do, none of them is the missing one, and the refusal stays an
+    /// [`Error::Validation`]: `OrderQty (38)` or `CashOrderQty (152)` of a market order,
+    /// `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`, and the IDs that name the
+    /// order or list to cancel, replace or amend. Every other type of order needs `OrderQty`,
+    /// which is the missing field also when `CashOrderQty` stands in its place. Only the
+    /// pending orders of an OPO or OPOCO state no quantity.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -194,7 +213,12 @@ pub(super) fn validate_fields(
     rules: &Rules,
     fields: &Fields,
 ) -> Result<(), Error> {
-    validate_required(rules, fields)?;
+    if let Some(tag) = missing_required(rules, fields) {
+        return Err(Error::FixField {
+            tag,
+            reason: MISSING,
+        });
+    }
     for field in &fields.values {
         let name = field
             .name
@@ -238,13 +262,26 @@ fn positive(fields: &Fields, name: &str) -> Result<(), Error> {
         _ => Err(Error::Validation("FIX positive financial field required")),
     }
 }
-fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
-    if names.iter().any(|n| fields.get(n).is_none()) {
-        return Err(Error::Validation("missing conditional FIX field"));
+pub(super) fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
+    require_for(fields, names, "missing conditional FIX field")
+}
+/// Name the first of these fields that is missing, and say in `reason` what needs it.
+fn require_for(fields: &Fields, names: &[&str], reason: &'static str) -> Result<(), Error> {
+    match names.iter().find(|n| fields.get(n).is_none()) {
+        Some(name) => Err(Error::FixField {
+            tag: native_tag(fields.role, name)?,
+            reason,
+        }),
+        None => Ok(()),
     }
-    Ok(())
 }
 pub(super) fn order(fields: &Fields) -> Result<(), Error> {
+    // "Required fields based on Binance OrderType" asks `OrderQty (38)` of every type, and
+    // lets only `MARKET` state `CashOrderQty (152)` in its place:
+    // https://developers.binance.com/en/docs/products/spot/fix-api
+    if code(fields, "OrdType") != Some("1") {
+        require_for(fields, &["OrderQty"], "FIX order type needs OrderQty")?;
+    }
     let quote = fields.get("CashOrderQty").is_some();
     if fields.get("OrderQty").is_some() == quote {
         return Err(Error::Validation(
@@ -256,7 +293,6 @@ pub(super) fn order(fields: &Fields) -> Result<(), Error> {
 }
 /// Everything an order has to satisfy besides stating its quantity.
 pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
-    let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
     }
@@ -265,7 +301,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     if fields.get("QuoteNotionalLimit").is_some() {
         positive(fields, "QuoteNotionalLimit")?;
         if code(fields, "Side") != Some("1")
-            || quote
+            || fields.get("CashOrderQty").is_some()
             || code(fields, "ExecInst") == Some("6")
             || matches!(fields.get("SOR"), Some(Value::Boolean(true)))
         {
@@ -276,27 +312,18 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
-            if quote {
-                return Err(Error::Validation("FIX limit quantity uses base asset"));
-            }
             require(fields, &["Price"])?;
             if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
         Some("3" | "4") => {
-            if quote {
-                return Err(Error::Validation("FIX contingent quantity uses base asset"));
-            }
             trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
         }
         Some("P") => {
-            if quote {
-                return Err(Error::Validation("FIX pegged quantity uses base asset"));
-            }
             require(fields, &["PegPriceType", "PegMoveType"])?;
             // The peg replaces only the price. The FIX page requires the rest of a limit
             // order, or of a stop-limit order, which only its trigger fields tell apart:
@@ -310,7 +337,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
-    iceberg(fields)?;
+    order_fields::validate(fields)?;
     if let Some(Value::Integer(v)) = fields.get("TriggerTrailingDeltaBips")
         && *v <= 0
     {
@@ -320,20 +347,6 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
-    }
-    Ok(())
-}
-// Error -1160 asks GTC of an order with `MaxFloor (111)`. Only a `LIMIT_MAKER` is that without
-// `TimeInForce (59)`. A market or stop order may leave the field out too, except as an
-// iceberg. docs/spot-coinm-coverage.md#spot-iceberg-orders compares the pages:
-// https://developers.binance.com/en/docs/products/spot/errors
-fn iceberg(fields: &Fields) -> Result<(), Error> {
-    let gtc = match code(fields, "TimeInForce") {
-        Some(time_in_force) => time_in_force == "1",
-        None => limit_maker(fields),
-    };
-    if fields.get("MaxFloor").is_some() && !gtc {
-        return Err(Error::Validation("FIX iceberg requires GTC"));
     }
     Ok(())
 }
@@ -367,6 +380,10 @@ fn trigger(fields: &Fields) -> Result<(), Error> {
             "FIX trigger price or trailing delta required",
         ));
     }
+    require(
+        fields,
+        &["TriggerType", "TriggerAction", "TriggerPriceType"],
+    )?;
     if code(fields, "TriggerType") != Some("4")
         || code(fields, "TriggerAction") != Some("1")
         || code(fields, "TriggerPriceType") != Some("2")
@@ -385,20 +402,25 @@ fn trigger(fields: &Fields) -> Result<(), Error> {
 // The offset fields go together and count from the peg, as on the other transports:
 // https://developers.binance.com/en/docs/products/spot/fix-api
 fn peg(fields: &Fields) -> Result<(), Error> {
-    let offset = fields.get("PegOffsetValue").is_some();
-    if offset != fields.get("PegOffsetType").is_some() {
-        return Err(Error::Validation("FIX peg offset pair"));
+    let pair = ["PegOffsetValue", "PegOffsetType"];
+    if pair.iter().any(|name| fields.get(name).is_some()) {
+        require_for(fields, &pair, "FIX peg offset pair")?;
+        require_for(
+            fields,
+            &["PegPriceType"],
+            "FIX peg offset needs PegPriceType",
+        )?;
+    }
+    // On `OrdType` `P` the caller requires the price type, whatever other fields there are.
+    if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
+        require_for(
+            fields,
+            &["PegPriceType"],
+            "FIX PegMoveType needs PegPriceType",
+        )?;
     }
     let Some(peg) = code(fields, "PegPriceType") else {
-        if offset {
-            return Err(Error::Validation("FIX peg offset needs PegPriceType"));
-        }
-        // On `OrdType` `P` the price type is a missing field, which the caller reports.
-        return if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
-            Err(Error::Validation("FIX PegMoveType needs PegPriceType"))
-        } else {
-            Ok(())
-        };
+        return Ok(());
     };
     if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
         return Err(Error::Validation("FIX SOR does not support pegged orders"));
@@ -436,6 +458,9 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
         RequestKind::NewOrderSingle => order(f)?,
         RequestKind::CancelReplace => {
             order(f)?;
+            // Optional on the page, but the reports that answer over FIX name a request only by
+            // its ids. Without this one the report of the cancel could not be given back to it:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#ordercancelrequestandnewordersingle
             require(f, &["CancelClOrdID"])?;
             if f.get("OrderID").is_none() && f.get("OrigClOrdID").is_none() {
                 return Err(Error::Validation(
@@ -478,7 +503,14 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
                 }
             }
         }
-        RequestKind::CancelAll | RequestKind::Limits | RequestKind::Instruments => (),
+        RequestKind::Instruments => {
+            // `0` asks for a single instrument, which `Symbol (55)` has to name:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#instrumentlistrequest
+            if code(f, "InstrumentListRequestType") == Some("0") {
+                require(f, &["Symbol"])?;
+            }
+        }
+        RequestKind::CancelAll | RequestKind::Limits => (),
     }
     Ok(())
 }
@@ -511,7 +543,7 @@ fn fields_wire(
     dict: &Dictionary,
     rules: &Rules,
     fields: &Fields,
-    output: &mut Zeroizing<String>,
+    output: &mut dyn Write,
 ) -> Result<(), Error> {
     for rule in &rules.entries {
         let Some(value) = fields.get(&rule.name) else {
@@ -523,10 +555,9 @@ fn fields_wire(
             .and_then(|m| m.attr("number"))
             .ok_or(Error::Configuration("FIX field tag"))?;
         let text = Zeroizing::new(wire_value(value)?);
-        output.push_str(tag);
-        output.push('=');
-        output.push_str(&text);
-        output.push('\x01');
+        for part in [tag, "=", &text, "\x01"] {
+            put(output, part.as_bytes())?;
+        }
         if let Value::Group(entries) = value {
             let nested = rule
                 .group
@@ -546,14 +577,14 @@ pub(super) fn encode(
     header: &Header,
     recv_window: Option<Decimal>,
 ) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let sender = header
-        .sender
-        .as_ref()
-        .ok_or(Error::Validation("outbound FIX sender required"))?;
-    let target = header
-        .target
-        .as_ref()
-        .ok_or(Error::Validation("outbound FIX target required"))?;
+    let sender = header.sender.as_ref().ok_or(Error::FixField {
+        tag: 49,
+        reason: "outbound FIX sender required",
+    })?;
+    let target = header.target.as_ref().ok_or(Error::FixField {
+        tag: 56,
+        reason: "outbound FIX target required",
+    })?;
     if target.as_str() != "SPOT" {
         return Err(Error::Validation("FIX target must be SPOT"));
     }
@@ -563,21 +594,88 @@ pub(super) fn encode(
         .get(kind)
         .ok_or(Error::Validation("unsupported outbound FIX message"))?;
     validate_fields(dict, rules, fields)?;
-    let mut body = Zeroizing::new(format!(
+    let start = format!(
         "35={kind}\x0134={}\x0149={}\x0152={}\x0156={}\x01",
         header.sequence,
         sender.as_str(),
         header.sending_time.wire()?,
         target.as_str()
-    ));
-    if let Some(window) = recv_window {
-        write!(body, "25000={window}\x01")
-            .map_err(|_| Error::Validation("FIX receive window encoding"))?;
+    );
+    let window = recv_window.map_or_else(String::new, |window| format!("25000={window}\x01"));
+    // A Logon holds the API key and its signature, so each buffer is allocated at its full size:
+    // one that grew would leave a copy of them behind.
+    let body = written(0, |output| {
+        put(output, start.as_bytes())?;
+        put(output, window.as_bytes())?;
+        fields_wire(dict, rules, fields, output)
+    })?;
+    let prefix = format!("8=FIX.4.4\x019={}\x01", body.len());
+    let sum = |bytes: &[u8]| bytes.iter().fold(0_u8, |sum, b| sum.wrapping_add(*b));
+    let checksum = sum(prefix.as_bytes()).wrapping_add(sum(&body));
+    let trailer = format!("10={checksum:03}\x01");
+    written(0, |output| {
+        [prefix.as_bytes(), &body, trailer.as_bytes()]
+            .into_iter()
+            .try_for_each(|part| put(output, part))
+    })
+}
+/// Write one part of a message.
+pub(super) fn put(output: &mut dyn Write, bytes: &[u8]) -> Result<(), Error> {
+    output
+        .write_all(bytes)
+        .map_err(|_| Error::Validation("FIX message encoding"))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "synthetic Logon values")]
+mod tests {
+    use super::*;
+    use crate::{
+        SensitiveString,
+        core::zeroized::assert_zeroized_on_drop,
+        core_trading::spot::fix::{CompId, Message, Timestamp, binary, decode, decode_sbe},
+    };
+
+    /// Growing would free a buffer with the API key and the signature still in it.
+    #[test]
+    fn a_logon_is_written_without_moving() {
+        let (key, signature) = ("k".repeat(64), "s".repeat(88));
+        let logon = |text: bool| {
+            let mut fields = Fields::new(Role::OrderEntry)
+                .with("EncryptMethod", Value::Code("0".into()))
+                .and_then(|fields| fields.with("HeartBtInt", Value::Integer(30)))
+                .and_then(|fields| {
+                    fields.with("RawData", Value::Text(SensitiveString::new(&*signature)))
+                })
+                .and_then(|fields| fields.with("ResetSeqNumFlag", Value::Boolean(true)))
+                .and_then(|fields| {
+                    fields.with("Username", Value::Text(SensitiveString::new(&*key)))
+                })
+                .and_then(|fields| fields.with("MessageHandling", Value::Code("2".into())))
+                .unwrap();
+            if text {
+                fields = fields.with("RawDataLength", Value::Unsigned(88)).unwrap();
+            }
+            fields
+        };
+        let header = Header::request(
+            CompId::new("CLIENT").unwrap(),
+            1,
+            Timestamp::from_micros(1_790_471_000_123_456).unwrap(),
+        )
+        .unwrap();
+        let window = Some(Decimal::from(5_000));
+        let text = encode(Role::OrderEntry, "A", &logon(true), &header, window).unwrap();
+        let native = binary::encode("A", &logon(false), &header, &[], window).unwrap();
+        let check = |bytes: &Zeroizing<Vec<u8>>, message: Message| {
+            assert_zeroized_on_drop(bytes);
+            assert_eq!(bytes.capacity(), bytes.len());
+            for (name, sent) in [("Username", &key), ("RawData", &signature)] {
+                let sent = Value::Text(SensitiveString::new(sent.as_str()));
+                assert_eq!(message.field(name), Some(&sent));
+            }
+        };
+        check(&text, decode(Role::OrderEntry, &text).unwrap());
+        check(&native, decode_sbe(Role::OrderEntry, &native).unwrap());
     }
-    fields_wire(dict, rules, fields, &mut body)?;
-    let mut output = Zeroizing::new(format!("8=FIX.4.4\x019={}\x01", body.len()).into_bytes());
-    output.extend_from_slice(body.as_bytes());
-    let checksum = output.iter().fold(0_u8, |sum, b| sum.wrapping_add(*b));
-    output.extend_from_slice(format!("10={checksum:03}\x01").as_bytes());
-    Ok(output)
 }

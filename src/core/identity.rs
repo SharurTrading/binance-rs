@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::Error;
-use super::wire::refused;
-use serde::{Deserialize, Serialize};
+use super::decode::whole_part;
+use super::wire::{UnknownMessage, refused};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+/// What a [`Symbol`] expects, for refusals.
+pub(crate) const SYMBOL: &str = "a nonempty symbol without control characters";
 
 macro_rules! identity {
-    ($name:ident, $doc:literal, $expected:literal, $validate:expr) => {
+    ($name:ident, $doc:literal, $expected:expr, $validate:expr) => {
         #[doc = $doc]
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
         #[serde(transparent)]
@@ -50,7 +54,7 @@ identity!(
 identity!(
     Symbol,
     "A provider-supplied symbol; never infer assets from its spelling.",
-    "a nonempty symbol without control characters",
+    SYMBOL,
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 identity!(
@@ -69,11 +73,60 @@ identity!(
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 
+/// An identity as the venue states it, kept even in a form that its type refuses.
+///
+/// An order event can be the only push that reports a fill, one balance or position row must
+/// not cost a whole account statement, one row not a whole list, and one asset not the answer
+/// that the venue has given to a repayment. A readable statement is
+/// validated as `T`. Any other JSON, such as a number, an empty string or a client order ID
+/// outside the documented grammar, stays in `Unreadable` exactly as sent, and the rest of the
+/// message is delivered with it. The consumer decides what such a statement means for that
+/// order or row alone.
+///
+/// An identity that Binance documents as text without a grammar, such as an account alias, is a
+/// `StatedIdentity<String>`: any text is `Named`, even an empty one, and other JSON `Unreadable`.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum StatedIdentity<T> {
+    /// The validated identity, exactly as the venue spelled it.
+    Named(T),
+    /// Stated evidence the type refuses, retained exactly; never logged implicitly.
+    Unreadable(UnknownMessage),
+}
+impl<T> StatedIdentity<T> {
+    /// The validated identity, or `None` when the venue's statement is `Unreadable`.
+    #[must_use]
+    pub fn named(&self) -> Option<&T> {
+        match self {
+            Self::Named(identity) => Some(identity),
+            Self::Unreadable(_) => None,
+        }
+    }
+}
+impl<T: Serialize> Serialize for StatedIdentity<T> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Named(identity) => identity.serialize(s),
+            Self::Unreadable(value) => value.serialize(s),
+        }
+    }
+}
+impl<'de, T: DeserializeOwned> Deserialize<'de> for StatedIdentity<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = whole_part(d)?;
+        Ok(T::deserialize(&**value).map_or_else(
+            |_| Self::Unreadable(UnknownMessage::kept(value)),
+            Self::Named,
+        ))
+    }
+}
+
 /// A provider secret, such as a listen key or a signed download link: redacted, and
 /// zeroized when its last clone drops.
 ///
 /// Sending or receiving one also leaves copies that are not cleared, most of them inside the
-/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of a listen key or token.
+/// HTTP, TLS, WebSocket and JSON libraries. `SECURITY.md` lists those of an API key, a secret
+/// key, a listen key or a listen token.
 #[derive(Clone)]
 pub struct SensitiveString(std::sync::Arc<zeroize::Zeroizing<String>>);
 impl SensitiveString {

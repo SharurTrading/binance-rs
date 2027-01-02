@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Decimal, Error, core::ParameterView};
+use crate::{
+    Decimal, Error,
+    core::{ParameterView, interval::DAY},
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -34,38 +37,25 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
             }
         }
     }
-    if p.contains_key("symbol") && p.contains_key("symbols") {
-        return Err(Error::Validation("symbol conflicts with symbols"));
-    }
-    if matches!(op, "ticker" | "tickerTradingDay")
-        && !p.contains_key("symbol")
-        && !p.contains_key("symbols")
+    super::selection::validate(op, p)?;
+    if p.get("symbols")
+        .and_then(Value::as_array)
+        .is_some_and(Vec::is_empty)
     {
-        return Err(Error::Validation("ticker symbol selection required"));
-    }
-    if let Some(symbols) = p.get("symbols") {
-        let symbols = symbols
-            .as_array()
-            .ok_or(Error::Validation("symbols array"))?;
-        if symbols.is_empty() {
-            return Err(Error::Validation("empty symbols"));
-        }
-        for s in symbols {
-            crate::Symbol::new(s.as_str().ok_or(Error::Validation("symbol identity"))?)?;
-        }
+        return Err(Error::Validation("empty symbols"));
     }
     if p.get("limit")
         .is_some_and(|v| v.as_i64().is_none_or(|v| v < 1))
     {
         return Err(Error::Validation("positive limit"));
     }
-    if let (Some(start), Some(end)) = (
-        p.get("startTime").and_then(Value::as_i64),
-        p.get("endTime").and_then(Value::as_i64),
-    ) && (start < 0 || end < start)
-    {
-        return Err(Error::Validation("time range"));
-    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account
+    let longest = matches!(
+        op,
+        "allOrders" | "allOrderList" | "allOrderLists" | "myTrades" | "myAllocations"
+    )
+    .then_some(DAY);
+    super::selection::time_range(p, longest)?;
     if matches!(
         op,
         "getOrder" | "deleteOrder" | "orderStatus" | "orderCancel"
@@ -157,24 +147,7 @@ fn validate_filter<'a>(
 /// The rules of one order, whether it is sent alone or is a leg of a list.
 pub(super) fn validate_order(p: &impl ParameterView) -> Result<(), Error> {
     validate_order_terms(p)?;
-    validate_iceberg(p)
-}
-
-// An iceberg has to be GTC. A LIMIT_MAKER is that without naming a time in force. The pages
-// disagree on whether it has to name one beside `icebergQty`, so the client does not ask for
-// it; docs/spot-coinm-coverage.md#spot-iceberg-orders compares them:
-// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order
-// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco
-// https://developers.binance.com/en/docs/products/spot/errors
-fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
-    let time_in_force = match text(p, "type") {
-        Some("LIMIT_MAKER") if !p.contains_key("timeInForce") => Some("GTC"),
-        _ => text(p, "timeInForce"),
-    };
-    if p.contains_key("icebergQty") && time_in_force != Some("GTC") {
-        return Err(Error::Validation("iceberg requires GTC"));
-    }
-    Ok(())
+    super::order_fields::validate(p)
 }
 
 fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
@@ -345,6 +318,7 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
             .map(str::to_owned);
         let client_order_id_omitted = sent_id.is_some() && client_order_id.is_none();
         let valid_ack = response.is_some_and(|v| {
+            let v = crate::core::exact::Exact(v);
             if name == "cancel" {
                 super::rest_models::OrderCancelReplaceResponseCancelResponse::deserialize(v).is_ok()
             } else {
@@ -418,7 +392,6 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
     }
     match op {
         "orderCancelReplace" => {
-            required(p, &["cancelNewClientOrderId"])?;
             if !p.contains_key("cancelOrderId") && !p.contains_key("cancelOrigClientOrderId") {
                 return Err(Error::Validation("cancel identity required"));
             }
@@ -435,11 +408,10 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
         {
             return Err(Error::Validation("list identity required"));
         }
-        "deleteOrderList" | "orderListCancel" => {
-            required(p, &["newClientOrderId"])?;
-            if !p.contains_key("orderListId") && !p.contains_key("listClientOrderId") {
-                return Err(Error::Validation("list identity required"));
-            }
+        "deleteOrderList" | "orderListCancel"
+            if !p.contains_key("orderListId") && !p.contains_key("listClientOrderId") =>
+        {
+            return Err(Error::Validation("list identity required"));
         }
         "sorOrder" | "sorOrderPlace" | "sorOrderTest" => {
             validate_order(p)?;
@@ -447,6 +419,10 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
                 || p.contains_key("quoteOrderQty")
             {
                 return Err(Error::Validation("SOR order type/amount"));
+            }
+            // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#sor-order-place
+            if text(p, "type") == Some("MARKET") && p.contains_key("timeInForce") {
+                return Err(Error::Validation("SOR time in force needs a LIMIT order"));
             }
         }
         "orderOco" | "orderListPlace" => {
@@ -463,25 +439,21 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
             if p.contains_key("stopLimitPrice") {
                 required(p, &["stopLimitTimeInForce"])?;
             }
-            // The LIMIT_MAKER leg has no time in force to state beside `limitIcebergQty`:
+            // `stopIcebergQty` is for a STOP_LOSS_LIMIT leg. Without `stopLimitPrice` that leg is
+            // a STOP_LOSS. The LIMIT_MAKER leg has no time in force to state beside
+            // `limitIcebergQty`:
             // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place
-            if p.contains_key("stopIcebergQty") && text(p, "stopLimitTimeInForce") != Some("GTC") {
-                return Err(Error::Validation("iceberg requires GTC"));
+            if p.contains_key("stopIcebergQty") {
+                if !p.contains_key("stopLimitPrice") {
+                    return Err(Error::Validation(super::order_fields::MARKET_ICEBERG));
+                }
+                if text(p, "stopLimitTimeInForce") != Some("GTC") {
+                    return Err(Error::Validation("iceberg requires GTC"));
+                }
             }
         }
         name if name.starts_with("orderListO") || name.starts_with("orderListPlaceO") => {
             super::order_lists::validate(op, p)?;
-        }
-        "myPreventedMatches"
-            if !p.contains_key("orderId") && !p.contains_key("preventedMatchId") =>
-        {
-            return Err(Error::Validation("prevented match identity required"));
-        }
-        "allOrderList" | "allOrderLists"
-            if p.contains_key("fromId")
-                && (p.contains_key("startTime") || p.contains_key("endTime")) =>
-        {
-            return Err(Error::Validation("fromId conflicts with time range"));
         }
         _ => (),
     }

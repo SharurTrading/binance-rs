@@ -122,6 +122,7 @@ impl Reader<'_> {
             template_id: self.header.map(|h| h.2),
             offset: self.offset,
             reason,
+            malformed: None,
         }
     }
     fn read<const N: usize>(&mut self) -> Result<[u8; N], Error> {

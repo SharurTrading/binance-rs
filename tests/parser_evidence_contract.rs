@@ -11,7 +11,7 @@ use serde_json::json;
 
 // Official COIN-M stream schema: index price is financial evidence; delivery
 // symbols retain the funding-rate field as an empty string, never a zero.
-// https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml
+// https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml
 fn coinm_mark() -> serde_json::Value {
     json!({"e":"markPriceUpdate","E":1_596_095_725_000_i64,"s":"BTCUSD_201225",
         "p":"10934.62615417","P":"10962.17178236","i":"10933.62615417","r":"","T":0,"st":2})
@@ -195,8 +195,8 @@ fn spot_reference_price_preserves_explicit_null_and_exact_value() {
 #[test]
 fn spot_kline_close_prices_are_exact_decimal_evidence() {
     // A shortened Spot kline with stand-in prices and volume, issue #105.
-    let wire = json!({"e":"kline","s":"BTCUSDT","E":1_791_417_540_001_i64,"k":{
-        "t":1_791_417_480_000_i64,"T":1_791_417_539_999_i64,"s":"BTCUSDT","i":"1m",
+    let wire = json!({"e":"kline","s":"BTCUSDT","E":1_700_000_040_001_i64,"k":{
+        "t":1_699_999_980_000_i64,"T":1_700_000_039_999_i64,"s":"BTCUSDT","i":"1m",
         "o":"100.1","h":"102.3","l":"99.9","c":"101.23456789","v":"12","x":true}});
     let event: spot::stream_models::KlineEvent = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(event.k.c, Some(Decimal::new(10_123_456_789, 8)));
@@ -427,4 +427,21 @@ fn ticker_last_prices_refuse_non_decimal_evidence() {
     refuses_non_decimal_ticker_last_price::<
         coinm::stream_models::AllMarketMiniTickersStreamEventItem,
     >(&coinm_mini);
+}
+
+#[test]
+fn a_session_reply_states_the_settings_of_its_connection() {
+    let session = json!({
+        "apiKey": null, "authorizedSince": null, "connectedSince": 1, "serverTime": 2,
+        "returnRateLimits": false, "userDataStream": true
+    });
+    let spot: binance_client::spot::event_payloads::SessionStatus =
+        serde_json::from_value(session.clone()).unwrap();
+    assert_eq!(spot.return_rate_limits, Some(false));
+    assert_eq!(spot.user_data_stream, Some(true));
+    let usdm: binance_client::usdm::event_payloads::SessionStatus =
+        serde_json::from_value(session.clone()).unwrap();
+    assert_eq!(usdm.return_rate_limits, Some(false));
+    let coinm: coinm::event_payloads::SessionStatus = serde_json::from_value(session).unwrap();
+    assert_eq!(coinm.return_rate_limits, Some(false));
 }

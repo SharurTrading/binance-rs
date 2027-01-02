@@ -127,7 +127,7 @@ fn portfolio_balances_keep_native_asset_and_product_components() {
     let portfolio_margin::rest_models::AccountBalanceResponse::Multiple(data) = data else {
         panic!("native balance array")
     };
-    assert_eq!(data[0].asset.as_str(), "BTC");
+    assert_eq!(data[0].asset.as_str(), Some("BTC"));
     assert_eq!(
         data[0].total_wallet_balance,
         Decimal::from_str_exact("0.123456789123456789").unwrap()
@@ -559,8 +559,24 @@ fn native_conditional_bounds_and_price_match_amendments_are_usable() {
 
     use binance_client::ClientOrderId;
     use portfolio_margin::rest_requests::{
-        ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
+        ModifyCmOrder, ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
     };
+    // The page requires a price and the change log does not, so the venue decides.
+    let amendment = ModifyCmOrder::new()
+        .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+        .side("BUY")
+        .quantity(Decimal::ONE)
+        .orig_client_order_id(ClientOrderId::new("original").unwrap());
+    assert!(amendment.clone().build().is_err());
+    assert!(amendment.clone().price(Decimal::ONE).build().is_ok());
+    assert!(amendment.clone().price_match("QUEUE").build().is_ok());
+    assert!(
+        amendment
+            .price_match("QUEUE")
+            .price(Decimal::ONE)
+            .build()
+            .is_err()
+    );
     let amendment = ModifyUmOrder::new()
         .symbol(Symbol::new("BTCUSDT").unwrap())
         .side("BUY")
@@ -858,6 +874,20 @@ async fn cm_algo_operations_charge_their_documented_weight_and_one_order() {
     lost.finish().await;
 }
 
+/// "3 months": no three calendar months are longer than 92 days.
+#[test]
+fn portfolio_negative_balance_exchanges_span_at_most_three_months() {
+    let records = |span| {
+        portfolio_margin::rest_requests::QueryUserNegativeBalanceAutoExchangeRecord::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    let longest = 92 * 86_400_000;
+    assert!(records(longest).is_ok());
+    assert!(records(longest + 1).is_err());
+}
+
 #[tokio::test]
 async fn portfolio_download_jobs_each_keep_their_own_monthly_limit() {
     use portfolio_margin::rest_requests as pm;
@@ -885,7 +915,7 @@ async fn portfolio_download_jobs_each_keep_their_own_monthly_limit() {
                 client.$method(&request, deadline()).await,
                 Err(Error::Admission { .. })
             ));
-            let year = 365 * 86_400_000;
+            let year = 366 * 86_400_000;
             assert!(request.clone().end_time(year).build().is_ok());
             assert!(request.end_time(year + 1).build().is_err());
         };
@@ -939,7 +969,7 @@ async fn retail_collateral_tiers_are_a_key_only_read() {
         .await
         .unwrap()
         .data;
-    assert_eq!(tiers[0].asset.as_str(), "BNB");
+    assert_eq!(tiers[0].asset.named().unwrap().as_str(), "BNB");
     let tier = &tiers[0].collateral_info.as_ref().unwrap()[0];
     assert_eq!(
         tier.collateral_rate,

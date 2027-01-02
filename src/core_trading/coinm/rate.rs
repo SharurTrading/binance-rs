@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT-0
 
 // COIN-M operation costs are product policy; the shared core only admits/observes budgets.
-use crate::{Error, core::Cost};
+use crate::{
+    Error,
+    core::{Cost, rate::DownloadQuota},
+};
 use std::collections::BTreeMap;
 
 pub(crate) fn cost(
@@ -23,9 +26,9 @@ pub(crate) fn cost(
         ),
         ..Cost::default()
     };
-    // A conditional algo placement consumes the same order slots as a plain
-    // order: the demo probe of 2026-10-03 observed one slot on each of
-    // X-MBX-ORDER-COUNT-10S/-1M per accepted algoOrder (issue #11).
+    // A conditional placement takes one slot on each order limit, as a plain order does:
+    // the REST page states it and a Demo probe of 2026-10-03 observed it. The WebSocket API
+    // page states only its IP weight of 0, so that transport is charged the same slots.
     if matches!(op.name, "newOrder" | "newAlgoOrder" | "modifyOrder") {
         c.orders10 = 1;
         c.orders60 = 1;
@@ -36,10 +39,10 @@ pub(crate) fn cost(
     }
 
     c.download = match op.name {
-        "getDownloadIdForFuturesOrderHistory" => 4,
-        "getDownloadIdForFuturesTradeHistory" => 5,
-        "getDownloadIdForFuturesTransactionHistory" => 6,
-        _ => 0,
+        "getDownloadIdForFuturesOrderHistory" => Some(DownloadQuota::CoinmOrders),
+        "getDownloadIdForFuturesTradeHistory" => Some(DownloadQuota::CoinmTrades),
+        "getDownloadIdForFuturesTransactionHistory" => Some(DownloadQuota::FuturesTransactions),
+        _ => None,
     };
     if op.path.starts_with("/dapi/") {
         // Whether these count against the USDⓈ-M WebSocket API limit, as USDⓈ-M's
@@ -118,7 +121,6 @@ fn weight(
             1001..=1500 => 10,
             _ => return Err(Error::Validation("kline limit")),
         },
-        "modifyOrder" => 1,
         "newOrder" => 0,
         "accountTradeList" | "allOrders" | "placeMultipleOrders" | "modifyMultipleOrders" => 5,
         _ => op.weight,
@@ -196,6 +198,17 @@ mod tests {
         assert_eq!(cost(FundingInfo::OP, &BTreeMap::new()).unwrap().weight, 0);
     }
     #[test]
+    fn an_order_amendment_charges_order_slots_and_no_weight_on_either_transport() {
+        for op in [
+            crate::coinm::rest_requests::ModifyOrder::OP,
+            crate::coinm::ws_requests::ModifyOrder::OP,
+        ] {
+            let charge = cost(op, &BTreeMap::new()).unwrap();
+            assert_eq!((charge.weight, charge.ws_weight), (0, 0), "{}", op.path);
+            assert_eq!((charge.orders10, charge.orders60), (1, 1), "{}", op.path);
+        }
+    }
+    #[test]
     fn each_coinm_download_kind_admits_its_documented_calendar_month_quota() {
         use super::super::rest_requests::{
             GetDownloadIdForFuturesOrderHistory, GetDownloadIdForFuturesTradeHistory,
@@ -227,8 +240,10 @@ mod tests {
             crate::coinm::rest_requests::CancelOrder::OP,
             crate::coinm::rest_requests::CancelAlgoOrder::OP,
             crate::coinm::rest_requests::CancelAllOpenOrders::OP,
+            crate::coinm::rest_requests::CancelAllAlgoOpenOrders::OP,
             crate::coinm::rest_requests::CancelMultipleOrders::OP,
             crate::coinm::ws_requests::CancelOrder::OP,
+            crate::coinm::ws_requests::CancelAlgoOrder::OP,
         ] {
             let cost = super::cost(op, &empty).unwrap();
             assert!(cost.exit.is_eligible(), "{}", op.name);
@@ -245,6 +260,7 @@ mod tests {
         for op in [
             crate::coinm::rest_requests::NewOrder::OP,
             crate::coinm::rest_requests::NewAlgoOrder::OP,
+            crate::coinm::ws_requests::NewAlgoOrder::OP,
         ] {
             assert!(
                 !super::cost(op, &BTreeMap::new())

@@ -340,9 +340,9 @@ fn never_refusal_statuses(page: &Value) -> Vec<u16> {
         .collect()
 }
 
-/// Refusals the product's other official pages document, where the evidence lists any.
-fn refusals_documented_elsewhere(page: &Value) -> Vec<i64> {
-    page["documented_elsewhere"]
+/// Codes the product's other official pages document, where the evidence lists any under `set`.
+fn codes_of_other_pages(page: &Value, set: &str) -> Vec<i64> {
+    page[set]
         .as_array()
         .into_iter()
         .flatten()
@@ -350,10 +350,21 @@ fn refusals_documented_elsewhere(page: &Value) -> Vec<i64> {
         .collect()
 }
 
+/// Refusals the product's other official pages document.
+fn refusals_documented_elsewhere(page: &Value) -> Vec<i64> {
+    codes_of_other_pages(page, "documented_elsewhere")
+}
+
+/// Codes the product's other official pages document without settling the outcome.
+fn open_codes_documented_elsewhere(page: &Value) -> Vec<i64> {
+    codes_of_other_pages(page, "never_definitive_elsewhere")
+}
+
 async fn assert_classification_follows(page: &Value, product: Product) {
     let mut definitive = definitive_codes(page);
     definitive.extend(refusals_documented_elsewhere(page));
-    let never = never_definitive_codes(page);
+    let mut never = never_definitive_codes(page);
+    never.extend(open_codes_documented_elsewhere(page));
     for code in &definitive {
         assert_eq!(
             venue_failure(product, 400, &refusal(*code)).await,
@@ -411,7 +422,11 @@ async fn coinm_classification_follows_its_pinned_error_code_page() {
 /// The answer COIN-M Demo gave a post-only order on 2026-12-24. Its page leaves the code out.
 #[tokio::test]
 async fn a_post_only_order_that_would_take_is_refused_on_coinm() {
-    let answer = r#"{"code":-5022,"msg":"Due to the order could not be executed as maker, the Post Only order will be rejected. The order will not be recorded in the order history"}"#;
+    let recording: Value = serde_json::from_str(include_str!(
+        "fixtures/demo-coinm-post-only-refusal-2026-12-24.json"
+    ))
+    .unwrap();
+    let answer = recording["events"][0]["raw"].as_str().unwrap();
     assert_eq!(
         venue_failure(Product::Coinm, 400, answer).await,
         (Some(-5022), Outcome::Rejected)
@@ -502,9 +517,17 @@ fn every_page_code_is_in_exactly_one_set_with_the_venues_words_for_an_open_one()
             usize::try_from(page["page_code_count"].as_u64().unwrap()).unwrap(),
             "{source}: the two sets do not cover the page"
         );
-        for code in refusals_documented_elsewhere(&page) {
-            assert!(!distinct.contains(&code), "{source}: {code} is on the page");
+        let mut elsewhere = refusals_documented_elsewhere(&page);
+        elsewhere.extend(open_codes_documented_elsewhere(&page));
+        for code in &elsewhere {
+            assert!(!distinct.contains(code), "{source}: {code} is on the page");
         }
+        let listed = elsewhere.len();
+        assert_eq!(
+            elsewhere.into_iter().collect::<BTreeSet<i64>>().len(),
+            listed,
+            "{source}: a code of another page is listed twice"
+        );
         for entry in page["never_definitive"].as_array().unwrap() {
             assert!(!entry["reason"].as_str().unwrap().is_empty(), "{entry}");
             // A page names -1010 among the matching-engine codes and gives it no message.
@@ -518,10 +541,11 @@ fn every_page_code_is_in_exactly_one_set_with_the_venues_words_for_an_open_one()
 }
 
 /// The fields that settle an answer another way than the two page sets alone do.
-const EXCEPTIONS: [&str; 9] = [
+const EXCEPTIONS: [&str; 10] = [
     "http_503_failures",
     "definitive_http_503",
     "documented_elsewhere",
+    "never_definitive_elsewhere",
     "observed",
     "repayment",
     "definitive_submission_statuses",
@@ -546,23 +570,77 @@ fn the_stated_rule_names_every_exception_the_evidence_holds() {
     }
 }
 
+/// The codes one product takes from official pages other than its error-code page.
+struct OtherPages {
+    evidence: &'static str,
+    refusals: &'static [i64],
+    open: &'static [i64],
+    /// Where the product's own pages start, below the documentation root.
+    own: &'static [&'static str],
+}
+
+const OTHER_PAGES: [OtherPages; 3] = [
+    OtherPages {
+        evidence: MARGIN_PAGE,
+        refusals: &[-1209, -3086, -3116, -3118],
+        open: &[],
+        own: &["products/margin-trading/"],
+    },
+    OtherPages {
+        evidence: WALLET_PAGE,
+        refusals: &[-30106, -31002],
+        open: &[-9000],
+        own: &["products/wallet/", "catalog/core-trading-wallet/"],
+    },
+    OtherPages {
+        evidence: SUB_ACCOUNT_PAGE,
+        refusals: &[],
+        open: &[-9000],
+        own: &["catalog/vip-and-institutional-sub-account/"],
+    },
+];
+
 #[test]
-fn a_refusal_taken_from_another_page_pins_that_page() {
-    let page = page(MARGIN_PAGE);
-    let elsewhere = page["documented_elsewhere"].as_array().unwrap();
-    let reasons = page["definitive_reasons"].as_array().unwrap();
-    let sourced = reasons.iter().filter(|entry| entry.get("source").is_some());
-    for entry in elsewhere.iter().chain(sourced) {
-        let source = entry["source"].as_str().unwrap();
-        assert!(
-            source.starts_with("https://developers.binance.com/en/docs/products/margin-trading/")
-                && !source.contains(' '),
-            "{entry}"
-        );
-        let hash = entry["sha256"].as_str().unwrap();
-        assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
-        assert!(entry["checked"].is_string(), "{entry}");
-        assert!(entry["page_last_modified"].is_string(), "{entry}");
+fn a_code_taken_from_another_page_pins_that_page() {
+    for product in &OTHER_PAGES {
+        let page = page(product.evidence);
+        assert_eq!(refusals_documented_elsewhere(&page), product.refusals);
+        assert_eq!(open_codes_documented_elsewhere(&page), product.open);
+        let entries = ["documented_elsewhere", "never_definitive_elsewhere"]
+            .into_iter()
+            .filter_map(|set| page[set].as_array())
+            .flatten();
+        let reasons = page["definitive_reasons"].as_array().unwrap();
+        let sourced = reasons.iter().filter(|entry| entry.get("source").is_some());
+        for entry in entries.chain(sourced) {
+            let source = entry["source"].as_str().unwrap();
+            let path = source
+                .strip_prefix("https://developers.binance.com/en/docs/")
+                .unwrap();
+            assert!(
+                product.own.iter().any(|own| path.starts_with(own)) && !path.contains(' '),
+                "{entry}"
+            );
+            let hash = entry["sha256"].as_str().unwrap();
+            assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+            for field in ["checked", "page_last_modified", "reason"] {
+                assert!(
+                    entry[field].as_str().is_some_and(|text| !text.is_empty()),
+                    "{field}: {entry}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_listed_products_take_codes_from_other_pages() {
+    for text in PAGES {
+        let page = page(text);
+        let takes = page.get("documented_elsewhere").is_some()
+            || page.get("never_definitive_elsewhere").is_some();
+        let listed = OTHER_PAGES.iter().any(|product| product.evidence == text);
+        assert_eq!(takes, listed, "{}", page["source"]);
     }
 }
 

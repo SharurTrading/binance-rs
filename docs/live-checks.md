@@ -43,9 +43,10 @@ None of these has been run on Binance since it was written or last changed. Each
 the operator authorizes and runs it, and records the answer with its date here and in the page
 named beside it.
 
-Normal CI runs the three in `demo_spot_orders` against a loopback venue, from the first request to
-the cleanup, also where an answer is lost or a cancel is refused. That shows that each can reach
-its answer and cleans up or fails, not what Binance answers.
+Normal CI runs those in `demo_spot_orders`, `demo_coinm_order_capture` and
+`demo_spot_report_capture` against a loopback venue, from the first request to the cleanup, also
+where an answer is lost or unreadable or a cancel is refused. That shows that each can reach its
+answer and cleans up or fails, not what Binance answers.
 
 | Question | Probe | Rests on |
 | --- | --- | --- |
@@ -56,6 +57,9 @@ its answer and cleans up or fails, not what Binance answers.
 | May a Spot `LIMIT_MAKER` iceberg name no time in force? | `limit_maker_iceberg_without_a_time_in_force` | [Spot icebergs](spot-coinm-coverage.md#spot-iceberg-orders) |
 | What do `ListTriggerAction` `1` and `2` do to the pending pair of a FIX OTOCO or OPOCO? | `list_trigger_actions_on_a_pending_pair` | [FIX order lists](core-protocols.md#sources-and-pinned-facts) |
 | Do the echoes of a close-position algo order and of COIN-M WebSocket API orders still look as recorded on 2026-12-12? | The three in `demo_order_echo_capture` | [Spot and COIN-M](spot-coinm-coverage.md) |
+| Does COIN-M still refuse a post-only order that would take with `-5022`, as recorded on 2026-12-24? | `demo_coinm_post_only_refusal` | [Behaviour guide](behaviour-guide.md) |
+| Do the replies to placing, listing and cancelling a COIN-M algo order still look as recorded on 2026-10-03? | `demo_coinm_algo_lifecycle` | [Spot and COIN-M](spot-coinm-coverage.md) |
+| Does Spot still report a pending stop without a size, and its end without a client order ID, as recorded on 2026-12-26? | `demo_spot_execution_reports` | [Spot and COIN-M](spot-coinm-coverage.md) |
 
 Two signed reads go to production, because Binance has no Demo for these hosts. They need a key
 that can only read, and print header names and counts only. The margin check reads isolated
@@ -90,7 +94,14 @@ cargo test --locked --test demo_spot_orders order_replies_in_sbe -- --ignored --
 cargo test --locked --test demo_order_echo_capture usdm_close_position_algo_echoes_gte_gtc_and_cleans_up -- --ignored --nocapture
 cargo test --locked --test demo_order_echo_capture coinm_close_position_algo_echoes_gte_gtc_and_cleans_up -- --ignored --nocapture
 cargo test --locked --test demo_order_echo_capture coinm_websocket_order_echoes_carry_typed_fields_and_clean_up -- --ignored --nocapture
+cargo test --locked --test demo_coinm_order_capture demo_coinm_post_only_refusal -- --ignored --nocapture
+cargo test --locked --test demo_coinm_order_capture demo_coinm_algo_lifecycle -- --ignored --nocapture
+cargo test --locked --test demo_spot_report_capture demo_spot_execution_reports -- --ignored --nocapture
 ```
 
-The last three write a scrubbed recording to `tests/fixtures`;
+Do not interrupt a probe, because that skips its cleanup. The last one waits up to 15 minutes for
+the market to rise by about two hundredths of a percent. If the market falls by two percent first,
+or the time runs out, it fails once nothing is left of what it bought; run it again.
+
+All but the first two write a scrubbed recording to `tests/fixtures`;
 [CONTRIBUTING.md](../CONTRIBUTING.md#recordings) says how to check and compare it.

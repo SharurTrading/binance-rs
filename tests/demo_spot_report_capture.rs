@@ -1,0 +1,990 @@
+// SPDX-FileCopyrightText: 2026 Kevin Monaghan
+// SPDX-License-Identifier: MIT-0
+
+//! Explicitly invoked, credentialed Spot Demo probe for the recording
+//! `demo-spot-execution-reports` in `tests/fixtures`. It never runs in normal CI (`--ignored`
+//! only), needs the operator's authorization and refuses to start unless
+//! `TEST_PLACES_DEMO_ORDERS` is `1`, or beside an open BTCUSDT order.
+//!
+//! The recording is about the stop of a pair: a report that states no size, because the entry
+//! that pays for the pair had yet to fill, and a report that names no client order ID, because
+//! the venue ended the stop when the target filled. So the probe buys the smallest amount with a
+//! pair that sells it again, and waits until the target has filled.
+//!
+//! It keeps every reply and user event of its connection, cancels and sells what is left on
+//! every path, and then writes a scrubbed recording dated by the run. Only after that does it
+//! check the two reports. It fails unless the venue has shown no open order and the BTC that the
+//! account held before; that rule is in `tests/support/close_out.rs`.
+//!
+//! Normal CI runs it here from its first request to its recording, without credentials, against
+//! a loopback venue.
+
+#![cfg(test)]
+
+#[path = "support/close_out.rs"]
+mod close_out;
+#[path = "support/loopback.rs"]
+mod loopback;
+#[path = "support/order_probe.rs"]
+mod order_probe;
+#[allow(
+    dead_code,
+    reason = "shared recorder; this probe uses the WebSocket API only"
+)]
+#[path = "support/recording.rs"]
+mod recording;
+#[path = "support/recording_folder.rs"]
+mod recording_folder;
+#[path = "support/spot_holdings.rs"]
+mod spot_holdings;
+
+use binance_client::spot::{
+    self, ApiEvent, ApiEvents, ClientOrderId,
+    enums::OrderStatus,
+    event_payloads::UserPayload,
+    rest_models::ExchangeInfoResponseSymbolsItemFiltersItem as Filter,
+    rest_requests::ExchangeInfo,
+    stream_models::ExecutionReportEvent,
+    ws_requests::{OrderListPlaceOpoco, UserDataStreamSubscribeSignature},
+};
+use binance_client::{Credentials, Decimal, Error, RequestId, StatedIdentity, WeightPools};
+use close_out::PAUSE;
+use futures_util::{SinkExt, StreamExt};
+use loopback::{Loopback, Reply, Request, json};
+use recording::{INCOMPLETE_NOTE, QUIET, Recorder, Target, told};
+use recording_folder::Folder;
+use serde_json::{Value, json};
+use spot_holdings::{begin, deadline, decimal, market, order_id, owned_cleanup, symbol};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+use tokio_websockets::{Message, ServerBuilder};
+
+const ENDPOINT: &str = "wss://demo-ws-api.binance.com/ws-api/v3";
+const RUN: &str = "demo-spot-execution-reports";
+
+/// How long the target may take to fill. The pair of the committed recording took 196 seconds.
+const PATIENCE: Duration = Duration::from_mins(15);
+
+/// Where the probe runs: on Demo, or offline on the loopback venue.
+struct Site {
+    /// With the endpoint for REST. The checks and the cleanup use it directly: what they do to
+    /// an order is reported on the recorded connection.
+    config: spot::Config,
+    socket: String,
+    patience: Duration,
+    /// How long a cleanup waits between two reads.
+    pause: Duration,
+    /// How long the connection must bring nothing at the end.
+    quiet: Duration,
+}
+
+impl Site {
+    fn demo(credentials: Credentials) -> Self {
+        let config = spot::Config::new(spot::Environment::Demo).expect("a configuration");
+        Self {
+            config: config.credentials(credentials),
+            socket: ENDPOINT.to_owned(),
+            patience: PATIENCE,
+            pause: PAUSE,
+            quiet: QUIET,
+        }
+    }
+}
+
+/// What the filters of BTCUSDT demand of an order.
+struct Rules {
+    step: Decimal,
+    min_quantity: Decimal,
+    min_notional: Decimal,
+}
+
+async fn rules(client: &spot::RestClient) -> Result<Rules, Error> {
+    let request = ExchangeInfo::new().symbol(symbol());
+    let listing = client.exchange_info(&request, deadline()).await?.data;
+    let mut symbols = listing.symbols.unwrap_or_default().into_iter();
+    let filters = symbols
+        .find(|row| row.symbol.as_ref() == Some(&symbol()))
+        .and_then(|row| row.filters)
+        .ok_or(Error::Validation("the venue states no filters"))?;
+    let lot = filters.iter().find_map(|filter| match filter {
+        Filter::LotSize(lot) => Some((lot.step_size, lot.min_qty)),
+        _ => None,
+    });
+    let notional = filters.iter().filter_map(|filter| match filter {
+        Filter::Notional(rule) => Some(rule.min_notional),
+        Filter::MinNotional(rule) => Some(rule.min_notional),
+        _ => None,
+    });
+    let (step, min_quantity) = lot.ok_or(Error::Validation("the venue states no lot size"))?;
+    Ok(Rules {
+        step,
+        min_quantity,
+        min_notional: notional
+            .max()
+            .ok_or(Error::Validation("the venue states no least value"))?,
+    })
+}
+
+/// The smallest amount to buy so that the filters still let the stop sell it. A commission can
+/// come off the amount bought, and the venue then rounds the rest down to whole steps:
+/// <https://developers.binance.com/en/docs/products/spot/faqs/opo>. One hundredth leaves room for
+/// it. `None` if a filter is zero where it may not be.
+fn smallest_entry(rules: &Rules, stop: Decimal) -> Option<Decimal> {
+    let whole_steps = |amount: Decimal| Some(amount.checked_div(rules.step)?.ceil() * rules.step);
+    let worth = rules.min_notional.checked_div(stop)?;
+    let exit = whole_steps(worth.max(rules.min_quantity))?;
+    whole_steps(exit.checked_div(decimal("0.99"))?)
+}
+
+/// What the order list is placed with.
+struct Terms {
+    quantity: Decimal,
+    entry: Decimal,
+    stop: Decimal,
+    target: Decimal,
+}
+
+/// The entry is a hundredth above the market, so it fills at once. The target is two hundredths
+/// of a percent above and the stop two percent below, so the target all but always fills first,
+/// and soon. Prices are whole USDT, which fits any tick size.
+fn terms(rules: &Rules, (bid, ask): (Decimal, Decimal)) -> Option<Terms> {
+    let stop = (bid * decimal("0.98")).floor();
+    Some(Terms {
+        quantity: smallest_entry(rules, stop)?,
+        entry: (ask * decimal("1.01")).ceil(),
+        stop,
+        target: (ask * decimal("1.0002")).floor() + Decimal::ONE,
+    })
+}
+
+async fn plan(client: &spot::RestClient) -> Result<Terms, Error> {
+    let rules = rules(client).await?;
+    terms(&rules, market(client).await?).ok_or(Error::Validation("the filters allow no order"))
+}
+
+/// How the report on the end of the stop states it.
+#[derive(Debug, PartialEq)]
+struct Expiry {
+    names_a_client_order: bool,
+    reason: Option<String>,
+}
+
+/// One entry with its pair, and what the venue has reported of it so far.
+struct Pair {
+    entry: ClientOrderId,
+    stop: ClientOrderId,
+    target: ClientOrderId,
+    /// The size in each report on the stop while that was pending.
+    pending: Vec<Option<Decimal>>,
+    sold: bool,
+    expiry: Option<Expiry>,
+}
+
+/// The client order ID that an order was placed under. When something else ends an order, this
+/// is in `C`, and `c` is null or the ID of the cancel. `C` is empty otherwise.
+fn placed_as(report: &ExecutionReportEvent) -> Option<&ClientOrderId> {
+    let original = report.upper_c.as_ref().and_then(StatedIdentity::named);
+    original.or_else(|| report.c.as_ref().and_then(StatedIdentity::named))
+}
+
+impl Pair {
+    fn new() -> Self {
+        Self {
+            entry: order_id("entry"),
+            stop: order_id("stop"),
+            target: order_id("target"),
+            pending: Vec::new(),
+            sold: false,
+            expiry: None,
+        }
+    }
+
+    /// The venue sizes the pair itself, from what the entry bought. An entry that cannot fill
+    /// whole is not to fill at all, because the filters may not let a part be sold again. The
+    /// reply is to leave out the fills, whose prices a recording could not keep.
+    fn order(&self, terms: &Terms) -> OrderListPlaceOpoco {
+        OrderListPlaceOpoco::new()
+            .symbol(symbol())
+            .list_client_order_id(order_id("list"))
+            .response_type("RESULT")
+            .working_type("LIMIT")
+            .working_side("BUY")
+            .working_client_order_id(self.entry.clone())
+            .working_price(terms.entry)
+            .working_quantity(terms.quantity)
+            .working_time_in_force("FOK")
+            .pending_side("SELL")
+            .pending_above_type("LIMIT_MAKER")
+            .pending_above_client_order_id(self.target.clone())
+            .pending_above_price(terms.target)
+            .pending_below_type("STOP_LOSS")
+            .pending_below_client_order_id(self.stop.clone())
+            .pending_below_stop_price(terms.stop)
+    }
+
+    /// Takes one report in. True once the target has filled and the stop has expired, in either
+    /// order; an error once that can no longer happen.
+    fn hear(&mut self, report: &ExecutionReportEvent) -> Result<bool, String> {
+        let status = &report.upper_x;
+        let over = matches!(
+            status,
+            OrderStatus::Canceled
+                | OrderStatus::Rejected
+                | OrderStatus::Expired
+                | OrderStatus::ExpiredInMatch
+        );
+        let order = placed_as(report);
+        if order == Some(&self.stop) {
+            match status {
+                OrderStatus::PendingNew => self.pending.push(report.q),
+                OrderStatus::New => {}
+                OrderStatus::Expired => {
+                    self.expiry = Some(Expiry {
+                        names_a_client_order: report.c.is_some(),
+                        reason: report.e_r.clone(),
+                    });
+                }
+                other => return Err(format!("the stop is {}", other.as_str())),
+            }
+        } else if order == Some(&self.target) {
+            self.sold |= *status == OrderStatus::Filled;
+            if over {
+                return Err(format!("the target is {}", status.as_str()));
+            }
+        } else if order == Some(&self.entry) && over {
+            return Err(format!("the entry is {}", status.as_str()));
+        }
+        Ok(self.sold && self.expiry.is_some())
+    }
+
+    /// Places the list and listens until the pair is over. It must not panic: the caller cleans
+    /// up. An event that the client cannot read is recorded, so it ends the run only at its end.
+    async fn run(
+        &mut self,
+        client: &spot::WsClient,
+        events: &mut ApiEvents,
+        terms: &Terms,
+        patience: Duration,
+    ) -> Result<(), String> {
+        // A request ID is scrubbed, so it may not be a part of any other text in the recording.
+        let subscribe = UserDataStreamSubscribeSignature::new();
+        let id = told(RequestId::new("capture-1"))?;
+        told(
+            client
+                .user_data_stream_subscribe_signature(&subscribe, id, deadline())
+                .await,
+        )?;
+        let id = told(RequestId::new("capture-2"))?;
+        told(
+            client
+                .order_list_place_opoco(&self.order(terms), id, deadline())
+                .await,
+        )?;
+        let end = Instant::now() + patience;
+        let mut unread = Vec::new();
+        loop {
+            let event = tokio::time::timeout_at(end, events.recv())
+                .await
+                .map_err(|_| format!("the target did not fill in time; unread: {unread:?}"))?;
+            match event {
+                Some(ApiEvent::UserData {
+                    payload: UserPayload::ExecutionReport(report),
+                    ..
+                }) => {
+                    if self.hear(&report)? {
+                        break;
+                    }
+                }
+                Some(ApiEvent::RecordLoss { error, .. }) => unread.push(error),
+                Some(ApiEvent::Established(_) | ApiEvent::Unknown { .. }) => {}
+                Some(ApiEvent::UserData { payload, .. })
+                    if !matches!(payload, UserPayload::EventStreamTerminated(_)) => {}
+                other => return Err(format!("the connection is no use any more: {other:?}")),
+            }
+        }
+        if unread.is_empty() {
+            Ok(())
+        } else {
+            Err(format!("unread: {unread:?}"))
+        }
+    }
+
+    /// Whether the two reports are still what the committed recording shows.
+    fn as_recorded(&self) -> Result<(), String> {
+        let expiry = Expiry {
+            names_a_client_order: false,
+            reason: Some("OCO_TRIGGER".to_owned()),
+        };
+        let unsized_while_pending =
+            !self.pending.is_empty() && self.pending.iter().all(Option::is_none);
+        if unsized_while_pending && self.expiry.as_ref() == Some(&expiry) {
+            return Ok(());
+        }
+        Err(format!(
+            "the reports on the stop changed: pending with sizes {:?}, then {:?}",
+            self.pending, self.expiry
+        ))
+    }
+}
+
+async fn record_pair(site: &Site, target: Target) -> Result<(), String> {
+    let rest = told(spot::RestClient::new(site.config.clone()))?;
+    let start = begin(&rest).await?;
+    let terms = told(plan(&rest).await)?;
+    let recorder = Recorder::default();
+    let relay = recorder.websocket_api(&site.socket).await;
+    let config = told(site.config.clone().websocket_url(&relay.url))?;
+    let (client, mut events, driver) = told(spot::WsClient::connect(config).await)?;
+    let driver = tokio::spawn(driver.run());
+    let mut pair = Pair::new();
+    let ran = pair.run(&client, &mut events, &terms, site.patience).await;
+    let closed = owned_cleanup(&rest, start, site.pause).await;
+    // What is still on its way, such as the reports on the orders of the cleanup.
+    while let Ok(Some(_)) = tokio::time::timeout(site.quiet, events.recv()).await {}
+    let left = told(client.close().await);
+    while events.recv().await.is_some() {}
+    let stopped = told(driver.await).and_then(told);
+    let outcome = closed.and(ran).and(left).and(stopped);
+    target
+        .end_run(&recorder, [relay], "spot", ENDPOINT, outcome)
+        .await?;
+    pair.as_recorded()
+}
+
+/// Repeats `demo-spot-execution-reports`. It can take a quarter of an hour.
+#[tokio::test]
+#[ignore = "buys and sells on Demo; explicitly invoked only"]
+async fn demo_spot_execution_reports() -> Result<(), String> {
+    let site = Site::demo(order_probe::credentials());
+    record_pair(&site, Target::today(RUN)?).await
+}
+
+/// What the loopback venue makes of the order list.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Conduct {
+    /// The entry fills, then the target, and the venue ends the stop.
+    AsRecorded,
+    /// As `AsRecorded`, with an order ID of the wrong type in one report.
+    GarblesAReport,
+    RefusesTheList,
+    /// The entry cannot fill whole, which ends the list.
+    LeavesTheEntry,
+    /// The entry fills. The venue refuses the target and ends the stop.
+    RefusesTheTarget,
+    /// The entry fills, then the stop.
+    StopsOut,
+    /// The entry fills and the pair rests.
+    Waits,
+    /// As `Waits`, with a list ID of the wrong type in the reply.
+    Garbles,
+    /// As `Waits`, and the venue then ends the subscription.
+    EndsTheEvents,
+    /// As `Waits`, but the connection ends without a reply.
+    HangsUp,
+    /// As `Waits`, and every cancel is refused.
+    Keeps,
+}
+
+/// An account on a loopback venue.
+struct Account {
+    conduct: Conduct,
+    bitcoin: Decimal,
+    /// The client order ID of each open order.
+    open: Vec<String>,
+    /// The parameters of the list, once it came.
+    list: Option<Value>,
+    /// What the connection sends; `None` ends it.
+    frames: mpsc::UnboundedSender<Option<String>>,
+}
+
+/// A report of the committed recording, as if sent now about this order.
+fn report(recorded: usize, id: &str, kind: &str) -> Value {
+    let text = include_str!("fixtures/demo-spot-execution-reports-2026-12-26.json");
+    let recording: Value = serde_json::from_str(text).unwrap();
+    let raw = recording["events"][recorded]["raw"].as_str().unwrap();
+    let mut report: Value = serde_json::from_str(raw).unwrap();
+    let now = jiff::Timestamp::now().as_millisecond();
+    for time in ["E", "T", "O"] {
+        report[time] = json!(now);
+    }
+    let name = if report["c"].is_null() { "C" } else { "c" };
+    report[name] = json!(id);
+    report["o"] = json!(kind);
+    report
+}
+
+impl Account {
+    /// Sends this frame, unless the connection has ended.
+    fn send(&self, frame: &Value) {
+        let _ = self.frames.send(Some(frame.to_string()));
+    }
+
+    fn push(&self, event: &Value) {
+        self.send(&json!({"subscriptionId": 0, "event": event}));
+    }
+
+    /// Reports an order that has a size.
+    fn tell(&self, id: &str, kind: &str, size: Decimal, status: &str) {
+        let mut event = report(0, id, kind);
+        event["q"] = json!(size);
+        (event["x"], event["X"]) = (json!(status), json!(status));
+        self.push(&event);
+    }
+
+    /// Reports the one fill of an order, and the balance after this change of it.
+    fn fill(&mut self, id: &str, kind: &str, size: Decimal, price: &str, change: Decimal) {
+        let mut event = report(0, id, kind);
+        for name in ["q", "l", "z"] {
+            event[name] = json!(size);
+        }
+        // A maker fills at its own price, so an amount here equals a price that was asked for.
+        (event["p"], event["L"]) = (json!(price), json!(price));
+        (event["n"], event["N"]) = (json!("0.00000012"), json!("BTC"));
+        (event["t"], event["x"], event["X"]) = (json!(70_001), json!("TRADE"), json!("FILLED"));
+        self.push(&event);
+        self.bitcoin += change;
+        let balance = json!({"a": "BTC", "f": self.bitcoin, "l": "0.00000000"});
+        self.push(
+            &json!({"e": "outboundAccountPosition", "E": event["E"], "u": event["E"],
+            "B": [balance]}),
+        );
+    }
+
+    /// Reports the order list as a whole.
+    fn list_is(&self, asked: &Value, status: &str) {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let order = json!({"s": "BTCUSDT", "i": 1002, "c": asked["workingClientOrderId"]});
+        self.push(
+            &json!({"e": "listStatus", "E": now, "s": "BTCUSDT", "g": 1001, "c": "OTO",
+            "l": status, "L": status, "r": "NONE", "C": asked["listClientOrderId"], "T": now,
+            "O": [order]}),
+        );
+    }
+
+    fn rest(&mut self, request: &Request) -> Reply {
+        let body = match request.route.as_str() {
+            "GET /api/v3/account" => {
+                json!({"balances": [{"asset": "BTC", "free": self.bitcoin, "locked": "0"}]})
+            }
+            "GET /api/v3/exchangeInfo" => json!({"symbols": [{"symbol": "BTCUSDT", "filters": [
+                {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.00000000",
+                    "stepSize": "0.00001000"},
+                {"filterType": "NOTIONAL", "minNotional": "5.00000000",
+                    "applyMinToMarket": true, "maxNotional": "9000000.00000000",
+                    "applyMaxToMarket": false, "avgPriceMins": 5}
+            ]}]}),
+            "GET /api/v3/ticker/bookTicker" => {
+                json!({"symbol": "BTCUSDT", "bidPrice": "50000.00", "bidQty": "1",
+                    "askPrice": "50000.01", "askQty": "1"})
+            }
+            "GET /api/v3/openOrders" => {
+                let rows = self.open.iter().enumerate();
+                json!(
+                    rows.map(|(number, _)| json!({"symbol": "BTCUSDT", "orderId": number}))
+                        .collect::<Vec<_>>()
+                )
+            }
+            "DELETE /api/v3/openOrders"
+                if self.open.is_empty() || self.conduct == Conduct::Keeps =>
+            {
+                let body = json!({"code": -2011, "msg": "Unknown order sent."});
+                return (400, "application/json", body.to_string().into());
+            }
+            "DELETE /api/v3/openOrders" => {
+                for id in std::mem::take(&mut self.open) {
+                    let mut event = report(1, &id, "STOP_LOSS");
+                    (event["c"], event["x"]) = (json!("cancel"), json!("CANCELED"));
+                    event["X"] = json!("CANCELED");
+                    self.push(&event);
+                }
+                json!([])
+            }
+            "POST /api/v3/order" => {
+                let order = &request.parameters;
+                assert_eq!((&*order["side"], &*order["type"]), ("SELL", "MARKET"));
+                let size = decimal(&order["quantity"]);
+                let id = &order["newClientOrderId"];
+                self.fill(id, "MARKET", size, "50000.00000000", -size);
+                json!({"symbol": "BTCUSDT", "orderId": 9})
+            }
+            other => panic!("not a request of this probe: {other}"),
+        };
+        json(&body.to_string())
+    }
+
+    /// Answers a request on the connection, and reports what follows from it.
+    fn socket(&mut self, request: &Value) {
+        let id = &request["id"];
+        if request["method"] == "userDataStream.subscribe.signature" {
+            return self.send(&json!({"id": id, "status": 200, "result": {"subscriptionId": 0}}));
+        }
+        assert_eq!(request["method"], "orderList.place.opoco");
+        let asked = request["params"].clone();
+        self.list = Some(asked.clone());
+        match self.conduct {
+            Conduct::RefusesTheList => {
+                return self.send(&json!({"id": id, "status": 400,
+                    "error": {"code": -1013, "msg": "Filter failure: NOTIONAL"}}));
+            }
+            Conduct::HangsUp => self.frames.send(None).unwrap(),
+            conduct => {
+                let unreadable = conduct == Conduct::Garbles;
+                let list = if unreadable {
+                    json!("1001")
+                } else {
+                    json!(1001)
+                };
+                self.send(&placed(id, &list, &asked));
+            }
+        }
+        self.trade(&asked);
+    }
+
+    /// What the venue does once the list is there.
+    fn trade(&mut self, asked: &Value) {
+        let text = |name: &str| asked[name].as_str().unwrap();
+        let entry = text("workingClientOrderId");
+        let stop = text("pendingBelowClientOrderId");
+        let target = text("pendingAboveClientOrderId");
+        let size = decimal(text("workingQuantity"));
+        self.list_is(asked, "EXECUTING");
+        self.push(&report(0, stop, "STOP_LOSS"));
+        let mut pending = report(0, target, "LIMIT_MAKER");
+        if self.conduct == Conduct::GarblesAReport {
+            pending["i"] = json!("1002");
+        }
+        self.push(&pending);
+        let expired = report(1, stop, "STOP_LOSS");
+        if self.conduct == Conduct::LeavesTheEntry {
+            return self.tell(entry, "LIMIT", size, "EXPIRED");
+        }
+        // Less a commission of a tenth of a percent, and then in whole lots.
+        let bought = size * decimal("0.999");
+        let exit = bought.trunc_with_scale(5);
+        self.fill(entry, "LIMIT", size, "50000.01000000", bought);
+        self.tell(stop, "STOP_LOSS", exit, "NEW");
+        match self.conduct {
+            Conduct::AsRecorded | Conduct::GarblesAReport => {
+                let price = text("pendingAbovePrice");
+                self.fill(target, "LIMIT_MAKER", exit, price, -exit);
+                self.push(&expired);
+                self.list_is(asked, "ALL_DONE");
+            }
+            Conduct::RefusesTheTarget => {
+                self.tell(target, "LIMIT_MAKER", exit, "REJECTED");
+                self.push(&expired);
+            }
+            Conduct::StopsOut => self.fill(stop, "STOP_LOSS", exit, "48999.00000000", -exit),
+            _ => self.open = vec![stop.to_owned(), target.to_owned()],
+        }
+        if self.conduct == Conduct::EndsTheEvents {
+            self.push(&json!({"e": "eventStreamTerminated", "E": expired["E"]}));
+        }
+    }
+}
+
+/// The reply to the order list, with the fields that the page gives a `RESULT`:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place-opoco>
+fn placed(id: &Value, list: &Value, asked: &Value) -> Value {
+    let now = jiff::Timestamp::now().as_millisecond();
+    let names = ["working", "pendingBelow", "pendingAbove"];
+    let ids = names.map(|name| &asked[format!("{name}ClientOrderId")]);
+    let orders = ids.map(|id| json!({"symbol": "BTCUSDT", "orderId": 1002, "clientOrderId": id}));
+    let reports = ids.map(|id| {
+        json!({"symbol": "BTCUSDT", "orderId": 1002, "orderListId": list, "clientOrderId": id,
+            "transactTime": now, "price": "50501.00000000", "executedQty": "0.00012000",
+            "origQuoteOrderQty": "0.00000000", "cummulativeQuoteQty": "6.00000120",
+            "status": "FILLED", "timeInForce": "FOK", "type": "LIMIT", "side": "BUY",
+            "workingTime": -1, "selfTradePreventionMode": "EXPIRE_MAKER"})
+    });
+    json!({"id": id, "status": 200, "result": {"orderListId": list, "contingencyType": "OTO",
+        "listStatusType": "EXEC_STARTED", "listOrderStatus": "EXECUTING",
+        "listClientOrderId": asked["listClientOrderId"], "transactionTime": now,
+        "symbol": "BTCUSDT", "orders": orders, "orderReports": reports},
+        "rateLimits": [{"rateLimitType": "ORDERS", "interval": "SECOND", "intervalNum": 10,
+            "limit": 50, "count": 3}]})
+}
+
+/// A loopback venue that conducts itself like this, and how the probe reaches it.
+struct Offline {
+    site: Site,
+    venue: Loopback,
+    account: Arc<Mutex<Account>>,
+}
+
+impl Offline {
+    async fn new(conduct: Conduct) -> Self {
+        let (frames, mut sent) = mpsc::unbounded_channel();
+        let account = Arc::new(Mutex::new(Account {
+            conduct,
+            bitcoin: Decimal::ONE,
+            open: Vec::new(),
+            list: None,
+            frames,
+        }));
+        let shared = account.clone();
+        let venue = Loopback::new(move |request| shared.lock().unwrap().rest(request)).await;
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let socket = format!("ws://{}", listener.local_addr().unwrap());
+        let shared = account.clone();
+        tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (_, mut peer) = ServerBuilder::new().accept(stream).await.unwrap();
+            loop {
+                tokio::select! {
+                    Some(frame) = sent.recv() => {
+                        let Some(frame) = frame else { return sent.close() };
+                        // REST answers sooner than the connection reports.
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                        peer.send(Message::text(frame)).await.unwrap();
+                    }
+                    request = peer.next() => {
+                        let Some(Ok(request)) = request else { return };
+                        if let Some(text) = request.as_text() {
+                            let request = serde_json::from_str(text).unwrap();
+                            shared.lock().unwrap().socket(&request);
+                        }
+                    }
+                }
+            }
+        });
+        let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new());
+        let config = config.unwrap().rest_url(&venue.url).unwrap();
+        let credentials = Credentials::hmac("synthetic-key", "synthetic-secret").unwrap();
+        let site = Site {
+            config: config.credentials(credentials),
+            socket,
+            // Only these two have to run out of it.
+            patience: match conduct {
+                Conduct::Waits | Conduct::Keeps => Duration::from_millis(300),
+                _ => Duration::from_mins(1),
+            },
+            pause: Duration::ZERO,
+            quiet: Duration::from_millis(500),
+        };
+        Self {
+            site,
+            venue,
+            account,
+        }
+    }
+
+    /// Runs the probe and returns how it ended, with its recording if it wrote one.
+    async fn run(&self, test: &str) -> (Result<(), String>, Option<Value>) {
+        let folder = Folder::new(test, RUN);
+        let ended = record_pair(&self.site, folder.target()).await;
+        let written = folder.file().exists().then(|| folder.written());
+        (ended, written)
+    }
+
+    /// How many orders are open, and the BTC of the account.
+    fn holds(&self) -> (usize, Decimal) {
+        let account = self.account.lock().unwrap();
+        (account.open.len(), account.bitcoin)
+    }
+
+    /// The size of each order of the cleanup.
+    fn sold(&self) -> Vec<String> {
+        let orders = self.venue.asked("POST /api/v3/order").into_iter();
+        orders.map(|order| order["quantity"].clone()).collect()
+    }
+}
+
+/// The name of each recorded reply, and for an event its kind, or the order and its status.
+fn heard(recording: &Value) -> Vec<String> {
+    let events = recording["events"].as_array().unwrap().iter();
+    let name = |event: &Value| {
+        if let Some(method) = event["reply"].as_str() {
+            return method.to_owned();
+        }
+        let raw: Value = serde_json::from_str(event["raw"].as_str().unwrap()).unwrap();
+        let text = |name: &str| raw["event"][name].as_str();
+        match text("o").zip(text("X")) {
+            Some((order, status)) => format!("{order} {status}"),
+            None => text("e").unwrap().to_owned(),
+        }
+    };
+    events.map(name).collect()
+}
+
+const REPLIES: [&str; 2] = [
+    "userDataStream.subscribe.signature",
+    "orderList.place.opoco",
+];
+
+#[tokio::test]
+async fn the_probe_records_both_reports_on_the_stop_of_a_pair_that_sold() {
+    let offline = Offline::new(Conduct::AsRecorded).await;
+    let (ended, written) = offline.run("pair").await;
+    assert_eq!(ended, Ok(()));
+    let written = written.expect("a recording");
+    assert_eq!(written.get("note"), None);
+    let then = [
+        "listStatus",
+        "STOP_LOSS PENDING_NEW",
+        "LIMIT_MAKER PENDING_NEW",
+        "LIMIT FILLED",
+        "outboundAccountPosition",
+        "STOP_LOSS NEW",
+        "LIMIT_MAKER FILLED",
+        "outboundAccountPosition",
+        "STOP_LOSS EXPIRED",
+        "listStatus",
+    ];
+    assert_eq!(heard(&written), [&REPLIES[..], &then[..]].concat());
+    let event = |at: usize| -> Value {
+        let raw = written["events"][at]["raw"].as_str().unwrap();
+        serde_json::from_str::<Value>(raw).unwrap()["event"].take()
+    };
+    let (pending, expired) = (event(3), event(10));
+    assert_eq!(pending.get("q"), None);
+    assert_eq!(expired["c"], Value::Null);
+    assert_eq!(expired["eR"], "OCO_TRIGGER");
+    // Both reports are about one order, under its stand-in.
+    assert_eq!(pending["c"], expired["C"]);
+
+    // 0.00011 BTC at the stop price is the least that is worth 5 USDT, and one more step pays
+    // the commission.
+    let asked = offline.account.lock().unwrap().list.take().unwrap();
+    for (name, value) in [
+        ("workingQuantity", "0.00012"),
+        ("workingPrice", "50501"),
+        ("workingTimeInForce", "FOK"),
+        ("pendingAbovePrice", "50011"),
+        ("pendingBelowStopPrice", "49000"),
+        ("newOrderRespType", "RESULT"),
+    ] {
+        let sent = asked[name].as_str().unwrap();
+        let same = match sent.parse::<Decimal>() {
+            Ok(number) => number == decimal(value),
+            Err(_) => sent == value,
+        };
+        assert!(same, "{name}: {sent}");
+    }
+    // The pair sold what was bought, so the cleanup had nothing to do.
+    assert_eq!(offline.holds(), (0, decimal("1.00000988")));
+    assert_eq!(offline.sold(), Vec::<String>::new());
+}
+
+/// Each of these ends the run early, and what the entry had bought is sold again.
+#[tokio::test]
+async fn a_pair_that_cannot_sell_ends_the_run_and_leaves_nothing() {
+    for (conduct, reason, sold) in [
+        (Conduct::RefusesTheList, "code: Some(-1013)", 0),
+        (Conduct::LeavesTheEntry, "the entry is EXPIRED", 0),
+        (Conduct::RefusesTheTarget, "the target is REJECTED", 1),
+        (Conduct::StopsOut, "the stop is FILLED", 0),
+        (Conduct::Waits, "did not fill in time", 1),
+        (Conduct::EndsTheEvents, "is no use any more", 1),
+    ] {
+        let offline = Offline::new(conduct).await;
+        let ended = tokio::time::timeout_at(deadline(), offline.run("ends")).await;
+        let (ended, written) = ended.expect("no wait for a pair that is over");
+        let refusal = ended.unwrap_err();
+        assert!(refusal.contains(reason), "{conduct:?}: {refusal}");
+        let written = written.expect("a recording");
+        assert_eq!(written["note"], INCOMPLETE_NOTE, "{conduct:?}");
+        assert_eq!(offline.sold(), vec!["0.00011"; sold], "{conduct:?}");
+        let (open, bitcoin) = offline.holds();
+        assert_eq!(open, 0, "{conduct:?}");
+        assert!(bitcoin - Decimal::ONE < decimal("0.00001"), "{conduct:?}");
+    }
+}
+
+/// What came is written although the client could not read the reply, and the reports on the
+/// cleanup follow on the same connection.
+#[tokio::test]
+async fn a_list_whose_reply_cannot_be_read_is_recorded_cancelled_and_sold() {
+    let offline = Offline::new(Conduct::Garbles).await;
+    let (ended, written) = offline.run("garbled").await;
+    let unread = ended.unwrap_err();
+    assert!(unread.contains("orderListId"), "{unread}");
+    let heard = heard(&written.expect("a recording"));
+    assert_eq!(heard[..2], REPLIES);
+    let cleanup = [
+        "STOP_LOSS CANCELED",
+        "STOP_LOSS CANCELED",
+        "MARKET FILLED",
+        "outboundAccountPosition",
+    ];
+    assert_eq!(heard[heard.len() - cleanup.len()..], cleanup);
+    assert_eq!(offline.holds(), (0, decimal("1.00000988")));
+}
+
+/// The run goes on after such a report, so that the recording also has what followed.
+#[tokio::test]
+async fn a_report_that_cannot_be_read_fails_the_run_only_once_the_pair_is_over() {
+    let offline = Offline::new(Conduct::GarblesAReport).await;
+    let (ended, written) = offline.run("report").await;
+    let unread = ended.unwrap_err();
+    assert!(unread.starts_with("unread: [MalformedEvent"), "{unread}");
+    let written = written.expect("a recording");
+    assert_eq!(written["note"], INCOMPLETE_NOTE);
+    let heard = heard(&written);
+    assert_eq!(heard[4], "LIMIT_MAKER PENDING_NEW");
+    assert_eq!(
+        heard[heard.len() - 2..],
+        ["STOP_LOSS EXPIRED", "listStatus"]
+    );
+}
+
+/// The venue may have carried the list out although the connection ended.
+#[tokio::test]
+async fn a_list_whose_reply_was_lost_is_cancelled_and_sold() {
+    let offline = Offline::new(Conduct::HangsUp).await;
+    let (ended, written) = offline.run("lost").await;
+    assert!(ended.is_err());
+    assert_eq!(heard(&written.expect("a recording")), REPLIES[..1]);
+    assert_eq!(offline.holds(), (0, decimal("1.00000988")));
+    assert_eq!(offline.sold(), ["0.00011"]);
+}
+
+#[tokio::test]
+async fn the_probe_says_so_while_the_pair_stays_open_and_still_writes() {
+    let offline = Offline::new(Conduct::Keeps).await;
+    let (ended, written) = offline.run("keeps").await;
+    let left = ended.unwrap_err();
+    assert!(left.starts_with("not proven empty"), "{left}");
+    assert!(left.contains("orders: 2,"), "{left}");
+    assert_eq!(written.expect("a recording")["note"], INCOMPLETE_NOTE);
+    assert_eq!(offline.sold(), Vec::<String>::new());
+}
+
+/// The cleanup cancels every open order of the symbol, so none of them may be the operator's.
+#[tokio::test]
+async fn the_probe_does_not_start_beside_an_open_order() {
+    let offline = Offline::new(Conduct::AsRecorded).await;
+    offline.account.lock().unwrap().open = vec!["operator".to_owned()];
+    let (ended, written) = offline.run("beside").await;
+    let refusal = ended.unwrap_err();
+    assert!(refusal.starts_with("not ours to close"), "{refusal}");
+    assert_eq!(written, None);
+    assert_eq!(offline.holds(), (1, Decimal::ONE));
+    assert!(offline.account.lock().unwrap().list.is_none());
+}
+
+fn about(recorded: usize, id: &ClientOrderId, status: &str) -> ExecutionReportEvent {
+    let mut event = report(recorded, id.as_str(), "LIMIT_MAKER");
+    event["X"] = json!(status);
+    serde_json::from_value(event).unwrap()
+}
+
+/// The venue may report the end of the stop before or after the fill that caused it.
+#[test]
+fn the_pair_is_over_once_both_of_its_ends_are_reported() {
+    for stop_first in [true, false] {
+        let mut pair = Pair::new();
+        let mut reports = [
+            about(1, &pair.stop, "EXPIRED"),
+            about(0, &pair.target, "FILLED"),
+        ];
+        if !stop_first {
+            reports.reverse();
+        }
+        assert_eq!(pair.hear(&about(0, &pair.stop, "PENDING_NEW")), Ok(false));
+        assert_eq!(pair.hear(&reports[0]), Ok(false), "{stop_first}");
+        assert_eq!(pair.hear(&reports[1]), Ok(true), "{stop_first}");
+        assert_eq!(pair.as_recorded(), Ok(()));
+    }
+}
+
+/// An order that ended under another client order ID is told by its own, and other orders of the
+/// account say nothing about the pair.
+#[test]
+fn a_report_belongs_to_the_order_that_it_was_placed_as() {
+    let mut pair = Pair::new();
+    let other = order_id("other");
+    for status in ["EXPIRED", "CANCELED", "FILLED"] {
+        assert_eq!(pair.hear(&about(0, &other, status)), Ok(false), "{status}");
+        assert_eq!(pair.hear(&about(1, &other, status)), Ok(false), "{status}");
+    }
+    let mut cancelled = about(1, &pair.target, "CANCELED");
+    cancelled.c = Some(StatedIdentity::Named(other));
+    let refusal = pair.hear(&cancelled).unwrap_err();
+    assert_eq!(refusal, "the target is CANCELED");
+}
+
+/// A venue that now sizes the pending stop, or names its end, has changed.
+#[test]
+fn a_changed_report_fails_the_probe_after_it_was_recorded() {
+    let ended = |sized: bool, named: bool, reason: Option<&str>| {
+        let mut pair = Pair::new();
+        let mut pending = about(0, &pair.stop, "PENDING_NEW");
+        pending.q = sized.then_some(Decimal::ONE);
+        let mut expired = about(1, &pair.stop, "EXPIRED");
+        expired.c = named.then(|| StatedIdentity::Named(order_id("venue")));
+        expired.e_r = reason.map(str::to_owned);
+        for report in [pending, expired] {
+            assert_eq!(pair.hear(&report), Ok(false));
+        }
+        pair.as_recorded()
+    };
+    assert_eq!(ended(false, false, Some("OCO_TRIGGER")), Ok(()));
+    assert!(ended(true, false, Some("OCO_TRIGGER")).is_err());
+    assert!(ended(false, true, Some("OCO_TRIGGER")).is_err());
+    assert!(ended(false, false, None).is_err());
+}
+
+/// Whatever the commission takes up to a hundredth, what is left in whole lots may be sold at the
+/// stop price, and one step less would not always be enough.
+#[test]
+fn the_entry_is_the_smallest_that_the_stop_can_sell() {
+    for (step, min_quantity, min_notional) in [
+        ("0.00001", "0.00001", "5"),
+        ("0.00001", "0.00001", "10"),
+        ("0.001", "0.001", "5"),
+        ("0.00001", "0.5", "5"),
+    ] {
+        let rules = Rules {
+            step: decimal(step),
+            min_quantity: decimal(min_quantity),
+            min_notional: decimal(min_notional),
+        };
+        for price in (1_000..200_000).step_by(997) {
+            let stop = Decimal::from(price);
+            let entry = smallest_entry(&rules, stop).unwrap();
+            let allowed = |bought: Decimal, commission: &str| {
+                let left = bought * (Decimal::ONE - decimal(commission));
+                let exit = (left / rules.step).floor() * rules.step;
+                exit >= rules.min_quantity && exit * stop >= rules.min_notional
+            };
+            for commission in ["0", "0.001", "0.01"] {
+                assert!(allowed(entry, commission), "{entry} at {stop}");
+            }
+            assert!(!allowed(entry - rules.step, "0.01"), "{entry} at {stop}");
+            assert!((entry % rules.step).is_zero(), "{entry} at {stop}");
+        }
+    }
+    let rules = Rules {
+        step: Decimal::ZERO,
+        min_quantity: Decimal::ONE,
+        min_notional: Decimal::ONE,
+    };
+    assert_eq!(smallest_entry(&rules, Decimal::ONE), None);
+}
+
+/// The stop has to be below the market and the target above it, or the venue refuses the pair.
+#[test]
+fn the_prices_of_a_pair_lie_around_the_market() {
+    let rules = Rules {
+        step: decimal("0.00001"),
+        min_quantity: decimal("0.00001"),
+        min_notional: decimal("5"),
+    };
+    for bid in ["3999.99", "50000.00", "123456.78"].map(decimal) {
+        let ask = bid + decimal("0.01");
+        let Terms {
+            entry,
+            stop,
+            target,
+            ..
+        } = terms(&rules, (bid, ask)).unwrap();
+        assert!(stop < bid && ask < target && target < entry, "{bid}");
+        for price in [entry, stop, target] {
+            assert_eq!(price, price.trunc(), "{bid}");
+        }
+    }
+}

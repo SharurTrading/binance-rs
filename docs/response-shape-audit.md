@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT-0
 
 Reviewed against official documentation on **2026-10-16**, including every
 supported Core Trading and Advanced Trading family. Institutional Loan and the
-seven external-withdrawal operations remain excluded.
+eight external-withdrawal operations remain excluded.
 
 The [REST General](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/general)
 and [WebSocket General](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/general)
@@ -19,9 +19,9 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 
 [The generated ledger](../schema/response-shape-coverage.json) maps every method
 to its native Rust response model, official source and independent fixture IDs.
-Its JSON method inventory contains **653 methods**: 561 REST, 82 catalog WebSocket
+Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **1026 JSON method cases**, **252 stream cases covering 140 routes/event
+There are **1027 JSON method cases**, **252 stream cases covering 140 routes/event
 kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced; authentication samples and download URLs are replaced.
@@ -31,7 +31,7 @@ account identifiers and amounts replaced; authentication samples and download UR
 | USDⓈ-M | 95 | 18 | 3 sessions |
 | COIN-M | 70 | 12 | 3 sessions |
 | Spot | 48 | 52 | 3 sessions |
-| Wallet | 43 | 0 | 0 |
+| Wallet | 44 | 0 | 0 |
 | Convert | 9 | 0 | 0 |
 | Sub Account | 5 | 0 | 0 |
 | Margin | 70 | 0 | 1 token subscription |

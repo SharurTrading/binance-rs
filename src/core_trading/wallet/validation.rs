@@ -59,13 +59,11 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
 pub(crate) fn validate_time(p: &BTreeMap<String, Value>, _now: u64) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])
 }
-/// Whether an answer carries a code the product's error-code page documents as a refusal.
+/// Whether an answer carries a code the official Wallet pages document as a refusal.
 pub(crate) fn definitive(status: u16, value: &Value) -> bool {
-    crate::core::error::documented_refusal(
-        status,
-        value,
-        &crate::core::sapi_error_codes::DEFINITIVE,
-    )
+    use crate::core::{error::documented_refusal, sapi_error_codes::DEFINITIVE};
+    documented_refusal(status, value, &DEFINITIVE)
+        || documented_refusal(status, value, &super::error_codes::DOCUMENTED_ELSEWHERE)
 }
 
 fn validate_history(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
@@ -90,7 +88,7 @@ fn validate_history(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> 
         "depositHistoryTravelRule" | "depositHistoryV2" | "withdrawHistoryV1" => {
             Some(7_776_000_000)
         }
-        // Dividend interval is <=180 days: https://developers.binance.info/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml
+        // Dividend interval is <=180 days: https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#asset-dividend-record
         "assetDividendRecord" => Some(15_552_000_000),
         _ => None,
     };

@@ -37,7 +37,7 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | --- | ---: | ---: | ---: | ---: |
 | USDⓈ-M | 95 | 18 + 3 session methods | 21 | 10 |
 | Spot (JSON catalog) | 48 | 52 + 3 session methods | 15 | 6 |
-| Wallet | 43 | — | — | — |
+| Wallet | 44 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
 | COIN-M (initial coverage) | 70 | 12 + 3 session methods | 19 | 9 |

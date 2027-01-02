@@ -1155,6 +1155,57 @@ pub struct GetOpenSymbolListResponseItem {
 /// Exact response for `getOpenSymbolList`.
 pub type GetOpenSymbolListResponse = Vec<GetOpenSymbolListResponseItem>;
 
+/// Provider-native `P2pFundsWalletResponseItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct P2pFundsWalletResponseItem {
+    /// Exact `asset` wire field.
+    /// Wire key: `asset`; required.
+    #[serde(rename = "asset")]
+    pub asset: crate::Asset,
+    /// Exact `free` wire field.
+    /// Wire key: `free`; required.
+    #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
+    pub free: Decimal,
+    /// Exact `locked` wire field.
+    /// Wire key: `locked`; required.
+    #[serde(rename = "locked", deserialize_with = "super::wire::decimal")]
+    pub locked: Decimal,
+    /// Exact `freeze` wire field.
+    /// Wire key: `freeze`; optional.
+    #[serde(
+        rename = "freeze",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub freeze: Option<Decimal>,
+    /// Exact `withdrawing` wire field.
+    /// Wire key: `withdrawing`; optional.
+    #[serde(
+        rename = "withdrawing",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub withdrawing: Option<Decimal>,
+    /// Exact `btcValuation` wire field.
+    /// Wire key: `btcValuation`; optional.
+    #[serde(
+        rename = "btcValuation",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub btc_valuation: Option<Decimal>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Exact response for `p2pFundsWallet`.
+pub type P2pFundsWalletResponse = Vec<P2pFundsWalletResponseItem>;
+
 /// Provider-native `QueryUserDelegationHistoryResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -2406,10 +2457,10 @@ pub struct WithdrawHistoryV1ResponseItem {
     /// Wire key: `coin`; required.
     #[serde(rename = "coin")]
     pub coin: crate::Asset,
-    /// Exact `withdrawalStatus` wire field.
+    /// Native `WithdrawStatus` values documented for this product.
     /// Wire key: `withdrawalStatus`; optional.
     #[serde(rename = "withdrawalStatus", skip_serializing_if = "Option::is_none")]
-    pub withdrawal_status: Option<i64>,
+    pub withdrawal_status: Option<super::enums::WithdrawStatus>,
     /// Native `TravelRuleStatus` values documented for this product.
     /// Wire key: `travelRuleStatus`; optional.
     #[serde(rename = "travelRuleStatus", skip_serializing_if = "Option::is_none")]
@@ -2499,10 +2550,10 @@ pub struct WithdrawHistoryV2ResponseItem {
     /// Wire key: `coin`; required.
     #[serde(rename = "coin")]
     pub coin: crate::Asset,
-    /// Exact `withdrawalStatus` wire field.
+    /// Native `WithdrawStatus` values documented for this product.
     /// Wire key: `withdrawalStatus`; optional.
     #[serde(rename = "withdrawalStatus", skip_serializing_if = "Option::is_none")]
-    pub withdrawal_status: Option<i64>,
+    pub withdrawal_status: Option<super::enums::WithdrawStatus>,
     /// Native `TravelRuleStatus` values documented for this product.
     /// Wire key: `travelRuleStatus`; optional.
     #[serde(rename = "travelRuleStatus", skip_serializing_if = "Option::is_none")]

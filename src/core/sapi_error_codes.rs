@@ -8,7 +8,8 @@
 //! A product whose page changes needs a list of its own.
 
 /// Codes the page documents as refusals, in the page's order. Every other code it documents
-/// leaves the outcome open, and a code it does not document is unknown as well.
+/// leaves the outcome open. A code it does not document is unknown as well, unless the
+/// product pins it from another of its official pages, as Wallet does.
 pub(crate) const DEFINITIVE: [i64; 190] = [
     -1002, -1014, -1015, -1016, -1020, -1021, -1022, -1100, -1101, -1102, -1103, -1104, -1105,
     -1106, -1111, -1112, -1114, -1115, -1116, -1117, -1118, -1119, -1120, -1121, -1125, -1127,

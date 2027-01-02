@@ -421,7 +421,7 @@ fn spot_remaining_documented_values_keep_native_shape() {
 #[test]
 fn wallet_remaining_documented_values_keep_native_shape() {
     integers!(wallet::enums::DepositStatus, [0, 1, 2, 6, 7, 8]);
-    integers!(wallet::enums::WithdrawStatus, [0, 2, 3, 4, 6]);
+    integers!(wallet::enums::WithdrawStatus, [0, 1, 2, 3, 4, 6, 7]);
     integers!(wallet::enums::TransferDirection, [0, 1]);
     integers!(wallet::enums::WalletType, [0, 1]);
     integers!(wallet::enums::DepositTravelRuleStatus, [0, 1]);
@@ -1013,7 +1013,11 @@ fn wallet_universal_transfer_directions_keep_native_spelling() {
             "FUNDING_OPTION",
             "OPTION_FUNDING",
             "MAIN_PORTFOLIO_MARGIN",
-            "PORTFOLIO_MARGIN_MAIN"
+            "PORTFOLIO_MARGIN_MAIN",
+            "MAIN_P2P",
+            "P2P_MAIN",
+            "FUNDING_P2P",
+            "P2P_FUNDING"
         ]
     );
 }

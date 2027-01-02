@@ -361,7 +361,7 @@ async fn miscounting_venue(listener: TcpListener, role: Role, kind: &str, fields
     stream.write_all(&frame(&logon)).await.unwrap();
     read(role, &mut stream).await;
     let [whole, short] = fields;
-    // One write, because the client closes the connection at the second record.
+    // One write, because the client reads nothing more once it has met the second record.
     let records = [(2, &whole), (3, &short), (4, &whole)]
         .map(|(sequence, fields)| frame(&(header(kind, sequence) + fields)))
         .concat();
@@ -429,12 +429,16 @@ async fn a_session_reports_the_record_it_lost_to_a_wrong_count_and_retires() {
             .unwrap();
         assert_eq!(sent.outcome, Outcome::ReadFailed);
 
-        // The record before the wrong count is delivered, the wrong one is named as lost,
-        // and nothing after it is read.
-        let Some(Event::Message { message, .. }) = next().await else {
-            panic!("{role:?} {kind}: the whole record");
-        };
-        assert_eq!((message.kind.as_str(), message.header.sequence), (kind, 2));
+        // The records around the wrong count are delivered, and the wrong one is named as lost.
+        for sequence in [2, 4] {
+            let Some(Event::Message { message, .. }) = next().await else {
+                panic!("{role:?} {kind}: whole record {sequence}");
+            };
+            assert_eq!(
+                (message.kind.as_str(), message.header.sequence),
+                (kind, sequence)
+            );
+        }
         let Some(Event::Gap {
             generation,
             error,

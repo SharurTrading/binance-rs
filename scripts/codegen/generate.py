@@ -325,8 +325,11 @@ class Models:
                     return 'PriceLevel'
                 if len(prefix) == 12:
                     return 'Kline'
-                return 'Vec<serde_json::Value>'
-            return 'Vec<'+self.type(schema.get('items', {}), name+'Item', response)+'>'
+                raise ValueError(('row without an exact wire type', PRODUCT, name, prefix_types))
+            item = self.type(schema.get('items', {}), name+'Item', response)
+            if item == 'Vec<Decimal>':
+                raise ValueError(('row of decimals without its columns', PRODUCT, name))
+            return 'Vec<'+item+'>'
         props = schema.get('properties', {})
         if response and PRODUCT not in ADVANCED_PRODUCTS and 'code' in props and 'orderId' in props:
             success = dict(schema)
@@ -400,8 +403,6 @@ class Models:
                     serde_attr = f'#[serde(rename = {lit(key)}{optional_attrs}, deserialize_with = {lit(s["x-deserialize-with"])})]'
                 elif not optional and t == 'Decimal':
                     serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal")]'
-                elif not optional and t == 'Vec<Vec<Decimal>>':
-                    serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal_rows")]'
                 elif optional and t == 'Decimal':
                     sentinel = s.get('x-decimal-unavailable')
                     decoder = {'': 'decimal_option_empty', 'null': 'decimal_option_null_string'}.get(sentinel, 'decimal_option')

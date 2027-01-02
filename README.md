@@ -157,10 +157,11 @@ async fn main() -> Result<(), Error> {
 }
 ```
 
-Financial fields use `Decimal`, parsed without floats or silent rounding. Futures
-depth arrays apply the same exact parser to every price and quantity token; values
-outside Decimal coefficient or scale limits fail decoding. Request
-builders validate required/conditional inputs on `build()` and again at dispatch.
+Financial fields use `Decimal`, parsed without floats or silent rounding. Every JSON
+depth level is an exact `PriceLevel` of one price and one quantity, in diff and partial
+depth events and in order-book replies. Any other level, or a value outside Decimal
+coefficient or scale limits, fails decoding. Request builders validate
+required/conditional inputs on `build()` and again at dispatch.
 Outgoing enum values are checked; unknown incoming fields remain open to provider
 additions. Contract status and contract type (USDⓈ-M and COIN-M), Spot symbol status
 and the USDⓈ-M funding rate type decode to typed enums in each product's `enums`

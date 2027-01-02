@@ -834,7 +834,12 @@ fn unknown_8(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }
 
 fn unknown_9(
@@ -918,5 +923,10 @@ fn unknown_17(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }

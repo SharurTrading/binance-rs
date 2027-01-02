@@ -332,8 +332,13 @@ pub struct AccountInformationResponsePositionsItem {
     pub open_order_initial_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `isolated` wire field.
     /// Wire key: `isolated`; optional.
     #[serde(rename = "isolated", skip_serializing_if = "Option::is_none")]
@@ -691,8 +696,13 @@ pub struct AccountInformationV2ResponsePositionsItem {
     pub notional: Option<Decimal>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(
@@ -1670,8 +1680,13 @@ pub struct PositionInformationResponseItem {
     pub isolated_margin: Option<Decimal>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
-    #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<String>,
+    #[serde(
+        rename = "leverage",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub leverage: Option<Decimal>,
     /// Exact `liquidationPrice` wire field.
     /// Wire key: `liquidationPrice`; optional.
     #[serde(
@@ -1719,8 +1734,13 @@ pub struct PositionInformationResponseItem {
     pub notional: Option<Decimal>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `symbol` wire field.
     /// Wire key: `symbol`; optional.
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
@@ -1840,8 +1860,13 @@ pub struct PositionInformationV2ResponseItem {
     pub margin_asset: Option<String>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
-    #[serde(rename = "isolatedWallet", skip_serializing_if = "Option::is_none")]
-    pub isolated_wallet: Option<String>,
+    #[serde(
+        rename = "isolatedWallet",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub isolated_wallet: Option<Decimal>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(

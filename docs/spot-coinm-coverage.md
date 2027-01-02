@@ -56,7 +56,9 @@ page differs from the USDⓈ-M one: the minimum notional is `-4178` there and `-
 USDⓈ-M, so neither code is a refusal for the other product or for a Futures batch
 member.
 
-COIN-M account and position `positionAmt`, bracket `qtyCap`/`qtylFloor`, and
+COIN-M account and position `positionAmt`, `isolatedWallet` and quoted `leverage`,
+balance `withdrawAvailable`, the price and quantity of an order modification, bracket
+`qtyCap`/`qtylFloor`, the contract information stream's `bnf`, `bnc` and `cf`, and
 symbol `contractSize` use exact `Decimal` fields, including amounts encoded as JSON
 integers. Native symbols, position sides and base/quote/margin assets remain
 separate evidence; these amounts do not become settlement-asset balances.
@@ -189,8 +191,9 @@ socket bound connect and subscribe together. A lost answer is `Outcome::Unknown`
 and its late arrival is a `StreamEvent::LateControl`. User-data sockets refuse
 membership changes. Nothing is resubscribed after a reconnect.
 
-Spot diff-depth events keep `U` and `u`; COIN-M events also keep `pu`. Depth replies
-keep `lastUpdateId`. Bridging a snapshot to the update stream is the consumer's;
+Spot diff-depth events keep `U` and `u`; COIN-M diff and partial depth events also keep
+`pu`. Spot partial depth events and the depth replies of both keep `lastUpdateId`. Every
+level is an exact `PriceLevel`. Bridging a snapshot to the update stream is the consumer's;
 neither product builds a local book, and every finite snapshot remains partial.
 Price-only COIN-M candles retain ignored columns without inventing contract volume.
 Neither computes portfolio equity or normalizes unlike settlement assets.
@@ -250,7 +253,7 @@ entries dated after the previous review, and what each changed here:
 | --- | --- | --- |
 | 2026-11-11 | [`quoteNotionalLimit`](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md) on BUY orders, with `above`/`below` and `working`/`pending` spellings on order lists | Exact `Decimal` setters on REST and WebSocket API `newOrder`, `orderTest`, `orderCancelReplace` and the OCO, OTO, OTOCO, OPO and OPOCO lists, each list offering only the legs its page documents. A builder refuses the limit on a SELL order or leg, beside a quote spend, on `LIMIT_MAKER`, and when it is not positive. SOR and the legacy OCO requests keep no such setter |
 | 2026-11-11 | Order responses echo `quoteNotionalLimit`; exchange information states `marketQuoteNotionalLimitAllowed` and `limitQuoteNotionalLimitAllowed` | Optional exact `Decimal` on every order-shaped response the FAQ lists (placement, status, open and all orders, cancel, cancel-replace, amend and list reports); two optional booleans on each symbol, absent until the venue states them |
-| 2026-11-11 | `preventedMatches[]` of a `FULL` response and `eV` on `executionReport` state the [self-trade prevention mode applied](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md) when it differs from the order's own | `prevented_matches` is typed on REST `newOrder`, WebSocket API `orderPlace`, the cancel-replace new-order leg and every order-list placement's `orderReports`, with exact prices and quantities and the applied mode as `SelfTradePreventionMode`; `executionReport` gains `Qq` and `eV` |
+| 2026-11-11 | `preventedMatches[]` of a `FULL` response and `eV` on `executionReport` state the [self-trade prevention mode applied](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md) when it differs from the order's own | `prevented_matches` is typed on `newOrder`, `orderPlace`, both SOR placements, the cancel-replace new-order leg and every order-list placement's `orderReports`, with exact prices and quantities and the applied mode as `SelfTradePreventionMode`; `executionReport` gains `Qq` and `eV` |
 | 2026-11-11 | [Expiry reasons](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#expiry-reasons) `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` and `EXHAUSTED` | `expiryReason` and `eR` stay exact strings, so both arrive unchanged. REST `newOrder`, `deleteOpenOrders`, `sorOrder` and the OCO and legacy OCO reports now type the field as the other order responses did, and the WebSocket API cancel-replace new-order leg types its `fills` as REST does |
 | 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are `Symbol` and `Asset` values, so an empty one or one with a control character is refused before there is a filter; whether the venue lists it is the venue's answer (`-1121` or `-1108`) |
 | 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. The WebSocket API event also retains the whole notice |
@@ -270,6 +273,15 @@ the official Markdown pages cited in the table, and each such fact in
 `schema/spot-{rest,ws}.json` carries an `x-evidence` entry naming its page and check date.
 Whether a symbol accepts a quote notional limit is the venue's statement in exchange
 information; the builders do not consult it.
+
+Every REST and WebSocket API order report types the
+[conditional fields](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#conditional-fields-in-order-responses)
+of the official table, and every placement report types its `fills` and
+`prevented_matches`. A stop price, iceberg quantity, prevented quantity, pegged price or
+fill amount that is not an exact decimal therefore fails the reply, or makes that member of
+a cancel-all reply `BatchResult::Unknown`. SOR and the legacy OCO replies leave out
+`quoteNotionalLimit`, because those requests refuse the parameter.
+`tests/ci/test_reply_amounts.py` holds the table and both exceptions.
 
 ## Pegged Spot orders
 

@@ -141,7 +141,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "isolated": {
                           "type": "boolean"
@@ -257,7 +258,8 @@
                       "x-decimal": true
                     },
                     "withdrawAvailable": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "crossWalletBalance": {
                       "type": "string",
@@ -6894,10 +6896,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -6905,10 +6909,12 @@
                           "type": "object",
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           }
                         },
@@ -7335,7 +7341,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "maxQty": {
                       "type": "string",

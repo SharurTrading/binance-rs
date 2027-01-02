@@ -184,7 +184,8 @@
                               "x-decimal": true
                             },
                             "leverage": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "isolated": {
                               "type": "boolean"
@@ -205,7 +206,8 @@
                               "x-decimal": true
                             },
                             "isolatedWallet": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "updateTime": {
                               "type": "integer",
@@ -348,7 +350,8 @@
                           "x-decimal": true
                         },
                         "withdrawAvailable": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -1815,7 +1818,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "maxQty": {
                           "type": "string",
@@ -1839,7 +1843,8 @@
                           "x-decimal": true
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "updateTime": {
                           "type": "integer",

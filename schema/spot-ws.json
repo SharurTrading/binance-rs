@@ -1700,16 +1700,20 @@
                                     "type": "string"
                                   },
                                   "bidLimitMultUp": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "bidLimitMultDown": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "askLimitMultUp": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   },
                                   "askLimitMultDown": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "x-decimal": true
                                   }
                                 }
                               }
@@ -7693,6 +7697,15 @@
                           "type": "string",
                           "x-decimal": true
                         },
+                        "takerPreventedQuantity": {
+                          "type": "string",
+                          "x-decimal": true,
+                          "x-evidence": {
+                            "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                            "checked": "2027-01-02",
+                            "reason": "The catalog schema omits this field; the STP FAQ documents it for EXPIRE_TAKER, EXPIRE_BOTH and DECREMENT."
+                          }
+                        },
                         "makerPreventedQuantity": {
                           "type": "string",
                           "x-decimal": true
@@ -8496,6 +8509,129 @@
                               }
                             }
                           }
+                        }
+                      },
+                      "relatedOrders": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "symbol": {
+                              "type": "string"
+                            },
+                            "orderId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "orderListId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "clientOrderId": {
+                              "type": "string",
+                              "x-rust-type": "super::ClientOrderId"
+                            },
+                            "price": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "qty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "quoteNotionalLimit": {
+                              "type": "string",
+                              "x-decimal": true,
+                              "description": "Most quote asset the order may spend; present only when the order was placed with a quote notional limit."
+                            },
+                            "executedQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "preventedQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "cumulativeQuoteQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "status": {
+                              "$ref": "#/components/schemas/OrderStatus"
+                            },
+                            "timeInForce": {
+                              "$ref": "#/components/schemas/TimeInForce"
+                            },
+                            "type": {
+                              "$ref": "#/components/schemas/OrderType"
+                            },
+                            "side": {
+                              "$ref": "#/components/schemas/OrderSide"
+                            },
+                            "stopPrice": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "trailingDelta": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "trailingTime": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "icebergQty": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "workingTime": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "strategyId": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "strategyType": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "workingFloor": {
+                              "$ref": "#/components/schemas/WorkingFloor"
+                            },
+                            "selfTradePreventionMode": {
+                              "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "usedSor": {
+                              "type": "boolean"
+                            },
+                            "pegPriceType": {
+                              "type": "string"
+                            },
+                            "pegOffsetType": {
+                              "type": "string"
+                            },
+                            "pegOffsetValue": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "peggedPrice": {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            "orderCapacity": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "orderId"
+                          ]
+                        },
+                        "description": "Orders reported beside the amended one; only an SBE reply carries them.",
+                        "x-evidence": {
+                          "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "No JSON page documents this group; SBE template 317 defines it with these fields. Only orderId is required."
                         }
                       }
                     }
@@ -9700,6 +9836,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -10211,6 +10387,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -10704,6 +10920,46 @@
                             },
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
                             },
                             "preventedMatches": {
                               "type": "array",
@@ -11235,6 +11491,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -11719,6 +12015,46 @@
                             },
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
                             },
                             "preventedMatches": {
                               "type": "array",
@@ -12289,6 +12625,46 @@
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
                             },
+                            "fills": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "matchType": {
+                                    "type": "string"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "qty": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commission": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "commissionAsset": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Asset"
+                                  },
+                                  "tradeId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "allocId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  }
+                                }
+                              },
+                              "x-evidence": {
+                                "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                                "checked": "2027-01-02",
+                                "reason": "Order-list placement takes newOrderRespType FULL, but its page shows only the RESULT report. SBE template 311 encodes the fills of a FULL report with these fields."
+                              }
+                            },
                             "preventedMatches": {
                               "type": "array",
                               "items": {
@@ -12635,6 +13011,50 @@
                           "selfTradePreventionMode": {
                             "$ref": "#/components/schemas/SelfTradePreventionMode"
                           },
+                          "preventedMatches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "preventedMatchId": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "makerSymbol": {
+                                  "type": "string",
+                                  "x-rust-type": "crate::Symbol"
+                                },
+                                "makerOrderId": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "price": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "takerPreventedQuantity": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "makerPreventedQuantity": {
+                                  "type": "string",
+                                  "x-decimal": true
+                                },
+                                "effectiveSelfTradePreventionMode": {
+                                  "$ref": "#/components/schemas/SelfTradePreventionMode",
+                                  "description": "Self-trade prevention mode the venue applied to this prevented match; present only when it differs from the order's own mode."
+                                }
+                              },
+                              "required": [
+                                "preventedMatchId"
+                              ]
+                            },
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                              "checked": "2027-01-02",
+                              "reason": "The catalog schema omits this array; the STP FAQ documents it on FULL order responses, and SBE template 302 is the FULL reply of both new-order operations. Only preventedMatchId is required, as the template encodes it."
+                            }
+                          },
                           "stopPrice": {
                             "type": "string",
                             "x-decimal": true
@@ -12794,6 +13214,50 @@
                             },
                             "selfTradePreventionMode": {
                               "$ref": "#/components/schemas/SelfTradePreventionMode"
+                            },
+                            "preventedMatches": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "preventedMatchId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "makerSymbol": {
+                                    "type": "string",
+                                    "x-rust-type": "crate::Symbol"
+                                  },
+                                  "makerOrderId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                  },
+                                  "price": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "takerPreventedQuantity": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "makerPreventedQuantity": {
+                                    "type": "string",
+                                    "x-decimal": true
+                                  },
+                                  "effectiveSelfTradePreventionMode": {
+                                    "$ref": "#/components/schemas/SelfTradePreventionMode",
+                                    "description": "Self-trade prevention mode the venue applied to this prevented match; present only when it differs from the order's own mode."
+                                  }
+                                },
+                                "required": [
+                                  "preventedMatchId"
+                                ]
+                              },
+                              "x-evidence": {
+                                "source": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md",
+                                "checked": "2027-01-02",
+                                "reason": "The catalog schema omits this array; the STP FAQ documents it on FULL order responses, and SBE template 302 is the FULL reply of both new-order operations. Only preventedMatchId is required, as the template encodes it."
+                              }
                             },
                             "stopPrice": {
                               "type": "string",
@@ -13084,21 +13548,43 @@
                         "type": "object",
                         "properties": {
                           "maker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           "taker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
+                        }
+                      },
+                      "specialCommissionForOrder": {
+                        "type": "object",
+                        "properties": {
+                          "maker": {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          "taker": {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        },
+                        "x-evidence": {
+                          "source": "https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/sbe/schemas/spot_3_6.xml",
+                          "checked": "2027-01-02",
+                          "reason": "The page of this operation omits these rates; SBE template 315 is the reply of both test operations and encodes them."
                         }
                       },
                       "taxCommissionForOrder": {
                         "type": "object",
                         "properties": {
                           "maker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           },
                           "taker": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
                         }
                       },
@@ -13112,10 +13598,12 @@
                             "type": "boolean"
                           },
                           "discountAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "discount": {
-                            "type": "string"
+                            "type": "string",
+                            "x-decimal": true
                           }
                         }
                       }

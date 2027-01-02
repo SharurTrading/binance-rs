@@ -9,7 +9,7 @@ use serde_json::Value;
 
 pub(crate) use crate::core::wire::{
     decimal, decimal_empty, decimal_option, decimal_option_empty, decimal_option_null_string,
-    decimal_rows, parse_decimal,
+    parse_decimal,
 };
 
 pub use super::super::futures_wire::{BatchFailure, BatchResult, MarginAsset, PriceLevel};

@@ -1432,9 +1432,10 @@
       "id": "stream-0019",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams"
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams",
+        "https://developers.binance.com/legacy-docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams"
       ],
-      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "note": "Reconstructed from official current-schema field examples. They show a level as its price alone; its quantity is from the first level of the whole-body example in the second source.",
       "response": {
         "e": "depthUpdate",
         "E": 1571889248277,
@@ -1445,12 +1446,14 @@
         "pu": 390497794,
         "b": [
           [
-            "7403.89"
+            "7403.89",
+            "0.002"
           ]
         ],
         "a": [
           [
-            "7405.96"
+            "7405.96",
+            "3.340"
           ]
         ],
         "ps": "BTCUSDT",
@@ -2564,9 +2567,10 @@
       "id": "stream-0053",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#partial-book-depth-streams"
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#partial-book-depth-streams",
+        "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams"
       ],
-      "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
+      "note": "Reconstructed from official current-schema field examples. They show a level as its price alone; its quantity is from the first level of the whole-body example in the second source.",
       "response": {
         "e": "depthUpdate",
         "E": 1591269996801,
@@ -2578,12 +2582,14 @@
         "pu": 17276678,
         "b": [
           [
-            "9523.0"
+            "9523.0",
+            "5"
           ]
         ],
         "a": [
           [
-            "9524.6"
+            "9524.6",
+            "2"
           ]
         ],
         "st": 1

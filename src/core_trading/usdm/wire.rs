@@ -8,8 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 pub(crate) use crate::core::wire::{
-    decimal, decimal_option, decimal_option_empty, decimal_option_null_string, decimal_rows,
-    parse_decimal,
+    decimal, decimal_option, decimal_option_empty, decimal_option_null_string, parse_decimal,
 };
 
 pub use super::super::futures_wire::{BatchFailure, BatchResult, MarginAsset, PriceLevel};

@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use super::{Fields, Header, Request, Value, codec::wire_value};
+use super::{Fields, Header, Request, Value, codec::wire_value, request::put};
+use crate::core::zeroized::written;
 use crate::core_trading::spot::sbe::schema::{Node, Schema, fix_schema};
 use crate::{Decimal, Error, Symbol};
+use std::io::Write;
 use zeroize::Zeroizing;
 
 /// Native instrument precision carried from FIX `InstrumentList` increments.
@@ -93,30 +95,29 @@ pub(super) fn encode(
         .find(|m| m.attr("semanticType") == Some(kind))
         .ok_or(Error::Validation("FIX SBE message type"))?;
     let block = block_size(schema, &node.children)?;
-    let mut output = Zeroizing::new(vec![0; 6]);
-    output.extend_from_slice(
-        &u16::try_from(block)
-            .map_err(|_| Error::Validation("FIX SBE root width"))?
-            .to_le_bytes(),
-    );
-    output.extend_from_slice(
-        &node
-            .attr("id")
-            .and_then(|s| s.parse::<u16>().ok())
-            .ok_or(Error::Configuration("FIX SBE template"))?
-            .to_le_bytes(),
-    );
-    output.extend_from_slice(&schema.id.to_le_bytes());
-    output.extend_from_slice(&schema.version.to_le_bytes());
-    output.extend_from_slice(&header.sequence.to_le_bytes());
-    output.extend_from_slice(&header.sending_time.micros().to_le_bytes());
-    let mut writer = Writer {
+    let block = u16::try_from(block).map_err(|_| Error::Validation("FIX SBE root width"))?;
+    let template = node
+        .attr("id")
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or(Error::Configuration("FIX SBE template"))?;
+    let writer = Writer {
         schema,
         header,
         precision,
         recv_window,
     };
-    writer.body(&node.children, fields, &mut output)?;
+    // A Logon holds the API key and its signature, so the buffer is allocated at its full size:
+    // one that grew would leave a copy of them behind.
+    let mut output = written(0, |out| {
+        put(out, &[0; 6])?; // The framing header, filled in once the length is known.
+        put(out, &block.to_le_bytes())?;
+        put(out, &template.to_le_bytes())?;
+        put(out, &schema.id.to_le_bytes())?;
+        put(out, &schema.version.to_le_bytes())?;
+        put(out, &header.sequence.to_le_bytes())?;
+        put(out, &header.sending_time.micros().to_le_bytes())?;
+        writer.body(&node.children, fields, out)
+    })?;
     let length =
         u32::try_from(output.len()).map_err(|_| Error::Validation("FIX SBE frame length"))?;
     output[..4].copy_from_slice(&length.to_le_bytes());
@@ -163,12 +164,7 @@ impl Writer<'_> {
             _ => Err(Error::Configuration("FIX SBE exponent name")),
         }
     }
-    fn body(
-        &mut self,
-        nodes: &[Node],
-        fields: &Fields,
-        out: &mut Zeroizing<Vec<u8>>,
-    ) -> Result<(), Error> {
+    fn body(&self, nodes: &[Node], fields: &Fields, out: &mut dyn Write) -> Result<(), Error> {
         // Leaving a caller's field out would change the instruction it belongs to.
         if fields
             .values
@@ -194,7 +190,7 @@ impl Writer<'_> {
         node: &Node,
         nodes: &[Node],
         fields: &Fields,
-        out: &mut Zeroizing<Vec<u8>>,
+        out: &mut dyn Write,
     ) -> Result<(), Error> {
         if node.attr("presence") == Some("constant") {
             return Ok(());
@@ -249,12 +245,7 @@ impl Writer<'_> {
         write_integer(out, primitive, width, number)?;
         Ok(())
     }
-    fn group(
-        &mut self,
-        node: &Node,
-        fields: &Fields,
-        out: &mut Zeroizing<Vec<u8>>,
-    ) -> Result<(), Error> {
+    fn group(&self, node: &Node, fields: &Fields, out: &mut dyn Write) -> Result<(), Error> {
         let entries = match Self::value(node, fields) {
             Some(Value::Group(entries)) => entries.as_slice(),
             None => &[],
@@ -287,12 +278,7 @@ impl Writer<'_> {
         }
         Ok(())
     }
-    fn data(
-        &self,
-        node: &Node,
-        fields: &Fields,
-        out: &mut Zeroizing<Vec<u8>>,
-    ) -> Result<(), Error> {
+    fn data(&self, node: &Node, fields: &Fields, out: &mut dyn Write) -> Result<(), Error> {
         let name = node
             .attr("type")
             .ok_or(Error::Configuration("SBE data type"))?;
@@ -335,8 +321,7 @@ impl Writer<'_> {
             self.schema.size(primitive)?,
             i128::try_from(value.len()).map_err(|_| Error::Validation("SBE data length"))?,
         )?;
-        out.extend_from_slice(value.as_bytes());
-        Ok(())
+        put(out, value.as_bytes())
     }
 }
 fn node_tag(node: &Node) -> Option<u32> {
@@ -366,7 +351,7 @@ fn integer(value: &Value) -> Result<i128, Error> {
     }
 }
 fn write_integer(
-    out: &mut Zeroizing<Vec<u8>>,
+    out: &mut dyn Write,
     primitive: &str,
     width: usize,
     value: i128,
@@ -381,13 +366,13 @@ fn write_integer(
     if (signed && !(-limit..limit).contains(&value)) || (!signed && !(0..limit).contains(&value)) {
         return Err(Error::Validation("SBE integer range"));
     }
-    out.extend_from_slice(
+    put(
+        out,
         value
             .to_le_bytes()
             .get(..width)
             .ok_or(Error::Configuration("SBE integer width"))?,
-    );
-    Ok(())
+    )
 }
 fn mantissa(value: Decimal, exponent: i8) -> Result<i128, Error> {
     let target = u32::from(exponent.unsigned_abs());

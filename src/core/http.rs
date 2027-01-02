@@ -188,14 +188,11 @@ impl HttpClient {
         }
         let mut url = self.base.clone();
         url.set_path(op.path);
-        let mut query = request::encode(params)?;
-        // Append to the exact buffer the signer saw; signature must be last.
-        if op.security == Security::Signed {
-            let signature = credentials
-                .ok_or(Error::CredentialsRequired)?
-                .sign(&query)?;
-            url::form_urlencoded::Serializer::new(&mut *query).append_pair("signature", &signature);
-        }
+        let query = if op.security == Security::Signed {
+            request::encode_signed(params, credentials.ok_or(Error::CredentialsRequired)?)?
+        } else {
+            request::encode(params)?
+        };
         let method = reqwest::Method::from_bytes(op.method.as_bytes())
             .map_err(|_| Error::Configuration("HTTP method"))?;
         let mut builder = self.client.request(method, url);
@@ -208,13 +205,15 @@ impl HttpClient {
             builder = builder.header("X-MBX-TIME-UNIT", "MICROSECOND");
         }
         if let Some(credentials) = credentials {
-            builder = builder.header("X-MBX-APIKEY", credentials.header()?);
+            builder = builder.header("X-MBX-APIKEY", credentials.header());
         }
         let mut wire = builder
             .build()
             .map_err(|_| Error::Configuration("HTTP request"))?;
         if op.method == "GET" {
-            wire.url_mut().set_query(Some(&query));
+            let query =
+                std::str::from_utf8(&query).map_err(|_| Error::Validation("parameter encoding"))?;
+            wire.url_mut().set_query(Some(query));
         } else {
             wire.headers_mut().insert(
                 reqwest::header::CONTENT_TYPE,

@@ -11,7 +11,10 @@
 
 use crate::{
     Error, MalformedField,
-    core::{exact::Exact, zeroized::Zeroized},
+    core::{
+        exact::Exact,
+        zeroized::{Zeroized, zeroized},
+    },
 };
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{
@@ -250,16 +253,37 @@ pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedFiel
     }
 }
 
+/// Read a part of a reply or an event whole, because its content decides its model.
+///
+/// It can name a credential in a field that no model names, so it is zeroized on drop. The
+/// functions below take nothing else.
+pub(crate) fn whole_part<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Zeroized<Value>, D::Error> {
+    Value::deserialize(d).map(zeroized)
+}
+
+/// Decode a part that its owner keeps as unknown evidence when no model takes it, so that a
+/// refusal has nothing to name.
+pub(crate) fn part_as<T: DeserializeOwned>(part: &Zeroized<Value>) -> Option<T> {
+    T::deserialize(Exact(&***part)).ok()
+}
+
 /// Decode a part of a reply that was read whole first, because its content decides its model.
 ///
 /// The model sees a part and not the reply around it, so a refusal states the path inside
 /// the part, which the decoder of the whole reply extends with the path to the part.
-pub(crate) fn decode_part<T: DeserializeOwned, E: de::Error>(part: &Value) -> Result<T, E> {
-    T::deserialize(Exact(part)).map_err(|_| refused_part(&refused_reply::<T>(part)))
+pub(crate) fn decode_part<T: DeserializeOwned, E: de::Error>(
+    part: &Zeroized<Value>,
+) -> Result<T, E> {
+    T::deserialize(Exact(&***part)).map_err(|_| refused_part(&refused_reply::<T>(part)))
 }
 
 /// The member that says which model a part of a reply has.
-pub(crate) fn part_tag<'v, E: de::Error>(part: &'v Value, tag: &'static str) -> Result<&'v str, E> {
+pub(crate) fn part_tag<'v, E: de::Error>(
+    part: &'v Zeroized<Value>,
+    tag: &'static str,
+) -> Result<&'v str, E> {
     part.as_object()
         .ok_or_else(|| refused_part(&malformed_field(REPLY, "an object")))?
         .get(tag)
@@ -298,7 +322,7 @@ impl<'de, O: DeserializeOwned, M: Deserialize<'de>> Visitor<'de> for OneOrManyVi
     }
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        let one = Value::deserialize(MapAccessDeserializer::new(map))?;
+        let one = whole_part(MapAccessDeserializer::new(map))?;
         // Without `Exact`, as in a caller's own decoding, serde_json also hands over a number
         // as a map when no native type holds it exactly.
         if !one.is_object() {
@@ -1037,8 +1061,9 @@ mod replies;
 )]
 mod tests {
     use super::*;
-    use crate::core::zeroized::zeroized;
+    use crate::core::zeroized::assert_zeroized_on_drop;
     use serde::Deserialize;
+    use zeroize::Zeroize as _;
 
     #[derive(Debug, Deserialize)]
     struct Inner {
@@ -1063,6 +1088,18 @@ mod tests {
             default
         )]
         iw: Option<crate::Decimal>,
+    }
+
+    /// Every model that reads a part whole does it here: `decode_part`, `part_tag` and `part_as`
+    /// take nothing else, and `tests/ci/test_whole_parts.py` refuses another reader.
+    #[test]
+    fn a_part_read_whole_is_zeroized_on_drop() {
+        let sent = serde_json::json!({"code": -1, "futureField": ["synthetic-secret"]});
+        let mut part = whole_part(&sent).unwrap();
+        assert_zeroized_on_drop(&part);
+        assert_eq!(**part, sent);
+        part.zeroize();
+        assert_eq!(**part, serde_json::json!({"code": -1, "futureField": [""]}));
     }
 
     #[test]

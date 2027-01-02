@@ -271,10 +271,10 @@ class Models:
                         '    /// Future filter facts, retained with redacted Debug.\n    Unknown(super::event_payloads::UnknownMessage),', '}',
                         f"impl<'de> Deserialize<'de> for {name} {{",
                         "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
-                        '        let value=serde_json::Value::deserialize(d)?;',
+                        '        let value=crate::core::decode::whole_part(d)?;',
                         '        Ok(match crate::core::decode::part_tag(&value,"filterType")? {',
                         *[f'            {lit(tags[i][0])} => Self::{variant_names[i]}(Box::new(crate::core::decode::decode_part(&value)?)),' for i in range(len(types))],
-                        '            _ => Self::Unknown(value.into()),',
+                        '            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),',
                         '        })', '    }', '}'])
                     return name
                 names = schema.get('x-variant-names', ['Variant'+str(i+1) for i in range(len(types))])
@@ -294,17 +294,17 @@ class Models:
                     code = self.defs[name].replace('Serialize, Deserialize', 'Serialize')
                     code += f"\nimpl<'de> Deserialize<'de> for {name} {{\n"
                     code += "    fn deserialize<D:serde::Deserializer<'de>>(d:D)->Result<Self,D::Error>{\n"
-                    code += '        let value=serde_json::Value::deserialize(d)?;\n'
+                    code += '        let value=crate::core::decode::whole_part(d)?;\n'
                     keys = ['orders','orderReports','contingencyType','listStatusType','listOrderStatus','listClientOrderId']
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
                     # A member that stays readable as unknown evidence refuses nothing to name.
                     keep = schema.get('x-unknown-variant')
-                    decode = 'serde::Deserialize::deserialize(crate::core::exact::Exact(&value))' if keep else 'crate::core::decode::decode_part(&value)'
+                    decode = 'crate::core::decode::part_as(&value)' if keep else 'crate::core::decode::decode_part(&value)'
                     code += '        let decoded=if is_list {\n' if keep else '        if is_list {\n'
                     code += f'            {decode}.map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
                     code += f'            {decode}.map(|v|Self::{names[order_index]}(Box::new(v)))\n'
-                    code += ('        };\n        Ok(decoded.unwrap_or_else(|_|Self::Unknown(value.into())))\n'
+                    code += ('        };\n        Ok(decoded.unwrap_or_else(||Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))\n'
                              if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'
                 elif response and len(types) == 2 and [t.startswith('Vec<') for t in types].count(True) == 1:
@@ -386,8 +386,8 @@ class Models:
             additional = schema.get('additionalProperties')
             if isinstance(additional, dict):
                 return 'BTreeMap<'+schema.get('x-rust-key-type','String')+', '+self.type(additional, name+'Value', response)+'>'
-            # Every reply that could name a listen key is redacted and zeroized (SECURITY.md).
-            if response and (PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS] or name=='CloseUserDataStreamResponse'):
+            # A field nobody documented could name a credential: redacted and zeroized (SECURITY.md).
+            if response:
                 self.defs[name]='\n'.join([f'/// Provider empty object receipt with retained future fields.', '#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]', '#[non_exhaustive]',f'pub struct {name} {{', '    /// Future fields; never logged implicitly.', '    #[serde(flatten)]','    pub extra:super::event_payloads::UnknownMessage,','}'])
                 return name
             return 'BTreeMap<String, serde_json::Value>'
@@ -434,10 +434,8 @@ class Models:
                 docs += f'\n    /// Wire key: `{key}`; '+('optional.' if optional else 'required.')
                 fields += [docs, *explanation, '    '+serde_attr,
                     f'    pub {field_name(key, s)}: '+(f'Option<{t}>' if optional else t)+',']
-            extra = 'BTreeMap<String, serde_json::Value>' if PRODUCT == 'usdm' else 'super::event_payloads::UnknownMessage'
             fields += ['    /// Unknown future wire fields, retained without inventing defaults; avoid logging.',
-                '    #[serde(flatten)]', f'    pub extra: {extra},'] if PRODUCT != 'usdm' else ['    /// Unknown future wire fields, retained without inventing defaults.',
-                '    #[serde(flatten)]', '    pub extra: BTreeMap<String, serde_json::Value>,']
+                '    #[serde(flatten)]', '    pub extra: super::event_payloads::UnknownMessage,']
             bool_exception=['#[allow(clippy::struct_excessive_bools, reason = "independent provider wire flags must retain their native meaning")]'] if PRODUCT in ['margin','options',*ADVANCED_PRODUCTS] and sum(self.type(v,name+pascal(k),response)=='bool' for k,v in props.items()) > 3 else []
             self.defs[name] = '\n'.join([f'/// Provider-native `{name}` payload.',
                 '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]', '#[non_exhaustive]', *bool_exception,

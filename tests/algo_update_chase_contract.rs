@@ -65,7 +65,7 @@ fn chase_fields_decode_exactly_and_leave_unknown_fields() {
     assert_eq!(decoded.o.spt.as_deref(), Some("ChaseRatio"));
     assert_eq!(decoded.o.spv, Some(Decimal::new(1, 2)));
     assert_eq!(decoded.o.splv, Some(Decimal::new(6_500_000, 2)));
-    assert!(decoded.o.extra.is_empty(), "{:?}", decoded.o.extra);
+    assert_eq!(decoded.o.extra.as_value(), &json!({}));
 }
 
 #[test]
@@ -145,8 +145,8 @@ async fn documented_algo_update_arrives_on_the_user_stream_with_no_field_left_un
     assert_eq!(update.o.spt.as_deref(), Some("ChaseRatio"));
     assert_eq!(update.o.spv, Some(Decimal::new(1, 2)));
     assert_eq!(update.o.splv, Some(Decimal::new(1, 2)));
-    assert!(update.o.extra.is_empty(), "{:?}", update.o.extra);
-    assert!(update.extra.is_empty(), "{:?}", update.extra);
+    assert_eq!(update.o.extra.as_value(), &json!({}));
+    assert_eq!(update.extra.as_value(), &json!({}));
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(usdm::StreamEvent::Retired(_))) {}
     driver.await.unwrap().unwrap();

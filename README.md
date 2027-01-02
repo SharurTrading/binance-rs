@@ -195,11 +195,16 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   single-symbol exchange information read got a complete listing without its symbol.
   The category holds no raw dependency error, response body, or URL. An
   `Error::Transport` from a WebSocket upgrade always names a category. After the
-  upgrade, WebSocket transport errors use `None`, with three exceptions:
+  upgrade, WebSocket transport errors use `None`, with these exceptions:
   `ResponseDecodeFailed` for a reply matched to its API request, on time or late, whose
-  result does not fit the operation's response type, and `RateEvidenceFailed` when a Spot
+  result does not fit the operation's response type, or which states no usable status or
+  neither a result nor an error, `BinaryDecodeFailed` for such a reply
+  whose SBE result does not decode, and `RateEvidenceFailed` when a Spot
   `exchange_info` result states an unusable limit or a Spot `account_rate_limits_orders`
-  result states an unusable limit or count. Adding this public field changes
+  result states an unusable limit or count. For the three decode failures,
+  `Error::Transport.malformed` names the field at fault and the type expected there, such as
+  `fills[1].price` and `an exact decimal`, and never the value received.
+  Adding these public fields changes
   exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
   reconciliation. A failure applying
@@ -256,16 +261,19 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   windows and reserve changes.
 - Ingress is unbounded and source ordered. Queue depth, oldest age, and counts
   distinguish lag from actual loss. `RecordLoss { generation, stream, error }`
-  reports one malformed complete WebSocket message without closing the
-  generation. On an API socket that message can be the reply to a pending request, an
-  order included; the request then stays pending until its own deadline. On market
+  reports one malformed complete WebSocket message. The generation stays open, unless
+  that message also ends it, as an SBE reply that reports a revoked API key does; a
+  `Gap` and `Retired` then follow. On an API socket the message can be the reply to a
+  pending request, an order included. If the client cannot match it to the request, the
+  request stays pending until its own deadline, or until the generation ends. On market
   sockets `stream` is the combined-stream name the lost record's envelope carried, such
   as `btcusdt@depth@100ms`, and `None` when the frame was not JSON, named no stream, was
   binary SBE, or came from a user-data socket; the raw payload is never exposed. For a
   known event, `error` is `Error::MalformedEvent`, which names the event kind, the field
   that failed and the type expected there, never the value. Later
-  messages remain deliverable in source order without acknowledgement. Terminal
-  transport/session/control faults still report `Gap` followed by `Retired`.
+  messages on an open generation remain deliverable in source order without
+  acknowledgement. Terminal transport/session/control faults still report `Gap`
+  followed by `Retired`.
 - Market and execution connections are separate. Mixed market routes are refused.
   Spot execution events arrive through WebSocket API subscriptions; Futures use
   listen keys. Renewal and reconnect are explicit caller operations; no automatic
@@ -886,7 +894,7 @@ of the pool:
 | Event | Reported when |
 | --- | --- |
 | `HoldEvent::Held(HoldCause::Ban)` | A `418` arrives without a usable `Retry-After` |
-| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use |
+| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use, or is an SBE `429` whose retry timing the client could not read. Such a reply may have had none |
 | `HoldEvent::Held(HoldCause::ReceiptClock)` | The client cannot read its clock when a reply arrives |
 | `HoldEvent::Answered` | A REST, SAPI or WebSocket API reply answers with any status but `418` and sets no hold |
 

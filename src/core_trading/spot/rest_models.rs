@@ -774,14 +774,11 @@ impl<'de> Deserialize<'de> for DeleteOpenOrdersResponseItem {
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        let decoded = if is_list {
-            <DeleteOpenOrdersResponseItemOrderList as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::OrderList(Box::new(v)))
+        if is_list {
+            crate::core::decode::decode_part(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOpenOrdersResponseItemOrder as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::Order(Box::new(v)))
-        };
-        decoded.map_err(serde::de::Error::custom)
+            crate::core::decode::decode_part(&value).map(|v| Self::Order(Box::new(v)))
+        }
     }
 }
 
@@ -1628,14 +1625,11 @@ impl<'de> Deserialize<'de> for DeleteOrderResponse {
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        let decoded = if is_list {
-            <DeleteOrderResponseOrderList as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::OrderList(Box::new(v)))
+        if is_list {
+            crate::core::decode::decode_part(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOrderResponseOrder as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::Order(Box::new(v)))
-        };
-        decoded.map_err(serde::de::Error::custom)
+            crate::core::decode::decode_part(&value).map(|v| Self::Order(Box::new(v)))
+        }
     }
 }
 
@@ -2752,22 +2746,21 @@ pub enum ExchangeInfoResponseExchangeFiltersItem {
 impl<'de> Deserialize<'de> for ExchangeInfoResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "EXCHANGE_MAX_NUM_ORDERS" => {
+                Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ALGO_ORDERS" => {
+                Self::ExchangeMaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ICEBERG_ORDERS" => Self::ExchangeMaxNumIcebergOrders(Box::new(
+                crate::core::decode::decode_part(&value)?,
+            )),
+            "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
+                Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(value.into()),
+        })
     }
 }
 
@@ -3039,58 +3032,51 @@ pub enum ExchangeInfoResponseSymbolsItemFiltersItem {
 impl<'de> Deserialize<'de> for ExchangeInfoResponseSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
-                .map(|v| Self::PriceFilter(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPrice(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPriceBySide(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::LotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::MinNotional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::Notional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
-                .map(|v| Self::IcebergParts(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::MarketLotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
-                .map(|v| Self::MaxPosition(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
-                .map(|v| Self::TrailingDelta(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
-                .map(|v| Self::TPlusSell(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "PRICE_FILTER" => {
+                Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE" => {
+                Self::PercentPrice(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE_BY_SIDE" => {
+                Self::PercentPriceBySide(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MIN_NOTIONAL" => {
+                Self::MinNotional(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "NOTIONAL" => Self::Notional(Box::new(crate::core::decode::decode_part(&value)?)),
+            "ICEBERG_PARTS" => {
+                Self::IcebergParts(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MARKET_LOT_SIZE" => {
+                Self::MarketLotSize(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDERS" => {
+                Self::MaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ALGO_ORDERS" => {
+                Self::MaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ICEBERG_ORDERS" => {
+                Self::MaxNumIcebergOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_POSITION" => {
+                Self::MaxPosition(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "TRAILING_DELTA" => {
+                Self::TrailingDelta(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "T_PLUS_SELL" => Self::TPlusSell(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MAX_NUM_ORDER_LISTS" => {
+                Self::MaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDER_AMENDS" => {
+                Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(value.into()),
+        })
     }
 }
 
@@ -3866,7 +3852,7 @@ pub type HistoricalBlockTradesResponse = Vec<HistoricalBlockTradesResponseItem>;
 pub type KlinesResponse = Vec<Kline>;
 
 /// Provider alternatives for `TickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerResponse {
@@ -3874,6 +3860,15 @@ pub enum TickerResponse {
     Variant1(Box<TickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerResponseVariant1` payload.
@@ -4105,7 +4100,7 @@ pub struct TickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `Ticker24hrResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum Ticker24hrResponse {
@@ -4113,6 +4108,15 @@ pub enum Ticker24hrResponse {
     Variant1(Box<Ticker24hrResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<Ticker24hrResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for Ticker24hrResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `Ticker24hrResponseVariant1` payload.
@@ -4452,7 +4456,7 @@ pub struct Ticker24hrResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerBookTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerBookTickerResponse {
@@ -4460,6 +4464,15 @@ pub enum TickerBookTickerResponse {
     Variant1(Box<TickerBookTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerBookTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerBookTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerBookTickerResponseVariant1` payload.
@@ -4561,7 +4574,7 @@ pub struct TickerBookTickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerPriceResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerPriceResponse {
@@ -4569,6 +4582,15 @@ pub enum TickerPriceResponse {
     Variant1(Box<TickerPriceResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerPriceResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerPriceResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerPriceResponseVariant1` payload.
@@ -4616,7 +4638,7 @@ pub struct TickerPriceResponseVariant2Item {
 }
 
 /// Provider alternatives for `TickerTradingDayResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum TickerTradingDayResponse {
@@ -4624,6 +4646,15 @@ pub enum TickerTradingDayResponse {
     Variant1(Box<TickerTradingDayResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<TickerTradingDayResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for TickerTradingDayResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `TickerTradingDayResponseVariant1` payload.
@@ -5575,22 +5606,21 @@ pub enum MyFiltersResponseExchangeFiltersItem {
 impl<'de> Deserialize<'de> for MyFiltersResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "EXCHANGE_MAX_NUM_ORDERS" => {
+                Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ALGO_ORDERS" => {
+                Self::ExchangeMaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "EXCHANGE_MAX_NUM_ICEBERG_ORDERS" => Self::ExchangeMaxNumIcebergOrders(Box::new(
+                crate::core::decode::decode_part(&value)?,
+            )),
+            "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
+                Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(value.into()),
+        })
     }
 }
 
@@ -5705,58 +5735,51 @@ pub enum MyFiltersResponseSymbolFiltersItem {
 impl<'de> Deserialize<'de> for MyFiltersResponseSymbolFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
-                .map(|v| Self::PriceFilter(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPrice(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
-                .map(|v| Self::PercentPriceBySide(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::LotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::MinNotional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
-                .map(|v| Self::Notional(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
-                .map(|v| Self::IcebergParts(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
-                .map(|v| Self::MarketLotSize(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
-                .map(|v| Self::MaxPosition(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
-                .map(|v| Self::TrailingDelta(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
-                .map(|v| Self::TPlusSell(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderLists(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
-                .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "PRICE_FILTER" => {
+                Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE" => {
+                Self::PercentPrice(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "PERCENT_PRICE_BY_SIDE" => {
+                Self::PercentPriceBySide(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MIN_NOTIONAL" => {
+                Self::MinNotional(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "NOTIONAL" => Self::Notional(Box::new(crate::core::decode::decode_part(&value)?)),
+            "ICEBERG_PARTS" => {
+                Self::IcebergParts(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MARKET_LOT_SIZE" => {
+                Self::MarketLotSize(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDERS" => {
+                Self::MaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ALGO_ORDERS" => {
+                Self::MaxNumAlgoOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ICEBERG_ORDERS" => {
+                Self::MaxNumIcebergOrders(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_POSITION" => {
+                Self::MaxPosition(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "TRAILING_DELTA" => {
+                Self::TrailingDelta(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "T_PLUS_SELL" => Self::TPlusSell(Box::new(crate::core::decode::decode_part(&value)?)),
+            "MAX_NUM_ORDER_LISTS" => {
+                Self::MaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            "MAX_NUM_ORDER_AMENDS" => {
+                Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
+            }
+            _ => Self::Unknown(value.into()),
+        })
     }
 }
 
@@ -6167,13 +6190,10 @@ pub enum MyFiltersResponseAssetFiltersItem {
 impl<'de> Deserialize<'de> for MyFiltersResponseAssetFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("MAX_ASSET") => serde_json::from_value(value)
-                .map(|v| Self::MaxAsset(Box::new(v)))
-                .map_err(serde::de::Error::custom),
-            Some(_) => Ok(Self::Unknown(value.into())),
-            None => Err(serde::de::Error::custom("filter type required")),
-        }
+        Ok(match crate::core::decode::part_tag(&value, "filterType")? {
+            "MAX_ASSET" => Self::MaxAsset(Box::new(crate::core::decode::decode_part(&value)?)),
+            _ => Self::Unknown(value.into()),
+        })
     }
 }
 

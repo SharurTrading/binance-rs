@@ -5,7 +5,10 @@
 
 use crate::{
     Decimal, Symbol,
-    core::zeroized::{Zeroized, zeroized},
+    core::{
+        identity::SYMBOL,
+        zeroized::{Zeroized, zeroized},
+    },
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -58,12 +61,35 @@ impl<'de> Deserialize<'de> for IntegerIdentity {
     }
 }
 
+/// One amount of a row or a map, decoded in place so that a refusal names its place.
+#[derive(Deserialize)]
+pub(crate) struct Amount(#[serde(deserialize_with = "decimal")] pub(crate) Decimal);
+
 /// A book level's price and quantity, decoded in place so that a refusal names the column.
 #[derive(Deserialize)]
 #[serde(expecting = "a price and quantity pair")]
 pub(crate) struct PriceRow(
     #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
     #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+);
+
+/// A candlestick's documented twelve columns, decoded in place so that a refusal names the
+/// column. Each product says what its volumes count.
+#[derive(Deserialize)]
+#[serde(expecting = "twelve kline columns")]
+pub(crate) struct KlineRow(
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) i64,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    #[serde(deserialize_with = "decimal")] pub(crate) Decimal,
+    pub(crate) Value,
 );
 
 pub(crate) fn decimal<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
@@ -195,7 +221,7 @@ pub(crate) fn symbol_option_empty<'de, D: Deserializer<'de>>(
 ) -> Result<Option<Symbol>, D::Error> {
     Option::<String>::deserialize(d)?
         .filter(|s| !s.is_empty())
-        .map(|s| Symbol::new(s).map_err(serde::de::Error::custom))
+        .map(|s| Symbol::new(s).map_err(|_| refused(SYMBOL)))
         .transpose()
 }
 

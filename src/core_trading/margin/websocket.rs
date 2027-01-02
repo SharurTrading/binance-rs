@@ -301,14 +301,18 @@ fn decode_subscription(
 ) -> Result<Response<Subscription>, Error> {
     let result: Response<Subscription> =
         crate::core::http::decode(SUBSCRIBE, meta.status, value, meta)?;
-    if result.data.subscription_id < 0 || result.data.expiration_time < 0 {
-        return Err(Error::Transport {
-            client_order_ids: result.meta.client_order_ids.clone(),
-            operation: SUBSCRIBE.name,
-            outcome: crate::Outcome::Unknown,
-            failure: Some(crate::TransportFailure::ResponseDecodeFailed),
-            meta: Some(Box::new(result.meta)),
-        });
+    let negative = [
+        ("subscriptionId", result.data.subscription_id),
+        ("expirationTime", result.data.expiration_time),
+    ]
+    .into_iter()
+    .find(|(_, value)| *value < 0);
+    if let Some((field, _)) = negative {
+        return Err(crate::core::http::refused_response(
+            &result.meta,
+            SUBSCRIBE.unconfirmed(),
+            crate::core::decode::malformed_field(field, "a nonnegative 64-bit integer"),
+        ));
     }
     Ok(result)
 }
@@ -537,14 +541,13 @@ impl ApiEvents {
                 generation,
                 id,
                 op,
-                value,
-                meta,
+                answer,
             } => {
                 if op.name == SUBSCRIBE.name {
                     ApiEvent::Late {
                         generation,
                         id,
-                        result: decode_subscription(&value, meta),
+                        result: answer.and_then(|(value, meta)| decode_subscription(&value, meta)),
                     }
                 } else {
                     self.inner.stop();

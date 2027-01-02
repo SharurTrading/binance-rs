@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{
-    Budgets, Clock, Cost, Credentials, Error, ExitRead, Operation, Outcome, RateEvidence,
-    ReadStreamControl, RecoveryRead, Request, RequestAdmission, RequestReceipt, Response,
-    ResponseMeta, Security, TransportFailure, request,
+    Budgets, Clock, Cost, Credentials, Error, ExitRead, MalformedField, Operation, Outcome,
+    RateEvidence, ReadStreamControl, RecoveryRead, Request, RequestAdmission, RequestReceipt,
+    Response, ResponseMeta, Security, TransportFailure,
+    decode::{REPLY, malformed_field, refused_late_reply, refused_reply},
+    request,
     zeroized::{Zeroized, zeroized, zeroized_bytes},
 };
 use serde::de::DeserializeOwned;
@@ -128,17 +130,32 @@ impl HttpClient {
         body: &[u8],
         status: u16,
         binary_content: bool,
-    ) -> Result<serde_json::Value, TransportFailure> {
+    ) -> Result<serde_json::Value, (TransportFailure, Option<Box<MalformedField>>)> {
+        let json = || {
+            serde_json::from_slice(body).map_err(|_| {
+                let malformed = malformed_field(REPLY, "complete JSON");
+                (
+                    TransportFailure::JsonDecodeFailed,
+                    Some(Box::new(malformed)),
+                )
+            })
+        };
         if let Some((_, decode)) = self.binary {
             if binary_content {
-                decode(body).map_err(|_| TransportFailure::BinaryDecodeFailed)
+                decode(body).map_err(|error| {
+                    let malformed = match error {
+                        Error::BinaryDecode { malformed, .. } => malformed,
+                        _ => None,
+                    };
+                    (TransportFailure::BinaryDecodeFailed, malformed)
+                })
             } else if !(200..300).contains(&status) {
-                serde_json::from_slice(body).map_err(|_| TransportFailure::JsonDecodeFailed)
+                json()
             } else {
-                Err(TransportFailure::UnexpectedContentType)
+                Err((TransportFailure::UnexpectedContentType, None))
             }
         } else {
-            serde_json::from_slice(body).map_err(|_| TransportFailure::JsonDecodeFailed)
+            json()
         }
     }
     fn prepare<R: Request>(
@@ -310,11 +327,7 @@ impl HttpClient {
         if checked_at >= deadline {
             return Err(Error::Expired(op.name));
         }
-        let outcome = if op.mutation {
-            Outcome::Unknown
-        } else {
-            Outcome::ReadFailed
-        };
+        let outcome = op.unconfirmed();
         let attempt_deadline = checked_at
             .checked_add(self.timeout)
             .ok_or(Error::Configuration("HTTP timeout range"))?
@@ -381,6 +394,7 @@ impl HttpClient {
             operation: op.name,
             outcome,
             failure: Some(cause),
+            malformed: None,
             meta: None,
         };
         let send = async {
@@ -409,11 +423,7 @@ impl HttpClient {
         meta: &ResponseMeta,
     ) -> Result<Zeroized<serde_json::Value>, Error> {
         let op = R::OP;
-        let outcome = if op.mutation {
-            Outcome::Unknown
-        } else {
-            Outcome::ReadFailed
-        };
+        let outcome = op.unconfirmed();
         let decoded = if R::EMPTY_RESPONSE && (200..300).contains(&status) && body.is_empty() {
             // An explicitly documented no-data receipt, not recovery from a decode
             // failure. Nonempty malformed bodies and every error still fail normally.
@@ -427,7 +437,7 @@ impl HttpClient {
         };
         let value = decoded
             .map(zeroized)
-            .map_err(|failure| transport_after_response(meta, outcome, failure))?;
+            .map_err(|(failure, malformed)| after_response(meta, outcome, failure, malformed))?;
         if R::response_failed(&value) {
             return Err(
                 super::error::failure_for(op, status, &value, meta.rates.clone())
@@ -544,11 +554,36 @@ pub(crate) fn transport_after_response(
     outcome: Outcome,
     failure: TransportFailure,
 ) -> Error {
+    after_response(meta, outcome, failure, None)
+}
+
+/// The failure of a received reply that does not fit what its operation documents, at the
+/// field that shows it.
+pub(crate) fn refused_response(
+    meta: &ResponseMeta,
+    outcome: Outcome,
+    malformed: MalformedField,
+) -> Error {
+    after_response(
+        meta,
+        outcome,
+        TransportFailure::ResponseDecodeFailed,
+        Some(Box::new(malformed)),
+    )
+}
+
+fn after_response(
+    meta: &ResponseMeta,
+    outcome: Outcome,
+    failure: TransportFailure,
+    malformed: Option<Box<MalformedField>>,
+) -> Error {
     Error::Transport {
         client_order_ids: meta.client_order_ids.clone(),
         operation: meta.operation,
         outcome,
         failure: Some(failure),
+        malformed,
         meta: Some(Box::new(meta.clone())),
     }
 }
@@ -563,24 +598,47 @@ pub(crate) fn decode<T: DeserializeOwned>(
     value: &serde_json::Value,
     meta: ResponseMeta,
 ) -> Result<Response<T>, Error> {
-    if !(200..300).contains(&status)
-        || value
+    let meta = accepted(op, status, value, meta)?;
+    let data = T::deserialize(value)
+        .map_err(|_| refused_response(&meta, op.unconfirmed(), refused_reply::<T>(value)))?;
+    Ok(Response { data, meta })
+}
+
+/// Decode one reply that arrived after its caller stopped waiting, by its operation's name.
+pub(crate) fn late<T>(
+    op: Operation,
+    mut value: Zeroized<serde_json::Value>,
+    meta: ResponseMeta,
+    payload: impl FnOnce(&str, serde_json::Value) -> Result<T, Error>,
+) -> Result<Response<T>, Error> {
+    let meta = accepted(op, meta.status, &value, meta)?;
+    match payload(op.name, value.take()) {
+        Ok(data) => Ok(Response { data, meta }),
+        Err(error) => Err(refused_response(
+            &meta,
+            op.unconfirmed(),
+            refused_late_reply(error),
+        )),
+    }
+}
+
+/// Refuse a reply whose status or venue code reports a failure.
+fn accepted(
+    op: Operation,
+    status: u16,
+    value: &serde_json::Value,
+    meta: ResponseMeta,
+) -> Result<ResponseMeta, Error> {
+    if (200..300).contains(&status)
+        && value
             .get("code")
             .and_then(serde_json::Value::as_i64)
-            .is_some_and(|v| v < 0)
+            .is_none_or(|code| code >= 0)
     {
-        return Err(super::error::failure_for(op, status, value, meta.rates)
-            .with_order_ids(meta.client_order_ids));
+        return Ok(meta);
     }
-    let data = T::deserialize(value).map_err(|_| {
-        let outcome = if op.mutation {
-            Outcome::Unknown
-        } else {
-            Outcome::ReadFailed
-        };
-        transport_after_response(&meta, outcome, TransportFailure::ResponseDecodeFailed)
-    })?;
-    Ok(Response { data, meta })
+    Err(super::error::failure_for(op, status, value, meta.rates)
+        .with_order_ids(meta.client_order_ids))
 }
 
 fn header_rates(headers: &reqwest::header::HeaderMap) -> RateEvidence {

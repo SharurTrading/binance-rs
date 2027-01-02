@@ -5,8 +5,11 @@ use super::Error;
 use super::wire::refused;
 use serde::{Deserialize, Serialize};
 
+/// What a [`Symbol`] expects, for refusals.
+pub(crate) const SYMBOL: &str = "a nonempty symbol without control characters";
+
 macro_rules! identity {
-    ($name:ident, $doc:literal, $expected:literal, $validate:expr) => {
+    ($name:ident, $doc:literal, $expected:expr, $validate:expr) => {
         #[doc = $doc]
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
         #[serde(transparent)]
@@ -50,7 +53,7 @@ identity!(
 identity!(
     Symbol,
     "A provider-supplied symbol; never infer assets from its spelling.",
-    "a nonempty symbol without control characters",
+    SYMBOL,
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 identity!(

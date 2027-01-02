@@ -1281,7 +1281,7 @@ pub struct GetIncomeHistoryResponseItem {
 pub type GetIncomeHistoryResponse = Vec<GetIncomeHistoryResponseItem>;
 
 /// Provider alternatives for `NotionalAndLeverageBracketsResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum NotionalAndLeverageBracketsResponse {
@@ -1289,6 +1289,15 @@ pub enum NotionalAndLeverageBracketsResponse {
     Variant1(Box<Vec<NotionalAndLeverageBracketsResponseVariant1Item>>),
     /// Wire alternative 2.
     Variant2(Box<NotionalAndLeverageBracketsResponseVariant2>),
+}
+impl<'de> Deserialize<'de> for NotionalAndLeverageBracketsResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant2(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant1(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `NotionalAndLeverageBracketsResponseVariant1Item` payload.
@@ -1750,7 +1759,7 @@ pub struct SendQuoteRequestResponse {
 }
 
 /// Provider alternatives for `AdlRiskResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum AdlRiskResponse {
@@ -1758,6 +1767,15 @@ pub enum AdlRiskResponse {
     Variant1(Box<AdlRiskResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<AdlRiskResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for AdlRiskResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `AdlRiskResponseVariant1` payload.
@@ -2476,7 +2494,7 @@ pub struct LongShortRatioResponseItem {
 pub type LongShortRatioResponse = Vec<LongShortRatioResponseItem>;
 
 /// Provider alternatives for `MarkPriceResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum MarkPriceResponse {
@@ -2484,6 +2502,15 @@ pub enum MarkPriceResponse {
     Variant1(Box<MarkPriceResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<MarkPriceResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for MarkPriceResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `MarkPriceResponseVariant1` payload.
@@ -2622,7 +2649,7 @@ pub struct MarkPriceResponseVariant2Item {
 pub type MarkPriceKlineCandlestickDataResponse = Vec<Kline>;
 
 /// Provider alternatives for `AssetIndexResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum AssetIndexResponse {
@@ -2630,6 +2657,15 @@ pub enum AssetIndexResponse {
     Variant1(Box<AssetIndexResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<AssetIndexResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for AssetIndexResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `AssetIndexResponseVariant1` payload.
@@ -3076,7 +3112,7 @@ pub struct QueryIndexPriceConstituentsResponseConstituentsItem {
 }
 
 /// Provider alternatives for `QueryInsuranceFundBalanceSnapshotResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum QueryInsuranceFundBalanceSnapshotResponse {
@@ -3084,6 +3120,15 @@ pub enum QueryInsuranceFundBalanceSnapshotResponse {
     Variant1(Box<QueryInsuranceFundBalanceSnapshotResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<QueryInsuranceFundBalanceSnapshotResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for QueryInsuranceFundBalanceSnapshotResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `QueryInsuranceFundBalanceSnapshotResponseVariant1` payload.
@@ -3257,7 +3302,7 @@ pub struct RpiOrderBookResponse {
 }
 
 /// Provider alternatives for `SymbolOrderBookTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolOrderBookTickerResponse {
@@ -3265,6 +3310,15 @@ pub enum SymbolOrderBookTickerResponse {
     Variant1(Box<SymbolOrderBookTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolOrderBookTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolOrderBookTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolOrderBookTickerResponseVariant1` payload.
@@ -3374,7 +3428,7 @@ pub struct SymbolOrderBookTickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `SymbolPriceTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolPriceTickerResponse {
@@ -3382,6 +3436,15 @@ pub enum SymbolPriceTickerResponse {
     Variant1(Box<SymbolPriceTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolPriceTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolPriceTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolPriceTickerResponseVariant1` payload.
@@ -3437,7 +3500,7 @@ pub struct SymbolPriceTickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `SymbolPriceTickerV2Response`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolPriceTickerV2Response {
@@ -3445,6 +3508,15 @@ pub enum SymbolPriceTickerV2Response {
     Variant1(Box<SymbolPriceTickerV2ResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolPriceTickerV2ResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolPriceTickerV2Response {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolPriceTickerV2ResponseVariant1` payload.
@@ -3551,7 +3623,7 @@ pub type TakerBuySellVolumeResponse = Vec<TakerBuySellVolumeResponseItem>;
 pub type TestConnectivityResponse = BTreeMap<String, serde_json::Value>;
 
 /// Provider alternatives for `Ticker24hrPriceChangeStatisticsResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum Ticker24hrPriceChangeStatisticsResponse {
@@ -3559,6 +3631,15 @@ pub enum Ticker24hrPriceChangeStatisticsResponse {
     Variant1(Box<Ticker24hrPriceChangeStatisticsResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<Ticker24hrPriceChangeStatisticsResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for Ticker24hrPriceChangeStatisticsResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `Ticker24hrPriceChangeStatisticsResponseVariant1` payload.

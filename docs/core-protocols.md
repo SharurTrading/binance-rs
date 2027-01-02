@@ -60,8 +60,13 @@ In a newer version:
 | Any other message that the pinned schema does not list, such as a new user event | Refuses it, with the template |
 
 What a refusal ends depends on the connection. On REST it is the error of that call. On the
-WebSocket API and the market streams it is one `RecordLoss`, and the socket stays open. On
-FIX it ends the session, with `Event::Gap` and then `Event::Retired`.
+WebSocket API, a reply whose status, rate limits and request ID still decode fails its own
+request at once with `TransportFailure::BinaryDecodeFailed`, as [API SBE](#api-sbe)
+describes. Any other refused message there, and every one on the market streams, is one
+`RecordLoss`. The socket stays open in all these cases, except after
+[a reply that also ends the generation](behaviour-guide.md#sbe-replies-that-end-the-generation),
+such as the `401` for a revoked API key. On FIX a refusal ends the session, with
+`Event::Gap` and then `Event::Retired`.
 
 Refusing an empty first element has a cost. A message whose first variable data is really
 empty looks the same, so it is refused if the newer version also appended data to it. The
@@ -74,7 +79,7 @@ messages from Binance whose first variable data may be empty are:
 | FIX | `Heartbeat` without `TestReqID`, `Reject` without `RefMsgType`, `Logout` without `Text` |
 | API | Session status or logout of a connection without an API key, and an order test without a discount asset |
 | API | Cancel-replace without `cancelResponse`. The schema allows it; every documented reply has one |
-| API | A WebSocket API reply without a request ID, such as the 401 for a revoked API key. Binance does not document how SBE sends the null ID; the schema leaves only an empty text. Its status and code are then lost |
+| API | A WebSocket API reply without a request ID, such as the 401 for a revoked API key. The [schema file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml) says that a null ID is sent as an empty text. That 401 still ends the session, and a 418 or 429 still holds the pool |
 
 So if Binance appends variable data to the FIX `ExecutionReport`, one report without a
 `ClOrdID` ends the order session. The `Gap` lists the requests that this session sent. Read
@@ -225,11 +230,34 @@ REST/WebSocket receive-window inputs remain decimal milliseconds.
 Successful JSON fallback is refused. JSON negotiation errors retain status, venue
 code and rate evidence. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
-the same generation owner as JSON replies. A WebSocket frame that does not decode is not
-matched to its request, even when only its result is damaged: it is a `RecordLoss`, and
-[the request stays pending until its own deadline](behaviour-guide.md#socket-lifecycle-and-failure-causes).
-A ban without retry timing refuses further outbound attempts rather than fabricating a
-cooldown.
+the same generation owner as JSON replies. A WebSocket reply states its status, rate limits
+and request ID ahead of its result. When these decode and the result does not, the request
+settles with them and `TransportFailure::BinaryDecodeFailed`. A mutation's outcome is then
+`Unknown` whatever the status, because the refusal, if there was one, was not read. The socket
+stays usable, unless the reply
+[also ends the generation](behaviour-guide.md#sbe-replies-that-end-the-generation). Any other frame that does not decode is a `RecordLoss`, as
+[the socket lifecycle](behaviour-guide.md#socket-lifecycle-and-failure-causes) describes.
+
+Ahead of the status stands only the flag for a deprecated schema. An unreadable flag fails
+the request like an unreadable result, and hides neither the status nor the request ID. The
+rate limits and the request ID come after the status. A 418 or 429 therefore holds the pool
+even when these do not decode, although that frame names no request and is a `RecordLoss`.
+The hold lasts as long as the `retryAfter` of the error says. If that was not read, it lasts
+until the caller releases it. Binance says that replies of [both statuses include
+`retryAfter`](https://developers.binance.com/en/docs/products/spot/web-socket-api), but the
+page's example of a 429 to a cancel-replace (code `-1015`, unfilled order count) has none.
+So timing that was not read may not have been there, and the client holds because it cannot
+tell. A 429 that does decode and has no `retryAfter` holds nothing. A ban without retry
+timing refuses further outbound attempts rather than fabricating a cooldown.
+
+The comment above the response ID in the
+[schema file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml)
+says that SBE sends an integer ID as text and a null ID as the empty string. The client reads
+the empty string as the null that JSON has. Binance
+[reports a revoked API key](https://developers.binance.com/en/docs/products/spot/web-socket-api)
+with status 401, code `-2015` and a null ID. In both formats that reply ends the generation
+with a `Gap` and then `Retired`. When the SBE reply does not decode but these three do, a
+`RecordLoss` comes first.
 
 Mantissas and exponents become exact Decimal strings before native deserialization;
 no float or rounding intervenes. Nullable fields retain documented null/default

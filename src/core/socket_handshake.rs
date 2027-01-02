@@ -429,6 +429,7 @@ fn failure(meta: Option<ResponseMeta>, cause: TransportFailure, outcome: Outcome
         operation: "connect",
         outcome,
         failure: Some(cause),
+        malformed: None,
         meta: meta.map(Box::new),
     }
 }

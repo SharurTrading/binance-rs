@@ -267,11 +267,10 @@ class Models:
                         f"impl<'de> Deserialize<'de> for {name} {{",
                         "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
                         '        let value=serde_json::Value::deserialize(d)?;',
-                        '        match value.get("filterType").and_then(serde_json::Value::as_str) {',
-                        *[f'            Some({lit(tags[i][0])}) => serde_json::from_value(value).map(|v|Self::{variant_names[i]}(Box::new(v))).map_err(serde::de::Error::custom),' for i,t in enumerate(types)],
-                        '            Some(_) => Ok(Self::Unknown(value.into())),',
-                        '            None => Err(serde::de::Error::custom("filter type required")),',
-                        '        }', '    }', '}'])
+                        '        Ok(match crate::core::decode::part_tag(&value,"filterType")? {',
+                        *[f'            {lit(tags[i][0])} => Self::{variant_names[i]}(Box::new(crate::core::decode::decode_part(&value)?)),' for i in range(len(types))],
+                        '            _ => Self::Unknown(value.into()),',
+                        '        })', '    }', '}'])
                     return name
                 names = schema.get('x-variant-names', ['Variant'+str(i+1) for i in range(len(types))])
                 if len(names) != len(types) or len(set(names)) != len(names) or any(not re.fullmatch(r'[A-Z][A-Za-z0-9]*', n) for n in names):
@@ -293,14 +292,27 @@ class Models:
                     code += '        let value=serde_json::Value::deserialize(d)?;\n'
                     keys = ['orders','orderReports','contingencyType','listStatusType','listOrderStatus','listClientOrderId']
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
-                    code += '        let decoded=if is_list {\n'
-                    code += f'            <{types[list_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
+                    # A member that stays readable as unknown evidence refuses nothing to name.
+                    keep = schema.get('x-unknown-variant')
+                    decode = 'serde::Deserialize::deserialize' if keep else 'crate::core::decode::decode_part'
+                    code += '        let decoded=if is_list {\n' if keep else '        if is_list {\n'
+                    code += f'            {decode}(&value).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
-                    code += f'            <{types[order_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
-                    code += '        };\n'
-                    code += ('        match decoded {Ok(v)=>Ok(v),Err(_)=>Ok(Self::Unknown(value.into()))}\n'
-                             if schema.get('x-unknown-variant') else '        decoded.map_err(serde::de::Error::custom)\n')
+                    code += f'            {decode}(&value).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
+                    code += ('        };\n        Ok(decoded.unwrap_or_else(|_|Self::Unknown(value.into())))\n'
+                             if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'
+                elif response and len(types) == 2 and [t.startswith('Vec<') for t in types].count(True) == 1:
+                    # The shape decides. serde's own untagged decoder would lose the field at fault.
+                    many = next(i for i, t in enumerate(types) if t.startswith('Vec<'))
+                    self.defs[name] = self.defs[name].replace('Serialize, Deserialize', 'Serialize')+'\n'+'\n'.join([
+                        f"impl<'de> Deserialize<'de> for {name} {{",
+                        "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
+                        '        use crate::core::decode::OneOrMany;',
+                        '        Ok(match OneOrMany::deserialize(d)? {',
+                        f'            OneOrMany::One(one) => Self::{names[1-many]}(Box::new(one)),',
+                        f'            OneOrMany::Many(rows) => Self::{names[many]}(Box::new(rows)),',
+                        '        })', '    }', '}'])
             return name
         typ = schema.get('type', 'object')
         if typ == 'string':

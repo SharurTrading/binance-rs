@@ -384,6 +384,7 @@ fn mode_failure(operation: &'static str, outcome: Outcome, failure: TransportFai
         operation,
         outcome,
         failure: Some(failure),
+        malformed: None,
         meta: None,
     }
 }

@@ -777,7 +777,9 @@ mod sockets {
     }
     #[tokio::test]
     async fn subscription_answer_with_a_negative_identity_or_expiry_states_its_cause() {
-        for (subscription_id, expiration_time) in [(-1, 2000), (7, -1)] {
+        for (subscription_id, expiration_time, field) in
+            [(-1, 2000, "subscriptionId"), (7, -1, "expirationTime")]
+        {
             for late in [false, true] {
                 let request = margin::SubscribeToken::new(&issued_token()).unwrap();
                 let (listener, url) = listener().await;
@@ -837,6 +839,7 @@ mod sockets {
                     operation,
                     outcome,
                     failure,
+                    malformed: Some(malformed),
                     meta: Some(meta),
                     ..
                 }) = result
@@ -844,6 +847,8 @@ mod sockets {
                     panic!("transport evidence required: {result:?}")
                 };
                 assert_eq!(operation, "userDataStreamSubscribeListenToken");
+                assert_eq!(malformed.field, field);
+                assert_eq!(malformed.expected, "a nonnegative 64-bit integer");
                 assert_eq!(outcome, Outcome::Unknown);
                 assert_eq!(
                     failure,

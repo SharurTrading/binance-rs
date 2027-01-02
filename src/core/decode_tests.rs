@@ -10,16 +10,24 @@ use crate::{Error, core_trading};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const SECRET: &str = "SECRETWIREVALUE";
+pub(super) const SECRET: &str = "SECRETWIREVALUE";
 /// Integers beyond 64 bits. Those that still fit 128 bits are the ones serde cannot buffer.
-const WIDE: [&str; 4] = [
+pub(super) const WIDE: [&str; 4] = [
     "18446744073709551616",
     "-9223372036854775809",
     "99999999999999999999999999999999",
     "9999999999999999999999999999999999999999",
 ];
 
-fn wide(digits: &str) -> Value {
+/// What a refusal is called when its own sentence names no type.
+pub(super) const VAGUE: [&str; 4] = [
+    "the documented type for this field",
+    "a documented value",
+    "an optional value",
+    "any value",
+];
+
+pub(super) fn wide(digits: &str) -> Value {
     serde_json::from_str(digits).unwrap()
 }
 
@@ -64,7 +72,7 @@ fn decode(product: &str, operation: &str, event: Value) -> Result<bool, Error> {
 }
 
 /// Every member of an event: its JSON pointer and the path a diagnostic gives it.
-fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
+pub(super) fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
     let children: Vec<_> = match value {
         Value::Object(fields) => fields
             .iter()
@@ -110,6 +118,16 @@ fn corpus() -> Vec<(String, String, Value)> {
             )
         })
         .collect()
+}
+
+/// Whether `field` is `path` with at least one key that no model names shown as `*`.
+fn unnamed(path: &str, field: &str) -> bool {
+    let (path, field) = (path.split('.'), field.split('.'));
+    field.clone().count() == path.clone().count()
+        && field.clone().any(|key| key == "*")
+        && path
+            .zip(field)
+            .all(|(key, shown)| shown == "*" || shown == key)
 }
 
 /// The field a refusal names when `path` is absent. Where either of two members would do,
@@ -177,20 +195,14 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                 // states neither of two members.
                 let inside = field.strip_prefix(path.as_str()).unwrap_or("outside");
                 assert!(
-                    inside.is_empty()
+                    expected == "an integer within 64 bits" && unnamed(path, field)
+                        || inside.is_empty()
                         || inside.starts_with(['.', '['])
                         || expected == "the asset of a nonzero commission"
                         || value.is_null() && field == absent_field(&product, &event, path),
                     "{shown}"
                 );
-                // What a refusal is called when its own sentence names no type.
-                let vague = [
-                    "the documented type for this field",
-                    "a documented value",
-                    "an optional value",
-                    "any value",
-                ];
-                assert!(!vague.contains(&expected.as_str()), "{shown}");
+                assert!(!VAGUE.contains(&expected.as_str()), "{shown}");
                 if value.as_str().is_some_and(|text| !text.is_empty()) {
                     let first = expected_for_text.get_or_insert_with(|| expected.clone());
                     assert_eq!(first, expected, "{shown}");
@@ -421,12 +433,13 @@ fn a_refused_identity_states_what_an_identity_is() {
             "o.i",
             integer,
         ),
-        // No model names this field, so nothing but its width can be refused.
+        // No model names this field, so nothing but its width can be refused, and its name
+        // is as much the venue's as its value.
         (
             "spot",
             "",
             json!({"e":"executionReport","futureField":wide(WIDE[2])}),
-            "futureField",
+            "*",
             "an integer within 64 bits",
         ),
     ]);

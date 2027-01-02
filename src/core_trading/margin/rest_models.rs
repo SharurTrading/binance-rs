@@ -1505,12 +1505,11 @@ impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponse
         ]
         .iter()
         .any(|key| value.get(*key).is_some());
-        let decoded = if is_list {
-            <MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant2 as serde::Deserialize>::deserialize(&value).map(|v|Self::Variant2(Box::new(v)))
+        if is_list {
+            crate::core::decode::decode_part(&value).map(|v| Self::Variant2(Box::new(v)))
         } else {
-            <MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant1 as serde::Deserialize>::deserialize(&value).map(|v|Self::Variant1(Box::new(v)))
-        };
-        decoded.map_err(serde::de::Error::custom)
+            crate::core::decode::decode_part(&value).map(|v| Self::Variant1(Box::new(v)))
+        }
     }
 }
 

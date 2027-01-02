@@ -21,7 +21,8 @@ use std::time::Duration;
 pub enum HoldCause {
     /// The venue answered `418`, an IP ban, without a usable `Retry-After`.
     Ban,
-    /// The venue sent retry timing this client cannot use.
+    /// The venue sent retry timing this client cannot use, or an SBE `429` whose retry
+    /// timing could not be read. Such a reply may have had none.
     UnusableRetryTiming,
     /// The client could not read its clock when a reply arrived, so the reply's
     /// counters and relative retry timing cannot be assigned to a window.
@@ -245,9 +246,10 @@ pub(crate) enum ReceiptRetry {
 }
 
 impl ReceiptRetry {
-    fn hold_cause(self, status: u16) -> Option<HoldCause> {
+    /// Why a reply of this status, or of none that could be read, holds the pool.
+    fn hold_cause(self, status: Option<u16>) -> Option<HoldCause> {
         match self {
-            Self::Absent | Self::Unusable if status == 418 => Some(HoldCause::Ban),
+            Self::Absent | Self::Unusable if status == Some(418) => Some(HoldCause::Ban),
             Self::Unusable => Some(HoldCause::UnusableRetryTiming),
             _ => None,
         }
@@ -298,7 +300,7 @@ impl Budgets {
     /// without a valid receipt time must wait for a fresh sample before it can expire.
     pub(crate) fn hold_after_receipt_failure(
         &self,
-        status: u16,
+        status: Option<u16>,
         retry: ReceiptRetry,
     ) -> Result<(), Error> {
         let cause = retry.hold_cause(status);
@@ -367,7 +369,7 @@ impl Budgets {
     /// handshakes only call this method and do not count as non-ban answers.
     pub(crate) fn hold_unknown_ban(
         &self,
-        status: u16,
+        status: Option<u16>,
         evidence: &RateEvidence,
     ) -> Result<bool, Error> {
         let Some(cause) = ReceiptRetry::from(evidence).hold_cause(status) else {
@@ -388,7 +390,7 @@ impl Budgets {
     /// Apply venue hold evidence, or record a non-ban answer. The arrival at the pool
     /// decides whether it ends a run, even when observer delivery is delayed.
     pub(crate) fn observe_ban(&self, status: u16, evidence: &RateEvidence) -> Result<(), Error> {
-        if self.hold_unknown_ban(status, evidence)? || status == 418 {
+        if self.hold_unknown_ban(Some(status), evidence)? || status == 418 {
             return Ok(());
         }
         let observer = {
@@ -572,7 +574,7 @@ mod tests {
             }))
             .unwrap();
         budgets
-            .hold_after_receipt_failure(200, ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent)
             .unwrap();
         let control = budgets.hold_control();
         let before = control.snapshot().unwrap();
@@ -648,7 +650,7 @@ mod tests {
         let control = budgets.hold_control();
         budgets.observe_ban(418, &RateEvidence::default()).unwrap();
         budgets
-            .hold_after_receipt_failure(200, ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent)
             .unwrap();
         let held = control.snapshot().unwrap();
 
@@ -746,7 +748,7 @@ mod tests {
         });
         control.set_hold_observer(observer.clone()).unwrap();
         budgets
-            .hold_after_receipt_failure(418, ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(418), ReceiptRetry::Absent)
             .unwrap();
         let attempted = observer.admitted.lock().unwrap().take().unwrap();
 
@@ -770,7 +772,7 @@ mod tests {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let sampled_before_the_reply = 1_000;
         budgets
-            .hold_after_receipt_failure(429, ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
             .unwrap();
         budgets.release_unknown_ban().unwrap();
 
@@ -809,7 +811,7 @@ mod tests {
     fn a_delayed_clock_sample_cannot_anchor_newer_retry_timing() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets
-            .hold_after_receipt_failure(429, ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
             .unwrap();
         budgets.release_unknown_ban().unwrap();
         let (reading, wait_for_sample) = mpsc::channel();
@@ -826,7 +828,7 @@ mod tests {
                 .recv_timeout(Duration::from_secs(5))
                 .map(|()| {
                     budgets.hold_after_receipt_failure(
-                        429,
+                        Some(429),
                         ReceiptRetry::Relative(Duration::from_secs(5)),
                     )?;
                     budgets.release_unknown_ban()
@@ -849,7 +851,7 @@ mod tests {
     fn admission_uses_the_fresh_sample_when_another_attempt_already_anchored_retry_timing() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets
-            .hold_after_receipt_failure(429, ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
             .unwrap();
         budgets.release_unknown_ban().unwrap();
         let (reading, wait_for_sample) = mpsc::channel();
@@ -889,7 +891,7 @@ mod tests {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets.observe_ban(418, &RateEvidence::default()).unwrap();
         budgets
-            .hold_after_receipt_failure(429, ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
             .unwrap();
 
         let blocked = budgets.with_receipt_retry(&FailingClock, 1_000, |now| {

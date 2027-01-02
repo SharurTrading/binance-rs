@@ -169,6 +169,35 @@ storage. Sending or receiving one still leaves copies that are not cleared, and
 An API key has more, some of them in this library. Unknown payload diagnostics are
 redacted. No signed URL or raw body is logged.
 
+## Order types
+
+Checked **2027-01-02**. The type of an order decides which fields it can state. The client
+refuses the others before sending, in a single order and in every order of an OTO or OTOCO:
+
+| Field | Order types that can have it | Where Margin states it |
+| --- | --- | --- |
+| `stopPrice`, `trailingDelta` | `STOP_LOSS`, `STOP_LOSS_LIMIT`, `TAKE_PROFIT`, `TAKE_PROFIT_LIMIT` | The [single order page](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order): "Used with" these four |
+| `icebergQty` | `LIMIT`, `STOP_LOSS_LIMIT`, `TAKE_PROFIT_LIMIT`, and `LIMIT_MAKER` | The same page: "Used with" the first three. The OTO and OTOCO pages add the fourth, see [iceberg orders](#iceberg-orders) |
+| `price` | Every type but `MARKET` | The [definitions page](https://developers.binance.com/en/docs/products/margin-trading/common-definition): "`MARKET` orders have no price" |
+
+Were the venue to ignore a trigger instead, an order meant to wait would trade at once. The
+[OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) and
+[OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco)
+pages say which types must have a trigger, not that the others cannot. An order of a list is an
+order of its type, so the client holds it to the page of the single order.
+
+No page rules out the following, so the client sends it and the venue answers:
+
+- A time in force on a type that does not require one: `MARKET`, `LIMIT_MAKER`, `STOP_LOSS` and
+  `TAKE_PROFIT`. The [error page](https://developers.binance.com/en/docs/products/margin-trading/error-code)
+  refuses one "when not required" (`-1114`) without naming a type, and the example reply of the
+  single order page is a `MARKET` order with `GTC`.
+- A `price` on a `STOP_LOSS` or `TAKE_PROFIT`. The OTO and OTOCO pages even require one beside a
+  trailing delta, whatever the type.
+- A trailing delta on a single `STOP_LOSS` or `TAKE_PROFIT` without a price. The single order
+  page names both types for it, while error `-3111` says that a trailing stop "only supports
+  limit type".
+
 ## Order lists
 
 Checked **2027-01-02**. An OCO, OTO or OTOCO is refused before sending when a Margin page
@@ -225,17 +254,20 @@ before sending. Whether the time in force may stay unstated depends on the reque
 
 | Order | What its page says | The client |
 | --- | --- | --- |
-| Any order of an [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) or [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) | The iceberg quantity "can only be used if" the time in force of that order "is `GTC`". `LIMIT_MAKER` is no exception | Needs `GTC` stated, also for a `LIMIT_MAKER`. Refuses a pending `MARKET` order, which cannot state it |
+| Any order of an [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) or [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco) | The iceberg quantity "can only be used if" the time in force of that order "is `GTC`". `LIMIT_MAKER` is no exception | Needs `GTC` stated, also for a `LIMIT_MAKER`. Refuses a `MARKET`, `STOP_LOSS` or `TAKE_PROFIT` order, as for a single one |
 | The limit order of an [OCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oco) | `limitIcebergQty` has no condition, and no parameter states the time in force | Sends it |
 | The stop-loss order of an OCO | `stopIcebergQty` has no condition | Needs `stopLimitTimeInForce` `GTC`, for `-1124`, and so `stopLimitPrice` too |
 | A [single](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order) `LIMIT_MAKER` | Nothing. `icebergQty` is "used with" three other types | Sends it with `GTC` or with no time in force |
-| A single `MARKET` | Nothing, as for a `LIMIT_MAKER` | Always refuses it: an iceberg needs `GTC`, for `-1124`, and the client takes no time in force on a `MARKET` order |
-| Any other single order | No condition | Needs `GTC` stated, for `-1124` |
+| A single `MARKET`, `STOP_LOSS` or `TAKE_PROFIT` | `icebergQty` is "used with" three other types | Always refuses it |
+| A single `LIMIT`, `STOP_LOSS_LIMIT` or `TAKE_PROFIT_LIMIT` | `icebergQty` is "used with" it, without a condition | Needs `GTC` stated, for `-1124` |
 
-The single-order page does not say that `icebergQty` works with those three types only. The
-OTO and OTOCO pages give an iceberg quantity to orders that may be a `LIMIT_MAKER`. So nothing
-rules out a single one, and nothing says that it must state `GTC`. No order was placed to
-confirm this. If the venue does want `GTC`, it refuses the order, and the caller can state it.
+The single order page names neither a `LIMIT_MAKER` nor the types that execute at market. The
+client treats them differently. The OTO and OTOCO pages give an iceberg quantity to a working
+order that must be a `LIMIT` or a `LIMIT_MAKER`, so a `LIMIT_MAKER` can be an iceberg, and
+nothing says that a single one must state `GTC`. If the venue does want `GTC`, it refuses the
+order, and the caller can state it. Those pages also let a pending order of any type state an
+iceberg quantity with `GTC`, but an order that executes at market does not rest on the book, so it
+has no quantity to show there. No order was placed to confirm either.
 
 The OTO page marks `workingIcebergQty` as required and the OTOCO page does not. The client
 leaves it optional in both: it can only be used with `GTC`, and the OTO page also allows `IOC`

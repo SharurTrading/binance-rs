@@ -21,6 +21,7 @@ pub mod event_payloads;
 mod identity;
 mod listen_key;
 mod order_lists;
+mod orders;
 mod rate;
 pub mod rest_models;
 pub mod rest_requests;

@@ -502,7 +502,7 @@ def request_type(models, schema, name, field):
         return f'crate::core::CommaSeparated<{schema["x-comma-separated"]}>'
     if PRODUCT in ['margin', 'options', *ADVANCED_PRODUCTS] and schema.get('x-rust-type'):
         return schema['x-rust-type']
-    if schema.get('enum'):
+    if schema.get('enum') and schema.get('type') != 'boolean':
         # Open response enums are strings; outgoing enum values are validated.
         return 'String'
     if field in ['symbol', 'pair', 'fromSymbol', 'toSymbol']:
@@ -585,7 +585,8 @@ def generate(kind):
                 summary = setter_summary(key, s, presence)
                 setters += [f'    /// {summary}',
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
-            if s.get('enum'):
+            # A boolean's two values need no list.
+            if s.get('enum') and typ != 'bool':
                 enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
             # The USD-M catalog states the maximum of a list as `maxLength`.
             longest = s.get('maxItems', s.get('maxLength')) if s.get('type')=='array' else None

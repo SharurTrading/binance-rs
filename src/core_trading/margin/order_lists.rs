@@ -4,7 +4,10 @@
 //! What the Margin pages document about the orders of a list and how they fit together.
 //! `docs/margin-coverage.md#order-lists` compares the pages.
 
-use super::validation::{order, required, text};
+use super::{
+    orders::order,
+    validation::{required, text},
+};
 use crate::{Decimal, Error};
 use serde_json::Value;
 use std::collections::BTreeMap;

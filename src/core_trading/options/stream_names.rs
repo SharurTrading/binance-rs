@@ -130,12 +130,19 @@ impl Stream {
 
     /// [hour24Ticker](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/public#hour24-ticker).
     ///
+    /// `expiration_date` is optional. `None` leaves it out of the name.
+    ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
-    pub fn hour24_ticker(symbol: &Symbol, expiration_date: &str) -> Result<Self, Error> {
-        let mut name = "{symbol}@optionTicker{expirationDate}".to_owned();
+    pub fn hour24_ticker(symbol: &Symbol, expiration_date: Option<&str>) -> Result<Self, Error> {
+        let mut name = "{symbol}@optionTicker".to_owned();
         name = name.replace("{symbol}", symbol.as_str().to_lowercase().as_str());
-        name = name.replace("{expirationDate}", expiration_date);
+        if let Some(expiration_date) = expiration_date {
+            if expiration_date.is_empty() {
+                return Err(Error::Validation("stream parameter"));
+            }
+            name.push_str(expiration_date);
+        }
         Self::new(name, Route::Public, "hour24Ticker")
     }
 

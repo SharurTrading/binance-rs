@@ -96,6 +96,18 @@ class CodegenEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'evidence for a value the enum does not name'):
             self.open_enum_docs([{'values': ['ABSENT'], 'reason': 'recorded once.'}])
 
+    def test_an_optional_stream_parameter_leaves_the_name_with_its_suffix(self):
+        generate = load_generate()
+        speed = {'name': 'updateSpeed', 'schema': {'type': 'string', 'enum': ['1s']}, 'x-default-speed': '3s'}
+        name, code, docs = generate.optional_suffix('{symbol}@markPrice@{updateSpeed}', speed)
+        self.assertEqual(name, '{symbol}@markPrice')
+        self.assertIn("name.push('@');", code)
+        self.assertIn('default of 3s', docs)
+        with self.assertRaisesRegex(ValueError, 'without its default'):
+            generate.optional_suffix('{symbol}@markPrice@{updateSpeed}', {**speed, 'x-default-speed': None})
+        with self.assertRaisesRegex(ValueError, 'at the end of the name'):
+            generate.optional_suffix('{symbol}@{updateSpeed}@markPrice', speed)
+
     def test_provider_description_formats_identifiers_without_changing_markdown(self):
         generate = load_generate()
         text = 'BNBBurn, marginLevel and MARGIN_CALL; `orderId` [wire](https://example.test/orderId).'

@@ -1004,7 +1004,8 @@
             "enum": [
               "100ms"
             ]
-          }
+          },
+          "x-default-speed": "1000ms"
         }
       ],
       "requestBody": {
@@ -2109,7 +2110,8 @@
             "enum": [
               "100ms"
             ]
-          }
+          },
+          "x-default-speed": "1000ms"
         }
       ],
       "requestBody": {

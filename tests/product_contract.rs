@@ -5,7 +5,7 @@
 
 #![allow(clippy::unwrap_used, reason = "synthetic contract assertions")]
 
-use binance_client::{Decimal, Symbol, coinm, spot};
+use binance_client::{Decimal, Symbol, coinm, spot, usdm};
 use serde_json::json;
 
 #[test]
@@ -303,14 +303,32 @@ fn coinm_trade_query_keeps_the_catalog_string_order_identity() {
 }
 
 #[test]
-fn coinm_price_candles_keep_ignored_columns_without_contract_volume_claims() {
-    let wire = json!([
+fn futures_price_candles_keep_ignored_columns_without_volume_claims() {
+    use usdm::{rest_models as usdm_models, wire::PriceKline};
+    let wire = json!([[
         1, "-0.0001", "0.0002", "-0.0003", "0.0001", "ignore", 2, "ignore", 7, "ignore", "ignore",
         "ignore"
-    ]);
-    let parsed: coinm::wire::PriceKline = serde_json::from_value(wire.clone()).unwrap();
-    assert_eq!(parsed.open, Decimal::new(-1, 4));
-    assert_eq!(serde_json::to_value(parsed).unwrap(), wire);
+    ]]);
+    let index: usdm_models::IndexPriceKlineCandlestickDataResponse =
+        serde_json::from_value(wire.clone()).unwrap();
+    let mark: usdm_models::MarkPriceKlineCandlestickDataResponse =
+        serde_json::from_value(wire.clone()).unwrap();
+    let premium: usdm_models::PremiumIndexKlineDataResponse =
+        serde_json::from_value(wire.clone()).unwrap();
+    let coinm: Vec<coinm::wire::PriceKline> = serde_json::from_value(wire.clone()).unwrap();
+    for candles in [index, mark, premium, coinm] {
+        let [candle]: &[PriceKline; 1] = candles.as_slice().try_into().unwrap();
+        assert_eq!((candle.open_time, candle.close_time), (1, 2));
+        let prices = [candle.open, candle.high, candle.low, candle.close];
+        assert_eq!(prices, [-1, 2, -3, 1].map(|price| Decimal::new(price, 4)));
+        assert_eq!(candle.ignored_columns[2], json!(7));
+        assert_eq!(serde_json::to_value(&candles).unwrap(), wire);
+    }
+    for (column, malformed) in [(0, json!("x")), (1, json!("1x")), (4, json!(""))] {
+        let mut row = wire[0].clone();
+        row[column] = malformed;
+        assert!(serde_json::from_value::<PriceKline>(row).is_err());
+    }
     assert!(
         serde_json::from_value::<binance_client::usdm::ws_models::SymbolOrderBookTickerResponse>(
             json!({"symbol":"BTCUSDT","bidPrice":"invalid-financial-value"})

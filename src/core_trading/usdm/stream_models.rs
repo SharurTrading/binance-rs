@@ -2247,12 +2247,22 @@ pub struct AlgoUpdateEventO {
     pub spt: Option<String>,
     /// Sub price value, only meaningful for CHASE order.
     /// Wire key: `spv`; optional.
-    #[serde(rename = "spv", skip_serializing_if = "Option::is_none")]
-    pub spv: Option<String>,
+    #[serde(
+        rename = "spv",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub spv: Option<Decimal>,
     /// Sub price limit value, only meaningful for CHASE order.
     /// Wire key: `splv`; optional.
-    #[serde(rename = "splv", skip_serializing_if = "Option::is_none")]
-    pub splv: Option<String>,
+    #[serde(
+        rename = "splv",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub splv: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

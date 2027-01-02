@@ -260,12 +260,10 @@ favour of `ALGO_UPDATE`, while the stream catalog and the
 still describe it. It stays a typed variant, so one that does arrive is not lost.
 
 The stream catalog now lists `spt`, `spv` and `splv` on `ALGO_UPDATE` for a
-`CHASE` order. The current official ws-streams schema (fetched 2026-12-12)
-documents each field's meaning — sub price type, sub price value, and sub price
-limit value, meaningful only for a CHASE order — with wire type string and no
-numeric unit. They are typed as optional strings on `AlgoUpdateEventO`, retained
-exactly as sent, and no builder places a CHASE order, since no request page
-documents one ([#179](https://github.com/SharurTrading/binance-rs/issues/179)).
+`CHASE` order: the sub price type, such as `ChaseRatio`, the sub price value and the
+sub price limit value. The two values are optional exact decimals. No page states
+their unit, so read them together with `spt`. No builder places a CHASE order, since
+no request page documents one.
 
 `GTE_GTC` is a time in force that the common definitions and the catalog do not
 list. The [user data stream page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
@@ -427,6 +425,9 @@ connect. Control messages and pongs share the connection's documented ceiling of
 subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is a
 `StreamEvent::LateControl`. Nothing is resubscribed after a reconnect.
 
+`update_speed` is optional. `None` subscribes at Binance's default, 250 ms for depth and
+3 s for mark prices, under the name without a suffix.
+
 | Stream | Route | Name template |
 | --- | --- | --- |
 | AggregateTradeStreams | market | `{symbol}@aggTrade` |
@@ -440,12 +441,12 @@ subscribe together. A lost answer is `Outcome::Unknown` and its late arrival is 
 | IndividualSymbolTickerStreams | market | `{symbol}@ticker` |
 | KlineCandlestickStreams | market | `{symbol}@kline_{interval}` |
 | LiquidationOrderStreams | market | `{symbol}@forceOrder` |
-| MarkPriceStream | market | `{symbol}@markPrice@{updateSpeed}` |
-| MarkPriceStreamForAllMarket | market | `!markPrice@arr@{updateSpeed}` |
+| MarkPriceStream | market | `{symbol}@markPrice` or `{symbol}@markPrice@{updateSpeed}` |
+| MarkPriceStreamForAllMarket | market | `!markPrice@arr` or `!markPrice@arr@{updateSpeed}` |
 | AssetIndex | market | `!assetIndex@arr` |
 | TradingSessionStream | market | `tradingSession` |
 | AllBookTickersStream | public | `!bookTicker` |
-| DiffBookDepthStreams | public | `{symbol}@depth@{updateSpeed}` |
+| DiffBookDepthStreams | public | `{symbol}@depth` or `{symbol}@depth@{updateSpeed}` |
 | IndividualSymbolBookTickerStreams | public | `{symbol}@bookTicker` |
-| PartialBookDepthStreams | public | `{symbol}@depth{levels}@{updateSpeed}` |
+| PartialBookDepthStreams | public | `{symbol}@depth{levels}` or `{symbol}@depth{levels}@{updateSpeed}` |
 | RpiDiffBookDepthStreams | public | `{symbol}@rpiDepth@500ms` |

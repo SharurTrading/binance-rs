@@ -10,7 +10,7 @@ import re
 # Types with nothing inside that could be unknown evidence: values, validated
 # identities, and future fields a model keeps on purpose.
 LEAVES = {'String', 'bool', 'i64', 'u64', 'Value', 'Decimal', 'WideDecimal', 'Symbol', 'SensitiveString', 'Asset',
-          'UnknownMessage', 'PriceLevel', 'Kline', 'MarginAsset', 'AssetInventory', 'Subscription',
+          'UnknownMessage', 'PriceLevel', 'Kline', 'PriceKline', 'MarginAsset', 'AssetInventory', 'Subscription',
           'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId', 'RecordId',
           'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
           'Network', 'BlockTradeSettlementKey', 'AccountEmail'}

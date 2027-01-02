@@ -28,7 +28,7 @@ use binance_client::{
     advanced_trading::portfolio_margin::rest_models::{
         self as portfolio_margin, CancelMarginAccountAllOpenOrdersOnASymbolResponseItem as Member,
     },
-    coinm::stream_models as coinm,
+    coinm::{rest_models as coinm_rest, stream_models as coinm},
     spot::{rest_models as rest, sbe, wire::BatchResult, ws_models as ws},
     usdm::{rest_models as usdm, stream_models as usdm_streams},
 };
@@ -589,4 +589,84 @@ fn a_bracket_amount_may_be_a_fraction_in_every_form() {
     assert_eq!([bracket.bnf, bracket.bnc, bracket.cf], amounts);
     let bracket = &usdm.bks.unwrap()[0];
     assert_eq!([bracket.bnf, bracket.bnc, bracket.cf], amounts);
+}
+
+/// The documented example of one operation, as the official page states it.
+fn documented(product: &str, transport: &str, operation: &str) -> Vec<Value> {
+    let corpus: Value =
+        serde_json::from_str(include_str!("fixtures/response-shapes.json")).unwrap();
+    let cases = corpus["cases"].as_array().unwrap().iter();
+    let replies: Vec<Value> = cases
+        .filter(|case| {
+            case["product"] == product
+                && case["transport"] == transport
+                && case["operation"] == operation
+        })
+        .map(|case| case["response"].clone())
+        .collect();
+    assert!(!replies.is_empty(), "{product} {transport} {operation}");
+    replies
+}
+
+/// Every session list of the trading schedule is a field of its own, `TW_EQUITY` included.
+#[test]
+fn the_documented_trading_schedule_leaves_no_market_untyped() {
+    for reply in documented("usdm", "rest", "tradingSchedule") {
+        let states_taiwan = reply["marketSchedules"].get("TW_EQUITY").is_some();
+        let schedule: usdm::TradingScheduleResponse = read(reply);
+        let markets = schedule.market_schedules.unwrap();
+        assert!(markets.extra.is_empty(), "{:?}", markets.extra);
+        assert_eq!(markets.upper_tw_equity.is_some(), states_taiwan);
+    }
+}
+
+#[test]
+fn documented_ratios_multipliers_balances_and_amendments_are_exact() {
+    for reply in documented("usdm", "rest", "longShortRatio") {
+        let ratios: usdm::LongShortRatioResponse = read(reply);
+        assert_eq!(ratios[0].long_account, Some(decimal("0.6622")));
+        assert_eq!(ratios[0].short_account, Some(decimal("0.3378")));
+    }
+    for reply in documented("usdm", "rest", "getOrderModifyHistory") {
+        let history: usdm::GetOrderModifyHistoryResponse = read(reply);
+        let amendment = history[0].amendment.as_ref().unwrap();
+        let price = amendment.price.as_ref().unwrap();
+        assert_eq!(price.before, Some(decimal("30004")));
+        assert_eq!(price.after, Some(decimal("30003.2")));
+        let quantity = amendment.orig_qty.as_ref().unwrap();
+        assert_eq!([quantity.before, quantity.after], [Some(Decimal::ONE); 2]);
+    }
+    for reply in documented("coinm", "rest", "futuresAccountBalance") {
+        let stated = decimal(reply[0]["withdrawAvailable"].as_str().unwrap());
+        let balances: coinm_rest::FuturesAccountBalanceResponse = read(reply);
+        assert_eq!(balances[0].withdraw_available, stated);
+    }
+    macro_rules! assert_spot {
+        ($models:ident, $transport:literal) => {{
+            let mut ranges = 0;
+            for reply in documented("spot", $transport, "executionRules") {
+                let rules: $models::ExecutionRulesResponse = read(reply);
+                for symbol in rules.symbol_rules.unwrap() {
+                    for rule in symbol.rules.unwrap() {
+                        if rule.bid_limit_mult_up.is_some() {
+                            ranges += 1;
+                            assert_eq!(
+                                [
+                                    rule.bid_limit_mult_up,
+                                    rule.bid_limit_mult_down,
+                                    rule.ask_limit_mult_up,
+                                    rule.ask_limit_mult_down
+                                ],
+                                ["1.0001", "0.9999", "1.0001", "0.9999"]
+                                    .map(|text| Some(decimal(text)))
+                            );
+                        }
+                    }
+                }
+            }
+            assert!(ranges > 0);
+        }};
+    }
+    assert_spot!(rest, "rest");
+    assert_spot!(ws, "ws");
 }

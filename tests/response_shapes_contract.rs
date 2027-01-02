@@ -67,7 +67,7 @@ const TEXT: &[documented_numbers::Text] = &[
             "premiumIndexKlineData",
         ],
         &["[][5]", "[][7]", "[][8]", "[][9]", "[][10]"],
-        "a column COIN-M documents as ignored",
+        "a column of a price-only candle, which is no volume",
     ),
     (
         &[],

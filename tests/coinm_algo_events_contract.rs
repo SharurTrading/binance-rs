@@ -179,8 +179,8 @@ async fn documented_algo_update_arrives_typed_with_fill_and_failure_reason() {
     assert_eq!(order.rm.as_deref(), Some("Reduce Only reject"));
     assert_eq!(order.ia, Some(false));
     assert_eq!(order.spt.as_deref(), Some("ChaseRatio"));
-    assert_eq!(order.spv.as_deref(), Some("0.01"));
-    assert_eq!(order.splv.as_deref(), Some("0.01"));
+    assert_eq!(order.spv, Some(Decimal::new(1, 2)));
+    assert_eq!(order.splv, Some(Decimal::new(1, 2)));
     assert_eq!(order.extra.as_value(), &json!({}));
 }
 

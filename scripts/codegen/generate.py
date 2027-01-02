@@ -744,6 +744,24 @@ def generate(kind):
     return coverage
 
 
+def optional_suffix(path, param):
+    """An optional path parameter ends its stream name: the name without it, the code that adds it, and its docs."""
+    key, field, schema = param['name'], snake(param['name']), param.get('schema', {})
+    base = path.removesuffix('{'+key+'}')
+    if base == path or schema.get('type') != 'string':
+        raise ValueError(('optional stream parameter is no text at the end of the name', PRODUCT, path))
+    choices = schema.get('enum', [])
+    refused = f'![{", ".join(lit(v) for v in choices)}].contains(&{field})' if choices else f'{field}.is_empty()'
+    separator = "name.push('@'); " if base.endswith('@') else ''
+    code = f'if let Some({field}) = {field} {{ if {refused} {{ return Err(Error::Validation("stream parameter")); }} {separator}name.push_str({field}); }}'
+    default = param.get('x-default-speed')
+    if key == 'updateSpeed' and not default:
+        raise ValueError(('optional update speed without its default', PRODUCT, path))
+    docs = (f'`{field}` may be {" or ".join(f"`{v}`" for v in choices)}.\n    /// `None` subscribes at the default of {default}, which the name does not state.'
+            if default else f'`{field}` is optional. `None` leaves it out of the name.')
+    return base.removesuffix('@'), code, docs
+
+
 def generate_streams():
     snap=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())
     models=Models(snap['components']['schemas'])
@@ -756,24 +774,29 @@ def generate_streams():
         typ=models.type(schema,name+'Event')
         names.append((name,op['path'],op['tags'][0],typ))
         params=[p for p in op.get('parameters',[]) if '{'+p['name']+'}' in op['path']]
-        args=[]; replacements=[]
+        args=[]; replacements=[]; path=op['path'].lstrip('/'); suffix=[]; suffix_docs=[]
         for param in params:
             key=param['name'];field=snake(key)
+            if not param.get('required'):
+                path, code, docs = optional_suffix(path, param)
+                args.append(f'{field}: Option<&str>')
+                suffix.append(code); suffix_docs += ['    ///', f'    /// {docs}']
+                continue
             typ='&Symbol' if key in ['symbol','pair'] else '&crate::Asset' if key == 'assetSymbol' else '&crate::Symbol' if PRODUCT == 'options' and key == 'underlying' else '&str'
             args.append(f'{field}: {typ}')
             value=f'{field}.as_str()' if typ in ['&Symbol','&crate::Symbol','&crate::Asset'] else field
             if key in ['symbol','pair','underlying','assetSymbol']: value+=' .to_lowercase().as_str()'
-            if PRODUCT == 'options' and typ == '&str' and param.get('required',False):
+            if PRODUCT == 'options' and typ == '&str':
                 replacements.append(f'if {field}.is_empty() {{ return Err(Error::Validation("required stream parameter")); }}')
             replacements.append(f'name=name.replace({lit("{"+key+"}")}, {value});')
             choices=param.get('schema',{}).get('enum')
             if choices:
                 replacements.insert(0,f'if ![{", ".join(lit(str(x)) for x in choices)}].contains(&{field}) {{ return Err(Error::Validation("stream parameter")); }}')
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).',
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *suffix_docs,
             '    ///', '    /// # Errors', '    /// Refuses an invalid documented stream parameter.',
             f'    pub fn {snake(op["operationId"])}({", ".join(args)}) -> Result<Self,Error> {{',
-            f'        let mut name={lit(op["path"].lstrip("/"))}.to_owned();' if params else f'        let name={lit(op["path"].lstrip("/"))}.to_owned();',
-            *['        '+r for r in replacements],
+            f'        let {"mut " if params else ""}name={lit(path)}.to_owned();',
+            *['        '+r for r in [*replacements, *suffix]],
             f'        Self::new(name, Route::{pascal(op["tags"][0])}, {lit(op["operationId"])})','    }']))
     for name,s in snap['components']['schemas'].items():
         if name!='User Data Stream Events' and 'e' in s.get('properties',{}):models.type(s,pascal(name)+'Event')

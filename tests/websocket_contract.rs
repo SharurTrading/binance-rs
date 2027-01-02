@@ -958,7 +958,7 @@ mod tests {
     #[tokio::test]
     async fn mixed_market_routes_are_refused_and_depth_uses_public_route() {
         let symbol = Symbol::new("BTCUSDT").unwrap();
-        let depth = Stream::diff_book_depth_streams(&symbol, "100ms").unwrap();
+        let depth = Stream::diff_book_depth_streams(&symbol, Some("100ms")).unwrap();
         let trade = Stream::aggregate_trade_streams(&symbol).unwrap();
         assert!(matches!(
             Streams::connect(config(), Route::Public, &[depth.clone(), trade]).await,

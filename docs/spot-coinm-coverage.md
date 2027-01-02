@@ -193,7 +193,8 @@ Spot diff-depth events keep `U` and `u`; COIN-M diff and partial depth events al
 `pu`. Spot partial depth events and the depth replies of both keep `lastUpdateId`. Every
 level is an exact `PriceLevel`. Bridging a snapshot to the update stream is the consumer's;
 neither product builds a local book, and every finite snapshot remains partial.
-Price-only COIN-M candles retain ignored columns without inventing contract volume.
+The index price, mark price and premium index candles of both futures products are a
+`PriceKline`, which keeps the ignored columns and names none of them a volume.
 Neither computes portfolio equity or normalizes unlike settlement assets.
 
 Spot budgets share REST/WebSocket weight, account ten-second/daily order counts,
@@ -651,8 +652,8 @@ facts pinned before it did not hold. Both arrive as typed `UserPayload` variants
 The catalog gives `ALGO_UPDATE` the same fields and types on COIN-M as on USDⓈ-M. The
 client requires the order's ids, symbol, side, position side, type, quantity and status,
 and leaves every other field optional: the recorded placement carries no `ap`, `aq`, `act`
-or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
-the venue's strings.
+or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders. `spv` and `splv` are exact
+decimals without a documented unit, so read them together with `spt`.
 
 Both events carry the symbol, and `ALGO_UPDATE` the client order ID `caid`, as
 `ORDER_TRADE_UPDATE` carries its own: validated when readable, and otherwise
@@ -838,6 +839,9 @@ operator-authorized mutation probes are required before live trading.
 
 ## Spot market streams
 
+`update_speed` is optional. `None` subscribes at Binance's default of 1000 ms, under the
+name without a suffix.
+
 | Definition | Stream | Route |
 | --- | --- | --- |
 | AggTrade | `/{symbol}@aggTrade` | market |
@@ -845,11 +849,11 @@ operator-authorized mutation probes are required before live trading.
 | AllMiniTicker | `/!miniTicker@arr` | market |
 | AvgPrice | `/{symbol}@avgPrice` | market |
 | BookTicker | `/{symbol}@bookTicker` | market |
-| DiffBookDepth | `/{symbol}@depth@{updateSpeed}` | market |
+| DiffBookDepth | `/{symbol}@depth` or `/{symbol}@depth@{updateSpeed}` | market |
 | Kline | `/{symbol}@kline_{interval}` | market |
 | KlineOffset | `/{symbol}@kline_{interval}@+08:00` | market |
 | MiniTicker | `/{symbol}@miniTicker` | market |
-| PartialBookDepth | `/{symbol}@depth{levels}@{updateSpeed}` | market |
+| PartialBookDepth | `/{symbol}@depth{levels}` or `/{symbol}@depth{levels}@{updateSpeed}` | market |
 | ReferencePrice | `/{symbol}@referencePrice` | market |
 | RollingWindowTicker | `/{symbol}@ticker_{windowSize}` | market |
 | Ticker | `/{symbol}@ticker` | market |
@@ -950,6 +954,16 @@ operator-authorized mutation probes are required before live trading.
 
 ## COIN-M market streams
 
+`update_speed` is optional. `None` subscribes at Binance's default, 250 ms for depth and
+3000 ms for mark prices, under the name without a suffix.
+
+The sources disagree about the index price stream. The
+[2026-06-30 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-06-30)
+removes `<pair>@indexPrice@1s` and leaves `<pair>@indexPrice` at 1000 ms, while the
+[catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream)
+still lists both names. The client follows the change log, so `index_price_stream` takes
+no speed.
+
 | Definition | Stream | Route |
 | --- | --- | --- |
 | AggregateTradeStreams | `/{symbol}@aggTrade` | market |
@@ -959,15 +973,15 @@ operator-authorized mutation probes are required before live trading.
 | AllMarketTickersStreams | `/!ticker@arr` | market |
 | ContinuousContractKlineCandlestickStreams | `/{pair}_{contractType}@continuousKline_{interval}` | market |
 | ContractInfoStream | `/!contractInfo` | market |
-| DiffBookDepthStreams | `/{symbol}@depth@{updateSpeed}` | market |
+| DiffBookDepthStreams | `/{symbol}@depth` or `/{symbol}@depth@{updateSpeed}` | market |
 | IndexKlineCandlestickStreams | `/{pair}@indexPriceKline_{interval}` | market |
-| IndexPriceStream | `/{pair}@indexPrice@{updateSpeed}` | market |
+| IndexPriceStream | `/{pair}@indexPrice` | market |
 | IndividualSymbolBookTickerStreams | `/{symbol}@bookTicker` | market |
 | IndividualSymbolMiniTickerStream | `/{symbol}@miniTicker` | market |
 | IndividualSymbolTickerStreams | `/{symbol}@ticker` | market |
 | KlineCandlestickStreams | `/{symbol}@kline_{interval}` | market |
 | MarketLiquidationOrderStreams | `/{symbol}@forceOrder` | market |
 | MarkPriceKlineCandlestickStreams | `/{symbol}@markPriceKline_{interval}` | market |
-| MarkPriceOfAllSymbolsOfAPair | `/{pair}@markPrice@{updateSpeed}` | market |
-| MarkPriceStream | `/{symbol}@markPrice@{updateSpeed}` | market |
-| PartialBookDepthStreams | `/{symbol}@depth{levels}@{updateSpeed}` | market |
+| MarkPriceOfAllSymbolsOfAPair | `/{pair}@markPrice` or `/{pair}@markPrice@{updateSpeed}` | market |
+| MarkPriceStream | `/{symbol}@markPrice` or `/{symbol}@markPrice@{updateSpeed}` | market |
+| PartialBookDepthStreams | `/{symbol}@depth{levels}` or `/{symbol}@depth{levels}@{updateSpeed}` | market |

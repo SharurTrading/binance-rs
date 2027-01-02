@@ -444,70 +444,109 @@ async fn a_repeating_group_that_the_dictionary_does_not_know_is_kept_in_source_o
     }
 }
 
+/// Run a session that receives a text message of `kind`, and then another one.
+async fn run_text(role: Role, kind: &str, fields: &str) -> Run {
+    let records = vec![
+        frame(&(header(kind, 2) + fields)),
+        record(role, Encoding::Ascii, 3, "a"),
+    ];
+    run(role, Encoding::Ascii, None, records, 2).await
+}
 /// A known tag that stands twice can be a wrong count of a known group, so it stays a fault.
-#[test]
-fn an_unknown_group_that_repeats_a_known_tag_is_refused() {
-    let report = |group: &str| {
-        let body = header("8", 2) + FILL + "11=a|55=LTCBNB|" + group;
-        decode(Role::OrderEntry, &frame(&body))
-    };
-    // The message states its symbol already, and not its text.
-    for (group, repeated) in [
-        ("99990=1|55=BNBBTC|", 55),
-        ("99990=2|99991=a|58=c|99991=b|58=d|", 58),
-    ] {
-        assert!(matches!(
-            report(group),
-            Err(Error::FixDecode { tag: Some(tag), reason: "duplicate FIX field", .. })
-                if tag == repeated
-        ));
+#[tokio::test]
+async fn an_unknown_group_that_repeats_a_known_tag_is_refused() {
+    for role in ROLES {
+        let (kind, listed) = match role {
+            Role::MarketData => ("W", "262=a|55=BTCUSDT|268=1|269=0|270=1|271=2|".to_owned()),
+            _ => ("8", format!("{FILL}11=a|55=LTCBNB|")),
+        };
+        // The message states its symbol already, and not its text.
+        for (group, repeated) in [
+            ("99990=1|55=BNBBTC|", 55),
+            ("99990=2|99991=a|58=c|99991=b|58=d|", 58),
+        ] {
+            let run = run_text(role, kind, &(listed.clone() + group)).await;
+            assert_eq!(sequences(&run), [3], "{role:?} {group}");
+            assert!(
+                matches!(
+                    run.gaps[..],
+                    [Error::FixDecode { tag: Some(tag), reason: "duplicate FIX field", .. }]
+                        if tag == repeated
+                ),
+                "{role:?} {group}: {:?}",
+                run.gaps
+            );
+        }
     }
 }
 
 /// Where a known tag of an unknown group stands decides what it is read as, if it stands once.
-#[test]
-fn a_known_tag_that_an_unknown_group_states_once_is_read_by_its_place() {
-    const ORDERS: &str = "73=2|55=LTCBNB|37=1|11=a|55=LTCBNB|37=2|11=b|";
-    let text = |fields: &Fields| match fields.field("Text") {
+#[tokio::test]
+async fn a_known_tag_that_an_unknown_group_states_once_is_read_by_its_place() {
+    let text = |fields: &Fields, name| match fields.field(name) {
         Some(Value::Text(text)) => Some(text.as_str().to_owned()),
+        Some(Value::Symbol(symbol)) => Some(symbol.as_str().to_owned()),
         None => None,
         other => panic!("{other:?}"),
     };
-    for role in [Role::OrderEntry, Role::DropCopy] {
-        let report = header("8", 2) + FILL + "11=a|55=LTCBNB|99990=2|99991=a|58=c|99991=b|";
-        let report = decode(role, &frame(&report)).unwrap();
-        assert_eq!(text(&report.body).as_deref(), Some("c"));
-
-        let list = |fields: &str| decode(role, &frame(&(header("N", 2) + "429=4|431=3|" + fields)));
-        // Behind an entry that may hold the tag, it is the entry's.
-        let status = list(&format!("{ORDERS}99990=1|58=c|")).unwrap();
-        let Some(Value::Group(orders)) = status.field("NoOrders") else {
-            panic!("{status:?}")
+    for role in ROLES {
+        // A message that lists the tag nowhere or for itself; then one with a group whose entries
+        // may hold the tag `inner`, and the tags that this message lists only in the group.
+        let (plain, kind, before, entries, group, inner, only) = match role {
+            Role::MarketData => (
+                ("W", "262=a|55=BTCUSDT|268=1|269=0|270=1|271=2|".to_owned()),
+                "X",
+                "262=a|",
+                "268=2|279=0|270=1|269=0|55=BTCUSDT|279=0|270=2|269=1|",
+                "NoMDEntries",
+                (55, "Symbol"),
+                &[(55, "BNBBTC"), (270, "3")][..],
+            ),
+            _ => (
+                ("8", format!("{FILL}11=a|55=LTCBNB|")),
+                "N",
+                "429=4|431=3|",
+                "73=2|55=LTCBNB|37=1|11=a|55=LTCBNB|37=2|11=b|",
+                "NoOrders",
+                (58, "Text"),
+                &[(55, "BNBBTC"), (37, "3"), (11, "c")][..],
+            ),
         };
-        assert_eq!(text(&status.body), None);
-        assert_eq!(
-            (text(&orders[0]), text(&orders[1])),
-            (None, Some("c".into()))
-        );
+        let unknown = "99990=2|99991=a|58=c|99991=b|";
+        let run = run_text(role, plain.0, &(plain.1 + unknown)).await;
+        assert_eq!(sequences(&run), [2, 3], "{role:?}");
+        let message = &run.messages[0].0;
+        assert_eq!(text(&message.body, "Text").as_deref(), Some("c"));
+
+        // Behind an entry that may hold the tag, it is the entry's.
+        let (tag, name) = inner;
+        let fields = format!("{before}{entries}99990=1|{tag}=BNBBTC|");
+        let run = run_text(role, kind, &fields).await;
+        assert_eq!(sequences(&run), [2, 3], "{role:?}: {:?}", run.gaps);
+        let message = &run.messages[0].0;
+        let Some(Value::Group(entries_read)) = message.field(group) else {
+            panic!("{message:?}")
+        };
+        assert_eq!(text(&message.body, name), None);
+        assert_eq!(text(&entries_read[1], name).as_deref(), Some("BNBBTC"));
+
         // A tag that the message lists only in a group is refused outside it.
-        for (tag, value) in [(55, "BNBBTC"), (37, "3"), (11, "c")] {
-            for fields in [
-                format!("99990=1|{tag}={value}|"),
-                format!("99990=1|{tag}={value}|{ORDERS}"),
-            ] {
-                let answer = list(&fields);
-                assert!(
-                    matches!(
-                        answer,
-                        Err(Error::FixDecode {
-                            tag: Some(found),
-                            reason: "FIX group field outside its group",
-                            ..
-                        }) if found == tag
-                    ),
-                    "{fields}: {answer:?}"
-                );
-            }
+        for (tag, value) in only {
+            let fields = format!("{before}99990=1|{tag}={value}|{entries}");
+            let run = run_text(role, kind, &fields).await;
+            assert_eq!(sequences(&run), [3], "{fields}");
+            assert!(
+                matches!(
+                    run.gaps[..],
+                    [Error::FixDecode {
+                        tag: Some(found),
+                        reason: "FIX group field outside its group",
+                        ..
+                    }] if found == *tag
+                ),
+                "{fields}: {:?}",
+                run.gaps
+            );
         }
     }
 }
@@ -630,14 +669,15 @@ async fn every_sequence_gap_behind_the_end_of_a_session_is_reported() {
                 assert_eq!(run.gaps.len(), gaps.len(), "{case}: {:?}", run.gaps);
                 assert_eq!(run.sent.len(), 1, "only the Logout: {case}");
             }
-            // The gap that ends the session hides neither a later one nor an unreadable message.
+            // The gap that ends the session hides neither a later one nor a broken frame. Where the
+            // next message starts behind that one is unknown.
             let mut unreadable = record(role, encoding, 9, "a");
             let last = unreadable.len() - 1;
             if encoding == Encoding::Ascii {
                 unreadable[last - 1] ^= 1;
             } else {
-                // Another template than any that the schema lists.
-                unreadable[8..10].copy_from_slice(&u16::MAX.to_le_bytes());
+                // Another encoding than the framing header has to state.
+                unreadable[4] ^= 1;
             }
             let sound = [2, 5, 8].map(|n| record(role, encoding, n, "a"));
             let unread = record(role, encoding, 10, "a");
@@ -646,13 +686,119 @@ async fn every_sequence_gap_behind_the_end_of_a_session_is_reported() {
             assert_eq!(sequences(&run), [2, 5, 8]);
             assert_eq!(jumps(&run), [(3, 5), (6, 8)]);
             assert!(
-                matches!(
-                    run.gaps[2..],
-                    [Error::FixDecode { .. } | Error::BinaryDecode { .. }]
-                ),
+                matches!(run.gaps[2..], [Error::FixDecode { .. }]),
                 "{role:?} {encoding:?}: {:?}",
                 run.gaps
             );
+        }
+    }
+}
+
+/// Messages in sound frames that do not decode, each with the number that its header states.
+fn undecodable(role: Role, encoding: Encoding, sequence: u32) -> Vec<Vec<u8>> {
+    if encoding == Encoding::Ascii {
+        let mut messages = vec![
+            frame(&(header("3", sequence) + "45=many|")),
+            frame(&(header("3", sequence) + "no separator|")),
+        ];
+        if role != Role::MarketData {
+            // A fill that states one fee too few.
+            let fees = "11=a|55=LTCBNB|136=1|137=0.1|138=BNB|139=4|137=0.2|138=BNB|139=4|";
+            messages.push(frame(&(header("8", sequence) + FILL + fees)));
+        }
+        return messages;
+    }
+    let sound = record(role, encoding, sequence, "a");
+    // Another template than any that the schema lists, and a byte behind the last field.
+    let mut unlisted = sound.clone();
+    unlisted[8..10].copy_from_slice(&u16::MAX.to_le_bytes());
+    vec![unlisted, framed(&[&sound[6..], &[0]].concat())]
+}
+/// The length of a sound frame says where the next message starts, whatever is wrong inside.
+#[tokio::test]
+async fn messages_behind_one_that_does_not_decode_are_delivered() {
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            let sound = |n: u32| record(role, encoding, n, "a");
+            let variants = undecodable(role, encoding, 0).len();
+            for variant in 0..variants {
+                let refused = |n| undecodable(role, encoding, n).swap_remove(variant);
+                for (records, delivered, gaps, failures) in [
+                    // It ends the session, alone or with another one.
+                    (
+                        vec![sound(2), refused(3), sound(4), sound(5)],
+                        vec![2, 4, 5],
+                        vec![],
+                        1,
+                    ),
+                    (
+                        vec![sound(2), refused(3), refused(4), sound(5), sound(9)],
+                        vec![2, 5, 9],
+                        vec![(6, 9)],
+                        3,
+                    ),
+                    // Its own number shows a gap as well.
+                    (
+                        vec![sound(2), refused(6), sound(7)],
+                        vec![2, 7],
+                        vec![(3, 6)],
+                        2,
+                    ),
+                    // It follows what ended the session.
+                    (
+                        vec![sound(2), sound(5), refused(6), sound(7), sound(20)],
+                        vec![2, 5, 7, 20],
+                        vec![(3, 5), (8, 20)],
+                        3,
+                    ),
+                    (
+                        vec![logout(encoding, 2), refused(3), sound(4), sound(9)],
+                        vec![2, 4, 9],
+                        vec![(5, 9)],
+                        2,
+                    ),
+                ] {
+                    let case = format!("{role:?} {encoding:?} {variant} {delivered:?}");
+                    let run = run(role, encoding, None, records, usize::MAX).await;
+                    assert_eq!(sequences(&run), delivered, "{case}");
+                    assert_eq!(jumps(&run), gaps, "{case}");
+                    assert_eq!(run.gaps.len(), failures, "{case}: {:?}", run.gaps);
+                    let refusals = run.gaps.iter().filter(|error| {
+                        matches!(error, Error::FixDecode { .. } | Error::BinaryDecode { .. })
+                    });
+                    assert_eq!(refusals.count(), failures - gaps.len(), "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// A refused message whose own number cannot be read counts as the next one.
+#[tokio::test]
+async fn a_message_without_a_readable_number_shows_no_sequence_gap() {
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            let unnumbered = if encoding == Encoding::Ascii {
+                let sound = header("0", 99);
+                ["34=+3|", "34=|", "", "34=99|34=3|", "34=4294967296|"]
+                    .map(|number| frame(&sound.replace("34=99|", number)))
+                    .to_vec()
+            } else {
+                // The header of another schema need not have the number in this place.
+                let mut other = record(role, encoding, 99, "a");
+                other[10] ^= 2;
+                vec![other]
+            };
+            for message in unnumbered {
+                for (next, gaps) in [(4, vec![]), (6, vec![(4, 6)])] {
+                    let sound = |n| record(role, encoding, n, "a");
+                    let records = vec![sound(2), message.clone(), sound(next)];
+                    let run = run(role, encoding, None, records, usize::MAX).await;
+                    assert_eq!(sequences(&run), [2, next], "{role:?} {encoding:?}");
+                    assert_eq!(jumps(&run), gaps, "{role:?} {encoding:?}");
+                    assert_eq!(run.gaps.len(), 1 + gaps.len(), "{:?}", run.gaps);
+                }
+            }
         }
     }
 }
@@ -695,23 +841,31 @@ async fn messages_behind_the_end_are_delivered_without_a_hole() {
     }
 }
 
-/// The message may be another account's, so it is no evidence about this one.
+/// The message may be another account's, so it is no evidence about this one. Neither is its
+/// number, which is one of the other session's.
 #[tokio::test]
 async fn a_message_for_another_session_is_reported_and_not_delivered() {
     for role in ROLES {
-        for sequence in [3, 7] {
-            let foreign = header("5", sequence).replace("56=CLIENT", "56=OTHER");
-            let records = vec![
-                record(role, Encoding::Ascii, 2, "a"),
-                frame(&foreign),
-                record(role, Encoding::Ascii, 4, "b"),
-            ];
-            let run = run(role, Encoding::Ascii, None, records, usize::MAX).await;
-            assert_eq!(sequences(&run), [2]);
-            assert!(matches!(
-                run.gaps[..],
-                [Error::Gap("FIX session component mismatch")]
-            ));
+        for (own, other) in [("56=CLIENT", "56=OTHER"), ("49=SPOT", "49=OTHER")] {
+            // The second one does not decode either.
+            for fields in ["", "45=many|"] {
+                for (sequence, next, gaps) in [(3, 3, vec![]), (7, 3, vec![]), (3, 4, vec![(3, 4)])]
+                {
+                    let foreign = header("3", sequence).replace(own, other) + fields;
+                    let sound = |n| record(role, Encoding::Ascii, n, "a");
+                    for first in [sound(2), logout(Encoding::Ascii, 2)] {
+                        let records = vec![first, frame(&foreign), sound(next)];
+                        let run = run(role, Encoding::Ascii, None, records, usize::MAX).await;
+                        assert_eq!(sequences(&run), [2, next], "{role:?} {foreign}");
+                        assert!(matches!(
+                            run.gaps[0],
+                            Error::Gap("FIX session component mismatch")
+                        ));
+                        assert_eq!(jumps(&run), gaps, "{role:?} {foreign}");
+                        assert_eq!(run.gaps.len(), 1 + gaps.len(), "{:?}", run.gaps);
+                    }
+                }
+            }
         }
     }
 }

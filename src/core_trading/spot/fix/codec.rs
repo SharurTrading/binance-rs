@@ -634,6 +634,8 @@ const FRAMING: usize = 6;
 /// Bytes of the framing header and the message header, which every message has:
 /// <https://developers.binance.com/en/docs/products/spot/fix-api#fix-sbe-encoding-layout>.
 const SBE_HEADERS: usize = FRAMING + 20;
+/// Byte offset of the sequence number in the message header of a FIX SBE message.
+const SEQUENCE: usize = 14;
 /// Determine complete binary frame length from its framing header, once that has arrived.
 pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
     let Some((length, rest)) = bytes.split_first_chunk() else {
@@ -650,6 +652,60 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         return Err(failure(None, 4, "SOFH encoding"));
     }
     Ok(Some(length))
+}
+/// Who sent a message to whom, and its place in the sequence, as far as its header says so. In a
+/// message that does not decode, a part that does not stand there exactly once is `None`, and so
+/// is a sequence that is no number.
+pub(super) struct Stated<'a> {
+    pub(super) sender: Option<&'a [u8]>,
+    pub(super) target: Option<&'a [u8]>,
+    pub(super) sequence: Option<u32>,
+}
+impl<'a> Stated<'a> {
+    /// Read what a frame that has passed [`verify_frame`] states, whatever else is wrong with it.
+    pub(super) fn read(frame: &'a [u8]) -> Self {
+        let once = |prefix: &[u8]| {
+            let mut found = frame
+                .split(|b| *b == 1)
+                .filter_map(|field| field.strip_prefix(prefix));
+            found.next().filter(|_| found.next().is_none())
+        };
+        Self {
+            sender: once(b"49="),
+            target: once(b"56="),
+            sequence: once(b"34=")
+                .filter(|digits| digits.iter().all(u8::is_ascii_digit))
+                .and_then(|digits| std::str::from_utf8(digits).ok()?.parse().ok()),
+        }
+    }
+    /// Read what a whole binary frame states. Its header has no component IDs. Every message of the
+    /// pinned schema has the same header, and another schema may have another one.
+    pub(super) fn read_sbe(frame: &'a [u8]) -> Self {
+        const SCHEMA: usize = 10;
+        let schema = frame.get(SCHEMA..).and_then(|rest| rest.first_chunk());
+        let pinned = crate::core_trading::spot::sbe::schema::fix_schema().ok();
+        let known = schema
+            .zip(pinned)
+            .is_some_and(|(id, pinned)| u16::from_le_bytes(*id) == pinned.id);
+        let sequence = frame.get(SEQUENCE..).and_then(|rest| rest.first_chunk());
+        Self {
+            sender: None,
+            target: None,
+            sequence: sequence
+                .filter(|_| known)
+                .map(|bytes| u32::from_le_bytes(*bytes)),
+        }
+    }
+}
+impl<'a> From<&'a Header> for Stated<'a> {
+    fn from(header: &'a Header) -> Self {
+        let bytes = |id: &'a Option<CompId>| id.as_ref().map(|id| id.as_str().as_bytes());
+        Self {
+            sender: bytes(&header.sender),
+            target: bytes(&header.target),
+            sequence: Some(header.sequence),
+        }
+    }
 }
 /// Decode exactly one FIX 4.4 frame using the role's official dictionary.
 ///
@@ -675,6 +731,12 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 /// group of them is kept in source order without its structure. Unknown outcome codes never
 /// become success.
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
+    verify_frame(bytes)?;
+    decode_verified(role, bytes)
+}
+/// Check that `bytes` are one text frame with the length and the checksum that it states. Then
+/// it arrived as it was sent, and the next frame starts right behind it.
+pub(super) fn verify_frame(bytes: &[u8]) -> Result<(), Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;
     // A whole header is longer than the separator and the trailer checked below.
@@ -690,6 +752,12 @@ pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     if bytes[end - 1..] != *format!("\x0110={checksum:03}\x01").as_bytes() {
         return Err(failure(Some(10), end, "FIX checksum"));
     }
+    Ok(())
+}
+/// Decode a frame that has passed [`verify_frame`].
+pub(super) fn decode_verified(role: Role, bytes: &[u8]) -> Result<Message, Error> {
+    // Where the trailer `10=000|` starts.
+    let end = bytes.len().saturating_sub(7);
     let fields = tokens(bytes)?;
     if let Some(third) = fields.get(2).filter(|f| f.tag != 35) {
         return Err(failure(Some(35), third.offset, "FIX message type order"));
@@ -900,7 +968,6 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     /// Byte offsets of the message header fields that stand for FIX fields.
     const TEMPLATE: usize = 8;
     const VERSION: usize = 12;
-    const SEQUENCE: usize = 14;
     const SENDING_TIME: usize = 18;
     let length =
         sbe_frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated SOFH"))?;

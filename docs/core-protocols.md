@@ -381,9 +381,10 @@ FIX sessions and through other APIs
 This client does not change that mode. A
 [drop-copy session](https://developers.binance.com/en/docs/products/spot/fix-api#fix-api-drop-copy-sessions)
 receives the account's reports too, one second later. A market data session receives none. One
-report can be the only word of a fill, so every message that the client has read and can decode
-is delivered as `Event::Message`, also when it ends the session, unless it names another
-session:
+report can be the only word of a fill, so the client delivers each message of the session that it
+has read and can decode as `Event::Message`, also when that message ends the session or stands
+behind the one that did. The one exception is what it has read behind a broken frame, the last row
+of this table:
 
 | Received | What the client does |
 | --- | --- |
@@ -393,12 +394,14 @@ session:
 | In text, a new group that uses a known tag, and uses it once | What the tag would mean without the group. Behind an entry of a known group that permits the tag, it is a field of that entry. If the message lists the tag only in one of its groups, such as `Symbol (55)` in `ListStatus <N>`, or if more entries of a known group were to follow, `Event::Gap` without the message. Otherwise it is a field of the message itself, and a second one if the message states it too |
 | A sequence number other than the next one | Delivers the message, then `Event::Gap` with `Error::FixSequence`. The missing numbers run from `expected` up to the one before `received`; if `received` is behind, none is missing and the message may be a repeat. The same holds for a message behind a `Logout <5>` |
 | A `TestRequest <1>` whose `TestReqID` is empty or holds anything but printable ASCII | Delivers it, then `Event::Gap`, because no permitted answer mirrors it. Nothing is sent. In a newer SBE version, one with a control character does not decode |
-| A text message that names another session in `SenderCompID (49)` or `TargetCompID (56)` | `Event::Gap` without the message, which may be another account's |
-| A message that does not decode | `Event::Gap` with the field at fault, without the message |
+| A text message that names another session in `SenderCompID (49)` or `TargetCompID (56)` | `Event::Gap` without the message, which may be another account's. Its sequence number is not counted in this session |
+| A whole message that does not decode | `Event::Gap` with the fault, without the message. It counts with the sequence number that its header states, or as the next one if none can be read |
+| A broken frame: in text, a wrong start, `BodyLength (9)` or `CheckSum (10)`; in SBE, a wrong length or encoding in the framing header (SOFH) | `Event::Gap` without the message. Nothing says where the next message starts, so everything that the client has read behind it is discarded, and no `Gap` says what that was. A length that is too large looks like a message whose rest has not arrived, so the client waits for it |
 
 `Event::Retired` follows the last `Event::Gap`. Whole messages that the client had already read
-behind the one that ended the session are delivered before the first `Gap`, up to the first that
-does not decode or that names another session. They are evidence only: the client answers none
+behind the one that ended the session are delivered before the first `Gap`, as far as the first
+broken frame. One that does not decode or that names another session does not stop this: it gets
+its `Gap`, and the ones behind it are delivered. They are evidence only: the client answers none
 and applies no limit from them. Each further failure that they show has a `Gap` of its own, in
 the order found. So a jump in `header.sequence` can be seen before the `Gap` that reports it. Do
 not apply market data across it.
@@ -513,8 +516,9 @@ required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_group_count_contract.rs` gives every group of both
 dictionaries a wrong count, and shows each session role reporting the lost message.
-`tests/fix_delivery_contract.rs` sends every session role, in text and SBE, the messages in the table of
-[what a session delivers](#what-a-session-delivers-and-what-ends-it).
+`tests/fix_delivery_contract.rs` sends every session role the messages in the table of
+[what a session delivers](#what-a-session-delivers-and-what-ends-it), in text and SBE unless the row
+is about text.
 `tests/fix_limit_evidence_contract.rs` sends each kind of limit entry in the table above to every session role.
 `tests/fix_account_key_contract.rs` shows a keyed scope sharing order counts, `LimitResponse` order windows and connection limits
 with its key, and IP state with its pool. Private controlled-time tests reproduce queued

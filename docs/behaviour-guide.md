@@ -287,13 +287,16 @@ The raw payload is never retained.
 A `RecordLoss` never names a request. When it is a reply that the client could not match,
 the request it answers retains its own deadline and ambiguity rather than receiving an
 invented answer.
-FIX framing, checksum, header, field, sequence and session failures remain terminal:
-there is no speculative byte resynchronization or sequence advancement. A FIX text message
+FIX framing, checksum, header, field, sequence and session failures remain terminal. Messages
+that the client had read behind the failed one are still delivered if its frame is sound, because
+its length then says where the next one starts. Behind a broken frame there is no speculative
+byte resynchronization: everything read behind it is discarded. A FIX text message
 whose repeating group does not hold the number of entries it states is lost whole, and so is
 any other message that does not decode. `Event::Gap` reports it, and `Event::Retired` follows.
 A message that shows a sequence gap is delivered before the `Gap`, whose `Error::FixSequence`
 states the number expected and the one received. A session can report more than one `Gap` before
-`Retired`. What the client had not read when the session ended is lost, with or without a `Gap`.
+`Retired`. What the client had not read when the session ended is lost too, with or without a
+`Gap`.
 An unreadable identity or an unknown repeating group does not end the session.
 [What a session delivers](core-protocols.md#what-a-session-delivers-and-what-ends-it) lists
 each case.

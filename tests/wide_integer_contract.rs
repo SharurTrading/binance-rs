@@ -13,7 +13,7 @@
 mod support;
 
 use binance_client::{
-    Credentials, Decimal, Error, RequestId, Symbol, TransportFailure, WeightPools,
+    Credentials, Decimal, Error, Outcome, RequestId, Symbol, TransportFailure, WeightPools,
     advanced_trading::portfolio_margin, options, spot, usdm,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -149,8 +149,8 @@ async fn a_spot_socket_keeps_wide_numbers_in_events_and_replies() {
     server.await.unwrap();
 }
 
-async fn spot_venue(body: &Value) -> (HttpFixture, spot::RestClient) {
-    let venue = HttpFixture::new(200, "", &body.to_string(), None, false).await;
+async fn spot_venue(status: u16, body: &Value) -> (HttpFixture, spot::RestClient) {
+    let venue = HttpFixture::new(status, "", &body.to_string(), None, false).await;
     let config = spot_config(&WeightPools::new())
         .rest_url(&venue.url)
         .unwrap();
@@ -160,7 +160,7 @@ async fn spot_venue(body: &Value) -> (HttpFixture, spot::RestClient) {
 #[tokio::test]
 async fn a_spot_rest_reply_keeps_wide_numbers_in_an_order_and_in_each_list_member() {
     let order = with_future(json!({"symbol":"BTCUSDT","orderId":7,"clientOrderId":"caller-1"}));
-    let (venue, client) = spot_venue(&order).await;
+    let (venue, client) = spot_venue(200, &order).await;
     let request = spot::rest_requests::NewOrder::new()
         .symbol(Symbol::new("BTCUSDT").unwrap())
         .side("BUY")
@@ -173,7 +173,7 @@ async fn a_spot_rest_reply_keeps_wide_numbers_in_an_order_and_in_each_list_membe
     assert_eq!(reply.data.extra.as_value(), &future());
 
     let refusal = with_future(json!({"code": -2011, "msg": "synthetic"}));
-    let (venue, client) = spot_venue(&json!([order, refusal])).await;
+    let (venue, client) = spot_venue(200, &json!([order, refusal])).await;
     let request =
         spot::rest_requests::DeleteOpenOrders::new().symbol(Symbol::new("BTCUSDT").unwrap());
     let reply = client
@@ -192,6 +192,51 @@ async fn a_spot_rest_reply_keeps_wide_numbers_in_an_order_and_in_each_list_membe
     };
     assert_eq!(cancelled.extra.as_value(), &future());
     assert_eq!(refused.extra.as_value(), &future());
+}
+
+/// A leg of a cancel-replace counts as accepted only if its receipt decodes.
+#[tokio::test]
+async fn a_cancel_replace_leg_with_wide_numbers_keeps_its_outcome() {
+    let receipt = |id: &str| with_future(json!({"orderId": 11, "clientOrderId": id}));
+    let refusal = |code: i64| with_future(json!({"code": code, "msg": "synthetic"}));
+    for (cancel, new_order, accepted, rejected) in [
+        (receipt("cancel"), refusal(-2010), "cancel", "newOrder"),
+        (refusal(-2011), receipt("new"), "newOrder", "cancel"),
+    ] {
+        let result = |leg: &str| {
+            if leg == accepted {
+                "SUCCESS"
+            } else {
+                "FAILURE"
+            }
+        };
+        let body = json!({"code": -2021, "msg": "synthetic", "data": {
+            "cancelResult": result("cancel"), "cancelResponse": cancel,
+            "newOrderResult": result("newOrder"), "newOrderResponse": new_order,
+        }});
+        let (venue, client) = spot_venue(409, &body).await;
+        let request = spot::rest_requests::OrderCancelReplace::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .side("BUY")
+            .type_value("MARKET")
+            .quantity(Decimal::ONE)
+            .cancel_replace_mode("ALLOW_FAILURE")
+            .cancel_orig_client_order_id(spot::ClientOrderId::new("old").unwrap())
+            .cancel_new_client_order_id(spot::ClientOrderId::new("cancel").unwrap())
+            .new_client_order_id(spot::ClientOrderId::new("new").unwrap());
+        let error = client
+            .order_cancel_replace(&request, deadline())
+            .await
+            .unwrap_err();
+        venue.finish().await;
+        let Error::Venue(failure) = error else {
+            panic!("venue evidence required: {error:?}");
+        };
+        let legs = failure.partial.unwrap().legs;
+        assert_eq!(legs[accepted].outcome, Outcome::Accepted);
+        assert_eq!(legs[rejected].outcome, Outcome::Rejected);
+        assert_eq!(failure.outcome, Outcome::Partial);
+    }
 }
 
 /// A model that reads a part of a reply by itself keeps what the whole reply would.
@@ -248,7 +293,7 @@ fn a_part_that_is_decoded_by_itself_keeps_wide_numbers() {
 #[tokio::test]
 async fn a_wide_number_in_the_place_of_an_object_is_refused() {
     for body in ["18446744073709551616", "[-9223372036854775809]"] {
-        let (venue, client) = spot_venue(&serde_json::from_str(body).unwrap()).await;
+        let (venue, client) = spot_venue(200, &serde_json::from_str(body).unwrap()).await;
         let error = client
             .ticker_price(&spot::rest_requests::TickerPrice::new(), deadline())
             .await

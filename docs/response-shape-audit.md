@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, 9 manual session methods and Margin's manual listen-token subscription.
-There are **1071 JSON method cases**, **259 stream cases covering 140 routes/event
+There are **1079 JSON method cases**, **262 stream cases covering 140 routes/event
 kinds**, and **330 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded: from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced, or from its public production market streams with
@@ -75,12 +75,23 @@ names, or a value kept as sent because its type refused it. Renaming a field in 
 therefore fails the test of every message that states it. `binary_shapes_contract` also fails
 when the facts of any product name a field of a reply or an event that no fixture of its model
 states with a value, in JSON or in SBE. A null or an empty list does not count, because it fits
-any type. Each alternative needs a fixture of its own there, such as a cancelled order, a
-cancelled order list or one symbol filter, and no message may count for two of them. The fields
-that no page or recording shows with a value are listed there by name: `icebergQuantity` of a
-Portfolio Margin algo order, and `updateTime`, `exchangeFilters` and `underlyingSubType` of
-COIN-M. The fields left unread on purpose are listed in those tests by name with the reason. An
-entry of either list that nothing needs fails too. Left unread on purpose are:
+any type. Neither does what the catalog prints for them, the text `"null"` and a list of one empty
+text, nor an empty text where the model reads it as no value. Each alternative needs a fixture of
+its own there, such as a cancelled order, a cancelled order list or one symbol filter, and no
+message may count for two of them.
+
+Those tests list their exceptions by name with the reason, and an entry that nothing needs fails
+too. These fields have no value on any page or recording, so nothing tests their type:
+
+| Field | What there is instead |
+| --- | --- |
+| `icebergQuantity` of the algo orders of USDⓈ-M and COIN-M, and of the UM algo orders of Portfolio Margin | A null; the USDⓈ-M and COIN-M pages call it a reserved field to ignore |
+| `isExpired` of every download link of USDⓈ-M, COIN-M and Portfolio Margin, and `s3Link` of those of Portfolio Margin | A null, also for a completed download |
+| `totalAvailableBalance` and `totalMarginOpenLoss` of the Portfolio Margin account | An empty text |
+| `exchangeFilters` of USDⓈ-M and COIN-M, and `underlyingSubType` of COIN-M | An empty list |
+| `updateTime` of COIN-M `fundingInfo` | A null in the recorded reply; the page does not list it |
+
+These are left unread on purpose:
 
 | Field | Reason |
 | --- | --- |
@@ -129,6 +140,10 @@ Additional corrections from the all-product audit:
 - USDⓈ-M `!contractInfo` types the pair `ps`, and COIN-M `!forceOrder@arr` also outside `o`,
   because each stream carries the rows of both markets.
 - The new order of a Spot WebSocket cancel-replace types `workingTime`, as the REST reply does.
+- The three Portfolio Margin replies that query margin orders type `preventedMatchId` as an integer
+  (`Option<i64>`, before `Option<String>`), and accept text with an integer. Their catalog pages
+  declare text with the one example `"null"`, but the order event of the same product and the
+  Margin and Spot replies state this identity as an integer. An integer made the whole reply fail.
 - COIN-M `fundingInfo` no longer has `last_funding_rate` and `next_funding_time`. Neither its page
   nor a recorded reply states them.
 - The `ServerShutdown` events of both Spot market sockets carry the whole notice, as the one of

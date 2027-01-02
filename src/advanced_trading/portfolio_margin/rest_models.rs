@@ -3890,8 +3890,13 @@ pub struct QueryMarginAccountOrderResponse {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(
@@ -5384,8 +5389,13 @@ pub struct QueryAllMarginAccountOrdersResponseItem {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(
@@ -6052,8 +6062,13 @@ pub struct QueryCurrentMarginOpenOrderResponseItem {
     pub self_trade_prevention_mode: Option<String>,
     /// Exact `preventedMatchId` wire field.
     /// Wire key: `preventedMatchId`; optional.
-    #[serde(rename = "preventedMatchId", skip_serializing_if = "Option::is_none")]
-    pub prevented_match_id: Option<String>,
+    #[serde(
+        rename = "preventedMatchId",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::integer_option"
+    )]
+    pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
     /// Wire key: `preventedQuantity`; optional.
     #[serde(

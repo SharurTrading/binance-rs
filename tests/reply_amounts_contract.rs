@@ -443,6 +443,46 @@ fn portfolio_margin_replies_type_iceberg_and_attached_order_amounts() {
     assert!(!decodes::<portfolio_margin::NewUmAlgoOrderResponse>(placed));
 }
 
+/// The catalog page shows `preventedMatchId` as the text "null" and declares text. The earlier page
+/// shows a null, and every page that shows an id shows an integer, so both forms are read.
+#[test]
+fn an_order_that_self_trade_prevention_expired_is_read_on_portfolio_margin() {
+    fn ids<T: DeserializeOwned>(
+        row: impl Fn(Value) -> Value,
+        read: impl Fn(T) -> (Option<i64>, Option<Decimal>),
+    ) {
+        let order = |id: Value| {
+            serde_json::from_value::<T>(row(json!({
+                "clientOrderId": "ZwfQzuDIGpceVhKW5DvCmO", "orderId": 213_205_622,
+                "symbol": "BNBBTC", "side": "SELL", "type": "LIMIT", "timeInForce": "GTC",
+                "price": "0.00493630", "origQty": "0.30000000", "executedQty": "0.00000000",
+                "status": "EXPIRED_IN_MATCH", "selfTradePreventionMode": "EXPIRE_TAKER",
+                "preventedMatchId": id, "preventedQuantity": "0.30000000",
+            })))
+            .map(&read)
+        };
+        let quantity = Some(decimal("0.3"));
+        assert_eq!(order(json!(3)).unwrap(), (Some(3), quantity));
+        assert_eq!(order(json!("3")).unwrap(), (Some(3), quantity));
+        assert_eq!(order(Value::Null).unwrap(), (None, quantity));
+        for malformed in [json!("garbage"), json!(1.5), json!(true)] {
+            assert!(order(malformed.clone()).is_err(), "{malformed}");
+        }
+    }
+    ids::<portfolio_margin::QueryMarginAccountOrderResponse>(
+        |order| order,
+        |order| (order.prevented_match_id, order.prevented_quantity),
+    );
+    ids::<portfolio_margin::QueryCurrentMarginOpenOrderResponse>(
+        |order| json!([order]),
+        |orders| (orders[0].prevented_match_id, orders[0].prevented_quantity),
+    );
+    ids::<portfolio_margin::QueryAllMarginAccountOrdersResponse>(
+        |order| json!([order]),
+        |orders| (orders[0].prevented_match_id, orders[0].prevented_quantity),
+    );
+}
+
 /// The corpus frame of a template with every optional field and group present.
 fn populated<T: DeserializeOwned>(template: u64) -> T {
     let corpus: Value = serde_json::from_str(include_str!("fixtures/binary-shapes.json")).unwrap();

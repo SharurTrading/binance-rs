@@ -34,16 +34,56 @@ const NEVER_SENT: &[(&str, &[&str])] = &[
 ];
 
 /// Fields that no page or recording shows with a value, so that no message can state one: the
-/// operations with the place, and what there is instead.
+/// operations with the place, and what there is instead. The audit page names them too.
 const WITHOUT_A_VALUE: &[(&[&str], &str)] = &[
     (
         &[
+            "usdm-rest newAlgoOrder .icebergQuantity",
+            "usdm-rest queryAlgoOrder .icebergQuantity",
+            "usdm-rest currentAllAlgoOpenOrders [].icebergQuantity",
+            "usdm-rest queryAllAlgoOrders [].icebergQuantity",
+            "coinm-rest newAlgoOrder .icebergQuantity",
+            "coinm-rest queryAlgoOrder .icebergQuantity",
+            "coinm-rest openAlgoOrders [].icebergQuantity",
+            "coinm-rest queryAllAlgoOrders [].icebergQuantity",
             "portfolio-margin-rest newUmAlgoOrder .icebergQuantity",
             "portfolio-margin-rest queryCurrentUmOpenAlgoOrder .icebergQuantity",
             "portfolio-margin-rest queryAllCurrentUmOpenAlgoOrders [].icebergQuantity",
             "portfolio-margin-rest queryUmAlgoOrderHistory [].icebergQuantity",
+            "usdm-ws newAlgoOrder .icebergQuantity",
+            "coinm-ws newAlgoOrder .icebergQuantity",
         ],
-        "null on the page; the USDⓈ-M page calls it a reserved field to ignore",
+        "a null; the USDⓈ-M and COIN-M pages call it a reserved field to ignore",
+    ),
+    (
+        &[
+            "usdm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
+            "usdm-rest getFuturesTradeDownloadLinkById .isExpired",
+            "usdm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
+            "coinm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
+            "coinm-rest getFuturesTradeDownloadLinkById .isExpired",
+            "coinm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
+            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .isExpired",
+            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .isExpired",
+            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .isExpired",
+            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .isExpired",
+            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .isExpired",
+            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .isExpired",
+            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .s3Link",
+            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .s3Link",
+            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .s3Link",
+            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .s3Link",
+            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .s3Link",
+            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .s3Link",
+        ],
+        "a null, also for a completed download",
+    ),
+    (
+        &[
+            "portfolio-margin-rest accountInformation .totalAvailableBalance",
+            "portfolio-margin-rest accountInformation .totalMarginOpenLoss",
+        ],
+        "an empty text, which the model reads as no amount",
     ),
     (
         &["coinm-rest fundingInfo [].updateTime"],
@@ -51,10 +91,11 @@ const WITHOUT_A_VALUE: &[(&[&str], &str)] = &[
     ),
     (
         &[
+            "usdm-rest exchangeInformation .exchangeFilters",
             "coinm-rest exchangeInformation .exchangeFilters",
             "coinm-rest exchangeInformation .symbols[].underlyingSubType",
         ],
-        "an empty list on the page",
+        "an empty list",
     ),
 ];
 
@@ -199,11 +240,20 @@ fn is_of(alternative: &Value, alternatives: &[&Value], message: &Value) -> bool 
         })
 }
 
-/// Whether decoding `value` tests the type of a field: a null or an empty list fits any type.
-fn has_content(value: &Value) -> bool {
+/// Whether decoding `value` tests the type of `field`. A null or an empty list fits any type. The
+/// catalog prints a null as the text "null" and an empty list as a list of one empty text. An empty
+/// text is no value either where the facts name a decoder that reads it as none.
+fn is_value(field: &Value, value: &Value) -> bool {
     match value {
         Value::Null => false,
-        Value::Array(items) => items.iter().any(has_content),
+        Value::String(text) if text.is_empty() => {
+            let decoder = field["x-deserialize-with"].as_str().unwrap_or_default();
+            field["x-decimal-unavailable"] != "" && !decoder.contains("empty")
+        }
+        Value::String(text) => text != "null",
+        Value::Array(items) => items
+            .iter()
+            .any(|item| item != "" && is_value(&field["items"], item)),
         Value::Object(members) => !members.is_empty(),
         _ => true,
     }
@@ -238,7 +288,7 @@ fn unstated(
     for (name, field) in schema["properties"].as_object().into_iter().flatten() {
         let place = format!("{place}.{name}");
         let values = messages.iter().filter_map(|message| message.get(name));
-        let messages = Vec::from_iter(values.filter(|value| has_content(value)));
+        let messages = Vec::from_iter(values.filter(|value| is_value(field, value)));
         if messages.is_empty() {
             missing.push(place.clone());
         }

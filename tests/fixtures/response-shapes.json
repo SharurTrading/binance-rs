@@ -28408,10 +28408,11 @@
         "updateTime": 1562133008725,
         "accountId": 152950866,
         "selfTradePreventionMode": "EXPIRE_TAKER",
-        "preventedMatchId": "null",
-        "preventedQuantity": "null"
+        "preventedMatchId": null,
+        "preventedQuantity": null
       },
-      "id": "json-0796"
+      "id": "json-0796",
+      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
     },
     {
       "product": "portfolio_margin",
@@ -28546,11 +28547,12 @@
           "updateTime": 1565769342148,
           "accountId": 152950866,
           "selfTradePreventionMode": "EXPIRE_TAKER",
-          "preventedMatchId": "null",
-          "preventedQuantity": "null"
+          "preventedMatchId": null,
+          "preventedQuantity": null
         }
       ],
-      "id": "json-0801"
+      "id": "json-0801",
+      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
     },
     {
       "product": "portfolio_margin",
@@ -28608,11 +28610,12 @@
           "updateTime": 1562040170089,
           "accountId": 152950866,
           "selfTradePreventionMode": "EXPIRE_TAKER",
-          "preventedMatchId": "null",
-          "preventedQuantity": "null"
+          "preventedMatchId": null,
+          "preventedQuantity": null
         }
       ],
-      "id": "json-0803"
+      "id": "json-0803",
+      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
     },
     {
       "product": "portfolio_margin",
@@ -38768,7 +38771,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
       "variant": "recorded.demo-coinm-algo-lifecycle-2026-10-03",
       "provenance": "recorded-demo",
-      "note": "The recorded row, with activatePrice and callbackRate of the reply to a new order.",
       "response": [
         {
           "algoId": 1000000000000001,
@@ -38796,9 +38798,7 @@
           "updateTime": 1790996069407,
           "triggerTime": 0,
           "goodTillDate": 0,
-          "isActivated": false,
-          "activatePrice": "",
-          "callbackRate": ""
+          "isActivated": false
         }
       ],
       "id": "json-1061"
@@ -38808,14 +38808,14 @@
       "transport": "rest",
       "operation": "queryAllAlgoOrders",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
-      "variant": "official-catalog.synthetic.with-the-fields-of-an-open-order",
-      "note": "The page does not list activatePrice, callbackRate, actualQty or isActivated, which the reply for open orders states.",
+      "variant": "official-catalog.synthetic.trailing-stop-with-the-fields-of-an-open-order",
+      "note": "The page does not list activatePrice, callbackRate, actualQty or isActivated, which the reply for open orders states. A trailing stop is the one order that has the first two.",
       "response": [
         {
           "algoId": 42,
           "clientAlgoId": "synthetic-ended-algo",
           "algoType": "CONDITIONAL",
-          "orderType": "TAKE_PROFIT",
+          "orderType": "TRAILING_STOP_MARKET",
           "symbol": "BTCUSD_PERP",
           "side": "SELL",
           "positionSide": "BOTH",
@@ -38824,9 +38824,9 @@
           "algoStatus": "CANCELED",
           "actualOrderId": "",
           "actualPrice": "0.00000",
-          "triggerPrice": "750.000",
-          "price": "750.000",
-          "icebergQuantity": "null",
+          "triggerPrice": "0.000",
+          "price": "0.000",
+          "icebergQuantity": null,
           "tpTriggerPrice": "0.000",
           "tpPrice": "0.000",
           "slTriggerPrice": "0.000",
@@ -38842,8 +38842,8 @@
           "updateTime": 1750514545091,
           "triggerTime": 0,
           "goodTillDate": 0,
-          "activatePrice": "",
-          "callbackRate": "",
+          "activatePrice": "760.000",
+          "callbackRate": "1.0",
           "actualQty": "0.0",
           "isActivated": false
         }
@@ -38968,55 +38968,98 @@
     {
       "product": "portfolio_margin",
       "transport": "rest",
-      "operation": "getCmFuturesOrderDownloadLinkById",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
-      "variant": "official-schema.synthetic.2",
-      "note": "The field examples of the page, which show these two as text.",
+      "operation": "queryMarginAccountOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-margin-account-order",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page after self-trade prevention, with the id as the integer that the order event of this product and the Margin and Spot replies show.",
       "response": {
-        "downloadId": "545923594199212032",
-        "status": "processing",
-        "url": "",
-        "s3Link": "null",
-        "notified": false,
-        "expirationTimestamp": -1,
-        "isExpired": "null"
+        "clientOrderId": "ZwfQzuDIGpceVhKW5DvCmO",
+        "cummulativeQuoteQty": "0.00000000",
+        "executedQty": "0.00000000",
+        "icebergQty": "0.00000000",
+        "isWorking": false,
+        "orderId": 213205622,
+        "origQty": "0.30000000",
+        "price": "0.00493630",
+        "side": "SELL",
+        "status": "EXPIRED_IN_MATCH",
+        "stopPrice": "0.00000000",
+        "symbol": "BNBBTC",
+        "time": 1562133008725,
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "updateTime": 1562133008725,
+        "accountId": 152950866,
+        "selfTradePreventionMode": "EXPIRE_TAKER",
+        "preventedMatchId": 3,
+        "preventedQuantity": "0.30000000"
       },
       "id": "json-1065"
     },
     {
       "product": "portfolio_margin",
       "transport": "rest",
-      "operation": "getCmFuturesTradeDownloadLinkById",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
-      "variant": "official-schema.synthetic.2",
-      "note": "The field examples of the page, which show these two as text.",
-      "response": {
-        "downloadId": "545923594199212032",
-        "status": "processing",
-        "url": "",
-        "s3Link": "null",
-        "notified": false,
-        "expirationTimestamp": -1,
-        "isExpired": "null"
-      },
+      "operation": "queryAllMarginAccountOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-margin-account-orders",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page after self-trade prevention, with the id as the integer that the order event of this product and the Margin and Spot replies show.",
+      "response": [
+        {
+          "clientOrderId": "D2KDy4DIeS56PvkM13f8cP",
+          "cummulativeQuoteQty": "0.00000000",
+          "executedQty": "0.00000000",
+          "icebergQty": "0.00000000",
+          "isWorking": false,
+          "orderId": 41295,
+          "origQty": "5.31000000",
+          "price": "0.22500000",
+          "side": "SELL",
+          "status": "EXPIRED_IN_MATCH",
+          "stopPrice": "0.18000000",
+          "symbol": "BNBBTC",
+          "time": 1565769338806,
+          "timeInForce": "GTC",
+          "type": "TAKE_PROFIT_LIMIT",
+          "updateTime": 1565769342148,
+          "accountId": 152950866,
+          "selfTradePreventionMode": "EXPIRE_TAKER",
+          "preventedMatchId": 3,
+          "preventedQuantity": "0.30000000"
+        }
+      ],
       "id": "json-1066"
     },
     {
       "product": "portfolio_margin",
       "transport": "rest",
-      "operation": "getCmFuturesTransactionDownloadLinkById",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
-      "variant": "official-schema.synthetic.2",
-      "note": "The field examples of the page, which show these two as text.",
-      "response": {
-        "downloadId": "545923594199212032",
-        "status": "processing",
-        "url": "",
-        "s3Link": "null",
-        "notified": false,
-        "expirationTimestamp": -1,
-        "isExpired": "null"
-      },
+      "operation": "queryCurrentMarginOpenOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-margin-open-order",
+      "variant": "official-example-with-a-prevented-match",
+      "note": "The example of the page, which lists both fields for an open order too, with the id as the integer that the order event of this product and the Margin and Spot replies show.",
+      "response": [
+        {
+          "clientOrderId": "qhcZw71gAkCCTv0t0k8LUK",
+          "cummulativeQuoteQty": "0.00000000",
+          "executedQty": "0.00000000",
+          "icebergQty": "0.00000000",
+          "isWorking": true,
+          "orderId": 211842552,
+          "origQty": "0.30000000",
+          "price": "0.00475010",
+          "side": "SELL",
+          "status": "NEW",
+          "stopPrice": "0.00000000",
+          "symbol": "BNBBTC",
+          "time": 1562040170089,
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "updateTime": 1562040170089,
+          "accountId": 152950866,
+          "selfTradePreventionMode": "EXPIRE_TAKER",
+          "preventedMatchId": 3,
+          "preventedQuantity": "0.10000000"
+        }
+      ],
       "id": "json-1067"
     },
     {
@@ -39149,6 +39192,263 @@
         ]
       },
       "id": "json-1071"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "icebergQuantity": null,
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1072"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "newAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "icebergQuantity": null,
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1073"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newUmAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BNBUSDT",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "0.01",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1074"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "newCmAlgoOrder",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate.",
+      "response": {
+        "algoId": 2146760,
+        "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
+        "algoType": "CONDITIONAL",
+        "orderType": "TRAILING_STOP_MARKET",
+        "symbol": "BTCUSD_PERP",
+        "side": "SELL",
+        "positionSide": "BOTH",
+        "timeInForce": "GTC",
+        "quantity": "1",
+        "algoStatus": "NEW",
+        "triggerPrice": "0.000",
+        "price": "0.000",
+        "selfTradePreventionMode": "EXPIRE_MAKER",
+        "workingType": "CONTRACT_PRICE",
+        "priceMatch": "NONE",
+        "closePosition": false,
+        "priceProtect": false,
+        "reduceOnly": false,
+        "activatePrice": "760.000",
+        "callbackRate": "1.0",
+        "createTime": 1750485492076,
+        "updateTime": 1750485492076,
+        "triggerTime": 0,
+        "goodTillDate": 0
+      },
+      "id": "json-1075"
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
+      "operation": "openAlgoOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
+      "variant": "official-example-of-a-trailing-stop",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The page lists neither, but the reply to a new order does.",
+      "response": [
+        {
+          "algoId": 2148627,
+          "clientAlgoId": "MRumok0dkhrP4kCm12AHaB",
+          "algoType": "CONDITIONAL",
+          "orderType": "TRAILING_STOP_MARKET",
+          "symbol": "BTCUSD_PERP",
+          "side": "SELL",
+          "positionSide": "BOTH",
+          "timeInForce": "GTC",
+          "quantity": "0.01",
+          "algoStatus": "NEW",
+          "actualOrderId": "",
+          "actualPrice": "0.00000",
+          "triggerPrice": "0.000",
+          "price": "0.000",
+          "icebergQuantity": null,
+          "tpTriggerPrice": "0.000",
+          "tpPrice": "0.000",
+          "slTriggerPrice": "0.000",
+          "slPrice": "0.000",
+          "tpOrderType": "",
+          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "workingType": "CONTRACT_PRICE",
+          "priceMatch": "NONE",
+          "closePosition": false,
+          "priceProtect": false,
+          "reduceOnly": false,
+          "createTime": 1750514941540,
+          "updateTime": 1750514941540,
+          "triggerTime": 0,
+          "goodTillDate": 0,
+          "activatePrice": "760.000",
+          "callbackRate": "1.0"
+        }
+      ],
+      "id": "json-1076"
+    },
+    {
+      "product": "usdm",
+      "transport": "rest",
+      "operation": "basis",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis",
+      "variant": "official-example-of-a-delivery-contract",
+      "note": "The example of the page with the contract type and the annualized rate of the COIN-M page, because a perpetual contract has no such rate.",
+      "response": [
+        {
+          "indexPrice": "34400.15945055",
+          "contractType": "CURRENT_QUARTER",
+          "basisRate": "0.0004",
+          "futuresPrice": "34414.10",
+          "annualizedBasisRate": "0.0283",
+          "basis": "13.94054945",
+          "pair": "BTCUSDT",
+          "timestamp": 1698742800000
+        }
+      ],
+      "id": "json-1077"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "accountBalance",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-balance",
+      "variant": "official-example-with-a-coin-m-profit",
+      "note": "The example of the page with an unrealized profit in COIN-M, in the form that it shows for USDⓈ-M.",
+      "response": [
+        {
+          "asset": "USDT",
+          "totalWalletBalance": "126.72469206",
+          "crossMarginAsset": "103.00000000",
+          "crossMarginBorrowed": "10.00000000",
+          "crossMarginFree": "100.00000000",
+          "crossMarginInterest": "0.72469206",
+          "crossMarginLocked": "3.00000000",
+          "umWalletBalance": "0.00000000",
+          "umUnrealizedPNL": "23.72469206",
+          "cmWalletBalance": "23.72469206",
+          "cmUnrealizedPNL": "-1.50000000",
+          "updateTime": 1617939110373,
+          "negativeBalance": "0"
+        }
+      ],
+      "id": "json-1078"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "accountBalance",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#account-balance",
+      "variant": "official-example-with-a-coin-m-profit",
+      "note": "The example of the page with an unrealized profit in COIN-M, in the form that it shows for USDⓈ-M.",
+      "response": {
+        "asset": "USDT",
+        "totalWalletBalance": "126.72469206",
+        "crossMarginBorrowed": "10.00000000",
+        "crossMarginFree": "100.00000000",
+        "crossMarginInterest": "0.72469206",
+        "crossMarginLocked": "3.00000000",
+        "umWalletBalance": "0.00000000",
+        "umUnrealizedPNL": "23.72469206",
+        "cmWalletBalance": "23.72469206",
+        "cmUnrealizedPNL": "-1.50000000",
+        "updateTime": 1617939110373,
+        "negativeBalance": "0"
+      },
+      "id": "json-1079"
     }
   ]
 }

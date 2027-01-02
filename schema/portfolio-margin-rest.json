@@ -6293,7 +6293,14 @@
                     "type": "string"
                   },
                   "preventedMatchId": {
-                    "type": "string"
+                    "type": "integer",
+                    "format": "int64",
+                    "x-deserialize-with": "crate::core::wire::integer_option",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                      "checked": "2027-01-02",
+                      "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                    }
                   },
                   "preventedQuantity": {
                     "type": "string",
@@ -8715,7 +8722,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",
@@ -9585,7 +9599,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",

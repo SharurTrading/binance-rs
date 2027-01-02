@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use super::Error;
+use super::{Error, zeroized::zeroized_bytes};
 use aws_lc_rs::{hmac, signature};
 use base64::Engine as _;
+use reqwest::header::HeaderValue;
 use std::{fmt, fmt::Write as _, sync::Arc};
 use zeroize::Zeroizing;
 
@@ -37,7 +38,7 @@ impl Signer for Key {
                 Ok(base64::engine::general_purpose::STANDARD.encode(key.sign(payload).as_ref()))
             }
             Self::Rsa(key) => {
-                let mut output = vec![0; key.public_modulus_len()];
+                let mut output = Zeroizing::new(vec![0; key.public_modulus_len()]);
                 key.sign(
                     &signature::RSA_PKCS1_SHA256,
                     &aws_lc_rs::rand::SystemRandom::new(),
@@ -45,7 +46,7 @@ impl Signer for Key {
                     &mut output,
                 )
                 .map_err(|_| Error::Signing)?;
-                Ok(base64::engine::general_purpose::STANDARD.encode(output))
+                Ok(base64::engine::general_purpose::STANDARD.encode(&*output))
             }
         }
     }
@@ -54,7 +55,9 @@ impl Signer for Key {
 /// Redacted credentials. Key bytes are zeroized on drop; clones share ownership.
 #[derive(Clone)]
 pub struct Credentials {
-    api_key: Arc<Zeroizing<String>>,
+    /// The API key. Its clones, in every request header, share the text, which is zeroized when
+    /// the last of them drops.
+    api_key: HeaderValue,
     signer: Arc<dyn Signer>,
     ed25519: bool,
 }
@@ -108,15 +111,19 @@ impl Credentials {
     /// # Errors
     /// Refuses an empty or invalid API key header.
     pub fn external(api_key: impl Into<String>, signer: Arc<dyn Signer>) -> Result<Self, Error> {
-        let api_key = Zeroizing::new(api_key.into());
-        if api_key.is_empty() || reqwest::header::HeaderValue::from_str(&api_key).is_err() {
-            return Err(Error::Validation("API key header"));
-        }
-        Ok(Self {
-            api_key: Arc::new(api_key),
+        let text = zeroized_bytes(Zeroizing::new(api_key.into()));
+        let mut api_key = HeaderValue::from_maybe_shared(text)
+            .map_err(|_| Error::Validation("API key header"))?;
+        api_key.set_sensitive(true);
+        let credentials = Self {
+            api_key,
             signer,
             ed25519: false,
-        })
+        };
+        if credentials.api_key()?.is_empty() {
+            return Err(Error::Validation("API key header"));
+        }
+        Ok(credentials)
     }
     /// Attach an external Ed25519 signer, permitting WebSocket session authentication.
     /// The caller guarantees the signer's algorithm; payloads are still signed explicitly.
@@ -134,18 +141,19 @@ impl Credentials {
     pub(crate) fn is_ed25519(&self) -> bool {
         self.ed25519
     }
-    pub(crate) fn header(&self) -> Result<reqwest::header::HeaderValue, Error> {
-        let mut header = reqwest::header::HeaderValue::from_str(&self.api_key)
-            .map_err(|_| Error::Validation("API key header"))?;
-        header.set_sensitive(true);
-        Ok(header)
+    pub(crate) fn header(&self) -> HeaderValue {
+        self.api_key.clone()
     }
-    pub(crate) fn api_key(&self) -> &str {
-        &self.api_key
+    /// The API key, refused unless it is visible ASCII.
+    pub(crate) fn api_key(&self) -> Result<&str, Error> {
+        self.api_key
+            .to_str()
+            .map_err(|_| Error::Validation("API key header"))
     }
-    pub(crate) fn sign(&self, payload: &str) -> Result<String, Error> {
+    pub(crate) fn sign(&self, payload: &[u8]) -> Result<Zeroizing<String>, Error> {
         self.signer
-            .sign(payload.as_bytes())
+            .sign(payload)
+            .map(Zeroizing::new)
             .map_err(|_| Error::Signing)
     }
 }
@@ -176,7 +184,7 @@ mod tests {
             Credentials::ed25519_pkcs8("synthetic-api-key", Zeroizing::new(der.as_ref().to_vec()))
                 .unwrap();
         let signature = base64::engine::general_purpose::STANDARD
-            .decode(credentials.sign("exact=payload").unwrap())
+            .decode(&*credentials.sign(b"exact=payload").unwrap())
             .unwrap();
         signature::UnparsedPublicKey::new(&signature::ED25519, pair.public_key())
             .verify(b"exact=payload", &signature)
@@ -185,5 +193,33 @@ mod tests {
         assert!(!format!("{credentials:?}").contains("synthetic-api-key"));
         assert!(Credentials::rsa_pkcs8("synthetic", Zeroizing::new(vec![1, 2, 3])).is_err());
         assert!(Credentials::ed25519_pkcs8("synthetic", Zeroizing::new(vec![1, 2, 3])).is_err());
+    }
+
+    /// The header is the caller's own text: neither the check nor a request copies it.
+    #[test]
+    fn every_api_key_header_shares_the_one_zeroizing_allocation() {
+        let key = "synthetic-api-key".to_owned();
+        let text = key.as_ptr();
+        let credentials = Credentials::hmac(key, "synthetic-secret").unwrap();
+        assert_eq!(credentials.api_key().unwrap().as_ptr(), text);
+        for credentials in [credentials.clone(), credentials] {
+            let header = credentials.header();
+            assert!(header.is_sensitive());
+            assert_eq!(header, "synthetic-api-key");
+            assert_eq!(header.as_bytes().as_ptr(), text);
+        }
+    }
+
+    #[test]
+    fn an_api_key_that_is_not_a_visible_ascii_header_is_refused() {
+        for key in ["", "a\nb", "a\0b", "a\u{7f}b", "cl\u{e9}"] {
+            assert!(
+                matches!(
+                    Credentials::hmac(key, "synthetic-secret"),
+                    Err(Error::Validation("API key header"))
+                ),
+                "{key:?}"
+            );
+        }
     }
 }

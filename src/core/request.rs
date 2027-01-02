@@ -3,14 +3,16 @@
 
 use super::{
     Cost, Error, Outcome,
-    zeroized::{Zeroized, zeroized},
+    zeroized::{Zeroized, append, written, zeroized},
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     borrow::{Borrow, Cow},
     collections::BTreeMap,
+    io::{self, Write},
 };
+use url::form_urlencoded::byte_serialize;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -224,22 +226,86 @@ pub(crate) fn text(value: &Value) -> Result<Cow<'_, str>, Error> {
     }
 }
 
-/// The form encoding of `params`, zeroized on drop.
-pub(crate) fn encode(params: &BTreeMap<String, Value>) -> Result<Zeroizing<String>, Error> {
-    let pairs = params
-        .iter()
-        .map(|(name, value)| Ok((name.as_str(), text(value)?)))
-        .collect::<Result<Vec<_>, Error>>()?;
-    // Room for every byte to be escaped, so the text never moves and leaves a copy behind.
-    let capacity = pairs
-        .iter()
-        .flat_map(|(name, value)| [name.len(), value.len()])
-        .fold(0_usize, |total, size| {
-            total.saturating_add(size.saturating_mul(3).saturating_add(1))
-        });
-    let mut query = Zeroizing::new(String::with_capacity(capacity));
-    url::form_urlencoded::Serializer::new(&mut *query).extend_pairs(pairs);
-    Ok(query)
+/// Write the text [`text`] gives for `value`, without a copy of it in between.
+fn write_text(out: &mut dyn Write, value: &Value) -> io::Result<()> {
+    match value {
+        Value::String(text) => out.write_all(text.as_bytes()),
+        _ => Ok(serde_json::to_writer(out, value)?),
+    }
+}
+
+/// Writes each byte as the value of an HTTP form field holds it.
+struct FormEncoded<'a>(&'a mut dyn Write);
+impl Write for FormEncoded<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        for piece in byte_serialize(bytes) {
+            self.0.write_all(piece.as_bytes())?;
+        }
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// Write `params` in order as `name=value`, joined by `&`.
+fn write_pairs(
+    out: &mut dyn Write,
+    params: &BTreeMap<String, Value>,
+    write_value: fn(&mut dyn Write, &Value) -> io::Result<()>,
+) -> Result<(), Error> {
+    for (index, (name, value)) in params.iter().enumerate() {
+        let separator: &[u8] = if index == 0 { b"" } else { b"&" };
+        out.write_all(separator)
+            .and_then(|()| out.write_all(name.as_bytes()))
+            .and_then(|()| out.write_all(b"="))
+            .and_then(|()| write_value(out, value))
+            .map_err(|_| Error::Validation("parameter encoding"))?;
+    }
+    Ok(())
+}
+
+const SIGNATURE: &[u8] = b"&signature=";
+
+/// Room for the signature of a 4096-bit RSA key, which is 684 characters of Base64, with every
+/// one escaped. HMAC and Ed25519 signatures are shorter.
+const SIGNATURE_ROOM: usize = SIGNATURE.len() + 3 * 684;
+
+/// The form encoding of `params`, zeroized on drop, with room for [`append_signature`] when
+/// `signed`.
+pub(crate) fn encode(
+    params: &BTreeMap<String, Value>,
+    signed: bool,
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    let spare = if signed { SIGNATURE_ROOM } else { 0 };
+    written(spare, |out| {
+        write_pairs(out, params, |out, value| {
+            write_text(&mut FormEncoded(out), value)
+        })
+    })
+}
+
+/// Put `signature` last in the form encoding it signs, which always holds a timestamp.
+///
+/// Returns the buffer that a signature longer than the room left for it made the text outgrow.
+pub(crate) fn append_signature(
+    query: &mut Zeroizing<Vec<u8>>,
+    signature: &str,
+) -> Result<Option<Zeroizing<Vec<u8>>>, Error> {
+    let field = written(0, |out| {
+        out.write_all(SIGNATURE)?;
+        FormEncoded(out).write_all(signature.as_bytes())
+    })
+    .map_err(|_: io::Error| Error::Signing)?;
+    Ok(append(query, &field))
+}
+
+/// The text a WebSocket API request signs, zeroized on drop: its parameters sorted by name,
+/// without form encoding.
+pub(crate) fn signing_payload(
+    params: &BTreeMap<String, Value>,
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    written(0, |out| write_pairs(out, params, write_text))
 }
 
 fn exact_decimal(value: &Value) -> Result<rust_decimal::Decimal, Error> {
@@ -340,11 +406,84 @@ mod tests {
                 ("count".to_owned(), serde_json::json!(7)),
                 ("listenKey".to_owned(), serde_json::json!(key)),
             ]);
-            let query = encode(&params)?;
-            assert_eq!(query.as_str(), format!("count=7&listenKey={sent}"));
-            let written = "count".len() + "7".len() + "listenKey".len() + key.len();
-            assert_eq!(query.capacity(), 3 * written + 4);
+            for (signed, room) in [(false, 0), (true, SIGNATURE_ROOM)] {
+                let query = encode(&params, signed)?;
+                assert_eq!(*query, format!("count=7&listenKey={sent}").into_bytes());
+                assert_zeroized_on_drop(&query);
+                assert_eq!(query.capacity(), query.len() + room);
+            }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_form_is_what_the_url_standard_serializer_writes() -> Result<(), Error> {
+        let every_character: String = (0..=u8::MAX).map(char::from).collect();
+        let params = BTreeMap::from([
+            (
+                "batchOrders".to_owned(),
+                serde_json::json!([{"price": "1.50", "symbol": "\u{20ac}"}]),
+            ),
+            ("flag".to_owned(), serde_json::json!(true)),
+            ("text".to_owned(), serde_json::json!(every_character)),
+        ]);
+        let expected = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair(
+                "batchOrders",
+                "[{\"price\":\"1.50\",\"symbol\":\"\u{20ac}\"}]",
+            )
+            .append_pair("flag", "true")
+            .append_pair("text", &every_character)
+            .append_pair("signature", "a+/=")
+            .finish();
+        let mut query = encode(&params, true)?;
+        append_signature(&mut query, "a+/=")?;
+        assert_eq!(*query, expected.into_bytes());
+        Ok(())
+    }
+
+    /// An HMAC, Ed25519 or 4096-bit RSA signature fits in the room left for it. A longer one moves
+    /// the text, and its old buffer comes back to be cleared.
+    #[test]
+    fn a_signature_never_leaves_a_copy_of_the_parameters_it_signs() -> Result<(), Error> {
+        let params = BTreeMap::from([("apiKey".to_owned(), serde_json::json!("synthetic"))]);
+        for (signature, fits) in [
+            ("0".repeat(64), true),
+            ("+".repeat(88), true),
+            ("+".repeat(684), true),
+            ("+".repeat(685), false),
+        ] {
+            let mut query = encode(&params, true)?;
+            let (address, unsigned) = (query.as_ptr(), query.clone());
+            let outgrown = append_signature(&mut query, &signature)?;
+            assert_eq!(query.as_ptr() == address, fits);
+            assert_eq!(outgrown.is_none(), fits);
+            if let Some(outgrown) = outgrown {
+                assert_zeroized_on_drop(&outgrown);
+                assert_eq!((outgrown.as_ptr(), &outgrown), (address, &unsigned));
+            }
+            assert!(query.starts_with(b"apiKey=synthetic&signature="));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_signing_payload_is_written_without_moving() -> Result<(), Error> {
+        let params = BTreeMap::from([
+            ("apiKey".to_owned(), serde_json::json!("synthetic&key")),
+            ("recvWindow".to_owned(), serde_json::json!(5_000)),
+            (
+                "timestamp".to_owned(),
+                serde_json::json!(1_790_471_000_123_456_u64),
+            ),
+        ]);
+        let payload = signing_payload(&params)?;
+        assert_eq!(
+            *payload,
+            b"apiKey=synthetic&key&recvWindow=5000&timestamp=1790471000123456"
+        );
+        assert_zeroized_on_drop(&payload);
+        assert_eq!(payload.capacity(), payload.len());
         Ok(())
     }
 

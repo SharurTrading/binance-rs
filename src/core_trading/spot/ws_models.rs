@@ -11,7 +11,6 @@ use super::wire::PriceLevel;
 use crate::Decimal;
 use crate::Symbol;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Provider-native `AccountCommissionResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1970,8 +1969,14 @@ pub struct ExecutionRulesResponseSymbolRulesItemRulesItem {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
-/// Exact response for `ping`.
-pub type PingResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PingResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `TimeResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -5189,8 +5194,14 @@ pub struct UserDataStreamSubscribeSignatureResponse {
     pub extra: super::event_payloads::UnknownMessage,
 }
 
-/// Exact response for `userDataStreamUnsubscribe`.
-pub type UserDataStreamUnsubscribeResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct UserDataStreamUnsubscribeResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `AllOrderListsResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -384,8 +384,8 @@ class Models:
             additional = schema.get('additionalProperties')
             if isinstance(additional, dict):
                 return 'BTreeMap<'+schema.get('x-rust-key-type','String')+', '+self.type(additional, name+'Value', response)+'>'
-            # Every reply that could name a listen key is redacted and zeroized (SECURITY.md).
-            if response and (PRODUCT in ['wallet','convert','margin','options',*ADVANCED_PRODUCTS] or name=='CloseUserDataStreamResponse'):
+            # A field nobody documented could name a credential: redacted and zeroized (SECURITY.md).
+            if response:
                 self.defs[name]='\n'.join([f'/// Provider empty object receipt with retained future fields.', '#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]', '#[non_exhaustive]',f'pub struct {name} {{', '    /// Future fields; never logged implicitly.', '    #[serde(flatten)]','    pub extra:super::event_payloads::UnknownMessage,','}'])
                 return name
             return 'BTreeMap<String, serde_json::Value>'
@@ -432,10 +432,8 @@ class Models:
                 docs += f'\n    /// Wire key: `{key}`; '+('optional.' if optional else 'required.')
                 fields += [docs, *explanation, '    '+serde_attr,
                     f'    pub {field_name(key, s)}: '+(f'Option<{t}>' if optional else t)+',']
-            extra = 'BTreeMap<String, serde_json::Value>' if PRODUCT == 'usdm' else 'super::event_payloads::UnknownMessage'
             fields += ['    /// Unknown future wire fields, retained without inventing defaults; avoid logging.',
-                '    #[serde(flatten)]', f'    pub extra: {extra},'] if PRODUCT != 'usdm' else ['    /// Unknown future wire fields, retained without inventing defaults.',
-                '    #[serde(flatten)]', '    pub extra: BTreeMap<String, serde_json::Value>,']
+                '    #[serde(flatten)]', '    pub extra: super::event_payloads::UnknownMessage,']
             bool_exception=['#[allow(clippy::struct_excessive_bools, reason = "independent provider wire flags must retain their native meaning")]'] if PRODUCT in ['margin','options',*ADVANCED_PRODUCTS] and sum(self.type(v,name+pascal(k),response)=='bool' for k,v in props.items()) > 3 else []
             self.defs[name] = '\n'.join([f'/// Provider-native `{name}` payload.',
                 '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]', '#[non_exhaustive]', *bool_exception,

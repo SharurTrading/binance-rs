@@ -9,7 +9,6 @@ use super::wire::PriceLevel;
 use crate::Decimal;
 use crate::SensitiveString;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Provider-native `AggregateTradeStreamsEvent` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -78,9 +77,9 @@ pub struct AggregateTradeStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AllMarketLiquidationOrderStreamsEvent` payload.
@@ -107,9 +106,9 @@ pub struct AllMarketLiquidationOrderStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AllMarketLiquidationOrderStreamsEventO` payload.
@@ -185,9 +184,9 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Wire key: `T`; optional.
     #[serde(rename = "T", skip_serializing_if = "Option::is_none")]
     pub upper_t: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AllMarketMiniTickersStreamEventItem` payload.
@@ -268,9 +267,9 @@ pub struct AllMarketMiniTickersStreamEventItem {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AllMarketTickersStreamsEventItem` payload.
@@ -407,9 +406,9 @@ pub struct AllMarketTickersStreamsEventItem {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `CompositeIndexSymbolInformationStreamsEvent` payload.
@@ -445,9 +444,9 @@ pub struct CompositeIndexSymbolInformationStreamsEvent {
     /// Wire key: `c`; optional.
     #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
     pub c: Option<Vec<CompositeIndexSymbolInformationStreamsEventCItem>>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `CompositeIndexSymbolInformationStreamsEventCItem` payload.
@@ -489,9 +488,9 @@ pub struct CompositeIndexSymbolInformationStreamsEventCItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub i: Option<Decimal>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ContinuousContractKlineCandlestickStreamsEvent` payload.
@@ -518,9 +517,9 @@ pub struct ContinuousContractKlineCandlestickStreamsEvent {
     /// Wire key: `k`; optional.
     #[serde(rename = "k", skip_serializing_if = "Option::is_none")]
     pub k: Option<ContinuousContractKlineCandlestickStreamsEventK>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ContinuousContractKlineCandlestickStreamsEventK` payload.
@@ -631,9 +630,9 @@ pub struct ContinuousContractKlineCandlestickStreamsEventK {
     /// Wire key: `B`; optional.
     #[serde(rename = "B", skip_serializing_if = "Option::is_none")]
     pub upper_b: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ContractInfoStreamEvent` payload.
@@ -676,9 +675,9 @@ pub struct ContractInfoStreamEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ContractInfoStreamEventBksItem` payload.
@@ -733,9 +732,9 @@ pub struct ContractInfoStreamEventBksItem {
     /// Wire key: `ma`; optional.
     #[serde(rename = "ma", skip_serializing_if = "Option::is_none")]
     pub ma: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `IndividualSymbolMiniTickerStreamEvent` payload.
@@ -816,9 +815,9 @@ pub struct IndividualSymbolMiniTickerStreamEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `IndividualSymbolTickerStreamsEvent` payload.
@@ -955,9 +954,9 @@ pub struct IndividualSymbolTickerStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `KlineCandlestickStreamsEvent` payload.
@@ -980,9 +979,9 @@ pub struct KlineCandlestickStreamsEvent {
     /// Wire key: `k`; optional.
     #[serde(rename = "k", skip_serializing_if = "Option::is_none")]
     pub k: Option<KlineCandlestickStreamsEventK>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `KlineCandlestickStreamsEventK` payload.
@@ -1097,9 +1096,9 @@ pub struct KlineCandlestickStreamsEventK {
     /// Wire key: `B`; optional.
     #[serde(rename = "B", skip_serializing_if = "Option::is_none")]
     pub upper_b: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `LiquidationOrderStreamsEvent` payload.
@@ -1118,9 +1117,9 @@ pub struct LiquidationOrderStreamsEvent {
     /// Wire key: `o`; optional.
     #[serde(rename = "o", skip_serializing_if = "Option::is_none")]
     pub o: Option<LiquidationOrderStreamsEventO>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `LiquidationOrderStreamsEventO` payload.
@@ -1196,9 +1195,9 @@ pub struct LiquidationOrderStreamsEventO {
     /// Wire key: `T`; optional.
     #[serde(rename = "T", skip_serializing_if = "Option::is_none")]
     pub upper_t: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `MarkPriceStreamEvent` payload.
@@ -1270,9 +1269,9 @@ pub struct MarkPriceStreamEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `MarkPriceStreamForAllMarketEventItem` payload.
@@ -1344,9 +1343,9 @@ pub struct MarkPriceStreamForAllMarketEventItem {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AssetIndexEventItem` payload.
@@ -1446,9 +1445,9 @@ pub struct AssetIndexEventItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub upper_g: Option<Decimal>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `TradingSessionStreamEvent` payload.
@@ -1475,9 +1474,9 @@ pub struct TradingSessionStreamEvent {
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
     pub upper_s: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AllBookTickersStreamEvent` payload.
@@ -1548,9 +1547,9 @@ pub struct AllBookTickersStreamEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `DiffBookDepthStreamsEvent` payload.
@@ -1601,9 +1600,9 @@ pub struct DiffBookDepthStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `IndividualSymbolBookTickerStreamsEvent` payload.
@@ -1674,9 +1673,9 @@ pub struct IndividualSymbolBookTickerStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `PartialBookDepthStreamsEvent` payload.
@@ -1727,9 +1726,9 @@ pub struct PartialBookDepthStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `RpiDiffBookDepthStreamsEvent` payload.
@@ -1780,9 +1779,9 @@ pub struct RpiDiffBookDepthStreamsEvent {
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
     pub st: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AssetIndexForAssetEventItem` payload.
@@ -1882,9 +1881,9 @@ pub struct AssetIndexForAssetEventItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub upper_g: Option<Decimal>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountConfigUpdateEvent` payload.
@@ -1911,9 +1910,9 @@ pub struct AccountConfigUpdateEvent {
     /// Wire key: `ai`; optional.
     #[serde(rename = "ai", skip_serializing_if = "Option::is_none")]
     pub ai: Option<AccountConfigUpdateEventAi>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountConfigUpdateEventAc` payload.
@@ -1928,9 +1927,9 @@ pub struct AccountConfigUpdateEventAc {
     /// Wire key: `l`; optional.
     #[serde(rename = "l", skip_serializing_if = "Option::is_none")]
     pub l: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountConfigUpdateEventAi` payload.
@@ -1941,9 +1940,9 @@ pub struct AccountConfigUpdateEventAi {
     /// Wire key: `j`; optional.
     #[serde(rename = "j", skip_serializing_if = "Option::is_none")]
     pub j: Option<bool>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountUpdateEvent` payload.
@@ -1966,9 +1965,9 @@ pub struct AccountUpdateEvent {
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
     pub a: AccountUpdateEventA,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountUpdateEventA` payload.
@@ -1991,9 +1990,9 @@ pub struct AccountUpdateEventA {
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
     pub upper_s: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountUpdateEventAUpperBItem` payload.
@@ -2016,9 +2015,9 @@ pub struct AccountUpdateEventAUpperBItem {
     /// Wire key: `bc`; required.
     #[serde(rename = "bc", deserialize_with = "super::wire::decimal")]
     pub bc: Decimal,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AccountUpdateEventAUpperPItem` payload.
@@ -2075,9 +2074,9 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Wire key: `ma`; optional.
     #[serde(rename = "ma", skip_serializing_if = "Option::is_none")]
     pub ma: Option<super::wire::MarginAsset>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AlgoUpdateEvent` payload.
@@ -2100,9 +2099,9 @@ pub struct AlgoUpdateEvent {
     /// Wire key: `o`; required.
     #[serde(rename = "o")]
     pub o: AlgoUpdateEventO,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `AlgoUpdateEventO` payload.
@@ -2245,9 +2244,9 @@ pub struct AlgoUpdateEventO {
     /// Wire key: `splv`; optional.
     #[serde(rename = "splv", skip_serializing_if = "Option::is_none")]
     pub splv: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ConditionalOrderTriggerRejectEvent` payload.
@@ -2270,9 +2269,9 @@ pub struct ConditionalOrderTriggerRejectEvent {
     /// Wire key: `or`; required.
     #[serde(rename = "or")]
     pub or: ConditionalOrderTriggerRejectEventOr,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ConditionalOrderTriggerRejectEventOr` payload.
@@ -2291,9 +2290,9 @@ pub struct ConditionalOrderTriggerRejectEventOr {
     /// Wire key: `r`; required.
     #[serde(rename = "r")]
     pub r: String,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `GridUpdateEvent` payload.
@@ -2316,9 +2315,9 @@ pub struct GridUpdateEvent {
     /// Wire key: `gu`; required.
     #[serde(rename = "gu")]
     pub gu: GridUpdateEventGu,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `GridUpdateEventGu` payload.
@@ -2390,9 +2389,9 @@ pub struct GridUpdateEventGu {
     /// Wire key: `ut`; optional.
     #[serde(rename = "ut", skip_serializing_if = "Option::is_none")]
     pub ut: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `ListenKeyExpiredEvent` payload.
@@ -2411,9 +2410,9 @@ pub struct ListenKeyExpiredEvent {
     /// Wire key: `listenKey`; optional.
     #[serde(rename = "listenKey", skip_serializing_if = "Option::is_none")]
     pub listen_key: Option<SensitiveString>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `MarginCallEvent` payload.
@@ -2441,9 +2440,9 @@ pub struct MarginCallEvent {
     /// Wire key: `p`; required.
     #[serde(rename = "p")]
     pub p: Vec<MarginCallEventPItem>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `MarginCallEventPItem` payload.
@@ -2487,9 +2486,9 @@ pub struct MarginCallEventPItem {
     /// Wire key: `mm`; required.
     #[serde(rename = "mm", deserialize_with = "super::wire::decimal")]
     pub mm: Decimal,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `OrderTradeUpdateEvent` payload.
@@ -2512,9 +2511,9 @@ pub struct OrderTradeUpdateEvent {
     /// Wire key: `o`; required.
     #[serde(rename = "o")]
     pub o: OrderTradeUpdateEventO,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `OrderTradeUpdateEventO` payload.
@@ -2713,9 +2712,9 @@ pub struct OrderTradeUpdateEventO {
     /// Wire key: `er`; optional.
     #[serde(rename = "er", skip_serializing_if = "Option::is_none")]
     pub er: Option<String>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `StrategyUpdateEvent` payload.
@@ -2738,9 +2737,9 @@ pub struct StrategyUpdateEvent {
     /// Wire key: `su`; required.
     #[serde(rename = "su")]
     pub su: StrategyUpdateEventSu,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `StrategyUpdateEventSu` payload.
@@ -2771,9 +2770,9 @@ pub struct StrategyUpdateEventSu {
     /// Wire key: `c`; optional.
     #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
     pub c: Option<i64>,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }
 
 /// Provider-native `TradeLiteEvent` payload.
@@ -2832,7 +2831,7 @@ pub struct TradeLiteEvent {
     /// Wire key: `i`; required.
     #[serde(rename = "i")]
     pub i: i64,
-    /// Unknown future wire fields, retained without inventing defaults.
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: super::event_payloads::UnknownMessage,
 }

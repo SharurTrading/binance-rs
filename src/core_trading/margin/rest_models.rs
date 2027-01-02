@@ -1494,7 +1494,7 @@ pub enum MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
 }
 impl<'de> Deserialize<'de> for MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",

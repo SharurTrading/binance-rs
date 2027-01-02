@@ -72,8 +72,9 @@ impl Credentials {
     /// # Errors
     /// Refuses empty credentials or an invalid API key header.
     pub fn hmac(api_key: impl Into<String>, secret: impl Into<String>) -> Result<Self, Error> {
-        let api_key = api_key_header(api_key)?;
+        // Both values are this library's now, so both are held before either can be refused.
         let secret = Zeroizing::new(secret.into());
+        let api_key = api_key_header(api_key)?;
         if secret.is_empty() {
             return Err(Error::Validation("empty signing key"));
         }
@@ -152,8 +153,9 @@ impl Credentials {
 
 /// The header of `api_key`, whose text is zeroized when its last clone drops.
 ///
-/// A constructor calls this before it checks anything else, so that a key it was given is cleared
-/// even when the signing key is refused.
+/// A constructor calls this before it checks the signing key, so that the API key is cleared even
+/// when the signing key is refused. An invalid API key returns early from it, so a signing key
+/// must already be in zeroizing storage.
 fn api_key_header(api_key: impl Into<String>) -> Result<HeaderValue, Error> {
     let text = zeroized_bytes(Zeroizing::new(api_key.into()));
     let mut header =
@@ -233,6 +235,27 @@ mod tests {
                 ),
                 "{key:?}"
             );
+        }
+    }
+
+    /// No test can read a freed secret. It reaches zeroizing storage only by being converted, so
+    /// one left unconverted was dropped as the caller's plain text.
+    #[test]
+    fn the_secret_is_held_before_the_api_key_is_refused() {
+        struct Secret<'a>(&'a std::cell::Cell<bool>);
+        impl From<Secret<'_>> for String {
+            fn from(secret: Secret<'_>) -> Self {
+                secret.0.set(true);
+                "synthetic-secret".to_owned()
+            }
+        }
+        for key in ["", "synthetic-api-key\n"] {
+            let held = std::cell::Cell::new(false);
+            assert!(matches!(
+                Credentials::hmac(key, Secret(&held)),
+                Err(Error::Validation("API key header"))
+            ));
+            assert!(held.get(), "{key:?}");
         }
     }
 

@@ -29,13 +29,16 @@ typed response, the WebSocket address, the parameters and body of a Margin v1 re
 each reply or event, whether or not anyone reads it or a model accepts it. This holds for
 USDⓈ-M, COIN-M, Options, Margin v1 and v2, Portfolio Margin, Portfolio Margin Pro and Stocks.
 The same goes for a Margin listen token and the message that subscribes with it, and for the
-API key and secret key in a reply. A field that no model names is redacted and zeroized in
-every product.
+API key and secret key in a reply. In every product, a field that no model names is redacted,
+and it is zeroized in every reply and account event.
 
-There is one exception, and Binance documents no message that leads to it. A key in a field
-documented to hold something else, such as a symbol or a time, is read as that field's type,
-and quoted in the text of a decode error, which this library reads and never returns. Neither
-copy is zeroized.
+There are two exceptions, and Binance documents no message that leads to either:
+
+- A key in a field documented to hold something else, such as a symbol or a time, is read as
+  that field's type, and quoted in the text of a decode error, which this library reads and
+  never returns. Neither copy is zeroized.
+- A market data event is decoded by value, which copies less. A field that its model does not
+  name is zeroized in the decoded event, but the copy it was decoded from is not.
 
 The libraries below copy a key into buffers of their own and free them uncleared, out of
 this library's reach. In the table a key is an API key, a secret key, a listen key or a listen

@@ -1144,7 +1144,7 @@ pub enum ExchangeInfoResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "EXCHANGE_MAX_NUM_ORDERS" => {
                 Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
@@ -1158,7 +1158,7 @@ impl<'de> Deserialize<'de> for ExchangeInfoResponseExchangeFiltersItem {
             "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
                 Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
             }
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }
@@ -1430,7 +1430,7 @@ pub enum ExchangeInfoResponseSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "PRICE_FILTER" => {
                 Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
@@ -1474,7 +1474,7 @@ impl<'de> Deserialize<'de> for ExchangeInfoResponseSymbolsItemFiltersItem {
             "MAX_NUM_ORDER_AMENDS" => {
                 Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
             }
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }
@@ -3361,7 +3361,7 @@ pub enum OpenOrdersCancelAllResponseItem {
 }
 impl<'de> Deserialize<'de> for OpenOrdersCancelAllResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -4015,7 +4015,7 @@ pub enum OrderCancelResponse {
 }
 impl<'de> Deserialize<'de> for OrderCancelResponse {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         let is_list = [
             "orders",
             "orderReports",
@@ -5399,7 +5399,7 @@ pub enum MyFiltersResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "EXCHANGE_MAX_NUM_ORDERS" => {
                 Self::ExchangeMaxNumOrders(Box::new(crate::core::decode::decode_part(&value)?))
@@ -5413,7 +5413,7 @@ impl<'de> Deserialize<'de> for MyFiltersResponseExchangeFiltersItem {
             "EXCHANGE_MAX_NUM_ORDER_LISTS" => {
                 Self::ExchangeMaxNumOrderLists(Box::new(crate::core::decode::decode_part(&value)?))
             }
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }
@@ -5528,7 +5528,7 @@ pub enum MyFiltersResponseSymbolFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseSymbolFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "PRICE_FILTER" => {
                 Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
@@ -5572,7 +5572,7 @@ impl<'de> Deserialize<'de> for MyFiltersResponseSymbolFiltersItem {
             "MAX_NUM_ORDER_AMENDS" => {
                 Self::MaxNumOrderAmends(Box::new(crate::core::decode::decode_part(&value)?))
             }
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }
@@ -5983,10 +5983,10 @@ pub enum MyFiltersResponseAssetFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseAssetFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "MAX_ASSET" => Self::MaxAsset(Box::new(crate::core::decode::decode_part(&value)?)),
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }

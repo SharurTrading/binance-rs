@@ -6,6 +6,7 @@
 use crate::{
     Decimal, Symbol,
     core::{
+        decode::whole_part,
         identity::SYMBOL,
         zeroized::{Zeroized, zeroized},
     },
@@ -169,7 +170,7 @@ impl serde::Serialize for UnknownMessage {
 }
 impl<'de> Deserialize<'de> for UnknownMessage {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Value::deserialize(d).map(Self::from)
+        whole_part(d).map(Self)
     }
 }
 

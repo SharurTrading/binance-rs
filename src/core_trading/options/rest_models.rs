@@ -362,13 +362,13 @@ pub enum ExchangeInformationResponseOptionSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInformationResponseOptionSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
+        let value = crate::core::decode::whole_part(d)?;
         Ok(match crate::core::decode::part_tag(&value, "filterType")? {
             "PRICE_FILTER" => {
                 Self::PriceFilter(Box::new(crate::core::decode::decode_part(&value)?))
             }
             "LOT_SIZE" => Self::LotSize(Box::new(crate::core::decode::decode_part(&value)?)),
-            _ => Self::Unknown(value.into()),
+            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),
         })
     }
 }

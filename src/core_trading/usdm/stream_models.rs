@@ -185,6 +185,14 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Wire key: `T`; optional.
     #[serde(rename = "T", skip_serializing_if = "Option::is_none")]
     pub upper_t: Option<i64>,
+    /// Exact `ps` wire field.
+    /// Wire key: `ps`; optional.
+    #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
+    pub ps: Option<crate::Symbol>,
+    /// Exact `st` wire field.
+    /// Wire key: `st`; optional.
+    #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
+    pub st: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

@@ -16,10 +16,17 @@ pub fn credentials() -> Credentials {
     credentials_from(|name| std::env::var(name).ok()).unwrap_or_else(|refusal| panic!("{refusal}"))
 }
 
-fn credentials_from(variable: impl Fn(&str) -> Option<String>) -> Result<Credentials, String> {
-    if variable(OPT_IN).as_deref() != Some("1") {
-        return Err(format!("this probe places Demo orders; set {OPT_IN}=1"));
+/// Refuses unless the operator opted in. A probe that signs with another key than
+/// [`credentials`] asks this first.
+pub fn opted_in(variable: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    match variable(OPT_IN).as_deref() {
+        Some("1") => Ok(()),
+        _ => Err(format!("this probe places Demo orders; set {OPT_IN}=1")),
     }
+}
+
+fn credentials_from(variable: impl Fn(&str) -> Option<String>) -> Result<Credentials, String> {
+    opted_in(&variable)?;
     let key = variable("TEST_KEY").ok_or("TEST_KEY is not set")?;
     let secret = variable("TEST_SECRET").ok_or("TEST_SECRET is not set")?;
     Credentials::hmac(&key, &secret).map_err(|error| error.to_string())

@@ -176,6 +176,13 @@ while `bks`, sent only on a bracket update, and `st` stay optional. A `ps` field
 which the USD-M page does not document, is retained with unknown fields. See the
 [USD-M contract info stream](https://developers.binance.info/docs/derivatives/usds-margined-futures/websocket-market-streams/Contract-Info-Stream).
 
+Both markets' `!forceOrder@arr` sent the pair `ps` and the market `st` inside `o` on 2027-01-02.
+The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams)
+puts both outside it, and the
+[COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams)
+`st`. Each place has its own optional field, so read `o` first. `ps` is a pair such as
+`BTCUSDT`, not a position side.
+
 ## Change log 2026-09-28 to 2026-11-17
 
 The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M dated after the catalog

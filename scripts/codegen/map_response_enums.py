@@ -123,6 +123,8 @@ def apply(product, kind):
         # A field that states an identity is not an enumeration: `ps` is the pair of a liquidation.
         if 'x-rust-type' in value: return
         if value.get('type') not in [None,'string','integer']: return
+        # A field with a stated type of its own keeps it: `ps` is the pair in a liquidation row.
+        if 'x-rust-type' in value: return
         properties[key]=reference(name,value); used.add(name)
 
     def set_array(properties,key,name,levels=1):

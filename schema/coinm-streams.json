@@ -523,6 +523,10 @@
                       "T": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "st": {
+                        "type": "integer",
+                        "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                       }
                     }
                   },
@@ -607,6 +611,10 @@
                           "T": {
                             "type": "integer",
                             "format": "int64"
+                          },
+                          "st": {
+                            "type": "integer",
+                            "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                           }
                         }
                       },

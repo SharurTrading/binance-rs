@@ -67,17 +67,21 @@ impl BudgetLimits {
             ..Self::usdm()
         }
     }
-    /// Options' native minute limits, documented in its public endpoint definitions:
-    /// <https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition>.
-    /// No ten-second order, daily order, raw-request or connection ceiling is documented;
-    /// an exchange information statement replaces or adds each window once read.
+    /// The limits that production Options stated in its exchange information on 2027-01-02:
+    /// 400 IP weight and 100 account orders per minute, and 30 orders per ten seconds.
+    /// [General info](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+    /// makes that statement the authority, and the
+    /// [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition)
+    /// shows 2,400 and 1,200 per minute only to describe its format. No daily order,
+    /// raw-request or connection ceiling is stated; an exchange information statement
+    /// replaces or adds each window once read.
     #[must_use]
     pub fn options() -> Self {
         Self {
-            weight_per_minute: 2400,
-            ws_weight_per_minute: 2400,
-            orders_per_ten_seconds: u64::MAX,
-            orders_per_minute: 1200,
+            weight_per_minute: 400,
+            ws_weight_per_minute: 400,
+            orders_per_ten_seconds: 30,
+            orders_per_minute: 100,
             orders_per_day: None,
             raw_requests_per_five_minutes: None,
             connections_per_five_minutes: None,
@@ -920,7 +924,7 @@ impl WeightPools {
     }
     /// A budget counting IP traffic against `pool` in `environment`. Its account
     /// owner is the one this registry keeps for `account` in that pool, or its own
-    /// when no key is given. The pool starts at the venue's documented baseline.
+    /// when no key is given. The pool starts at its [`BudgetLimits`] baseline.
     pub(crate) fn draw(
         &self,
         pool: VenuePool,

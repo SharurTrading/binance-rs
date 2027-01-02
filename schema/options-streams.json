@@ -1056,7 +1056,9 @@
                     },
                     "h": {
                       "type": "string",
-                      "x-decimal": true
+                      "x-decimal": true,
+                      "x-rust-type": "super::wire::WideDecimal",
+                      "x-evidence": "Production `btcusdt@optionOpenInterest@270326` sent 30 digits on 2027-01-02, more than Decimal holds."
                     }
                   },
                   "required": [
@@ -1102,7 +1104,9 @@
                         },
                         "h": {
                           "type": "string",
-                          "x-decimal": true
+                          "x-decimal": true,
+                          "x-rust-type": "super::wire::WideDecimal",
+                          "x-evidence": "Production `btcusdt@optionOpenInterest@270326` sent 30 digits on 2027-01-02, more than Decimal holds."
                         }
                       },
                       "required": [

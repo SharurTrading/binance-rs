@@ -226,7 +226,9 @@ default) from the last 90 days. A range longer than seven days is refused before
 - Without either time, Binance reads the seven days before each request. Set both while
   paging, so that every page reads the same range.
 - `symbol` is required to read isolated records, and v2 rows name it only for isolated
-  margin. The v1 page does not say when a row omits it, so it is optional there too.
+  margin. The v1 page does not say when a row omits it, so it is optional there too. No signed
+  v1 reply has been read; [`margin_v1_capital_flow_states_its_symbols`](live-checks.md#checks-that-need-the-operator)
+  counts the rows with and without it when the operator runs it.
 - `note` is absent unless it applies. Both pages and the
   [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-07-10)
   list `INSTITUTIONAL_LOAN_TRANSFER`, `INSTITUTIONAL_LOAN_BORROW` and

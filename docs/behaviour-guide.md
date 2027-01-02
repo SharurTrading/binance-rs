@@ -780,14 +780,17 @@ What this client deliberately leaves to you:
 | Algo order events | No COIN-M transition beyond placement is recorded, nor any USDⓈ-M transition beyond placement and cancel, or whether an `ORDER_TRADE_UPDATE` accompanies them |
 | `closePosition=true` stop on a flat position | Not recorded; the stop seen on Demo used `reduceOnly=true` |
 | Futures roll notices | Unknown whether `!contractInfo` pushes a roll |
-| Contract types and statuses | The [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) lists what is recorded; no `!contractInfo` frame is. What `TRADING_CANCEL_ONLY` allows is unconfirmed: its name and its [Chinese label](#symbols-and-contract-types) disagree |
+| Contract types and statuses | The [evidence](enumeration-coverage.md#futures-contract-types-and-statuses) lists what is recorded. No `!contractInfo` frame is: none came on either market in the [minutes we listened](live-checks.md#public-reads-of-2027-01-02) on 2027-01-02. What `TRADING_CANCEL_ONLY` allows is unconfirmed: its name and its [Chinese label](#symbols-and-contract-types) disagree |
 | Old Trades Lookup reach | "One month" has no stated length; the edge has not been measured |
 | COIN-M WebSocket API weight | The pages do not say whether it counts against the USDⓈ-M WebSocket limit; the client charges both |
-| Travel Rule V2 withdrawal history weight | The change log once called it a UID weight; the client follows the endpoint page, IP weight 1. The [evidence](wallet-coverage.md#travel-rule-v2-withdrawal-history-weight) includes how a signed reply would settle it |
+| Travel Rule V2 withdrawal history weight | The change log once called it a UID weight; the client follows the endpoint page, IP weight 1. The [evidence](wallet-coverage.md#travel-rule-v2-withdrawal-history-weight) includes how a signed reply would settle it, and the operator can [run that read](live-checks.md#checks-that-need-the-operator) |
 | Production rate headers | Demo header accounting may differ from production |
 | Margin v2 connection limit | The pages do not say which counter it charges; the client counts it with Spot's connections and applies the host's holds to the Futures pool |
 | Margin v2 user-data stream | No recorded evidence; the [published gaps](margin-coverage.md#what-binance-does-not-publish) include the account of an order or balance event |
 | Monthly kline opens | Observed on the first UTC day, not documented |
+
+[Live checks](live-checks.md#checks-that-need-the-operator) has the gaps that a ready probe can
+close, with its command.
 
 ## Sources
 

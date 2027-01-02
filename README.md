@@ -323,9 +323,9 @@ that venue pool and environment, so every client counts against one weight limit
 | --- | --- | ---: | --- |
 | Spot | Spot | 6,000 | [Spot rate limiters](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#rate-limiters-ratelimittype) |
 | Futures | USDⓈ-M and COIN-M together | 2,400 | [UM/CM integration notice](https://developers.binance.info/docs/derivatives/coin-margined-futures/Important-CM-UM-Integration-Notice), A.3 |
-| Options | Options | 2,400 | [Options rate limiters](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition) |
+| Options | Options | 400 | [What production states](docs/options-coverage.md#rest-and-execution) |
 
-Demo and production never share a pool. Each pool starts at its documented baseline;
+Demo and production never share a pool. Each pool starts at its baseline;
 every REST exchange information reply and Spot WebSocket API `exchangeInfo`
 result hands its `rateLimits` to the pool, and the
 latest stated `REQUEST_WEIGHT` per minute (and Spot's `RAW_REQUESTS` per five
@@ -435,13 +435,13 @@ never burns an account slot.
 ### Order limits
 
 Binance counts orders per account. Each account owner starts from its pool's
-documented order figures:
+order figures:
 
 | Pool | Ten seconds | Minute | Day | Source |
 | --- | ---: | ---: | ---: | --- |
 | Spot | 50 | none | 160,000 | `rateLimits` examples in the [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md) and [WebSocket API](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md) |
 | Futures | 300 | 1,200 | none | [UM/CM integration notice](https://developers.binance.info/docs/derivatives/coin-margined-futures/Important-CM-UM-Integration-Notice), A.3 |
-| Options | none | 1,200 | none | [Options rate limiters](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition) |
+| Options | 30 | 100 | none | [What production states](docs/options-coverage.md#rest-and-execution) |
 
 Exchange information `rateLimits` lists the venue's `ORDERS` limiters. Every `ORDERS`
 entry for ten seconds, one minute or one day that a client of the pool reads, through
@@ -453,7 +453,7 @@ futures pool, USDⓈ-M and COIN-M statements replace one shared set of figures, 
 by window.
 
 > [!NOTE]
-> The documented figures are examples and differ from what production states. On
+> The Spot and Futures figures are documented and can differ from what production states. On
 > 2026-10-11 production `exchangeInfo` stated Spot 100 per ten seconds and 200,000 a
 > day, USDⓈ-M 300 per ten seconds and 1,200 a minute, COIN-M 1,200 a minute only, and
 > Options 30 per ten seconds and 100 a minute. Spot's
@@ -596,7 +596,7 @@ injected clock:
 | `ws_request_weight` | The USDⓈ-M WebSocket API's own minute window, where the pool counts one apart from REST (the futures pool, and explicit `BudgetLimits::usdm()` owners); `None` on pools that count both transports together, whose `request_weight` already includes it |
 | `raw_requests` | `RAW_REQUESTS` per five minutes, where the pool counts them (Spot) |
 | `key` | The pool read, as `pool_key()` names it; `None` for an explicit owner |
-| `limit`, `source` | The latest stated limit (`LimitSource::Stated`), or the documented baseline until a client of the pool reads exchange information or a WebSocket reply states one (`LimitSource::Documented`) |
+| `limit`, `source` | The latest stated limit (`LimitSource::Stated`), or the baseline until a client of the pool reads exchange information or a WebSocket reply states one (`LimitSource::Documented`) |
 | `used` | Spent in the current window: the pool's own count, raised to `X-MBX-USED-WEIGHT-1M` — or a WebSocket reply's `rateLimits` count for the separate window — whenever a reply reports more |
 | `interval`, `resets_in` | The window's length and the time until it starts again, aligned to the epoch as the venue's windows are |
 
@@ -968,18 +968,21 @@ USDⓈ-M stream membership only:
 cargo test --test demo_read_only -- --ignored
 ```
 
-The credentialed tests use Demo only and need the operator's authorization.
-`demo_credentialed` sends a validation-only test order, two tests in
-`advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
-`demo_order_echo_capture` place Demo orders, then cancel or close them. These three `demo_`
-files write scrubbed recordings and read `TEST_KEY` and `TEST_SECRET`. A test in the last
-two also refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+The credentialed tests need the operator's authorization. All but the two signed reads in
+`live_keyed_read` use Demo only. `demo_credentialed` sends a validation-only test order, two
+tests in `advanced_live_read_only` read accounts, and `demo_cross_margin_capture`,
+`demo_order_echo_capture` and `demo_spot_orders` place Demo orders, then cancel or close them,
+and fail unless Binance then shows nothing left. Those three refuse to start unless
+`TEST_PLACES_DEMO_ORDERS` is `1`. `demo_credentialed`, `demo_cross_margin_capture` and
+`demo_order_echo_capture` write scrubbed recordings. They read `TEST_KEY` and `TEST_SECRET`.
 
-Three other ignored tests read public data without credentials:
+The other ignored tests read public data without credentials:
 `alpha_public_exchange_information_read_only` in `advanced_live_read_only` reads
 production, and in `enumeration_contract` `record_exchange_information_enum_evidence`
 records listings from production and Demo, and `record_coinm_demo_funding_information`
-records funding information from Demo.
+records funding information from Demo. Those in `live_public_read` ask what Binance's pages
+leave open. [Live checks](docs/live-checks.md) has their answers, and the exact commands of the
+probes that nobody has run yet.
 
 None of this evidence proves that authenticated execution, account modes or every
 long-tail endpoint works on Demo or production. Human review and separately authorized

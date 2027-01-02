@@ -23,8 +23,9 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         // REST and the WebSocket API share this table, last changed on 2026-11-24:
         // https://developers.binance.com/en/docs/products/spot/rest-api#order-book
         // https://developers.binance.com/en/docs/products/spot/web-socket-api#order-book
-        // On 2027-01-01 the venue's REST counter rose by 250, not 500, per request in the
-        // last band; see "Spot changelog 2026-11-24" in docs/spot-coinm-coverage.md.
+        // On 2027-01-01 the venue's REST counter, and on 2027-01-02 that of both, rose by 250,
+        // not 500, per request in the last band; see "Spot changelog 2026-11-24" in
+        // docs/spot-coinm-coverage.md.
         "depth" => match p.get("limit").and_then(Value::as_u64).unwrap_or(100) {
             1..=100 => 5,
             101..=500 => 25,

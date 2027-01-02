@@ -242,8 +242,9 @@ at 7,500. The FIX page documents no outcome for a larger depth.
 The weight the venue reports differs from its pages. Three public REST requests to
 `api.binance.com` on 2027-01-01, for `limit` 5,001, 7,500 and 10,000, returned 5,001,
 7,500 and 7,500 levels a side, and `X-MBX-USED-WEIGHT-1M` read 250, 500 and 750: 250
-each, not 500. Admission charges the documented 500, so this client counts more than
-the venue did that day, never less. The WebSocket API and FIX were not checked live.
+each, not 500. On 2027-01-02 requests for 5,001 and 7,500 levels again counted 250 each, over
+REST and over the WebSocket API. Admission charges the documented 500, so this client counts
+more than the venue did on those days, never less. FIX was not checked live.
 
 ## Spot changelog 2026-11-11
 
@@ -458,8 +459,9 @@ The [OCO example of the WebSocket API document](https://github.com/binance/binan
 shows how these fit together: its `LIMIT_MAKER` leg states no time in force, and the
 reply reports that leg as `GTC`. The client therefore reads the rule as one about the order
 rather than about the parameter, for single orders and for every list. No order was placed
-to confirm this. If the venue does insist on the parameter, it refuses the order, and the
-caller can state `GTC`, which the client sends as given.
+to confirm this; [`limit_maker_iceberg_without_a_time_in_force`](live-checks.md#checks-that-need-the-operator)
+places one on Demo when the operator runs it. If the venue does insist on the parameter, it
+refuses the order, and the caller can state `GTC`, which the client sends as given.
 
 The deprecated `orderOco` and `orderListPlace` need `stopLimitPrice` beside `stopIcebergQty`,
 because without it the stop leg is a `STOP_LOSS`, and `stopLimitTimeInForce` `GTC`, as the

@@ -633,6 +633,11 @@ fn parse_fields(
 ) -> Result<Fields, Error> {
     let mut fields = Fields::new(role);
     while let Some(t) = tokens.get(*cursor) {
+        // Checked before the entry can end: a field spilled from a nested group would end it
+        // too, and a required field behind the spill would then be reported as missing.
+        if rules.only_in_group(t.tag) {
+            return Err(outside_group(t));
+        }
         if !fields.values.is_empty()
             && (delimiter == Some(t.tag)
                 || (delimiter.is_some()
@@ -640,9 +645,6 @@ fn parse_fields(
                     && !rules.allowed.contains(&t.tag)))
         {
             break;
-        }
-        if rules.only_in_group(t.tag) {
-            return Err(outside_group(t));
         }
         if fields.values.iter().any(|f| f.tag == t.tag) {
             return Err(failure(Some(t.tag), t.offset, "duplicate FIX field"));

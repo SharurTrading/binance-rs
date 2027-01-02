@@ -137,6 +137,14 @@ fn render(listed: &[Node], optional: bool, body: &mut Body) {
         }
     }
 }
+/// Move the groups nested in an entry directly behind the field that opens it, so that the
+/// entry's other required fields follow them.
+fn nested_groups_first(listed: &mut [Node]) {
+    for group in listed.iter_mut().filter_map(|node| node.group.as_mut()) {
+        group[1..].sort_by_key(|node| node.group.is_none());
+        nested_groups_first(group);
+    }
+}
 fn header(kind: &str, sequence: u32) -> String {
     format!("35={kind}|34={sequence}|49=SPOT|56=CLIENT|52=20270101-01:02:03.000001|")
 }
@@ -177,8 +185,12 @@ fn assert_refused(role: Role, kind: &str, fields: &[(u32, String)], at: usize, c
 #[test]
 fn every_group_of_every_message_is_refused_when_its_count_is_wrong() {
     for role in ROLES {
+        let mut reordered = layouts(role);
+        for (_, layout) in &mut reordered {
+            nested_groups_first(layout);
+        }
         let mut checked = 0;
-        for (kind, layout) in layouts(role) {
+        for (kind, layout) in layouts(role).into_iter().chain(reordered) {
             for optional in [false, true] {
                 let mut body = Body::default();
                 render(&layout, optional, &mut body);
@@ -205,14 +217,80 @@ fn every_group_of_every_message_is_refused_when_its_count_is_wrong() {
     }
 }
 
+/// Neither the FIX page nor the dictionary lists `NoListTriggeringInstructions` before `ClOrdID`,
+/// but a whole message in that order decodes. A wrong count in it is therefore named as such,
+/// and not reported as a missing `ClOrdID`.
 #[test]
-fn every_group_field_of_every_message_is_refused_at_message_level() {
-    fn tags(group: &[Node], output: &mut Vec<(u32, String)>) {
-        for node in group {
-            output.push((node.tag, node.value.clone()));
-            tags(node.group.as_deref().unwrap_or_default(), output);
+fn a_wrong_count_is_named_when_required_fields_follow_the_nested_group() {
+    let triggers = "25011=3|25012=0|25013=1|25011=1|25012=1|25013=2|";
+    let status = |count: &str| {
+        let order = format!("73=1|55=BTCUSDT|{count}{triggers}11=leg|429=4|431=3|");
+        frame(&(header("N", 2) + &order))
+    };
+    let whole = decode(Role::OrderEntry, &status("25010=2|")).unwrap();
+    let Some(Value::Group(entries)) =
+        group(&whole, "NoOrders")[0].get("NoListTriggeringInstructions")
+    else {
+        panic!("the nested group");
+    };
+    assert_eq!(entries.len(), 2);
+    for (count, spilled) in [
+        ("25010=1|", "25011=1|"),
+        ("25010=0|", "25011=3|"),
+        ("", "25011=3|"),
+    ] {
+        let bytes = status(count);
+        let Err(Error::FixDecode {
+            tag,
+            offset,
+            reason,
+        }) = decode(Role::OrderEntry, &bytes)
+        else {
+            panic!("{count}");
+        };
+        assert_eq!(
+            (tag, reason),
+            (Some(25011), "FIX group field outside its group"),
+            "{count}"
+        );
+        assert!(
+            bytes[offset..].starts_with(spilled.replace('|', "\x01").as_bytes()),
+            "{count}"
+        );
+    }
+}
+
+/// Every field of a group, those of the groups nested in it included.
+fn tags(group: &[Node], output: &mut Vec<(u32, String)>) {
+    for node in group {
+        output.push((node.tag, node.value.clone()));
+        tags(node.group.as_deref().unwrap_or_default(), output);
+    }
+}
+
+/// A field listed in a group and around it would let a wrong count pass unnoticed, and the
+/// decoder would refuse it behind an entry although it belongs to the level around the group.
+#[test]
+fn no_group_shares_a_field_with_a_level_around_it() {
+    fn check(kind: &str, level: &[Node]) {
+        for group in level.iter().filter_map(|node| node.group.as_ref()) {
+            let mut grouped = Vec::new();
+            tags(group, &mut grouped);
+            for (tag, _) in grouped {
+                assert!(level.iter().all(|node| node.tag != tag), "{kind} {tag}");
+            }
+            check(kind, group);
         }
     }
+    for role in ROLES {
+        for (kind, layout) in layouts(role) {
+            check(&kind, &layout);
+        }
+    }
+}
+
+#[test]
+fn every_group_field_of_every_message_is_refused_at_message_level() {
     for role in ROLES {
         for (kind, layout) in layouts(role) {
             let mut grouped = Vec::new();
@@ -220,8 +298,6 @@ fn every_group_field_of_every_message_is_refused_at_message_level() {
                 tags(group, &mut grouped);
             }
             for (tag, value) in grouped {
-                // A field listed at both levels would let a wrong count pass unnoticed.
-                assert!(layout.iter().all(|node| node.tag != tag), "{kind} {tag}");
                 let mut body = Body::default();
                 body.fields.push((tag, value));
                 render(&layout, false, &mut body);

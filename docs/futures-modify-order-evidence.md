@@ -25,8 +25,12 @@ That text conflicts with the mandatory-price contract. It does not establish tha
 `priceMatch` replaces mandatory `price` on a modification. The client keeps the
 required price and the conflict check; it does not infer an undocumented alternate
 request shape. Removing the dead alternate-price guard does not relax admission.
-The [change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2024-01-08)
-added `priceMatch` to both USDⓈ-M modifications on 2024-01-08, which is the same conflict.
+The change log has the same conflict, for REST only. Its
+[2024-01-08 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2024-01-08)
+added `priceMatch` to `PUT /fapi/v1/order` and `PUT /fapi/v1/batchOrders`. Its
+[2025-10-21 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-10-21)
+counts these two, `PUT /dapi/v1/order` and `PUT /dapi/v1/batchOrders` among the “place/amend”
+flows of `priceMatch`. No entry names `priceMatch` for the WebSocket API request `order.modify`.
 COIN-M REST quantity-only or price-only pre-migration requests remain outside this
 client's existing migrated modification contract.
 

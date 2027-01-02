@@ -4632,13 +4632,13 @@ impl ModifyOrder {
         self.side = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// Set the provider `price` parameter (required).
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
@@ -4704,7 +4704,7 @@ impl Request for ModifyOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["side", "symbol"],
+            &["price", "quantity", "side", "symbol"],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4814,7 +4814,7 @@ impl NewOrder {
         self.reduce_only = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4940,7 +4940,7 @@ impl Request for NewOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),

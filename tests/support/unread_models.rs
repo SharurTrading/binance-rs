@@ -382,7 +382,7 @@ structures! {
     binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent {o "o"}
     binance_client::core_trading::coinm::stream_models::AlgoUpdateEventO {caid "caid" s "s"}
     binance_client::core_trading::coinm::stream_models::AllBookTickersStreamEvent {}
-    binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent {o "o"}
+    binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent {o "o" ps "ps"}
     binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEventO {s "s" ps "ps"}
     binance_client::core_trading::coinm::stream_models::AllMarketMiniTickersStreamEventItem {}
     binance_client::core_trading::coinm::stream_models::AllMarketTickersStreamsEventItem {}
@@ -1277,7 +1277,7 @@ enumerations! {
     binance_client::advanced_trading::portfolio_margin::rest_models::CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {Order OrderList Unknown}
     binance_client::core_trading::coinm::stream_models::IndexPriceStreamEvent {IndexName SymbolName}
     binance_client::core_trading::margin::account_reads::IsolatedAccountRead {Account Unreadable}
-    binance_client::core_trading::margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {Variant1 Variant2}
+    binance_client::core_trading::margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItem {Variant1 Variant2 Unknown}
     binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionSymbolsItemFiltersItem {PriceFilter LotSize Unknown}
     binance_client::core_trading::spot::rest_models::DeleteOpenOrdersResponseItem {Order OrderList}
     binance_client::core_trading::spot::rest_models::DeleteOrderResponse {Order OrderList}

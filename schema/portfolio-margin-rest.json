@@ -4839,7 +4839,8 @@
                 },
                 "price": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also\nsays that a price must always be sent."
                 },
                 "priceMatch": {
                   "type": "string",
@@ -4852,7 +4853,8 @@
                     "QUEUE_5",
                     "QUEUE_10",
                     "QUEUE_20"
-                  ]
+                  ],
+                  "x-setter-doc": "Price the amended order from the book, in place of `price`. The page says in one note that a\nprice must always be sent and in another that it cannot be sent with this, so Binance may\nrefuse the amendment."
                 },
                 "modifyId": {
                   "type": "integer"
@@ -4943,7 +4945,19 @@
             }
           }
         }
-      }
+      },
+      "x-evidence": [
+        {
+          "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-cm-order",
+          "checked": "2027-01-02",
+          "reason": "This `required` list departs from the catalog on purpose. The catalog also requires `price` and says that both quantity and price must be sent, but it lists `priceMatch` on the same request and says that the two cannot be sent together. docs/futures-modify-order-evidence.md compares the sources."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2025-10-21",
+          "checked": "2027-01-02",
+          "reason": "The entry counts `PUT /papi/v1/cm/order` among the \"place/amend\" flows that use `priceMatch`, and withdraws only `OPPONENT_10` and `OPPONENT_20`."
+        }
+      ]
     },
     {
       "operationId": "newCmOrder",
@@ -6500,7 +6514,8 @@
                 },
                 "price": {
                   "type": "number",
-                  "x-decimal": true
+                  "x-decimal": true,
+                  "x-setter-doc": "New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also\nsays that a price must always be sent."
                 },
                 "priceMatch": {
                   "type": "string",
@@ -6513,7 +6528,8 @@
                     "QUEUE_5",
                     "QUEUE_10",
                     "QUEUE_20"
-                  ]
+                  ],
+                  "x-setter-doc": "Price the amended order from the book, in place of `price`. The page says in one note that a\nprice must always be sent and in another that it cannot be sent with this, so Binance may\nrefuse the amendment."
                 },
                 "modifyId": {
                   "type": "integer"
@@ -6610,7 +6626,24 @@
             }
           }
         }
-      }
+      },
+      "x-evidence": [
+        {
+          "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#modify-um-order",
+          "checked": "2027-01-02",
+          "reason": "This `required` list departs from the catalog on purpose. The catalog also requires `price` and says that both quantity and price must be sent, but it lists `priceMatch` on the same request and says that the two cannot be sent together. docs/futures-modify-order-evidence.md compares the sources."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2024-09-06",
+          "checked": "2027-01-02",
+          "reason": "The entry adds `priceMatch` to `PUT /papi/v1/um/order` to support it \"for order modification\"."
+        },
+        {
+          "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2025-10-21",
+          "checked": "2027-01-02",
+          "reason": "The entry counts `PUT /papi/v1/um/order` among the \"place/amend\" flows that use `priceMatch`, and withdraws only `OPPONENT_10` and `OPPONENT_20`."
+        }
+      ]
     },
     {
       "operationId": "newUmOrder",
@@ -11027,10 +11060,11 @@
                   "icebergQuantity": {
                     "type": "string",
                     "x-decimal": true,
+                    "x-decimal-unavailable": "null",
                     "x-evidence": {
                       "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/New-UM-Algo-Order",
                       "checked": "2026-10-16",
-                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
                     }
                   },
                   "selfTradePreventionMode": {
@@ -11314,10 +11348,11 @@
                   "icebergQuantity": {
                     "type": "string",
                     "x-decimal": true,
+                    "x-decimal-unavailable": "null",
                     "x-evidence": {
                       "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order",
                       "checked": "2026-10-16",
-                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                      "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
                     }
                   },
                   "tpTriggerPrice": {
@@ -11527,10 +11562,11 @@
                     "icebergQuantity": {
                       "type": "string",
                       "x-decimal": true,
+                      "x-decimal-unavailable": "null",
                       "x-evidence": {
                         "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-All-Current-UM-Open-Algo-Orders",
                         "checked": "2026-10-16",
-                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
                       }
                     },
                     "tpTriggerPrice": {
@@ -11748,10 +11784,11 @@
                     "icebergQuantity": {
                       "type": "string",
                       "x-decimal": true,
+                      "x-decimal-unavailable": "null",
                       "x-evidence": {
                         "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/trade/Query-UM-Algo-Order-History",
                         "checked": "2026-10-16",
-                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it."
+                        "reason": "The catalog schema omits this field; the whole-body example of the earlier page shows it. It is null there. The text \"null\" is read as no value as well: no page of this product prints it, but the USDⓈ-M catalog prints it for the same reserved field (https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order)."
                       }
                     },
                     "tpTriggerPrice": {

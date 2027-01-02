@@ -236,6 +236,16 @@ async fn a_lost_cancel_by_the_venues_own_number_still_names_what_it_cancels() {
     }
     let pools = WeightPools::new();
     let list = [("orderListId", "27"), ("newClientOrderId", "cancel")];
+    // The id of the cancel itself is optional, and the client makes none up.
+    lost_cancel!(
+        spot::RestClient,
+        spot::Config::with_pools(spot::Environment::Demo, &pools).unwrap(),
+        delete_order_list,
+        spot::rest_requests::DeleteOrderList::new()
+            .symbol(symbol("BTCUSDT"))
+            .order_list_id(27),
+        [("orderListId", "27")]
+    );
     lost_cancel!(
         spot::RestClient,
         spot::Config::with_pools(spot::Environment::Demo, &pools).unwrap(),

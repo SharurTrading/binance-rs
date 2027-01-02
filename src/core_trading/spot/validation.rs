@@ -3,10 +3,7 @@
 
 use crate::{
     Decimal, Error,
-    core::{
-        ParameterView,
-        interval::{DAY, Interval},
-    },
+    core::{ParameterView, interval::DAY},
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -52,20 +49,13 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     {
         return Err(Error::Validation("positive limit"));
     }
-    if let (Some(start), Some(end)) = (
-        p.get("startTime").and_then(Value::as_i64),
-        p.get("endTime").and_then(Value::as_i64),
-    ) && (start < 0 || end < start)
-    {
-        return Err(Error::Validation("time range"));
-    }
     // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account
-    if matches!(
+    let longest = matches!(
         op,
         "allOrders" | "allOrderList" | "allOrderLists" | "myTrades" | "myAllocations"
-    ) {
-        Interval::AtMost(DAY).check(p)?;
-    }
+    )
+    .then_some(DAY);
+    super::selection::time_range(p, longest)?;
     if matches!(
         op,
         "getOrder" | "deleteOrder" | "orderStatus" | "orderCancel"
@@ -402,7 +392,6 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
     }
     match op {
         "orderCancelReplace" => {
-            required(p, &["cancelNewClientOrderId"])?;
             if !p.contains_key("cancelOrderId") && !p.contains_key("cancelOrigClientOrderId") {
                 return Err(Error::Validation("cancel identity required"));
             }
@@ -419,11 +408,10 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
         {
             return Err(Error::Validation("list identity required"));
         }
-        "deleteOrderList" | "orderListCancel" => {
-            required(p, &["newClientOrderId"])?;
-            if !p.contains_key("orderListId") && !p.contains_key("listClientOrderId") {
-                return Err(Error::Validation("list identity required"));
-            }
+        "deleteOrderList" | "orderListCancel"
+            if !p.contains_key("orderListId") && !p.contains_key("listClientOrderId") =>
+        {
+            return Err(Error::Validation("list identity required"));
         }
         "sorOrder" | "sorOrderPlace" | "sorOrderTest" => {
             validate_order(p)?;

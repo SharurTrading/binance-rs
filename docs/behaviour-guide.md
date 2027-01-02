@@ -278,8 +278,11 @@ The raw payload is never retained.
 A `RecordLoss` never names a request. When it is a reply that the client could not match,
 the request it answers retains its own deadline and ambiguity rather than receiving an
 invented answer.
-FIX framing, checksum, header, sequence and session failures remain terminal:
-there is no speculative byte resynchronization or sequence advancement.
+FIX framing, checksum, header, field, sequence and session failures remain terminal:
+there is no speculative byte resynchronization or sequence advancement. A FIX text message
+whose repeating group does not hold the number of entries it states is lost whole:
+`Event::Gap` reports `Error::FixDecode` with the tag and byte offset at fault and no value,
+and `Event::Retired` follows.
 
 A new event kind the client does not model is not a gap: it arrives as
 `UserPayload::Unknown` and the socket keeps going. Do the same in your layer. We once

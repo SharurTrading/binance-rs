@@ -221,11 +221,30 @@ impl Message {
 struct Snapshot {
     schema: Node,
 }
+/// Message type of `ListStatus <N>`.
+const LIST_STATUS: &str = "N";
+/// `Text`, `OrdRejReason` and `ErrorCode`, which the
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#liststatus) lists
+/// for the message itself. The dictionary and the binary schema list them only for its orders.
+/// None is required of an order, so taking them in either place hides no wrong count.
+const LIST_STATUS_REJECTION: [u32; 3] = [58, 103, 25016];
 /// Dictionary rules compiled once, including nested repeating-group boundaries.
 #[derive(Default)]
 pub(super) struct Rules {
     pub entries: Vec<Rule>,
     allowed: BTreeSet<u32>,
+    /// Every field of the repeating groups at this level, those of nested groups included.
+    grouped: BTreeSet<u32>,
+}
+impl Rules {
+    /// Whether the field belongs to a repeating group here and not to this level itself.
+    fn only_in_group(&self, tag: u32) -> bool {
+        self.grouped.contains(&tag) && !self.allowed.contains(&tag)
+    }
+    /// Whether every entry of this repeating group has to hold the field.
+    fn requires(&self, name: &str) -> bool {
+        self.entries.iter().any(|r| r.required && r.name == name)
+    }
 }
 pub(super) struct Rule {
     pub name: String,
@@ -273,7 +292,10 @@ impl Dictionary {
             }
         }
         for (kind, message) in messages {
-            let rules = d.compile(&message.children, &components, true)?;
+            let mut rules = d.compile(&message.children, &components, true)?;
+            if kind == LIST_STATUS {
+                rules.allowed.extend(LIST_STATUS_REJECTION);
+            }
             d.messages.insert(kind, rules);
         }
         Ok(d)
@@ -294,20 +316,25 @@ impl Dictionary {
                 let nested = self.compile(&component.children, components, required)?;
                 result.entries.extend(nested.entries);
                 result.allowed.extend(nested.allowed);
+                result.grouped.extend(nested.grouped);
             } else {
                 let meta = self
                     .fields
                     .get(&node.name)
                     .ok_or(Error::Configuration("FIX rule field"))?;
                 result.allowed.insert(tag(meta)?);
+                let group = if node.kind == "group" {
+                    let group = self.compile(&node.children, components, true)?;
+                    result.grouped.extend(&group.allowed);
+                    result.grouped.extend(&group.grouped);
+                    Some(group)
+                } else {
+                    None
+                };
                 result.entries.push(Rule {
                     name: node.name.clone(),
                     required,
-                    group: if node.kind == "group" {
-                        Some(self.compile(&node.children, components, true)?)
-                    } else {
-                        None
-                    },
+                    group,
                 });
             }
         }
@@ -466,10 +493,11 @@ struct Token<'a> {
 fn tokens(bytes: &[u8]) -> Result<Vec<Token<'_>>, Error> {
     let mut output = Vec::new();
     let mut offset = 0;
-    for raw in bytes.split(|b| *b == 1) {
-        if raw.is_empty() {
-            continue;
-        }
+    for raw in bytes
+        .strip_suffix(b"\x01")
+        .unwrap_or(bytes)
+        .split(|b| *b == 1)
+    {
         let text = std::str::from_utf8(raw).map_err(|_| failure(None, offset, "FIX UTF-8"))?;
         let (t, text) = text
             .split_once('=')
@@ -517,9 +545,18 @@ pub(super) fn frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 /// Decode exactly one FIX 4.4 frame using the role's official dictionary.
 ///
 /// # Errors
-/// Refuses incorrect body length/checksum/header order, duplicates, malformed
-/// financial fields/groups, and missing required evidence. Unknown future tags
-/// remain redacted fields; unknown outcome codes never become success.
+/// Refuses incorrect body length/checksum/header order, duplicates, two separators with no
+/// field between them, malformed financial fields, and missing required evidence. A text
+/// field with a tag and no value, such as `58=`, is not refused: it decodes as empty text.
+///
+/// Refuses a repeating group with fewer or more entries than it states, an entry that does
+/// not open with a field required of it, and a field that the dictionary places only in a
+/// repeating group of the message when it stands outside that group. `OrdRejReason`,
+/// `ErrorCode` and `Text` of `ListStatus <N>` are the exception: the
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#liststatus) lists
+/// them for the message itself, so they are accepted there too.
+///
+/// Unknown future tags remain redacted fields; unknown outcome codes never become success.
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;
@@ -582,6 +619,10 @@ pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     validate_required(rules, &body)?;
     Ok(Message { header, kind, body })
 }
+/// An entry beyond the stated count, or a field that lost its group.
+fn outside_group(t: &Token<'_>) -> Error {
+    failure(Some(t.tag), t.offset, "FIX group field outside its group")
+}
 fn parse_fields(
     role: Role,
     dict: &Dictionary,
@@ -592,6 +633,11 @@ fn parse_fields(
 ) -> Result<Fields, Error> {
     let mut fields = Fields::new(role);
     while let Some(t) = tokens.get(*cursor) {
+        // Checked before the entry can end: a field spilled from a nested group would end it
+        // too, and a required field behind the spill would then be reported as missing.
+        if rules.only_in_group(t.tag) {
+            return Err(outside_group(t));
+        }
         if !fields.values.is_empty()
             && (delimiter == Some(t.tag)
                 || (delimiter.is_some()
@@ -619,23 +665,25 @@ fn parse_fields(
             if count > tokens.len().saturating_sub(*cursor) {
                 return Err(failure(Some(t.tag), t.offset, "truncated FIX group"));
             }
-            let first = group
-                .entries
-                .first()
-                .and_then(|n| dict.fields.get(&n.name))
-                .map(tag)
-                .transpose()?
-                .ok_or(Error::Configuration("FIX group delimiter"))?;
+            // The FIX page and the dictionary order the fields of an entry differently, so
+            // the first entry shows which field opens each one. It has to be a required
+            // field: an entry could lack any other, and its start would be unknown.
+            let mut delimiter = None;
             let mut entries = Vec::new();
             for _ in 0..count {
-                if tokens.get(*cursor).map(|t| t.tag) != Some(first) {
-                    return Err(failure(
-                        Some(first),
-                        t.offset,
-                        "missing FIX group delimiter",
-                    ));
+                let next = tokens.get(*cursor);
+                if let Some(next) = next.filter(|next| group.only_in_group(next.tag)) {
+                    return Err(outside_group(next));
                 }
-                let entry = parse_fields(role, dict, group, tokens, cursor, Some(first))?;
+                let first = next
+                    .map(|next| next.tag)
+                    .filter(|next| match delimiter {
+                        Some(delimiter) => *next == delimiter,
+                        None => dict.by_tag.get(next).is_some_and(|n| group.requires(n)),
+                    })
+                    .ok_or_else(|| failure(Some(t.tag), t.offset, "missing FIX group delimiter"))?;
+                delimiter = Some(first);
+                let entry = parse_fields(role, dict, group, tokens, cursor, delimiter)?;
                 validate_required(group, &entry)?;
                 entries.push(entry);
             }

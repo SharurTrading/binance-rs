@@ -376,12 +376,20 @@ fn an_entry_that_opens_with_an_optional_or_unknown_field_is_refused() {
 }
 
 #[test]
-fn an_empty_field_is_refused_instead_of_skipped() {
+fn two_separators_with_no_field_between_them_are_refused() {
     let bytes = frame(&(header("W", 2) + "262=depth|55=BTCUSDT||268=0|"));
     let Err(Error::FixDecode { offset, .. }) = decode(Role::MarketData, &bytes) else {
-        panic!("an empty field");
+        panic!("two separators with no field between them");
     };
     assert!(bytes[offset..].starts_with(b"\x01268=0"));
+}
+
+/// The FIX page does not rule out a tag without a value, so an empty text is evidence to keep.
+#[test]
+fn a_text_field_without_a_value_decodes_as_empty_text() {
+    let body = header("N", 2) + "73=1|55=BTCUSDT|37=52|11=leg|429=2|431=7|58=|";
+    let message = decode(Role::OrderEntry, &frame(&body)).unwrap();
+    assert!(matches!(message.field("Text"), Some(Value::Text(text)) if text.as_str().is_empty()));
 }
 
 struct FixedSigner;

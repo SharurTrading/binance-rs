@@ -545,11 +545,18 @@ pub(super) fn frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 /// Decode exactly one FIX 4.4 frame using the role's official dictionary.
 ///
 /// # Errors
-/// Refuses incorrect body length/checksum/header order, duplicates, empty fields,
-/// malformed financial fields, and missing required evidence. Refuses a repeating group
-/// with fewer or more entries than it states, and a field that the dictionary places only
-/// in a repeating group of the message when it stands outside that group. Unknown future
-/// tags remain redacted fields; unknown outcome codes never become success.
+/// Refuses incorrect body length/checksum/header order, duplicates, two separators with no
+/// field between them, malformed financial fields, and missing required evidence. A text
+/// field with a tag and no value, such as `58=`, is not refused: it decodes as empty text.
+///
+/// Refuses a repeating group with fewer or more entries than it states, an entry that does
+/// not open with a field required of it, and a field that the dictionary places only in a
+/// repeating group of the message when it stands outside that group. `OrdRejReason`,
+/// `ErrorCode` and `Text` of `ListStatus <N>` are the exception: the
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#liststatus) lists
+/// them for the message itself, so they are accepted there too.
+///
+/// Unknown future tags remain redacted fields; unknown outcome codes never become success.
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;

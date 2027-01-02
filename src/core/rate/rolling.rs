@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Product-documented endpoint request ceilings in account-owned rolling windows.
-use super::{Error, State};
-use std::time::Duration;
+use super::{Error, Refusal, State};
 
 #[derive(Clone, Copy)]
 pub(crate) struct RollingLimit {
@@ -16,6 +15,7 @@ impl State {
         &self,
         limit: Option<RollingLimit>,
         now: u64,
+        refusal: &mut Refusal,
     ) -> Result<(), Error> {
         let Some(limit) = limit else { return Ok(()) };
         if limit.window_millis == 0 || limit.requests == 0 {
@@ -35,9 +35,7 @@ impl State {
             let oldest = active
                 .first()
                 .ok_or(Error::Configuration("rolling quota evidence"))?;
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(limit.window_millis - (now - **oldest)),
-            });
+            refusal.add_millis(limit.window_millis - (now - **oldest));
         }
         Ok(())
     }
@@ -61,6 +59,7 @@ mod tests {
         BudgetLimits, Budgets, Cost,
         sapi::{SapiCost, SapiWeight},
     };
+    use std::time::Duration;
     #[test]
     fn rolling_refusals_are_atomic_across_clients_and_boundary_is_exact() {
         for sapi in [false, true] {

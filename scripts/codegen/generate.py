@@ -637,7 +637,11 @@ def generate(kind):
         if 'x-mutation' in op: mutation = op['x-mutation']
         if op['operationId'].startswith('getDownloadId'):
             mutation=True
-        success_weight = 'Some(0)' if PRODUCT == 'spot' and op['operationId'] in ['newOrder','deleteOrder','deleteOpenOrders','orderPlace','orderCancel','openOrdersCancelAll'] else 'None'
+        # Which successful requests Binance charges nothing for, by its change log:
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02
+        success_weight = {None: 'None', 'success': 'Some(super::rate::free)',
+            'exhausted-amendment': 'Some(super::rate::free_if_exhausted)'}[op.get('x-weight-free')]
         partial = 'Some(super::validation::partial)' if op.get('x-partial-result') else 'None'
         rps = op.get('x-requests-per-second')
         requests_per_second = f'Some({rps})' if rps is not None else 'None'

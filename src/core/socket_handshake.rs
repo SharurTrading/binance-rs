@@ -343,7 +343,7 @@ async fn connect_on_setup(
     let capture = Arc::new(Mutex::new(Head::default()));
     let admitted_at = clock.now_millis()?;
     let charge = budgets.with_receipt_retry(clock.as_ref(), admitted_at, |now| {
-        budgets.admit_handshake(policy.handshake, now)
+        budgets.admit_handshake(policy.handshake, now, policy.connection_window.as_ref())
     })?;
     let window = policy
         .connection_window
@@ -897,7 +897,7 @@ mod tests {
         async fn an_elapsed_ticket_refuses_native_upgrade_before_any_wire_byte() {
             let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
             let charge = budgets
-                .admit_handshake(policy(false).handshake, ADMITTED)
+                .admit_handshake(policy(false).handshake, ADMITTED, None)
                 .unwrap();
             let deadline = Instant::now();
             let (address, server) = venue().await;
@@ -989,7 +989,7 @@ mod tests {
         ) {
             let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
             let charge = budgets
-                .admit_handshake(policy(false).handshake, ADMITTED)
+                .admit_handshake(policy(false).handshake, ADMITTED, None)
                 .unwrap();
             let evidence = Arc::new(Mutex::new(Head::default()));
             let clock = clock();
@@ -1110,7 +1110,7 @@ mod tests {
                 ws_weight: 2,
                 ..Default::default()
             };
-            let result = budgets.admit_handshake(cost, ADMITTED);
+            let result = budgets.admit_handshake(cost, ADMITTED, None);
             assert_eq!(budgets.usage(ADMITTED).unwrap().request_weight.used, 0);
             assert!(
                 budgets

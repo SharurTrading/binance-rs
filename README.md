@@ -817,8 +817,8 @@ waits for capacity. It is refused before sending, with nothing sent, in these ca
 
 | Case | Error |
 | --- | --- |
-| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when the window rolls |
-| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it ends |
+| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when every window that is spent has rolled |
+| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it has ended and every spent window has rolled |
 | A `418` ban the venue gave no timing for stands | `Error::CooldownTimingUnknown`, until `release_unknown_ban()` |
 | Receipt-time rate evidence remains unresolved after a clock failure | `Error::ReceiptClockHold` when there is no active unknown venue hold |
 | The caller's deadline has passed | `Error::Expired` |

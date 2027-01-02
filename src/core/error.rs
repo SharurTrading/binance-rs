@@ -296,7 +296,15 @@ pub enum Error {
     /// A budget or venue cooldown refused admission.
     #[error("rate admission refused; retry after {retry_after:?}")]
     Admission {
-        /// Earliest estimated delay for a new attempt; no automatic retry is performed.
+        /// How long to wait before a new attempt: the longest wait over every budget and
+        /// cooldown that refused this one. No automatic retry is performed.
+        ///
+        /// After it, the same attempt fits, unless another attempt has used a shared budget
+        /// in the meantime, or Binance has stated a higher count, a lower limit or a new
+        /// cooldown. Two refusals have no wait that is long enough, and give an estimate: an
+        /// attempt that is larger than a whole window allows, where it is the rest of that
+        /// window, and a FIX session while every session that Binance allows is open, where it
+        /// is how long a session still counts after it closes.
         retry_after: Duration,
     },
     /// Venue timing was unusable or an IP ban supplied none.

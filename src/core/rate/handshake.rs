@@ -4,8 +4,8 @@
 //! A precharged transport attempt remains valid only in its original native quota windows.
 
 use crate::Error;
-use crate::core::rate::{Budgets, Cost, State, WindowCharge, reserve};
-use std::{collections::BTreeMap, time::Duration};
+use crate::core::rate::{Budgets, Cost, Refusal, State, WindowCharge, reserve};
+use std::collections::BTreeMap;
 
 const ONE_CONNECTION: Cost = Cost {
     connections: 1,
@@ -97,8 +97,23 @@ fn charged(costs: &[Option<WindowCharge>], admitted_at: u64) -> Vec<ChargedWindo
 }
 
 impl Budgets {
-    pub(crate) fn admit_handshake(&self, cost: Cost, now: u64) -> Result<HandshakeCharge, Error> {
-        self.admit_precharged(cost, now, "connect")
+    /// Charge one upgrade. `window` is another owner whose connection window also counts it:
+    /// if that window is full, nothing is charged here, and the longest wait is given.
+    pub(crate) fn admit_handshake(
+        &self,
+        cost: Cost,
+        now: u64,
+        window: Option<&Self>,
+    ) -> Result<HandshakeCharge, Error> {
+        let mut refusal = Refusal::default();
+        if let Some(window) = window {
+            let ip = window
+                .ip
+                .lock()
+                .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+            window.check_connection_window(&ip, now, &mut refusal);
+        }
+        self.precharge(cost, now, "connect", refusal)
     }
 
     pub(crate) fn admit_precharged(
@@ -107,31 +122,53 @@ impl Budgets {
         now: u64,
         operation: &'static str,
     ) -> Result<HandshakeCharge, Error> {
+        self.precharge(cost, now, operation, Refusal::default())
+    }
+
+    fn precharge(
+        &self,
+        cost: Cost,
+        now: u64,
+        operation: &'static str,
+        refusal: Refusal,
+    ) -> Result<HandshakeCharge, Error> {
         let mut charge = HandshakeCharge::new(cost, now, operation)?;
-        self.admit_native(cost, now, Some(&mut charge))?;
+        self.admit_native(cost, now, Some(&mut charge), refusal)?;
         Ok(charge)
+    }
+
+    /// Add the wait of this owner's connection window if it has no room for one attempt.
+    fn check_connection_window(&self, ip: &State, now: u64, refusal: &mut Refusal) {
+        for (name, interval, limit, amount) in
+            self.ip_cost(ip, ONE_CONNECTION).into_iter().flatten()
+        {
+            let count = ip.current(name, interval, now);
+            if amount > 0 && count.checked_add(amount).is_none_or(|count| count > limit) {
+                refusal.add_window(interval, now);
+            }
+        }
     }
 
     /// Count one attempt in this owner's five-minute connection window alone. Its
     /// holds are neither checked nor changed: they concern another host.
     pub(crate) fn admit_connection_window(&self, now: u64) -> Result<HandshakeCharge, Error> {
         let mut charge = HandshakeCharge::new(ONE_CONNECTION, now, "connect")?;
+        let mut refusal = Refusal::default();
         let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        self.check_connection_window(&ip, now, &mut refusal);
+        refusal.check()?;
         let costs = self.ip_cost(&ip, ONE_CONNECTION);
-        for &(name, interval, limit, amount) in costs.iter().flatten() {
+        for &(name, interval, _, amount) in costs.iter().flatten() {
             if amount == 0 {
                 continue;
             }
             let count = ip
                 .current(name, interval, now)
                 .checked_add(amount)
-                .filter(|count| *count <= limit)
-                .ok_or(Error::Admission {
-                    retry_after: Duration::from_millis(interval - now % interval),
-                })?;
+                .ok_or(Error::Configuration("budget overflow"))?;
             ip.counts.insert(name, (now / interval, count));
         }
         charge.record(&costs, &[]);
@@ -159,7 +196,8 @@ impl Budgets {
             0,
             false,
             now,
-        )
+        )?
+        .check()
     }
 
     pub(crate) fn validate_handshake_charge(
@@ -178,25 +216,35 @@ impl Budgets {
             .ws_ip
             .lock()
             .map_err(|_| Error::Configuration("WS IP budget poisoned"))?;
-        ip.check_cooldown(now)?;
-        validate(
+        let mut refusal = Refusal::default();
+        ip.check_cooldown(now, &mut refusal)?;
+        let exit = charge.cost.exit.is_eligible();
+        let windows = validate(
             charge.operation,
             &charge.ip,
             &self.ip_cost(&ip, charge.cost),
             &ip,
             ip.exit_reserve.request_weight,
-            charge.cost.exit.is_eligible(),
-            now,
-        )?;
-        validate(
-            charge.operation,
-            &charge.websocket,
-            &self.ws_cost(&websocket, charge.cost),
-            &websocket,
-            websocket.exit_reserve.websocket_weight,
-            charge.cost.exit.is_eligible(),
+            exit,
             now,
         )
+        .and_then(|shared| {
+            let separate = validate(
+                charge.operation,
+                &charge.websocket,
+                &self.ws_cost(&websocket, charge.cost),
+                &websocket,
+                websocket.exit_reserve.websocket_weight,
+                exit,
+                now,
+            )?;
+            Ok(shared.and(separate))
+        });
+        match windows {
+            Ok(windows) => refusal.and(windows).check(),
+            // A charge that no longer holds states no wait, and a cooldown does.
+            Err(invalid) => refusal.check().and(Err(invalid)),
+        }
     }
 }
 
@@ -208,7 +256,8 @@ fn validate(
     weight_reserve: u64,
     exit: bool,
     now: u64,
-) -> Result<(), Error> {
+) -> Result<Refusal, Error> {
+    let mut refusal = Refusal::default();
     for charge in charged {
         if now / charge.interval != charge.bucket
             || state.current(charge.name, charge.interval, now) < charge.amount
@@ -244,12 +293,10 @@ fn validate(
         };
         let limit = reserve::admission_limit(limit, retained, exit);
         if count > limit {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(interval - now % interval),
-            });
+            refusal.add_window(interval, now);
         }
     }
-    Ok(())
+    Ok(refusal)
 }
 
 fn invalid_charge(operation: &'static str) -> Error {

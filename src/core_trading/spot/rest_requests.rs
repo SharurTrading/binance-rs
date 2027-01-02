@@ -410,7 +410,7 @@ impl Request for DeleteOpenOrders {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -612,7 +612,7 @@ impl Request for DeleteOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -841,7 +841,7 @@ impl Request for NewOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -3376,7 +3376,7 @@ impl Request for DeleteOrderList {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -3976,7 +3976,7 @@ impl Request for OrderAmendKeepPriority {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free_if_exhausted),
         partial: None,
     };
     fn validate_with_parameters(
@@ -4257,7 +4257,7 @@ impl Request for OrderCancelReplace {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: Some(super::validation::partial),
     };
     fn validate_with_parameters(
@@ -4634,7 +4634,7 @@ impl Request for OrderListOco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5027,7 +5027,7 @@ impl Request for OrderListOpo {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5560,7 +5560,7 @@ impl Request for OrderListOpoco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5984,7 +5984,7 @@ impl Request for OrderListOto {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6548,7 +6548,7 @@ impl Request for OrderListOtoco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6834,7 +6834,7 @@ impl Request for OrderOco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -7022,7 +7022,7 @@ impl Request for SorOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(

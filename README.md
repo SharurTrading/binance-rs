@@ -79,7 +79,9 @@ Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
 An order list whose legs or sides the venue's documentation rules out is refused before
-sending; see [Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists).
+sending. Spot and Margin document different rules; see
+[Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists) and
+[Margin order lists](docs/margin-coverage.md#order-lists).
 The evidence for COIN-M conditional orders and their user events is in
 [Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,

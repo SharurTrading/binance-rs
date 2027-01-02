@@ -4,10 +4,10 @@
 use crate::{Decimal, Error};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-fn text<'a>(p: &'a BTreeMap<String, Value>, k: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(p: &'a BTreeMap<String, Value>, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }
-fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
+pub(super) fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
     if keys.iter().any(|k| !p.contains_key(*k)) {
         return Err(Error::Validation("required Margin parameter"));
     }
@@ -15,7 +15,7 @@ fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(), Error> {
 }
 /// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
 /// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
-fn order(
+pub(super) fn order(
     p: &BTreeMap<String, Value>,
     prefix: &str,
     quantity: &str,
@@ -68,7 +68,15 @@ fn order(
     if quote && text(p, &kind) != Some("MARKET") {
         return Err(Error::Validation("Margin quote spend requires MARKET"));
     }
-    if p.contains_key(&iceberg) && text(p, &tif) != Some("GTC") {
+    // An iceberg has to be GTC (-1124), and the tables of the order lists ask each leg to say so,
+    // whatever its type. The page of the single order does not ask that of a LIMIT_MAKER, so
+    // there its time in force may stay unstated. docs/margin-coverage.md#iceberg-orders compares
+    // the pages:
+    // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order
+    // https://developers.binance.com/en/docs/products/margin-trading/error-code
+    let unstated =
+        prefix.is_empty() && text(p, &kind) == Some("LIMIT_MAKER") && !p.contains_key(&tif);
+    if p.contains_key(&iceberg) && !unstated && text(p, &tif) != Some("GTC") {
         return Err(Error::Validation("Margin iceberg requires GTC"));
     }
     Ok(())
@@ -190,43 +198,9 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     validate_scope_and_lists(p)?;
     match op {
         "marginAccountNewOrder" => order(p, "", "quantity", true)?,
-        "marginAccountNewOco" => {
-            if p.contains_key("stopLimitPrice") != p.contains_key("stopLimitTimeInForce") {
-                return Err(Error::Validation(
-                    "Margin stop limit price/timeInForce pair",
-                ));
-            }
-            if p.contains_key("stopIcebergQty") && text(p, "stopLimitTimeInForce") != Some("GTC") {
-                return Err(Error::Validation("Margin stop iceberg requires GTC"));
-            }
-        }
-        "marginAccountNewOto" => {
-            order(p, "working", "workingQuantity", false)?;
-            order(p, "pending", "pendingQuantity", false)?;
-            if p.contains_key("pendingTrailingDelta") {
-                required(p, &["pendingPrice"])?;
-            }
-        }
-        "marginAccountNewOtoco" => {
-            order(p, "working", "workingQuantity", false)?;
-            if !p.contains_key("pendingQuantity") {
-                return Err(Error::Validation("Margin pending quantity"));
-            }
-            for prefix in ["pendingAbove", "pendingBelow"] {
-                // The native below type is optional; absence does not authorize inventing it.
-                if p.contains_key(&format!("{prefix}Type")) {
-                    order(p, prefix, "pendingQuantity", false)?;
-                }
-                if p.contains_key(&format!("{prefix}IcebergQty"))
-                    && text(p, &format!("{prefix}TimeInForce")) != Some("GTC")
-                {
-                    return Err(Error::Validation("Margin iceberg requires GTC"));
-                }
-                if p.contains_key(&format!("{prefix}TrailingDelta")) {
-                    required(p, &[&format!("{prefix}Price")])?;
-                }
-            }
-        }
+        "marginAccountNewOco" => super::order_lists::validate_oco(p)?,
+        "marginAccountNewOto" => super::order_lists::validate_oto(p)?,
+        "marginAccountNewOtoco" => super::order_lists::validate_otoco(p)?,
         "queryMarginAccountsOrder" | "marginAccountCancelOrder"
             if !p.contains_key("orderId") && !p.contains_key("origClientOrderId") =>
         {

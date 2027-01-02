@@ -58,7 +58,8 @@ impl RestClient {
     /// Receive production SBE schema 3:6, or the newer version of schema 3 that Binance
     /// answers with once 3:6 is deprecated, into the same native response models.
     /// SBE timestamps/signing use microseconds; receive windows remain milliseconds.
-    /// JSON negotiation errors retain status/rates; successful JSON fallback is refused.
+    /// JSON negotiation errors retain status/rates; a successful JSON reply is refused as
+    /// [`crate::TransportFailure::UnexpectedContentType`].
     ///
     /// # Errors
     /// Returns configuration errors without I/O. No retries or runtime are started.

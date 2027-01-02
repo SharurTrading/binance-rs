@@ -113,6 +113,10 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         raw_requests: u64::from(rest),
         orders10: orders,
         orders_day: orders,
+        // "CANCEL_ONLY will always cancel the order":
+        // https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade
+        cancels_past_order_limit: op.name == "orderCancelReplace"
+            && p.get("orderRateLimitExceededMode").and_then(Value::as_str) == Some("CANCEL_ONLY"),
         ..Default::default()
     })
 }

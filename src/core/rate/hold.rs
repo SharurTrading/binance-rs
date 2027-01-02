@@ -10,7 +10,10 @@
 //! answers a request without a ban, so the caller can time the release itself.
 //! Every owner of the pool, account owners included, shares one observer.
 
-use super::{Budgets, State, retry_delay_millis};
+use super::{
+    Budgets, State,
+    retry::{RetryScope, RetryToken, Wait},
+};
 use crate::core::{Clock, Error, RateEvidence};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -298,28 +301,38 @@ impl Budgets {
 
     /// Preserve both kinds of evidence before notifying an observer. A relative delay
     /// without a valid receipt time must wait for a fresh sample before it can expire.
+    /// The pool is held for the clock whatever `scope` the retry timing has.
     pub(crate) fn hold_after_receipt_failure(
         &self,
         status: Option<u16>,
         retry: ReceiptRetry,
-    ) -> Result<(), Error> {
+        scope: RetryScope,
+    ) -> Result<Option<RetryToken>, Error> {
         let cause = retry.hold_cause(status);
-        let observer = {
+        let (token, observer) = {
             let control = self.hold_control();
             let mut ip = control.lock()?;
-            match retry {
-                ReceiptRetry::Relative(delay) => {
-                    let held = ip.receipt_retry.as_deref().copied().unwrap_or_default();
-                    ip.receipt_retry = Some(Arc::new(held.max(delay)));
-                }
-                ReceiptRetry::DeadlineMillis(deadline) => ip.cooldown = ip.cooldown.max(deadline),
-                ReceiptRetry::Absent | ReceiptRetry::Unusable => {}
-            }
             ip.holds.install(HoldCause::ReceiptClock);
             if let Some(cause) = cause {
                 ip.holds.install(cause);
             }
-            ip.hold_observer.clone()
+            let wait = match retry {
+                ReceiptRetry::Relative(delay) => Some(Wait::After(delay)),
+                ReceiptRetry::DeadlineMillis(deadline) => Some(Wait::Until(deadline)),
+                ReceiptRetry::Absent | ReceiptRetry::Unusable => None,
+            };
+            let token = match (wait, scope) {
+                (None, _) => None,
+                (Some(wait), RetryScope::Address) => Some(ip.retry.add(wait)),
+                (Some(wait), RetryScope::AccountOrders) => {
+                    let mut account = self
+                        .account
+                        .lock()
+                        .map_err(|_| Error::Configuration("account budget poisoned"))?;
+                    Some(account.order_retry.add(wait))
+                }
+            };
+            (token, ip.hold_observer.clone())
         };
         if let Some(observer) = observer {
             observer.observe(HoldEvent::Held(HoldCause::ReceiptClock));
@@ -327,12 +340,12 @@ impl Budgets {
                 observer.observe(HoldEvent::Held(cause));
             }
         }
-        Ok(())
+        Ok(token)
     }
 
     /// A failed receipt clock may leave a known relative delay without an anchor.
     /// First attempt admission normally. When blocked by such evidence, sample the
-    /// caller's clock after identifying it, without holding the IP lock.
+    /// caller's clock after identifying it, without holding a lock.
     pub(crate) fn with_receipt_retry<T>(
         &self,
         clock: &dyn Clock,
@@ -343,25 +356,13 @@ impl Budgets {
             Err(error @ (Error::CooldownTimingUnknown | Error::ReceiptClockHold)) => error,
             other => return other,
         };
-        let control = self.hold_control();
-        let Some(evidence) = control.lock()?.receipt_retry.clone() else {
+        let Some(undated) = self.undated_waits()? else {
             return Err(blocked);
         };
         let Ok(fresh) = clock.now_millis() else {
             return Err(blocked);
         };
-        {
-            let mut ip = control.lock()?;
-            if let Some(current) = &ip.receipt_retry {
-                if !Arc::ptr_eq(current, &evidence) {
-                    return Err(blocked);
-                }
-                ip.cooldown = ip
-                    .cooldown
-                    .max(fresh.saturating_add(retry_delay_millis(*evidence)));
-                ip.receipt_retry = None;
-            }
-        }
+        self.date_waits(&undated, fresh)?;
         check(fresh)
     }
 
@@ -500,14 +501,7 @@ mod tests {
             operation: "fixture",
             rates: RateEvidence::default(),
         };
-        crate::core::response_rates::observe(
-            &budgets,
-            &FailingClock,
-            &meta,
-            crate::core::Outcome::ReadFailed,
-            crate::core::response_rates::Transport::Http(Cost::default()),
-        )
-        .unwrap_err();
+        crate::core::response_rates::observe_handshake(&budgets, &FailingClock, &meta).unwrap_err();
         assert_eq!(
             events(&recorder),
             [HoldEvent::Held(HoldCause::ReceiptClock)]
@@ -574,7 +568,7 @@ mod tests {
             }))
             .unwrap();
         budgets
-            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent, RetryScope::Address)
             .unwrap();
         let control = budgets.hold_control();
         let before = control.snapshot().unwrap();
@@ -650,7 +644,7 @@ mod tests {
         let control = budgets.hold_control();
         budgets.observe_ban(418, &RateEvidence::default()).unwrap();
         budgets
-            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(200), ReceiptRetry::Absent, RetryScope::Address)
             .unwrap();
         let held = control.snapshot().unwrap();
 
@@ -748,7 +742,7 @@ mod tests {
         });
         control.set_hold_observer(observer.clone()).unwrap();
         budgets
-            .hold_after_receipt_failure(Some(418), ReceiptRetry::Absent)
+            .hold_after_receipt_failure(Some(418), ReceiptRetry::Absent, RetryScope::Address)
             .unwrap();
         let attempted = observer.admitted.lock().unwrap().take().unwrap();
 
@@ -772,7 +766,11 @@ mod tests {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let sampled_before_the_reply = 1_000;
         budgets
-            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(
+                Some(429),
+                ReceiptRetry::Relative(Duration::from_secs(2)),
+                RetryScope::Address,
+            )
             .unwrap();
         budgets.release_unknown_ban().unwrap();
 
@@ -811,7 +809,11 @@ mod tests {
     fn a_delayed_clock_sample_cannot_anchor_newer_retry_timing() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets
-            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(
+                Some(429),
+                ReceiptRetry::Relative(Duration::from_secs(2)),
+                RetryScope::Address,
+            )
             .unwrap();
         budgets.release_unknown_ban().unwrap();
         let (reading, wait_for_sample) = mpsc::channel();
@@ -830,6 +832,7 @@ mod tests {
                     budgets.hold_after_receipt_failure(
                         Some(429),
                         ReceiptRetry::Relative(Duration::from_secs(5)),
+                        RetryScope::Address,
                     )?;
                     budgets.release_unknown_ban()
                 });
@@ -851,7 +854,11 @@ mod tests {
     fn admission_uses_the_fresh_sample_when_another_attempt_already_anchored_retry_timing() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets
-            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(
+                Some(429),
+                ReceiptRetry::Relative(Duration::from_secs(2)),
+                RetryScope::Address,
+            )
             .unwrap();
         budgets.release_unknown_ban().unwrap();
         let (reading, wait_for_sample) = mpsc::channel();
@@ -891,7 +898,11 @@ mod tests {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         budgets.observe_ban(418, &RateEvidence::default()).unwrap();
         budgets
-            .hold_after_receipt_failure(Some(429), ReceiptRetry::Relative(Duration::from_secs(2)))
+            .hold_after_receipt_failure(
+                Some(429),
+                ReceiptRetry::Relative(Duration::from_secs(2)),
+                RetryScope::Address,
+            )
             .unwrap();
 
         let blocked = budgets.with_receipt_retry(&FailingClock, 1_000, |now| {

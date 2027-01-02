@@ -194,11 +194,9 @@ impl Budgets {
             .lock()
             .map_err(|_| Error::Configuration("SAPI budget poisoned"))?;
         ip.check_cooldown(now)?;
+        account.check_order_wait(attempt, now)?;
         account.check_rolling(attempt.rolling, now)?;
-        let placements = attempt
-            .orders10
-            .max(attempt.orders60)
-            .max(attempt.orders_day);
+        let placements = attempt.placements();
         check_order_admission(&account, placements, now, attempt.exit.is_eligible())?;
         check_endpoint_ip_requests(&ip, cost, attempt.exit.is_eligible(), now)?;
         // Every scope is checked before any is charged.
@@ -272,10 +270,11 @@ impl Budgets {
         e: &RateEvidence,
         now: u64,
         status: u16,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<super::rate::RetryToken>, Error> {
         self.observe_ban(status, e)?;
+        let address = super::rate::RetryScope::Address;
         let Some(cost) = cost.sapi else {
-            return self.observe(e, now, false);
+            return self.observe_scoped(e, now, false, address);
         };
         if status == 418 {
             self.observe(e, now, false)?;
@@ -340,7 +339,7 @@ impl Budgets {
                 current.1 = current.1.max(count);
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 

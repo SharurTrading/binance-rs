@@ -5,7 +5,7 @@ use super::{Error, RateEvidence};
 use jiff::{Timestamp, ToSpan, tz::TimeZone};
 use std::{
     collections::{BTreeMap, VecDeque},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, MutexGuard, OnceLock},
     time::Duration,
 };
 use tokio::time::Instant;
@@ -168,10 +168,12 @@ impl BudgetLimits {
 mod handshake;
 mod quota;
 pub(crate) mod reserve;
+mod retry;
 mod rolling;
 pub(crate) use handshake::HandshakeCharge;
 pub(crate) use quota::{DownloadQuota, FundingQuota};
 pub use reserve::ExitReserve;
+pub(crate) use retry::{RetryScope, RetryToken};
 pub(crate) use rolling::RollingLimit;
 
 #[derive(Clone, Copy, Default)]
@@ -185,6 +187,9 @@ pub(crate) struct Cost {
     pub orders10: u64,
     pub orders60: u64,
     pub orders_day: u64,
+    /// The venue still carries out the cancel of this request once the account has reached
+    /// its order limit, so the wait of that limit does not refuse it.
+    pub cancels_past_order_limit: bool,
     pub raw_requests: u64,
     pub connections: u64,
     pub ws_weight: u64,
@@ -205,6 +210,11 @@ impl Cost {
     pub(crate) fn request_weight(&self) -> u64 {
         self.weight.max(self.ws_weight)
     }
+    /// The orders this request places, in every window that counts them. Only a product whose
+    /// page counts orders for each account states any.
+    pub(crate) fn placements(&self) -> u64 {
+        self.orders10.max(self.orders60).max(self.orders_day)
+    }
 }
 
 #[derive(Default)]
@@ -213,9 +223,10 @@ pub(super) struct State {
     pub(super) exit_reserve: ExitReserve,
     // Each counter is re-derivable: release it at the end of its aligned venue interval.
     counts: BTreeMap<&'static str, (u64, u64)>,
-    pub(super) cooldown: u64,
-    /// Explicit relative timing observed without a valid venue clock reading.
-    receipt_retry: Option<Arc<Duration>>,
+    /// The retry timing every request of this IP pool waits for.
+    retry: retry::RetryWaits,
+    /// The retry timing only the orders of this account wait for.
+    order_retry: retry::RetryWaits,
     /// Independent receipt-clock and venue holds on this pool.
     pub(super) holds: HoldSnapshot,
     /// Told of every unknown-timing hold and every answer without a ban.
@@ -248,15 +259,17 @@ impl State {
         if self.holds.venue().is_some() {
             return Err(Error::CooldownTimingUnknown);
         }
-        if self.holds.receipt_clock().is_some() || self.receipt_retry.is_some() {
+        if self.holds.receipt_clock().is_some() {
             return Err(Error::ReceiptClockHold);
         }
-        if now < self.cooldown {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(self.cooldown - now),
-            });
+        self.retry.check(now)
+    }
+    /// Refuse an order of this account while the venue's order limit makes it wait.
+    pub(super) fn check_order_wait(&self, cost: Cost, now: u64) -> Result<(), Error> {
+        if cost.placements() == 0 || cost.cancels_past_order_limit {
+            return Ok(());
         }
-        Ok(())
+        self.order_retry.check(now)
     }
 }
 
@@ -339,6 +352,18 @@ impl Budgets {
         self.ws_on_rest = true;
         self
     }
+    /// Lock the IP state and then the account state, the order every path keeps.
+    fn ip_and_account(&self) -> Result<(MutexGuard<'_, State>, MutexGuard<'_, State>), Error> {
+        let ip = self
+            .ip
+            .lock()
+            .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        let account = self
+            .account
+            .lock()
+            .map_err(|_| Error::Configuration("account budget poisoned"))?;
+        Ok((ip, account))
+    }
     /// The venue pool this owner was drawn from; `None` for an explicit owner.
     pub(crate) fn pool_key(&self) -> Option<PoolKey> {
         self.key
@@ -398,11 +423,12 @@ impl Budgets {
             .lock()
             .map_err(|_| Error::Configuration("account budget poisoned"))?;
         ip.check_cooldown(now)?;
+        account.check_order_wait(c, now)?;
         account.check_rolling(c.rolling, now)?;
         let ip_cost = self.ip_cost(&ip, c);
         let ws_cost = self.ws_cost(&ws_ip, c);
         let [orders10, orders60, orders_day] = self.order_limits(&ip, &account);
-        let placements = c.orders10.max(c.orders60).max(c.orders_day);
+        let placements = c.placements();
         // Count placements in every aligned window, including a window whose
         // ceiling the venue may state later. Product request costs identify the
         // placement count; they do not determine which stated windows apply.
@@ -573,10 +599,27 @@ impl Budgets {
         Ok(())
     }
     pub(crate) fn observe(&self, e: &RateEvidence, now: u64, websocket: bool) -> Result<(), Error> {
+        self.observe_scoped(e, now, websocket, RetryScope::Address)
+            .map(drop)
+    }
+    /// Apply a reply's counters, and hold whoever `scope` names for its retry timing. The token
+    /// names that wait.
+    pub(crate) fn observe_scoped(
+        &self,
+        e: &RateEvidence,
+        now: u64,
+        websocket: bool,
+        scope: RetryScope,
+    ) -> Result<Option<RetryToken>, Error> {
         let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+        // The pool is shared, so its wait does not depend on the other owners' state.
+        let mut wait = None;
+        if let (Some(delay), RetryScope::Address) = (e.retry_after, scope) {
+            wait = Some(ip.retry.add_dated(now, delay));
+        }
         let mut ws_ip = self
             .ws_ip
             .lock()
@@ -585,13 +628,8 @@ impl Budgets {
             .account
             .lock()
             .map_err(|_| Error::Configuration("account budget poisoned"))?;
-        if let Some(delay) = e.retry_after {
-            // Venue retry timing is never dropped and never narrowed. A delay or deadline
-            // beyond the representable range saturates at the widest one, which refuses
-            // longer than the venue asked; an error here would discard an answer the
-            // venue has already sent.
-            let delay = retry_delay_millis(delay);
-            ip.cooldown = ip.cooldown.max(now.saturating_add(delay));
+        if let (Some(delay), RetryScope::AccountOrders) = (e.retry_after, scope) {
+            wait = Some(account.order_retry.add_dated(now, delay));
         }
         for (name, count) in &e.counters {
             let (state, key, window) = match name.as_str() {
@@ -636,7 +674,7 @@ impl Budgets {
                     .map_or(stated, |current: u64| current.min(stated)),
             );
         }
-        Ok(())
+        Ok(wait)
     }
 }
 
@@ -1191,8 +1229,28 @@ pub(crate) mod tests {
             .new_client_order_id(spot::ClientOrderId::new("fixture-order").unwrap())
     }
 
+    /// The venue has the order, whatever this client can still record. The owner that lost the
+    /// evidence refuses every later request itself.
+    fn assert_accepted_and_then_refused(
+        answer: Result<crate::Response<spot::rest_models::NewOrderResponse>, Error>,
+        budgets: &Budgets,
+    ) {
+        let answer = answer.unwrap();
+        assert_eq!(answer.data.order_id, 7);
+        assert_eq!(answer.meta.status, 200);
+        assert_eq!(
+            answer.meta.client_order_ids["newClientOrderId"],
+            "fixture-order"
+        );
+        assert_eq!(answer.meta.rates.counters["x-mbx-used-weight-1m"], 42);
+        assert!(matches!(
+            budgets.admit(Cost::default(), 1_700_000_001_000),
+            Err(Error::Configuration(_))
+        ));
+    }
+
     #[tokio::test]
-    async fn poisoned_rate_owner_after_headers_keeps_unknown_mutation_evidence() {
+    async fn a_rate_owner_poisoned_after_the_headers_does_not_replace_the_answer() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let fixture = held_http_response().await;
         let client = spot_client(&fixture.url, &budgets);
@@ -1223,21 +1281,12 @@ pub(crate) mod tests {
         .expect("client must observe response headers");
         poison_ip(&budgets);
         fixture.body.send(()).unwrap();
-        let error = pending.await.unwrap().unwrap_err();
-        assert!(matches!(error, Error::Transport {
-            outcome: Outcome::Unknown,
-            failure: Some(TransportFailure::RateEvidenceFailed),
-            client_order_ids,
-            meta: Some(meta),
-            ..
-        } if client_order_ids.get("newClientOrderId").map(String::as_str) == Some("fixture-order")
-            && meta.status == 200
-            && meta.rates.counters.get("x-mbx-used-weight-1m") == Some(&42)));
+        assert_accepted_and_then_refused(pending.await.unwrap(), &budgets);
         fixture.task.await.unwrap();
     }
 
     #[tokio::test]
-    async fn poisoned_rate_owner_on_header_observation_keeps_response_evidence() {
+    async fn a_rate_owner_poisoned_before_the_headers_does_not_replace_the_answer() {
         let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
         let fixture = held_http_response().await;
         let client = spot_client(&fixture.url, &budgets);
@@ -1251,16 +1300,7 @@ pub(crate) mod tests {
         poison_ip(&budgets);
         fixture.headers.send(()).unwrap();
         fixture.body.send(()).unwrap();
-        let error = pending.await.unwrap().unwrap_err();
-        assert!(matches!(error, Error::Transport {
-            outcome: Outcome::Unknown,
-            failure: Some(TransportFailure::RateEvidenceFailed),
-            client_order_ids,
-            meta: Some(meta),
-            ..
-        } if client_order_ids.get("newClientOrderId").map(String::as_str) == Some("fixture-order")
-            && meta.status == 200
-            && meta.rates.counters.get("x-mbx-used-weight-1m") == Some(&42)));
+        assert_accepted_and_then_refused(pending.await.unwrap(), &budgets);
         fixture.task.await.unwrap();
     }
 

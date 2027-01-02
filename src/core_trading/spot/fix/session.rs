@@ -822,6 +822,7 @@ impl SessionDriver {
             orders10: count,
             orders60: count,
             orders_day: count,
+            cancels_past_order_limit: request.cancels_past_order_limit(),
             ..Cost::default()
         };
         let budgets = &self.config.budgets.spot;

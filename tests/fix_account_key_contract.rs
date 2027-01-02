@@ -186,6 +186,10 @@ async fn venue(after_logon: Vec<Vec<u8>>) -> (String, JoinHandle<()>) {
     (address, task)
 }
 
+fn client_id(id: &str) -> Value {
+    Value::ClientId(ClientId::new(id).unwrap())
+}
+
 struct Running {
     session: Session,
     events: Events,
@@ -236,8 +240,36 @@ impl Running {
             .unwrap()
             .build()
             .unwrap();
+        self.send(id, order).await
+    }
+
+    /// `mode` is `OrderRateLimitExceededMode <25038>`.
+    async fn replace(&self, id: &str, mode: &str) -> Result<Outcome, Error> {
+        let replace = [
+            ("ClOrdID", client_id(id)),
+            ("CancelClOrdID", client_id("cancel")),
+            ("OrigClOrdID", client_id("fix-0")),
+            ("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap())),
+            ("Side", Value::Code("1".into())),
+            ("OrdType", Value::Code("1".into())),
+            ("OrderQty", Value::Quantity("0.125".parse().unwrap())),
+            (
+                "OrderCancelRequestAndNewOrderSingleMode",
+                Value::Code("2".into()),
+            ),
+            ("OrderRateLimitExceededMode", Value::Code(mode.into())),
+        ]
+        .into_iter()
+        .fold(
+            Request::builder(Role::OrderEntry, RequestKind::CancelReplace),
+            |request, (name, value)| request.field(name, value).unwrap(),
+        );
+        self.send(id, replace.build().unwrap()).await
+    }
+
+    async fn send(&self, id: &str, request: Request) -> Result<Outcome, Error> {
         self.session
-            .send(RequestId::new(id).unwrap(), order)
+            .send(RequestId::new(id).unwrap(), request)
             .await
             .map(|attempt| attempt.outcome)
             .map_err(|failure| {
@@ -356,6 +388,54 @@ async fn an_order_count_a_rest_reply_reports_holds_the_fix_session_of_its_key() 
     assert_refused(&fix.place("fix-1").await.unwrap_err(), TEN_SECONDS);
     fix.finish().await;
     rest_venue.finish().await;
+}
+
+/// The order limit is the account's on every API, so the wait that REST is told holds the FIX
+/// orders of the same key. A cancel, and a replace that always cancels, do not wait.
+#[tokio::test]
+async fn an_order_limit_a_rest_reply_states_holds_the_fix_orders_of_its_key() {
+    let pools = WeightPools::new();
+    let clock = ManualClock::at(MINUTE_START);
+    let key = AccountKey::new("account-one");
+    let limited = HttpFixture::new(
+        429,
+        "Retry-After: 2\r\n",
+        "{\"code\":-1015,\"msg\":\"fixture order limit\"}",
+        None,
+        false,
+    )
+    .await;
+    let rest = keyed_rest_client(&pools, &key, &limited, &clock);
+    let own = Running::start(keyed_scope(&pools, &key), vec![], &clock).await;
+    let other = Running::start(
+        keyed_scope(&pools, &AccountKey::new("account-two")),
+        vec![],
+        &clock,
+    )
+    .await;
+
+    assert!(matches!(rest_place(&rest).await, Err(Error::Venue(_))));
+    let wait = Duration::from_secs(2);
+    assert_refused(&own.place("fix-1").await.unwrap_err(), wait);
+    assert_refused(&own.replace("fix-2", "1").await.unwrap_err(), wait);
+    assert_eq!(own.replace("fix-3", "2").await.unwrap(), Outcome::Unknown);
+    let cancel = Request::builder(Role::OrderEntry, RequestKind::CancelOrder)
+        .field("ClOrdID", client_id("fix-4"))
+        .unwrap()
+        .field("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap()))
+        .unwrap()
+        .field("OrigClOrdID", client_id("fix-1"))
+        .unwrap();
+    assert_eq!(
+        own.send("fix-4", cancel.build().unwrap()).await.unwrap(),
+        Outcome::Unknown
+    );
+    assert_eq!(other.place("fix-1").await.unwrap(), Outcome::Unknown);
+    clock.0.fetch_add(2000, Ordering::SeqCst);
+    assert_eq!(own.place("fix-5").await.unwrap(), Outcome::Unknown);
+    own.finish().await;
+    other.finish().await;
+    limited.finish().await;
 }
 
 #[tokio::test]

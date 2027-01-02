@@ -393,13 +393,7 @@ async fn connect_on_setup(
         Outcome::NotSent
     };
     if let Some(meta) = &meta {
-        crate::core::response_rates::observe(
-            budgets,
-            clock.as_ref(),
-            meta,
-            Outcome::ReadFailed,
-            crate::core::response_rates::Transport::Handshake,
-        )?;
+        crate::core::response_rates::observe_handshake(budgets, clock.as_ref(), meta)?;
     }
     match result {
         Ok(Ok(mut socket)) => {

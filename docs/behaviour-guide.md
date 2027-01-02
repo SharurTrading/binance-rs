@@ -80,6 +80,7 @@ for the whole process, so every client you build shares it. The details are in t
 | The documented limits are examples. Production `exchangeInfo` stated different figures on 2026-10-11 | Read exchange information once per pool before trusting a limit |
 | Every reply's `X-MBX-USED-WEIGHT-1M` states the whole IP's usage, including other processes | A second process on the same IP is seen only through this header, one reply late. Run one process per egress IP if you can |
 | A `418` ban can last "from 2 minutes to 3 days" with no end signal | Without `Retry-After` the client refuses every send until you call `release_unknown_ban()` |
+| Binance sends the same `429` and `Retry-After` for too many requests of an address (`-1003`) and too many orders of an account (`-1015`) | The first holds every client of the pool. The second holds only the orders of that account, so you can still cancel. See [Order limits](../README.md#order-limits) |
 | All clients on one pool must share one clock | Give every client of a registry the same `Arc<dyn Clock>`, or they charge different windows |
 | Futures order limits are per account, across keys and across USDⓈ-M and COIN-M | Give every config for one account the same `AccountKey`, or each gets its own count and you over-send |
 | A full USDⓈ-M account read cost 95 weight on Demo (2026-10-16): Account V3 (5), Balance V3 (5), Position Information V3 (5) and both open-order lists, regular and algo, without a symbol (40 each). The symbol-scoped read cost 7: Position Information V3 (5) and both lists with a symbol (1 each), with no balance read. Both matched the documented weights, so you can price your own read. Polled each second, the full read exhausts the documented 2,400-weight Futures minute, which USDⓈ-M and COIN-M share | Poll the symbol, and take the full read only when you need it, such as at connect or after a gap. The scoped read does not refresh balances, so read them separately. An open-order list is documented at 40 weight unscoped and 1 with a symbol |
@@ -95,14 +96,14 @@ things matter when you wrap it:
    account that each set their own reserve undo each other.
 2. A reserve cannot give back quota that is already spent, and it does not beat a
    venue ban or cooldown.
-3. On Futures, a sell is not an exit. Only an explicit `reduceOnly=true`,
+3. On Futures, and for the UM and CM orders of Portfolio Margin, a sell is not an exit. Only an explicit `reduceOnly=true`,
    `closePosition=true`, a pure cancellation, or an exact hedge-mode close
    (`LONG`+`SELL`, `SHORT`+`BUY`), regular or conditional algo, qualifies.
 4. A read is not an exit either. An exit that does not yet know what it holds, such
    as one started before your own state was seeded, must read the open orders and
    positions before it can name a cancel or a close. Call the read's `_for_exit`
    method for those reads: USDⓈ-M and COIN-M open orders, open algo orders and
-   position risk, and Spot open orders. The ordinary method is never admitted from
+   position risk, and Spot open orders. Other products have none. The ordinary method is never admitted from
    the reserve, so a busy poller cannot spend it, and an exit that uses the ordinary
    read is refused once the ordinary share is spent, before it can cancel anything.
    These are REST methods. WebSocket API cancels are eligible, but its reads, such as
@@ -133,10 +134,9 @@ TCP, TLS and native upgrade validation; no reconnect or retry is hidden. Setup
 rechecks the original admission before writing upgrade bytes. An elapsed charged
 quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
-When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
-and report `RateEvidenceFailed` with the original mutation/read outcome, because the
-client stops before it reads the body. A WebSocket API reply has arrived whole by then, so
-[its request gets the venue's answer](#replies-without-a-readable-clock). The shared
+When the receipt clock fails, the response to an upgrade retains its safe metadata
+and reports `RateEvidenceFailed`. A REST or WebSocket API reply still
+[gives its request the venue's answer](#replies-without-a-readable-clock). The shared
 IP pool refuses later attempts with `ReceiptClockHold` when only receipt timing
 is unresolved. `CooldownTimingUnknown` reports an unknown venue hold, including
 when it also needs a clock reading. The client leaves counters undated and
@@ -352,6 +352,13 @@ and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
 #### Replies without a readable clock
 
+If the client cannot read its clock when a REST reply arrives, the call still returns what the
+reply says: an accepted order, a refusal with its code, or both legs of a cancel-replace. A body
+that is lost or cannot be decoded fails as it does with a readable clock. The IP pool is held
+before the body is read. The counters are in the answer and are not charged to a window, a
+successful request keeps its whole weight, and a `Retry-After` starts at the next reading of the
+clock.
+
 If the client cannot read its clock when a WebSocket API reply to a pending request arrives,
 the request still gets what the reply says, on time or late, in JSON and in SBE:
 
@@ -363,7 +370,8 @@ the request still gets what the reply says, on time or late, in JSON and in SBE:
 - A retry deadline is reported as `retry_after_unusable`, because the client measures the wait
   from its own clock. The deadline itself is in the `Unknown` event described below. If it is
   later than the time at which the request was admitted, the pool still waits for it after you
-  release the clock hold. Any other deadline adds a hold that stands until you release it.
+  release the clock hold, or only the orders of the account if it came with an
+  [order limit](../README.md#order-limits). Any other deadline adds a hold that stands until you release it.
 - The IP pool is held before the answer is delivered, so the next send by any client of the
   pool is refused.
 - The client still adopts the limits that a reply with a usable status states: the weight limit
@@ -853,10 +861,8 @@ account as well as by id.
   product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
-- A rate-evidence failure after an HTTP reply reports `Unknown` for a mutation and
-  `ReadFailed` for a read; before [#128](https://github.com/SharurTrading/binance-rs/pull/128)
-  a sent Spot order could wrongly report `NotSent`. An order sent over the WebSocket API still
-  gets the venue's answer, accepted or refused, and the generation then ends. See
+- An order gets the venue's answer, accepted or refused, even when the client cannot apply the
+  rates that the reply states. Over the WebSocket API the generation then ends. See
   [Replies without a readable clock](#replies-without-a-readable-clock).
 
 ### Convert and Wallet

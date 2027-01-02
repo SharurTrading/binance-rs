@@ -423,7 +423,7 @@ fn an_expired_guard_refuses_before_invoking_the_plaintext_writer() {
 }
 
 #[tokio::test]
-async fn a_receipt_clock_failure_preserves_native_headers_and_holds_the_pool() {
+async fn a_receipt_clock_failure_keeps_the_answer_and_holds_the_pool() {
     for status in [200, 429, 418] {
         let clock = clock();
         let budgets = Budgets::new(BudgetLimits::usdm()).unwrap();
@@ -456,23 +456,22 @@ async fn a_receipt_clock_failure_preserves_native_headers_and_holds_the_pool() {
             server
         );
         assert!(wire.starts_with(b"POST /fapi/v1/positionSide/dual"));
-        let error = result.unwrap_err();
-        assert_eq!(error.outcome(), Some(Outcome::Unknown));
-        let Error::Transport {
-            failure: Some(TransportFailure::RateEvidenceFailed),
-            meta: Some(meta),
-            ..
-        } = error
-        else {
-            panic!("receipt clock failure lost native evidence")
+        // The venue's answer is the caller's, whatever this client's clock does.
+        let (answered, rates) = match result {
+            Ok(response) => {
+                assert_eq!(response.data.code, 200);
+                (response.meta.status, response.meta.rates)
+            }
+            Err(Error::Venue(refusal)) => (refusal.status, refusal.rates),
+            Err(error) => panic!("receipt clock failure lost the answer: {error:?}"),
         };
-        assert_eq!(meta.status, status);
-        assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 17);
+        assert_eq!(answered, status);
+        assert_eq!(rates.counters["x-mbx-used-weight-1m"], 17);
         assert_eq!(
-            meta.rates.retry_after,
+            rates.retry_after,
             (status == 429).then_some(Duration::from_secs(2))
         );
-        assert!(!meta.rates.retry_after_unusable);
+        assert!(!rates.retry_after_unusable);
         let error = client
             .execute_position_mode_control(&request, Instant::now() + Duration::from_secs(5))
             .await

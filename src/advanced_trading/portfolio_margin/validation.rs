@@ -108,6 +108,11 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
             ));
         }
     }
+    // Only the Chinese note says so:
+    // https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information
+    if op == "queryCmPositionInformation" && p.contains_key("marginAsset") {
+        forbidden(p, &["pair"])?;
+    }
     if op == "cmAccountTradeList" {
         if p.contains_key("pair") {
             forbidden(p, &["fromId", "orderId"])?;

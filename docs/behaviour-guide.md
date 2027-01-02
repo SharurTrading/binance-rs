@@ -588,7 +588,8 @@ of Portfolio Margin's `ACCOUNT_UPDATE` and `ORDER_TRADE_UPDATE`, is kept as sent
 [documents it](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams)
 as text without a grammar, and Portfolio Margin
 [shows it empty](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams)
-for UM, so any text is `Named` and only other JSON is `Unreadable`.
+for UM, so any text is `Named` and only other JSON is `Unreadable`. The `accountAlias` of the
+USDⓈ-M and COIN-M balance replies, over REST and the WebSocket API, is kept the same way.
 
 An Alpha stream states a token's contract `ca` as `address@chain`, which is a `TokenContract`. On
 a contract's candle it is refused like the symbol of any other price. The
@@ -598,8 +599,14 @@ chain, as Wallet's
 [coin list](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#all-coins-information)
 does. Neither page gives an address a grammar, so any text is `Named` there as well.
 
-Order ids are plain numbers, or plain text on Stocks, and one of the wrong JSON type makes its
-event a `RecordLoss`.
+Order ids are plain numbers, with two exceptions that are plain text: the order id `i` of a
+Stocks `orderReport`, and `ai` on the `ALGO_UPDATE` of
+[USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams),
+[COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams) and
+[Portfolio Margin](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams).
+There `ai` is the id of the ordinary order that exists once the algo order has triggered. The
+pages' examples, each of a cancelled algo order, show it empty. An order id of the wrong JSON
+type makes its event a `RecordLoss`.
 
 `Symbol` and `Asset` refuse an empty value and control characters, and so do the client
 order IDs of Spot and Margin. Options symbols and client order IDs also refuse spaces. On

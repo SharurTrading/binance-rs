@@ -55,16 +55,15 @@ fn a_cm_history_takes_a_symbol_or_a_pair() {
     assert!(!sent!(orders().symbol(symbol()).pair(pair())));
 }
 
-/// Only the Chinese note asks not to send both, and the example of the same COIN-M read on the
-/// WebSocket API sends both. The sources conflict, so the decision is Binance's:
+/// Only the Chinese note says not to send both, and no source allows it:
 /// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information>
 #[test]
-fn a_cm_position_read_takes_a_margin_asset_and_a_pair() {
+fn a_cm_position_read_takes_a_margin_asset_or_a_pair() {
     let positions = rest::QueryCmPositionInformation::new;
     assert!(sent!(positions()));
     assert!(sent!(positions().margin_asset(asset())));
     assert!(sent!(positions().pair(pair())));
-    assert!(sent!(positions().margin_asset(asset()).pair(pair())));
+    assert!(!sent!(positions().margin_asset(asset()).pair(pair())));
 }
 
 /// Either identity is enough, neither is refused, and both are sent: where a page says what

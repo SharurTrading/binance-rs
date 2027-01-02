@@ -319,7 +319,7 @@ structures! {
     binance_client::core_trading::coinm::rest_models::ExchangeInformationResponseSymbolsItem {filters "filters"}
     binance_client::core_trading::coinm::rest_models::ExchangeInformationResponseSymbolsItemFiltersItem {}
     binance_client::core_trading::coinm::rest_models::FundingInfoResponseItem {}
-    binance_client::core_trading::coinm::rest_models::FuturesAccountBalanceResponseItem {}
+    binance_client::core_trading::coinm::rest_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::coinm::rest_models::GetCurrentPositionModeResponse {}
     binance_client::core_trading::coinm::rest_models::GetDownloadIdForFuturesOrderHistoryResponse {}
     binance_client::core_trading::coinm::rest_models::GetDownloadIdForFuturesTradeHistoryResponse {}
@@ -424,7 +424,7 @@ structures! {
     binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse {}
     binance_client::core_trading::coinm::ws_models::CancelOrderResponse {}
     binance_client::core_trading::coinm::ws_models::CloseUserDataStreamResponse {}
-    binance_client::core_trading::coinm::ws_models::FuturesAccountBalanceResponseItem {}
+    binance_client::core_trading::coinm::ws_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::coinm::ws_models::KeepaliveUserDataStreamResponse {}
     binance_client::core_trading::coinm::ws_models::ModifyOrderResponse {}
     binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse {}
@@ -1035,8 +1035,8 @@ structures! {
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseRateLimitsItem {}
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseSymbolsItem {filters "filters"}
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseSymbolsItemFiltersItem {}
-    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV2ResponseItem {}
-    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV3ResponseItem {}
+    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV2ResponseItem {account_alias "accountAlias"}
+    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV3ResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::usdm::rest_models::FuturesAccountConfigurationResponse {}
     binance_client::core_trading::usdm::rest_models::FuturesTradfiPerpsContractResponse {}
     binance_client::core_trading::usdm::rest_models::FuturesTradingQuantitativeRulesIndicatorsResponse {indicators "indicators"}
@@ -1188,8 +1188,8 @@ structures! {
     binance_client::core_trading::usdm::ws_models::CancelAlgoOrderResponse {}
     binance_client::core_trading::usdm::ws_models::CancelOrderResponse {}
     binance_client::core_trading::usdm::ws_models::CloseUserDataStreamResponse {}
-    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceResponseItem {}
-    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceV2ResponseItem {}
+    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
+    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceV2ResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::usdm::ws_models::KeepaliveUserDataStreamResponse {}
     binance_client::core_trading::usdm::ws_models::ModifyOrderResponse {}
     binance_client::core_trading::usdm::ws_models::NewAlgoOrderResponse {}

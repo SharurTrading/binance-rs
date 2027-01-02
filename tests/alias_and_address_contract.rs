@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Account aliases, token contracts and the other names that came with them. An odd alias or
-//! address never costs the account, margin-call or order event, or the list of tokens, that
-//! states it. An event is read by its name, and a stream is named as its page shows.
+//! address never costs the event, the balance reply or the list of tokens that states it. An
+//! event is read by its name, and a stream is named as its page shows.
 
 #![allow(
     clippy::unwrap_used,
@@ -14,7 +14,7 @@
 use binance_client::{
     Error,
     advanced_trading::{alpha, portfolio_margin, stocks},
-    coinm, wallet,
+    coinm, usdm, wallet,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -93,6 +93,49 @@ fn a_portfolio_margin_event_arrives_with_any_account_alias() {
             .unwrap()
         });
     }
+}
+
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#futures-account-balance>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#futures-account-balance-v3>
+#[test]
+fn a_futures_balance_reply_arrives_with_any_account_alias() {
+    let kept = |product: &str, operation: &str, read: fn(Value) -> Value| {
+        let sent = reply(product, operation);
+        assert_kept(&sent, "/0/accountAlias", &statements(), read);
+    };
+    let balance = "futuresAccountBalance";
+    kept(
+        "coinm",
+        balance,
+        read_as::<coinm::rest_models::FuturesAccountBalanceResponse>,
+    );
+    kept(
+        "coinm",
+        balance,
+        read_as::<coinm::ws_models::FuturesAccountBalanceResponse>,
+    );
+    kept(
+        "usdm",
+        balance,
+        read_as::<usdm::ws_models::FuturesAccountBalanceResponse>,
+    );
+    let balance = "futuresAccountBalanceV2";
+    kept(
+        "usdm",
+        balance,
+        read_as::<usdm::rest_models::FuturesAccountBalanceV2Response>,
+    );
+    kept(
+        "usdm",
+        balance,
+        read_as::<usdm::ws_models::FuturesAccountBalanceV2Response>,
+    );
+    let balance = "futuresAccountBalanceV3";
+    kept(
+        "usdm",
+        balance,
+        read_as::<usdm::rest_models::FuturesAccountBalanceV3Response>,
+    );
 }
 
 /// <https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api>

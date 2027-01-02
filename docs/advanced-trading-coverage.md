@@ -133,19 +133,14 @@ Checked **2027-01-02** against the English and Chinese notes of every read, the 
 | --- | --- | --- |
 | [`cm/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cm-account-trade-list) | `symbol` with `pair`, or neither; `pair` with `fromId` | One of them must be sent, not both, and `pair` and `fromId` "cannot be sent together" |
 | [`cm/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-orders) | `symbol` with `pair`, or neither | One of them must be sent. Only the Chinese note adds that both cannot be |
+| [`cm/positionRisk`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information) | `marginAsset` with `pair` | Only the Chinese note rules it out. The English note does not mention it |
 | Reads of one order, its amendments or one order list | Neither the venue's id nor the client's | One of them must be sent. Both are sent: where a page says what happens then, `orderId` prevails |
 | [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record) | Neither `txId` nor `startTime` | One of them must be sent. Both are sent: `txId` takes precedence |
 
-The client sends these and leaves the decision to Binance:
-
-- [`cm/positionRisk`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information) with both `marginAsset` and
-  `pair`. The sources conflict: its Chinese note asks not to provide both, its English note says
-  nothing of it, and the example request of the
-  [same COIN-M read](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#position-information)
-  on the WebSocket API has both.
-- [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders) without an `orderId`. Its Chinese note asks for
-  an `orderId` or an `origClientOrderId`, but the read has no second parameter, and the English
-  note says that it then returns the most recent orders.
+The client sends [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders) without an
+`orderId` and leaves the decision to Binance. Its Chinese note asks for an `orderId` or an
+`origClientOrderId`, but the read has no second parameter, and the English note says that it
+then returns the most recent orders.
 
 The page of [`margin/orderList`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-margin-accounts-oco) describes the client's id as
 `listClientOrderId` but names the parameter `origClientOrderId`, so the client sends that one.

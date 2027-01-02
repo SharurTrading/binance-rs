@@ -325,8 +325,11 @@ class Models:
                     return 'PriceLevel'
                 if len(prefix) == 12:
                     return 'Kline'
-                return 'Vec<serde_json::Value>'
-            return 'Vec<'+self.type(schema.get('items', {}), name+'Item', response)+'>'
+                raise ValueError(('row without an exact wire type', PRODUCT, name, prefix_types))
+            item = self.type(schema.get('items', {}), name+'Item', response)
+            if item == 'Vec<Decimal>':
+                raise ValueError(('row of decimals without its columns', PRODUCT, name))
+            return 'Vec<'+item+'>'
         props = schema.get('properties', {})
         if response and PRODUCT not in ADVANCED_PRODUCTS and 'code' in props and 'orderId' in props:
             success = dict(schema)
@@ -400,8 +403,6 @@ class Models:
                     serde_attr = f'#[serde(rename = {lit(key)}{optional_attrs}, deserialize_with = {lit(s["x-deserialize-with"])})]'
                 elif not optional and t == 'Decimal':
                     serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal")]'
-                elif not optional and t == 'Vec<Vec<Decimal>>':
-                    serde_attr = f'#[serde(rename = {lit(key)}, deserialize_with = "super::wire::decimal_rows")]'
                 elif optional and t == 'Decimal':
                     sentinel = s.get('x-decimal-unavailable')
                     decoder = {'': 'decimal_option_empty', 'null': 'decimal_option_null_string'}.get(sentinel, 'decimal_option')
@@ -643,6 +644,8 @@ def generate(kind):
         if PRODUCT == 'margin' and op['operationId'] == 'keepaliveUserDataStreamV2':
             return_type='super::ListenKeyRenewal'
             call='self.renew_user_data_key(request, deadline).await'
+        # What a caller must know about an outcome that the reply alone does not show.
+        method_docs = ['    ///', *('    /// '+line if line else '    ///' for line in op['x-method-doc'].split('\n'))] if op.get('x-method-doc') else []
         limit_docs = ['    /// Adopts counted IP limits for every client sharing this pool.'] if kind == 'ws' and (PRODUCT, op['operationId']) == ('spot', 'exchangeInfo') else []
         limit_errors = ['    /// A counted limit without a positive value fails with [`Error::Transport`] and',
             '    /// `TransportFailure::RateEvidenceFailed`. It leaves the pool\'s limits unchanged;',
@@ -660,7 +663,7 @@ def generate(kind):
             # Announced, not confirmed: the binding stays until the venue is known to refuse it.
             deprecation_docs += ['    ///', f'    /// Binance [announced that this operation is removed]({removal["source"]}) from {removal["effective"]},',
                 f'    /// naming [`{snake(removal["replacement"])}`](Self::{snake(removal["replacement"])}) as its replacement. {removal["note"]}']
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *limit_docs,
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *method_docs, *limit_docs,
             '    ///', '    /// # Errors', '    /// Returns input/admission errors before sending, or typed venue/transport evidence.',
             *limit_errors,
             f'    pub async fn {method}({args}) -> Result<crate::Response<{return_type}>, Error> {{ {call} }}']))

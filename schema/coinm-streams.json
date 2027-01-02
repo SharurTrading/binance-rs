@@ -1556,11 +1556,13 @@
                         },
                         "bnf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "bnc": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mmr": {
                           "type": "number",
@@ -1568,7 +1570,8 @@
                         },
                         "cf": {
                           "type": "integer",
-                          "format": "int64"
+                          "format": "int64",
+                          "x-decimal": true
                         },
                         "mi": {
                           "type": "integer",
@@ -1653,11 +1656,13 @@
                             },
                             "bnf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "bnc": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mmr": {
                               "type": "number",
@@ -1665,7 +1670,8 @@
                             },
                             "cf": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             },
                             "mi": {
                               "type": "integer",
@@ -4750,20 +4756,70 @@
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "a": {
                     "type": "array",
                     "items": {
                       "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "x-prefixItems": [
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        },
+                        {
+                          "type": "string",
+                          "x-decimal": true
+                        }
+                      ],
                       "items": {
-                        "type": "string",
-                        "x-decimal": true
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          },
+                          {
+                            "type": "string",
+                            "x-decimal": true
+                          }
+                        ]
                       }
+                    },
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams",
+                      "checked": "2026-10-16",
+                      "reason": "The catalog page's example shows a level as a price alone (read again on 2027-01-02), and its schema fixes no number of columns. The whole-body example of this source, kept in tests/fixtures/stream-shapes.json, pairs every price with a quantity, as the diff depth stream and the order book do."
                     }
                   },
                   "st": {
@@ -4850,9 +4906,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },
@@ -4860,9 +4936,29 @@
                         "type": "array",
                         "items": {
                           "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "x-prefixItems": [
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            },
+                            {
+                              "type": "string",
+                              "x-decimal": true
+                            }
+                          ],
                           "items": {
-                            "type": "string",
-                            "x-decimal": true
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              },
+                              {
+                                "type": "string",
+                                "x-decimal": true
+                              }
+                            ]
                           }
                         }
                       },
@@ -5964,12 +6060,14 @@
           "IOC",
           "FOK",
           "GTX",
+          "GTD",
           "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition",
-          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders"
         ],
         "x-evidence": {
           "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",

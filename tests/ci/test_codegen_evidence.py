@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 import importlib.util
 from io import StringIO
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import sys
@@ -121,6 +122,29 @@ class CodegenEvidence(unittest.TestCase):
         models.type(shared_filter('Caveat.'), 'FirstFilter', response=False)
         with self.assertRaisesRegex(ValueError, 'shared request type name with different properties'):
             models.type(shared_filter('Caveat.', field_type='integer'), 'SecondFilter', response=False)
+
+    def test_a_row_the_generator_cannot_type_exactly_is_refused(self):
+        models = load_generate().Models({})
+        text, decimal = {'type': 'string'}, {'type': 'string', 'x-decimal': True}
+        rows = {'type': 'array', 'items': {'type': 'array', 'x-prefixItems': [decimal, decimal]}}
+        self.assertEqual(models.type(rows, 'Bids'), 'Vec<PriceLevel>')
+        for columns in ([text, decimal], [decimal], [decimal]*3):
+            rows['items']['x-prefixItems'] = columns
+            with self.assertRaisesRegex(ValueError, 'row without an exact wire type'):
+                models.type(rows, 'Bids')
+        rows['items'] = {'type': 'array', 'items': decimal}
+        with self.assertRaisesRegex(ValueError, 'row of decimals without its columns'):
+            models.type(rows, 'Bids')
+
+    def test_no_declared_field_is_raw_json(self):
+        # Declared fields only. `extra` holds every member the schema does not declare, documented
+        # or not; test_reply_amounts.py checks that no documented reply amount is one of them.
+        field = re.compile(r'^    pub (?!extra:)(\w+):(.*?),$', re.MULTILINE | re.DOTALL)
+        raw = [f'{path.relative_to(ROOT)} {name}'
+               for path in sorted((ROOT/'src').glob('**/*_models.rs'))
+               for name, rust_type in field.findall(path.read_text())
+               if re.search(r'\bValue\b', rust_type)]
+        self.assertEqual(raw, [])
 
     def test_repeated_aliases_and_multiline_nested_types_keep_unknown_checks(self):
         source = '''pub enum Member {

@@ -196,8 +196,8 @@ fn oto() -> margin::rest_requests::MarginAccountNewOto {
         .working_quantity(Decimal::ONE)
         .working_time_in_force("GTC")
         .pending_type("MARKET")
-        .pending_side("BUY")
-        .pending_quantity(Decimal::new(2, 0))
+        .pending_side("SELL")
+        .pending_quantity(Decimal::ONE)
 }
 fn otoco() -> margin::rest_requests::MarginAccountNewOtoco {
     margin::rest_requests::MarginAccountNewOtoco::new()
@@ -312,7 +312,12 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
             "Margin iceberg requires GTC",
         ),
         (
-            identified().pending_above_type("STOP_LOSS"),
+            identified()
+                .working_side("SELL")
+                .pending_side("BUY")
+                .pending_above_type("STOP_LOSS")
+                .pending_below_type("LIMIT_MAKER")
+                .pending_below_price(Decimal::new(80, 0)),
             "Margin stop trigger required",
         ),
         (
@@ -1303,32 +1308,41 @@ fn pending_trailing_deltas_preserve_native_decimals() {
         "1.25"
     );
     assert!(oto.pending_trailing_delta(Decimal::ZERO).build().is_err());
-    let otoco = otoco()
-        .pending_above_type("STOP_LOSS")
-        .pending_above_trailing_delta(delta)
-        .pending_below_price(Decimal::new(90, 0))
-        .pending_below_trailing_delta(delta)
-        .list_client_order_id(id("otoco-list"))
-        .working_client_order_id(id("otoco-working"))
-        .pending_above_client_order_id(id("otoco-above"))
-        .pending_below_client_order_id(id("otoco-below"));
-    assert!(otoco.clone().build().is_ok());
-    let wire = serde_json::to_value(otoco.clone()).unwrap();
-    assert_eq!(wire["pendingAboveTrailingDelta"], "1.25");
-    assert_eq!(wire["pendingBelowTrailingDelta"], "1.25");
-    assert!(
-        otoco
-            .clone()
-            .pending_above_trailing_delta(-delta)
-            .build()
-            .is_err()
+    let identified = || {
+        otoco()
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
+    };
+    let trailing_above = |delta| {
+        identified()
+            .working_side("SELL")
+            .pending_side("BUY")
+            .pending_above_type("STOP_LOSS")
+            .pending_above_trailing_delta(delta)
+            .pending_below_type("LIMIT_MAKER")
+            .pending_below_price(Decimal::new(80, 0))
+    };
+    let trailing_below = |delta| {
+        identified()
+            .pending_below_price(Decimal::new(90, 0))
+            .pending_below_trailing_delta(delta)
+    };
+    let above = trailing_above(delta).build().unwrap();
+    let below = trailing_below(delta).build().unwrap();
+    assert_eq!(
+        serde_json::to_value(above).unwrap()["pendingAboveTrailingDelta"],
+        "1.25"
     );
-    assert!(
-        otoco
-            .pending_below_trailing_delta(Decimal::ZERO)
-            .build()
-            .is_err()
+    assert_eq!(
+        serde_json::to_value(below).unwrap()["pendingBelowTrailingDelta"],
+        "1.25"
     );
+    for refused in [-delta, Decimal::ZERO] {
+        assert!(trailing_above(refused).build().is_err());
+        assert!(trailing_below(refused).build().is_err());
+    }
 }
 
 #[test]

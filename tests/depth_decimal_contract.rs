@@ -35,10 +35,10 @@ fn futures_depth_keeps_exact_signed_prices_and_fractional_quantities() {
     let coinm: coinm::stream_models::PartialBookDepthStreamsEvent =
         serde_json::from_str(json).unwrap();
     for (bid, ask) in [(usdm.b, usdm.a), (coinm.b, coinm.a)] {
-        assert_eq!(bid[0][0], rust_decimal::Decimal::new(-125, 3));
-        assert_eq!(bid[0][1], rust_decimal::Decimal::new(1, 28));
-        assert_eq!(ask[0][0], rust_decimal::Decimal::ZERO);
-        assert_eq!(ask[0][1], rust_decimal::Decimal::MAX);
+        assert_eq!(bid[0].price(), rust_decimal::Decimal::new(-125, 3));
+        assert_eq!(bid[0].quantity(), rust_decimal::Decimal::new(1, 28));
+        assert_eq!(ask[0].price(), rust_decimal::Decimal::ZERO);
+        assert_eq!(ask[0].quantity(), rust_decimal::Decimal::MAX);
     }
 }
 

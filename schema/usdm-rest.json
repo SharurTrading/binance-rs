@@ -207,7 +207,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "isolated": {
                           "type": "boolean"
@@ -1980,7 +1981,8 @@
                             },
                             "cum": {
                               "type": "integer",
-                              "format": "int64"
+                              "format": "int64",
+                              "x-decimal": true
                             }
                           },
                           "type": "object"
@@ -3346,7 +3348,8 @@
                                 "x-decimal": true
                               },
                               "multiplierDecimal": {
-                                "type": "string"
+                                "type": "string",
+                                "x-decimal": true
                               }
                             },
                             "type": "object"
@@ -3968,10 +3971,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -5933,10 +5938,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -6044,10 +6051,12 @@
                       "x-decimal": true
                     },
                     "longAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "shortAccount": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "timestamp": {
                       "type": "integer",
@@ -9533,7 +9542,8 @@
                         "price": {
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
                               "type": "string",
@@ -9545,10 +9555,12 @@
                         "origQty": {
                           "properties": {
                             "before": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "after": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             }
                           },
                           "type": "object"
@@ -9955,7 +9967,8 @@
                       "x-decimal": true
                     },
                     "leverage": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "liquidationPrice": {
                       "type": "string",
@@ -9978,7 +9991,8 @@
                       "x-decimal": true
                     },
                     "isolatedWallet": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "symbol": {
                       "type": "string"
@@ -10101,7 +10115,8 @@
                       "type": "string"
                     },
                     "isolatedWallet": {
-                      "type": "string"
+                      "type": "string",
+                      "x-decimal": true
                     },
                     "initialMargin": {
                       "type": "string",

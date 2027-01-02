@@ -5,6 +5,64 @@
 #![allow(clippy::unwrap_used, reason = "synthetic protocol assertions")]
 #[path = "support/response_shape_dispatch.rs"]
 mod dispatch;
+#[path = "support/documented_numbers.rs"]
+mod documented_numbers;
+
+/// Reply fields that are text on purpose although an example shows a number.
+const TEXT: &[documented_numbers::Text] = &[
+    (&[], &["code"], "a result code"),
+    (
+        &[],
+        &[
+            "downloadId",
+            "orderId",
+            "quoteId",
+            "tradeId",
+            "tranId",
+            "clientTranId",
+            "depositId",
+        ],
+        "an identity",
+    ),
+    (&["depositHistory"], &["id"], "an identity"),
+    (&["tokenList"], &["chainId"], "an identity"),
+    (
+        &["tokenList"],
+        &["count24h", "holders"],
+        "a count of trades or holders",
+    ),
+    (
+        &["autoCancelAllOpenOrders"],
+        &["countdownTime"],
+        "milliseconds",
+    ),
+    (&["openInterest"], &["timestamp"], "milliseconds"),
+    (&[], &["addressTag"], "the memo of a deposit address"),
+    (
+        &["symbolPriceTicker"],
+        &["ps"],
+        "a pair, where an old COIN-M example shows a price",
+    ),
+    (
+        &[],
+        &["[][11]", "data[][11]"],
+        "the reserved column of a candle",
+    ),
+    (
+        &[
+            "indexPriceKlineCandlestickData",
+            "markPriceKlineCandlestickData",
+            "premiumIndexKlineData",
+        ],
+        &["[][5]", "[][7]", "[][8]", "[][9]", "[][10]"],
+        "a column COIN-M documents as ignored",
+    ),
+    (
+        &[],
+        &["native"],
+        "a synthetic member that no model declares",
+    ),
+];
 
 #[test]
 fn every_documented_response_shape_decodes_without_unknown_success_members() {
@@ -30,4 +88,17 @@ fn every_documented_response_shape_decodes_without_unknown_success_members() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+#[test]
+fn a_documented_number_that_is_not_a_number_is_refused_in_every_reply() {
+    let corpus = serde_json::from_str(include_str!("fixtures/response-shapes.json")).unwrap();
+    documented_numbers::assert_refused_when_malformed(&corpus, TEXT, |case, reply| {
+        dispatch::check(
+            case["product"].as_str().unwrap(),
+            case["transport"].as_str().unwrap(),
+            case["operation"].as_str().unwrap(),
+            reply,
+        )
+    });
 }

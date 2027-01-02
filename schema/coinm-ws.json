@@ -1,7 +1,7 @@
 {
-  "checked": "2026-09-27",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "e0f3dd8fea8008bb9a2d11f4c023baced0157177b24c177e35e9fc60027de61b",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "57615ba88bf3507e1ff35c49b100ee04237278a1cf3f76a95c6a7168a9dd7f09",
   "operations": [
     {
       "tags": [
@@ -184,7 +184,8 @@
                               "x-decimal": true
                             },
                             "leverage": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "isolated": {
                               "type": "boolean"
@@ -205,7 +206,8 @@
                               "x-decimal": true
                             },
                             "isolatedWallet": {
-                              "type": "string"
+                              "type": "string",
+                              "x-decimal": true
                             },
                             "updateTime": {
                               "type": "integer",
@@ -348,7 +350,8 @@
                           "x-decimal": true
                         },
                         "withdrawAvailable": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -409,6 +412,139 @@
       "path": "/account.balance",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/account#futures-account-balance"
+    },
+    {
+      "tags": [
+        "trade"
+      ],
+      "operationId": "cancelAlgoOrder",
+      "x-ip-weight": 1,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "algoOrder.cancel"
+                  ]
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "algoId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "clientAlgoId": {
+                      "type": "string",
+                      "x-rust-type": "crate::ClientOrderId"
+                    },
+                    "recvWindow": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "apiKey": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "timestamp",
+                    "apiKey"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "method",
+                "params"
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "Successful Response": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "algoId": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "clientAlgoId": {
+                        "type": "string",
+                        "x-rust-type": "crate::ClientOrderId"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "msg": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "rateLimits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rateLimitType": {
+                          "$ref": "#/components/schemas/RateLimitType"
+                        },
+                        "interval": {
+                          "$ref": "#/components/schemas/RateLimitInterval"
+                        },
+                        "intervalNum": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/algoOrder.cancel",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order"
     },
     {
       "tags": [
@@ -907,6 +1043,337 @@
       "tags": [
         "trade"
       ],
+      "operationId": "newAlgoOrder",
+      "x-ip-weight": 0,
+      "x-security-type": "TRADE",
+      "x-signed": true,
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "algoOrder.place"
+                  ]
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "algoType": {
+                      "type": "string",
+                      "enum": [
+                        "CONDITIONAL"
+                      ]
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "x-rust-type": "crate::Symbol"
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "BUY",
+                        "SELL"
+                      ]
+                    },
+                    "positionSide": {
+                      "type": "string",
+                      "enum": [
+                        "BOTH",
+                        "LONG",
+                        "SHORT"
+                      ]
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "STOP_MARKET",
+                        "TAKE_PROFIT_MARKET",
+                        "STOP",
+                        "TAKE_PROFIT",
+                        "TRAILING_STOP_MARKET"
+                      ]
+                    },
+                    "timeInForce": {
+                      "type": "string",
+                      "enum": [
+                        "IOC",
+                        "GTC",
+                        "FOK",
+                        "GTX"
+                      ]
+                    },
+                    "quantity": {
+                      "type": "number",
+                      "format": "float",
+                      "x-decimal": true
+                    },
+                    "price": {
+                      "type": "number",
+                      "format": "float",
+                      "x-decimal": true
+                    },
+                    "triggerPrice": {
+                      "type": "number",
+                      "format": "float",
+                      "x-decimal": true
+                    },
+                    "workingType": {
+                      "type": "string",
+                      "enum": [
+                        "MARK_PRICE",
+                        "CONTRACT_PRICE"
+                      ],
+                      "default": "CONTRACT_PRICE"
+                    },
+                    "priceMatch": {
+                      "type": "string",
+                      "enum": [
+                        "OPPONENT",
+                        "OPPONENT_5",
+                        "OPPONENT_10",
+                        "OPPONENT_20",
+                        "QUEUE",
+                        "QUEUE_5",
+                        "QUEUE_10",
+                        "QUEUE_20"
+                      ]
+                    },
+                    "closePosition": {
+                      "type": "string",
+                      "enum": [
+                        "true",
+                        "false"
+                      ]
+                    },
+                    "priceProtect": {
+                      "type": "string",
+                      "enum": [
+                        "true",
+                        "false"
+                      ],
+                      "default": "false"
+                    },
+                    "reduceOnly": {
+                      "type": "string",
+                      "enum": [
+                        "true",
+                        "false"
+                      ],
+                      "default": "false"
+                    },
+                    "activatePrice": {
+                      "type": "number",
+                      "format": "float",
+                      "x-decimal": true
+                    },
+                    "callbackRate": {
+                      "type": "number",
+                      "format": "float",
+                      "minimum": 0.1,
+                      "maximum": 20,
+                      "x-decimal": true
+                    },
+                    "clientAlgoId": {
+                      "type": "string",
+                      "x-rust-type": "crate::ClientOrderId"
+                    },
+                    "newOrderRespType": {
+                      "type": "string",
+                      "enum": [
+                        "ACK",
+                        "RESULT"
+                      ]
+                    },
+                    "selfTradePreventionMode": {
+                      "type": "string",
+                      "enum": [
+                        "NONE",
+                        "EXPIRE_TAKER",
+                        "EXPIRE_BOTH",
+                        "EXPIRE_MAKER"
+                      ]
+                    },
+                    "recvWindow": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "apiKey": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "algoType",
+                    "symbol",
+                    "side",
+                    "type",
+                    "timestamp",
+                    "apiKey"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "method",
+                "params"
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "Successful Response": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "algoId": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "clientAlgoId": {
+                        "type": "string",
+                        "x-rust-type": "crate::ClientOrderId"
+                      },
+                      "algoType": {
+                        "$ref": "#/components/schemas/AlgoType"
+                      },
+                      "orderType": {
+                        "$ref": "#/components/schemas/OrderType"
+                      },
+                      "symbol": {
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
+                      },
+                      "side": {
+                        "$ref": "#/components/schemas/OrderSide"
+                      },
+                      "positionSide": {
+                        "$ref": "#/components/schemas/PositionSide"
+                      },
+                      "timeInForce": {
+                        "$ref": "#/components/schemas/TimeInForce"
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "algoStatus": {
+                        "$ref": "#/components/schemas/AlgoStatus"
+                      },
+                      "triggerPrice": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "price": {
+                        "type": "string",
+                        "x-decimal": true
+                      },
+                      "icebergQuantity": {
+                        "type": "string",
+                        "x-decimal": true,
+                        "x-decimal-unavailable": "null"
+                      },
+                      "selfTradePreventionMode": {
+                        "$ref": "#/components/schemas/SelfTradePreventionMode"
+                      },
+                      "workingType": {
+                        "$ref": "#/components/schemas/WorkingType"
+                      },
+                      "priceMatch": {
+                        "$ref": "#/components/schemas/PriceMatch"
+                      },
+                      "closePosition": {
+                        "type": "boolean"
+                      },
+                      "priceProtect": {
+                        "type": "boolean"
+                      },
+                      "reduceOnly": {
+                        "type": "boolean"
+                      },
+                      "createTime": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "updateTime": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "triggerTime": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "goodTillDate": {
+                        "type": "integer",
+                        "format": "int64"
+                      }
+                    }
+                  },
+                  "rateLimits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rateLimitType": {
+                          "$ref": "#/components/schemas/RateLimitType"
+                        },
+                        "interval": {
+                          "$ref": "#/components/schemas/RateLimitInterval"
+                        },
+                        "intervalNum": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "path": "/algoOrder.place",
+      "method": "POST",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order"
+    },
+    {
+      "tags": [
+        "trade"
+      ],
       "operationId": "newOrder",
       "x-ip-weight": 0,
       "x-security-type": "TRADE",
@@ -1351,7 +1818,8 @@
                           "x-decimal": true
                         },
                         "leverage": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "maxQty": {
                           "type": "string",
@@ -1375,7 +1843,8 @@
                           "x-decimal": true
                         },
                         "isolatedWallet": {
-                          "type": "string"
+                          "type": "string",
+                          "x-decimal": true
                         },
                         "updateTime": {
                           "type": "integer",
@@ -2059,12 +2528,14 @@
           "IOC",
           "FOK",
           "GTX",
+          "GTD",
           "GTE_GTC"
         ],
         "description": "Native `TimeInForce` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition",
-          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders"
         ],
         "x-evidence": {
           "source": "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
@@ -2092,6 +2563,32 @@
         "description": "Native `RateLimitType` values documented for this product.",
         "x-sources": [
           "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/common-definition"
+        ]
+      },
+      "AlgoType": {
+        "type": "string",
+        "enum": [
+          "CONDITIONAL"
+        ],
+        "description": "Native `AlgoType` values documented for this product.",
+        "x-sources": [
+          "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order"
+        ]
+      },
+      "AlgoStatus": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "CANCELED",
+          "TRIGGERING",
+          "TRIGGERED",
+          "FINISHED",
+          "REJECTED",
+          "EXPIRED"
+        ],
+        "description": "Native `AlgoStatus` values documented for this product.",
+        "x-sources": [
+          "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams"
         ]
       }
     }

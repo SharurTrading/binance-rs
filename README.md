@@ -40,7 +40,7 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 69 | 10 + 3 session methods | 19 | 9 |
+| COIN-M (initial coverage) | 70 | 12 + 3 session methods | 19 | 9 |
 | Margin | 70 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
@@ -79,7 +79,9 @@ Spot OCO requests accept independent decimal display quantities on the two
 legs, as specified for [REST](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade)
 and [WebSocket](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade).
 An order list whose legs or sides the venue's documentation rules out is refused before
-sending; see [Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists).
+sending. Spot and Margin document different rules; see
+[Spot order lists](docs/spot-coinm-coverage.md#spot-order-lists) and
+[Margin order lists](docs/margin-coverage.md#order-lists).
 The evidence for COIN-M conditional orders and their user events is in
 [Spot/COIN-M coverage](docs/spot-coinm-coverage.md).
 [Spot FIX/SBE protocols](docs/core-protocols.md) add native ASCII/binary sessions,
@@ -157,10 +159,11 @@ async fn main() -> Result<(), Error> {
 }
 ```
 
-Financial fields use `Decimal`, parsed without floats or silent rounding. Futures
-depth arrays apply the same exact parser to every price and quantity token; values
-outside Decimal coefficient or scale limits fail decoding. Request
-builders validate required/conditional inputs on `build()` and again at dispatch.
+Financial fields use `Decimal`, parsed without floats or silent rounding. Every JSON
+depth level is an exact `PriceLevel` of one price and one quantity, in diff and partial
+depth events and in order-book replies. Any other level, or a value outside Decimal
+coefficient or scale limits, fails decoding. Request builders validate
+required/conditional inputs on `build()` and again at dispatch.
 Outgoing enum values are checked; unknown incoming fields remain open to provider
 additions. Contract status and contract type (USDⓈ-M and COIN-M), Spot symbol status
 and the USDⓈ-M funding rate type decode to typed enums in each product's `enums`
@@ -809,12 +812,15 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 | USDⓈ-M or COIN-M open orders | 40 | 1 |
 | USDⓈ-M or COIN-M open algo orders | 40 | 1 |
 | USDⓈ-M position risk V3 | 5 | 5 |
-| COIN-M position risk | 1 | 1 |
+| COIN-M position risk | 5 | 5 |
 | Spot open orders, plus one raw request | 80 | 6 |
 
-Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 81 on
-COIN-M and 80 on Spot. Every account on one IP draws on that IP's single reserve, so an
-exit of several accounts pays its reads once per account.
+Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
+COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
+or `pair` that read leaves out contracts that are not in `TRADING` status, so read once per
+margin asset or pair and add 5 for each read after the first. Every account on one IP
+draws on that IP's single reserve, so an exit of several accounts pays its reads once per
+account.
 
 A FIX session starts with message capacity configured by
 `spot::fix::Config::with_exit_reserve(messages)`. Retain its `Session` handle and call

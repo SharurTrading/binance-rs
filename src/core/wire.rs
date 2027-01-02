@@ -58,17 +58,6 @@ impl<'de> Deserialize<'de> for IntegerIdentity {
     }
 }
 
-/// One column of a row, decoded in place so that a refusal names the column.
-#[derive(Deserialize)]
-struct Column(#[serde(deserialize_with = "decimal")] Decimal);
-
-pub(crate) fn decimal_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Decimal>>, D::Error> {
-    Ok(Vec::<Vec<Column>>::deserialize(d)?
-        .into_iter()
-        .map(|row| row.into_iter().map(|Column(value)| value).collect())
-        .collect())
-}
-
 /// A book level's price and quantity, decoded in place so that a refusal names the column.
 #[derive(Deserialize)]
 #[serde(expecting = "a price and quantity pair")]

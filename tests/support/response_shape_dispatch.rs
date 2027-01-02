@@ -280,6 +280,9 @@ fn coinm_rest_8(operation: &str, value: Value) -> Result<(), String> {
         "cancelAlgoOrder" => typed::<
             binance_client::core_trading::coinm::rest_models::CancelAlgoOrderResponse,
         >(value, |_| false),
+        "cancelAllAlgoOpenOrders" => typed::<
+            binance_client::core_trading::coinm::rest_models::CancelAllAlgoOpenOrdersResponse,
+        >(value, |_| false),
         "queryAlgoOrder" => typed::<
             binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse,
         >(value, |_| false),
@@ -306,6 +309,9 @@ fn coinm_ws_0(operation: &str, value: Value) -> Result<(), String> {
                 |_| false,
             )
         }
+        "cancelAlgoOrder" => typed::<
+            binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse,
+        >(value, |_| false),
         "modifyOrder" => {
             typed::<binance_client::core_trading::coinm::ws_models::ModifyOrderResponse>(
                 value,
@@ -317,9 +323,17 @@ fn coinm_ws_0(operation: &str, value: Value) -> Result<(), String> {
                 false
             })
         }
+        "newAlgoOrder" => typed::<
+            binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse,
+        >(value, |_| false),
         "positionInformation" => typed::<
             binance_client::core_trading::coinm::ws_models::PositionInformationResponse,
         >(value, |_| false),
+        _ => coinm_ws_1(operation, value),
+    }
+}
+fn coinm_ws_1(operation: &str, value: Value) -> Result<(), String> {
+    match operation {
         "queryOrder" => {
             typed::<binance_client::core_trading::coinm::ws_models::QueryOrderResponse>(
                 value,
@@ -329,11 +343,6 @@ fn coinm_ws_0(operation: &str, value: Value) -> Result<(), String> {
         "closeUserDataStream" => typed::<
             binance_client::core_trading::coinm::ws_models::CloseUserDataStreamResponse,
         >(value, |_| false),
-        _ => coinm_ws_1(operation, value),
-    }
-}
-fn coinm_ws_1(operation: &str, value: Value) -> Result<(), String> {
-    match operation {
         "keepaliveUserDataStream" => typed::<
             binance_client::core_trading::coinm::ws_models::KeepaliveUserDataStreamResponse,
         >(value, |_| false),
@@ -1911,7 +1920,12 @@ fn unknown_14(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }
 
 fn unknown_15(
@@ -1995,5 +2009,10 @@ fn unknown_23(
     matches!(
         &value.cancel_response,
         binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
-    )
+    ) || value.new_order_response.as_ref().is_some_and(|item| {
+        matches!(
+            item,
+            binance_client::core_trading::spot::wire::BatchResult::Unknown(_)
+        )
+    })
 }

@@ -28,7 +28,7 @@ class EvidenceChecks:
             for match in re.finditer(r'pub (struct|enum) (\w+)(?:<[^\n]+>)? \{\n(.*?)^\}', source, re.M|re.S):
                 kind, name, body = match.groups()
                 if kind == 'struct':
-                    members = [(name, ' '.join(inner.split())) for name, inner in re.findall(r'^    pub (\w+): (.*?),$(?=\n {4}[^\s>]|\n?\Z)', body, re.M|re.S)]
+                    members = [(name, ' '.join(inner.split())) for name, inner in re.findall(r'^    pub (\w+):\s(.*?),$(?=\n {4}[^\s>]|\n?\Z)', body, re.M|re.S)]
                 else:
                     members = [(name, ' '.join(inner.split()).removesuffix(',')) for name, inner in re.findall(r'^    (\w+)\((.*?)\),$', body, re.M|re.S)]
                 self.defs[scope+'::'+name] = (kind, members, scope)

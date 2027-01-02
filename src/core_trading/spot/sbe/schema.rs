@@ -842,7 +842,7 @@ fn project_amend(value: &mut Value, refuse: impl Fn(&'static str) -> Error) -> R
                 .ok_or_else(|| refuse("amend root identity"))?,
         );
     }
-    // relatedOrders is a separate schema group; retain its native evidence.
+    // Only this template defines relatedOrders, so the reply model types it beside the order.
     if let Some(related) = fields.remove("relatedOrders") {
         result.insert("relatedOrders".into(), related);
     }

@@ -21,10 +21,14 @@ pub enum ApiPayload {
     AccountInformation(Box<super::ws_models::AccountInformationResponse>),
     /// `futuresAccountBalance` response.
     FuturesAccountBalance(Box<super::ws_models::FuturesAccountBalanceResponse>),
+    /// `cancelAlgoOrder` response.
+    CancelAlgoOrder(Box<super::ws_models::CancelAlgoOrderResponse>),
     /// `cancelOrder` response.
     CancelOrder(Box<super::ws_models::CancelOrderResponse>),
     /// `modifyOrder` response.
     ModifyOrder(Box<super::ws_models::ModifyOrderResponse>),
+    /// `newAlgoOrder` response.
+    NewAlgoOrder(Box<super::ws_models::NewAlgoOrderResponse>),
     /// `newOrder` response.
     NewOrder(Box<super::ws_models::NewOrderResponse>),
     /// `positionInformation` response.
@@ -67,8 +71,10 @@ pub(crate) fn api_payload(operation: &str, value: Value) -> Result<ApiPayload, E
     match operation {
         "accountInformation"
         | "futuresAccountBalance"
+        | "cancelAlgoOrder"
         | "cancelOrder"
         | "modifyOrder"
+        | "newAlgoOrder"
         | "newOrder"
         | "positionInformation"
         | "queryOrder"
@@ -88,10 +94,14 @@ fn api_payload_0(operation: &str, value: &Zeroized<Value>) -> Result<ApiPayload,
             .map(|v| ApiPayload::AccountInformation(Box::new(v))),
         "futuresAccountBalance" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::FuturesAccountBalance(Box::new(v))),
+        "cancelAlgoOrder" => crate::core::decode::decode_account_event(operation, value)
+            .map(|v| ApiPayload::CancelAlgoOrder(Box::new(v))),
         "cancelOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::CancelOrder(Box::new(v))),
         "modifyOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::ModifyOrder(Box::new(v))),
+        "newAlgoOrder" => crate::core::decode::decode_account_event(operation, value)
+            .map(|v| ApiPayload::NewAlgoOrder(Box::new(v))),
         "newOrder" => crate::core::decode::decode_account_event(operation, value)
             .map(|v| ApiPayload::NewOrder(Box::new(v))),
         "positionInformation" => crate::core::decode::decode_account_event(operation, value)

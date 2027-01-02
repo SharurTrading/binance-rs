@@ -4,7 +4,7 @@
 use super::{
     CompId, Config, Encoding, Fields, Header, Message, Request, Role, Timestamp, Value,
     budgets::{Lease, MessageBudget},
-    codec::{frame_length, wire_value},
+    codec::{frame_length, sbe_frame_length, wire_value},
     request,
 };
 use crate::{
@@ -516,20 +516,8 @@ impl SessionDriver {
     fn next_message(&mut self) -> Result<Option<Message>, Error> {
         let length = if self.config.encoding == Encoding::Ascii {
             frame_length(&self.input)?
-        } else if self.input.len() < 6 {
-            None
         } else {
-            let bytes = self
-                .input
-                .get(..4)
-                .and_then(|b| b.try_into().ok())
-                .ok_or(Error::Gap("FIX SBE length prefix"))?;
-            let n = usize::try_from(u32::from_le_bytes(bytes))
-                .map_err(|_| Error::Gap("FIX SBE length range"))?;
-            if n < 26 {
-                return Err(Error::Gap("FIX SBE frame length"));
-            }
-            Some(n)
+            sbe_frame_length(&self.input)?
         };
         let Some(length) = length else {
             return Ok(None);

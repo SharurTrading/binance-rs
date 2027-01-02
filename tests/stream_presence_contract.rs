@@ -73,6 +73,18 @@ fn usdm_contract_info_listing_without_brackets_decodes() {
     assert_eq!(event.bks, None);
 }
 
+/// The stream carries the contracts of both markets since their integration.
+#[test]
+fn usdm_contract_info_names_the_pair_of_a_coin_margined_contract() {
+    let event: usdm::stream_models::ContractInfoStreamEvent =
+        serde_json::from_str(SETTLEMENT_WITHOUT_BRACKETS).unwrap();
+    assert_eq!(
+        event.ps.as_ref().map(binance_client::Symbol::as_str),
+        Some("BTCUSD")
+    );
+    assert_eq!(event.st, Some(2));
+}
+
 #[test]
 fn contract_info_without_a_documented_contract_field_is_refused_in_both_markets() {
     let complete = json!({

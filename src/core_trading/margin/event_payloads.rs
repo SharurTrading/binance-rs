@@ -30,10 +30,7 @@ pub enum UserPayload {
     /// Expired risk listen key; no continuity is claimed across renewal.
     ListenKeyExpired(Box<super::stream_models::ListenKeyExpiredEvent>),
     /// Token subscription expired or explicitly terminated by the venue.
-    EventStreamTerminated {
-        /// Venue event time, in documented milliseconds.
-        event_time: i64,
-    },
+    EventStreamTerminated(Box<super::stream_models::EventStreamTerminatedEvent>),
     /// Future event evidence retained with redacted diagnostics.
     Unknown(UnknownMessage),
 }
@@ -69,11 +66,8 @@ pub fn user_payload(value: Value) -> Result<UserPayload, crate::Error> {
             .map(|v| UserPayload::ListStatus(Box::new(v))),
         "listenKeyExpired" => crate::core::decode::decode_account_event(&kind, &value)
             .map(|v| UserPayload::ListenKeyExpired(Box::new(v))),
-        "eventStreamTerminated" => value
-            .get("E")
-            .and_then(Value::as_i64)
-            .map(|event_time| UserPayload::EventStreamTerminated { event_time })
-            .ok_or_else(|| crate::core::decode::malformed(&kind, "E", "a 64-bit integer")),
+        "eventStreamTerminated" => crate::core::decode::decode_account_event(&kind, &value)
+            .map(|v| UserPayload::EventStreamTerminated(Box::new(v))),
         _ => Ok(UserPayload::Unknown(UnknownMessage::kept(value))),
     }
 }

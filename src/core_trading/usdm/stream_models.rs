@@ -659,6 +659,10 @@ pub struct ContractInfoStreamEvent {
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
     pub s: crate::Symbol,
+    /// Exact `ps` wire field.
+    /// Wire key: `ps`; optional.
+    #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
+    pub ps: Option<crate::Symbol>,
     /// Contract type (`contractType`, and `ct` on the contract info and continuous kline streams).
     /// Wire key: `ct`; required.
     #[serde(rename = "ct")]

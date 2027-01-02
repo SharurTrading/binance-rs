@@ -3726,6 +3726,14 @@
           },
           "eR": {
             "type": "string"
+          },
+          "y": {
+            "type": "string",
+            "x-evidence": {
+              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+              "checked": "2027-01-02",
+              "reason": "The SBE schema states the order capacity under this key; the JSON page does not show it."
+            }
           }
         },
         "required": [

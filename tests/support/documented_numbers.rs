@@ -3,12 +3,9 @@
 
 //! Puts every number an official example states to its model as text that is no number.
 
+use super::unread::Checked;
 use serde_json::Value;
 use std::collections::BTreeSet;
-
-/// A case that merges the fields of two alternatives into one object, which no model has.
-/// Its option filter is a price filter that also states the members of a lot size filter.
-const MERGED: &str = "json-0760";
 
 /// The pointer of each number in `value`, quoted or not, and its path. A path gives a
 /// position only inside a row, where the position is the column.
@@ -53,28 +50,26 @@ pub(super) type Text = (
     &'static str,
 );
 
-/// Assert that `check` refuses each documented number once it is not a number, except in
-/// the fields `text` lists. A listed field that no case needs fails too.
+/// Assert that a model refuses each documented number once it is not a number, or keeps it
+/// as unread, except in the fields `text` lists. A listed field that no case needs fails too.
 pub(super) fn assert_refused_when_malformed(
     corpus: &Value,
     text: &[Text],
-    check: impl Fn(&Value, Value) -> Result<(), String>,
+    check: impl Fn(&Value, Value) -> Checked,
 ) {
     let (mut delivered, mut needed) = (BTreeSet::new(), BTreeSet::new());
     for case in corpus["cases"].as_array().unwrap() {
-        if case["id"] == MERGED {
-            continue;
-        }
         let body = case["unwrap"]
             .as_str()
             .map_or(&case["response"], |field| &case["response"][field]);
         let operation = case["operation"].as_str().unwrap();
         let mut found = Vec::new();
         numbers(body, "", "", &mut found);
+        let documented = check(case, body.clone());
         for (pointer, path) in found {
             let mut malformed = body.clone();
             *malformed.pointer_mut(&pointer).unwrap() = "garbage".into();
-            if check(case, malformed).is_err() {
+            if check(case, malformed) != documented {
                 continue;
             }
             let name = path.rsplit('.').next().unwrap();

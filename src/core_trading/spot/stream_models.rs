@@ -1304,6 +1304,10 @@ pub struct ExecutionReportEvent {
     /// Wire key: `eR`; optional.
     #[serde(rename = "eR", skip_serializing_if = "Option::is_none")]
     pub e_r: Option<String>,
+    /// Exact `y` wire field.
+    /// Wire key: `y`; optional.
+    #[serde(rename = "y", skip_serializing_if = "Option::is_none")]
+    pub y: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

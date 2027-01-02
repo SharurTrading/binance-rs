@@ -1109,3 +1109,20 @@ pub struct LiabilityChangeEventUpperLItem {
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
 }
+
+/// Provider-native `EventStreamTerminatedEvent` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EventStreamTerminatedEvent {
+    /// Exact `e` wire field.
+    /// Wire key: `e`; required.
+    #[serde(rename = "e")]
+    pub e: String,
+    /// Exact `E` wire field.
+    /// Wire key: `E`; required.
+    #[serde(rename = "E")]
+    pub upper_e: i64,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}

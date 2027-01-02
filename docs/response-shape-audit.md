@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **1027 JSON method cases**, **252 stream cases covering 140 routes/event
+There are **1027 JSON method cases**, **257 stream cases covering 140 routes/event
 kinds**, and **328 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced; authentication samples and download URLs are replaced.
@@ -66,11 +66,30 @@ account identifiers and amounts replaced; authentication samples and download UR
 `tests/ci/test_response_shapes.py` compares these inventories to the executable
 snapshots, public private-event alternatives and pinned binary definitions. Adding
 a method, route, private DTO or binary definition without evidence fails CI.
+
+`response_shapes_contract`, `stream_shapes_contract` and `binary_shapes_contract` decode each
+fixture and fail when its model leaves anything unread at any depth: a field that no type
+names, or a value kept as sent because its type refused it. Renaming a field in the facts
+therefore fails the test of every message that states it. For streams
+`tests/ci/test_response_shapes.py` also fails when the facts name a field that no frame
+states. The fields left unread on purpose are listed
+in those tests by name with the reason, and a listed field that nothing needs fails too:
+
+| Field | Reason |
+| --- | --- |
+| `totalAvailableBalance` of the Portfolio Margin Pro account | The page says to ignore it, and its example is not a number |
+| `quoteNotionalLimit` in a binary reply to an order through smart order routing | Such an order refuses the parameter |
+| `futureField` and `futureSessionField` | Synthetic fields that no page documents |
+
+The first two tests also add a field to every object of every message, and fail unless it is
+reported at its place. The generated `tests/support/unread_models.rs` lists the models that
+this check walks.
+
 `tests/ci/test_reply_amounts.py` fails when a price, quantity or rate in a JSON reply
 fixture is not a field of its schema, where it would reach the caller only in `extra`.
 It also fails when a name that is an exact decimal in one reply is text or an integer in
 another. `response_shapes_contract` and `stream_shapes_contract` replace each number in
-those fixtures with text and fail when the model still accepts the body. The fields that
+those fixtures with text and fail when the model still reads the body as before. The fields that
 are text on purpose, such as identities and result codes, are listed there by name with
 the reason.
 `scripts/codegen/generate.py --check` checks the dispatchers and ledger offline.
@@ -97,6 +116,12 @@ order variant and bypass Decimal validation.
 
 Additional corrections from the all-product audit:
 
+- The session replies type `returnRateLimits`, and on Spot `userDataStream`. Margin's
+  `eventStreamTerminated` is a boxed event like the others, so a field it gains is kept.
+- USDⓈ-M `!contractInfo` types the pair `ps`, and COIN-M `!forceOrder@arr` also outside `o`,
+  because each stream carries the rows of both markets.
+- Spot types the fields that only the [SBE schema states](core-protocols.md#api-sbe), such as
+  `orderCapacity`.
 - Spot WS trading-day tickers accept scalar and array results. Reference prices
   require a present, nullable price and no fabricated success `code`. SOR accepts
   the documented WS array and native SBE scalar, retaining typed commission asset,
@@ -154,6 +179,10 @@ update their matches and conditional field access. Request identity validation,
 mutation retry policy and withdrawal exclusions are unchanged.
 
 ## Source disagreements and limits
+
+The catalog pages of the Futures batch order methods show one row that merges an accepted
+order with the `code` and `msg` of a refused one, and the Options `exchangeInformation` page one
+filter that merges a price filter with a lot size filter. The fixtures state each by itself.
 
 The migrated catalog omits some whole-body unions and misplaces USDⓈ-M WS book
 levels. Legacy official pages supply the missing examples. Both documented

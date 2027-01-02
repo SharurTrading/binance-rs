@@ -885,7 +885,7 @@ mod sockets {
             matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::UserLiabilityChange(_),})if g==generation)
         );
         assert!(
-            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated{event_time:124},})if g==generation)
+            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated(event),})if g==generation&&event.upper_e==124)
         );
         client.close().await.unwrap();
         assert!(matches!(events.recv().await,Some(margin::ApiEvent::Retired(g))if g==generation));

@@ -846,7 +846,16 @@ def generate_events(coverage):
         /// Current server timestamp.
         #[serde(rename="serverTime")]
         pub server_time:Option<i64>,
-        /// Authenticated API key; redacted by default.
+        /// Whether responses on this connection state their rate limits by default.
+        #[serde(rename="returnRateLimits")]
+        pub return_rate_limits:Option<bool>,
+    '''
+    if PRODUCT=='spot':
+        text+='''    /// Whether the connection has an active user data stream subscription.
+        #[serde(rename="userDataStream")]
+        pub user_data_stream:Option<bool>,
+    '''
+    text+='''        /// Authenticated API key; redacted by default.
         #[serde(rename="apiKey")]
         pub api_key:Option<SensitiveString>,
         /// Unknown future session fields.
@@ -948,7 +957,7 @@ def main():
     check='--check' in sys.argv
     files=['rest_models.rs','rest_requests.rs','ws_models.rs','ws_requests.rs','stream_models.rs','stream_names.rs','event_payloads.rs','enums.rs']
     paths=[*(product_root(p)/f for p in ['usdm','spot','coinm'] for f in files), ROOT/'schema/coverage.json', ROOT/'schema/spot-coverage.json', ROOT/'schema/coinm-coverage.json']
-    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'schema/response-shape-coverage.json']
+    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'tests/support/unread_models.rs',ROOT/'schema/response-shape-coverage.json']
     before={p:p.read_bytes() if p.exists() else None for p in paths}
     rest_products = ['wallet','convert','margin','options','sub_account',*ADVANCED_PRODUCTS]
     paths += [*(product_root(p)/f for p in rest_products for f in ['rest_models.rs','rest_requests.rs']),*(product_root(p)/'enums.rs' for p in rest_products),*(ROOT/'schema'/f'{fact_name(p)}-coverage.json' for p in rest_products),*(CORE_TRADING/'options'/f for f in ['stream_models.rs','stream_names.rs']),CORE_TRADING/'margin/stream_models.rs']

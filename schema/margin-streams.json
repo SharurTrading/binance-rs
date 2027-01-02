@@ -735,6 +735,28 @@
           "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25"
         ],
         "x-announced-effective-date": "2026-10-14"
+      },
+      "eventStreamTerminated": {
+        "type": "object",
+        "properties": {
+          "e": {
+            "type": "string",
+            "enum": [
+              "eventStreamTerminated"
+            ]
+          },
+          "E": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "e",
+          "E"
+        ],
+        "x-sources": [
+          "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated"
+        ]
       }
     }
   },

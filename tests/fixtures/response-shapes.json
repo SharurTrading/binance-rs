@@ -26194,12 +26194,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1571110484038,
+          "updateTime": 1571110484038
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0710"
+      "id": "json-0710",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26231,12 +26234,15 @@
           "origType": "LIMIT",
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0711"
+      "id": "json-0711",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26269,12 +26275,15 @@
           "workingType": "CONTRACT_PRICE",
           "priceProtect": false,
           "priceMatch": "NONE",
-          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "selfTradePreventionMode": "EXPIRE_MAKER"
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0712"
+      "id": "json-0712",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -27476,7 +27485,10 @@
                 "filterType": "PRICE_FILTER",
                 "minPrice": "0.02",
                 "maxPrice": "80000.01",
-                "tickSize": "0.01",
+                "tickSize": "0.01"
+              },
+              {
+                "filterType": "LOT_SIZE",
                 "minQty": "0.01",
                 "maxQty": "100",
                 "stepSize": "0.01"
@@ -27512,7 +27524,8 @@
           }
         ]
       },
-      "id": "json-0760"
+      "id": "json-0760",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "options",
@@ -33160,12 +33173,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 0,
+          "goodTillDate": 0
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0902"
+      "id": "json-0902",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33198,12 +33214,15 @@
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
           "goodTillDate": 0,
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0903"
+      "id": "json-0903",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33234,12 +33253,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 1693207680000,
+          "goodTillDate": 1693207680000
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0904"
+      "id": "json-0904",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",

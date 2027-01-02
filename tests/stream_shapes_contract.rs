@@ -5,16 +5,24 @@
 #![allow(clippy::unwrap_used, reason = "synthetic stream corpus")]
 #[path = "support/stream_shape_dispatch.rs"]
 mod dispatch;
+#[path = "support/documented_fields.rs"]
+mod documented_fields;
 #[path = "support/documented_numbers.rs"]
 mod documented_numbers;
+#[path = "support/objects.rs"]
+mod objects;
+#[path = "support/unread.rs"]
+mod unread;
 
-/// What the dispatch checks of each documented event and its model.
-fn known<T>(decoded: &T, unknown: impl FnOnce(&T) -> bool) -> Result<(), String> {
-    if unknown(decoded) {
-        return Err("documented event became unknown".into());
-    }
-    Ok(())
-}
+use serde_json::Value;
+use unread::{Checked, typed};
+
+/// Event fields that no type reads on purpose.
+const UNTYPED: &[documented_fields::Untyped] = &[(
+    &["executionReport"],
+    &[".futureField"],
+    "a synthetic field that no page documents",
+)];
 
 /// Event fields that are text on purpose although an example shows a number.
 const TEXT: &[documented_numbers::Text] = &[
@@ -58,42 +66,33 @@ const TEXT: &[documented_numbers::Text] = &[
     ),
 ];
 
+fn corpus() -> Value {
+    serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap()
+}
+
+/// What the model of `case` makes of `event`.
+fn check(case: &Value, event: Value) -> Checked {
+    dispatch::check(case["model"].as_str().unwrap(), event)
+}
+
 #[test]
-fn all_documented_market_and_private_event_shapes_decode() {
-    let corpus: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
-    let mut failures = Vec::new();
-    for case in corpus["cases"].as_array().unwrap() {
-        let value = case["unwrap"].as_str().map_or_else(
-            || case["response"].clone(),
-            |field| case["response"][field].clone(),
-        );
-        if let Err(error) = dispatch::check(case["model"].as_str().unwrap(), value) {
-            failures.push(format!(
-                "{} {}/{}: {error}",
-                case["id"], case["product"], case["operation"]
-            ));
-        }
-    }
-    assert!(
-        failures.is_empty(),
-        "native stream failures:\n{}",
-        failures.join("\n")
-    );
+fn every_field_of_every_documented_event_is_typed() {
+    documented_fields::assert_every_field_is_read(&corpus(), UNTYPED, check);
+}
+
+#[test]
+fn a_field_that_no_model_names_is_reported_at_every_depth_of_every_event() {
+    documented_fields::assert_an_added_field_is_never_missed(&corpus(), &[], check);
 }
 
 #[test]
 fn a_documented_number_that_is_not_a_number_is_refused_in_every_event() {
-    let corpus = serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
-    documented_numbers::assert_refused_when_malformed(&corpus, TEXT, |case, event| {
-        dispatch::check(case["model"].as_str().unwrap(), event)
-    });
+    documented_numbers::assert_refused_when_malformed(&corpus(), TEXT, check);
 }
 
 /// Pointers of every symbol (`s`) and pair (`ps`) an event states. `ps` is a position side
 /// on account and order events.
-fn symbols(value: &serde_json::Value, path: &str, found: &mut Vec<String>) {
-    use serde_json::Value;
+fn symbols(value: &Value, path: &str, found: &mut Vec<String>) {
     match value {
         Value::Object(members) => {
             for (key, member) in members {
@@ -121,8 +120,7 @@ fn symbols(value: &serde_json::Value, path: &str, found: &mut Vec<String>) {
 /// evidence where the event reports an order.
 #[test]
 fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
-    let corpus: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    let corpus = corpus();
     for product in ["usdm", "coinm"] {
         let mut checked = 0;
         for case in corpus["cases"].as_array().unwrap() {
@@ -135,7 +133,7 @@ fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
                 let mut event = case["response"].clone();
                 *event.pointer_mut(&pointer).unwrap() = "".into();
                 assert!(
-                    dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
+                    check(case, event) != Ok(Vec::new()),
                     "{product}/{} reads an empty {pointer}",
                     case["operation"]
                 );
@@ -150,8 +148,7 @@ fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
 /// component assets of a composite index and the name of a COIN-M index.
 #[test]
 fn an_empty_component_asset_or_index_name_is_refused() {
-    let corpus: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    let corpus = corpus();
     for (product, operation, pointer) in [
         ("usdm", "compositeIndexSymbolInformationStreams", "/c/0/b"),
         ("usdm", "compositeIndexSymbolInformationStreams", "/c/0/q"),
@@ -166,7 +163,7 @@ fn an_empty_component_asset_or_index_name_is_refused() {
         let mut event = case["response"].clone();
         *event.pointer_mut(pointer).unwrap() = "".into();
         assert!(
-            dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
+            check(case, event).is_err(),
             "{product}/{operation} reads an empty {pointer}"
         );
     }

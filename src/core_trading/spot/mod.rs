@@ -29,6 +29,7 @@ mod recovery_streams;
 pub mod rest_models;
 pub mod rest_requests;
 pub mod sbe;
+mod selection;
 pub mod stream_models;
 mod stream_names;
 pub mod streams;

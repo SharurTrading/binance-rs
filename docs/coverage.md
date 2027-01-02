@@ -236,6 +236,54 @@ far is refused or only comes back shorter, so check the times of the rows you re
 | The three history download links | Expire after 7 days |
 | [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
 
+### Parameter combinations
+
+Checked **2027-01-02** against every parameter and note of both catalogs. The client refuses these
+before sending, over REST and the WebSocket API. COIN-M has the same rules for its orders, and
+[more for its reads](spot-coinm-coverage.md#coin-m-parameter-combinations).
+
+| Request | Refused | What its page says |
+| --- | --- | --- |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-order), cancel and modify an order, query an open order, [amendment history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-order-modify-history) | Neither `orderId` nor `origClientOrderId` | One of them must be sent. With both, `orderId` prevails where the page says what happens, so both are sent |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order) and cancel an algo order | Neither `algoId` nor `clientAlgoId` | One of them must be sent. The pages do not say what happens with both, which are sent |
+| [Conversion status](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status) | Neither `orderId` nor `quoteId` | "Either orderId or quoteId is required". The page does not say what happens with both, which are sent |
+| [Conversion quote](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#send-quote-request) | Both amounts, or none | "Either fromAmount or toAmount should be sent" |
+| [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | Both lists, or none | [See above](#batch-cancels) |
+| [Modification](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order), alone or in a batch | Without `quantity` or `price` | "Both `quantity` and `price` must be sent". So `priceMatch`, which cannot stand beside `price`, cannot be used on a modification, although the page lists it. [The evidence](futures-modify-order-evidence.md) has the pages of both markets |
+| `MARKET` order, alone, in a batch or as a test | `price` | The [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition): "`MARKET` orders have no price". Were it ignored, an order meant to keep to a price would trade at any |
+| Every new order | `priceMatch` with `price`, or on a type other than `LIMIT`, `STOP` and `TAKE_PROFIT` | "only available for" these types, and not "together with `price`" |
+| [Algo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) and [test](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order) orders | An activation price or `callbackRate` on a type other than `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET` orders" |
+| Test order | `stopPrice` on a `LIMIT`, `MARKET` or `TRAILING_STOP_MARKET` | "Used with" the four stop and take-profit types |
+| Algo order | `priceProtect` `true` on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET` | "Used with" these two; the Chinese page says only these. `false` is the default and is sent |
+| Algo and test orders | `closePosition` `true` with `quantity` or `reduceOnly`, on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET`, or for a `BUY` on the `LONG` side or a `SELL` on the `SHORT` side | It "cannot be used" with any of these |
+| Every order | `reduceOnly` with `positionSide` `LONG` or `SHORT` | "Cannot be sent in Hedge Mode" |
+
+A member of a [batch](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#place-multiple-orders) may state only the values that its page lists for
+a field, as a single order may. That refuses a `priceMatch` of `NONE`, which the definitions have
+but no request lists: leave the field out instead.
+
+These notes do not rule a request out, or depend on what the client does not know. The request is
+sent, and Binance answers:
+
+- `aggTrades` with `fromId` and a time. The page asks for one or the other because both "might
+  cause response timeout".
+- [Convert pairs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#list-all-convert-pairs) without an asset. The page asks for at least
+  one, and then says that without them "only partial token pairs will be returned".
+- `positionSide`, which must be sent in Hedge Mode, on an order that leaves it out. The mode is a
+  state of the account.
+- A `price` on a `STOP_MARKET`, `TAKE_PROFIT_MARKET` or `TRAILING_STOP_MARKET`. They execute at
+  market, but no page says that they cannot have one.
+- `triggerPrice` on a `TRAILING_STOP_MARKET` algo order. The page names no types for it.
+- A time in force on a type that does not require one, such as `MARKET`. The
+  [error page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/error-code) refuses one "when not
+  required" (`-1114`) without naming a type.
+- `selfTradePreventionMode` with a time in force that gives it no effect.
+- `goodTillDate` with another time in force than `GTD`. The pages do not say that the others cannot
+  have one.
+- `priceProtect` on a test order, whose page names no types for it.
+- `stopPrice` in a batch of modifications. Only the stop types "need" it, and the request does not
+  state the type of the order.
+
 ## Change log 2026-09-28 to 2026-12-03
 
 The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M from 2026-09-28,

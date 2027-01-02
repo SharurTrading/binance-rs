@@ -7,7 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::exact::Exact;
+use crate::core::decode::{part_as, whole_part};
 use crate::core::wire::{KlineRow, PriceRow};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
@@ -139,19 +139,16 @@ pub enum BatchResult<T> {
 }
 impl<'de, T: DeserializeOwned> Deserialize<'de> for BatchResult<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(d)?;
-        if value
+        let value = whole_part(d)?;
+        let refused = value
             .get("code")
             .and_then(Value::as_i64)
-            .is_some_and(|code| code < 0)
-        {
-            return Ok(serde::Deserialize::deserialize(Exact(&value))
-                .map_or_else(|_| Self::Unknown(value.into()), Self::Failure));
-        }
-        Ok(serde::Deserialize::deserialize(Exact(&value))
+            .is_some_and(|code| code < 0);
+        let success = if refused { None } else { part_as(&value) };
+        Ok(success
             .map(Self::Success)
-            .or_else(|_| serde::Deserialize::deserialize(Exact(&value)).map(Self::Failure))
-            .unwrap_or_else(|_| Self::Unknown(value.into())))
+            .or_else(|| part_as(&value).map(Self::Failure))
+            .unwrap_or_else(|| Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))
     }
 }
 

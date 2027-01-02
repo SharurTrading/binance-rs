@@ -81,7 +81,7 @@ fn captured_usdm_cross_margin_update_decodes_exactly() {
             position.ma.as_ref().and_then(|ma| ma.as_str()),
             Some("USDT")
         );
-        assert!(!position.extra.contains_key("ma"));
+        assert!(position.extra.as_value().get("ma").is_none());
         for field in ["ep", "cr", "up"] {
             let exact =
                 binance_client::Decimal::from_str_exact(raw_position[field].as_str().unwrap())

@@ -12,7 +12,6 @@ use crate::Decimal;
 use crate::SensitiveString;
 use crate::Symbol;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Provider-native `AccountInformationResponse` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1875,8 +1874,14 @@ pub struct TakerBuySellVolumeResponseItem {
 /// Exact response for `takerBuySellVolume`.
 pub type TakerBuySellVolumeResponse = Vec<TakerBuySellVolumeResponseItem>;
 
-/// Exact response for `testConnectivity`.
-pub type TestConnectivityResponse = BTreeMap<String, serde_json::Value>;
+/// Provider empty object receipt with retained future fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TestConnectivityResponse {
+    /// Future fields; never logged implicitly.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
 
 /// Provider-native `Ticker24hrPriceChangeStatisticsResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -13,11 +13,12 @@ sys.path.insert(0, str(ROOT / 'scripts/codegen'))
 import generate  # noqa: E402
 
 # The ways Binance's notes state how far apart `startTime` and `endTime` may be.
+# What a read returns when `startTime` is left out is not one: there is no range to check.
 BETWEEN = re.compile(
     r'time between `?startTime|interval between `?startTime|difference between `startTime'
     r'|between parameter `startTime|query time (?:period|range) must|query range'
     r'|`startTime` and `endTime` cannot|Less than 24 hours between|between startTime and endTime'
-    r'|data within \d+ days before `endTime`', re.IGNORECASE)
+    r'|(?<!startTime` is not sent, )data within \d+ days before `endTime`', re.IGNORECASE)
 
 
 def documented():

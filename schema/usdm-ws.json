@@ -1999,7 +1999,8 @@
       },
       "path": "/order.modify",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [

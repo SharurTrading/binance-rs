@@ -552,6 +552,7 @@ def generate(kind):
         setters=[]
         enums=[]
         bounds=[]
+        lists=[]
         for key,s in props.items():
             typ = request_type(models,s,name+pascal(key)+'Input',key)
             setter = snake(key)
@@ -576,6 +577,10 @@ def generate(kind):
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
             if s.get('enum'):
                 enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
+            # The USD-M catalog states the maximum of a list as `maxLength`.
+            longest = s.get('maxItems', s.get('maxLength')) if s.get('type')=='array' else None
+            if longest is not None:
+                lists.append(f'validate_list(p, {lit(key)}, {longest})?;')
             if typ=='i64' and ('minimum' in s or 'maximum' in s):
                 bounds.append('('+lit(key)+', '+format(s.get('minimum',-9223372036854775808),'_')+', '+format(s.get('maximum',9223372036854775807),'_')+')')
         margin_open_orders = ((PRODUCT == 'margin' and op['operationId'] == 'queryMarginAccountsOpenOrders')
@@ -607,7 +612,7 @@ def generate(kind):
         definitive = 'super::validation::definitive' + ('_repayment' if op.get('x-repayment') else '')
         op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, scope: {weight_scope(PRODUCT, op)}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
         required_rust='&['+', '.join(lit(v) for v in sorted(required))+']'
-        validation=f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
+        validation=f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; {"".join(lists)} super::validation::validate({lit(op["operationId"])}, p)'
         # The weight admission charges, reported before sending; the venue's pools only.
         weight_fn = ['    /// The weight admission charges this request against its pool\'s minute weight',
             '    /// window, as the venue documents it for these parameters; read before sending.',
@@ -717,6 +722,7 @@ def generate(kind):
     request_text='\n\n'.join(requests)
     imports=['use serde::Serialize;','use crate::Error;','use crate::core::{Request, Operation, Security, WeightScope, validate_parameters};']
     if re.search(r'\bparameters\(', request_text):imports.append('use crate::core::parameters;')
+    if re.search(r'\bvalidate_list\(', request_text):imports.append('use crate::core::validate_list;')
     for token in ['Symbol','ClientOrderId','SensitiveString','Decimal']:
         if re.search(r'(?<!::)\b'+token+r'\b',request_text):imports.append(f'use super::{token};' if PRODUCT == 'spot' and token == 'ClientOrderId' else f'use crate::{token};')
     # Nested input objects are emitted into the models module and imported here.

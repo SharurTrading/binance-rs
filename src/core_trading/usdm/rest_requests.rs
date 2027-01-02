@@ -13,6 +13,7 @@ use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
 use crate::core::parameters;
+use crate::core::validate_list;
 use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
@@ -6290,6 +6291,8 @@ impl Request for CancelMultipleOrders {
             &[],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
         )?;
+        validate_list(p, "orderIdList", 10)?;
+        validate_list(p, "origClientOrderIdList", 10)?;
         super::validation::validate("cancelMultipleOrders", p)
     }
     fn cost_with_parameters(

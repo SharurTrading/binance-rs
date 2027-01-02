@@ -1518,7 +1518,8 @@
       },
       "path": "/fapi/v1/order/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1600,7 +1601,8 @@
       },
       "path": "/fapi/v1/trade/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1682,7 +1684,8 @@
       },
       "path": "/fapi/v1/income/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1840,7 +1843,8 @@
       },
       "path": "/fapi/v1/income",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history",
+      "x-parameters-notes": "- Income history only contains data for the last three months."
     },
     {
       "tags": [
@@ -11060,7 +11064,8 @@
       },
       "path": "/fapi/v1/forceOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders",
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried"
     },
     {
       "tags": [

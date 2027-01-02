@@ -322,6 +322,24 @@ pub(crate) fn validate_parameters(
     Ok(())
 }
 
+/// Refuse a list of more members than its page allows in one request.
+pub(crate) fn validate_list(
+    p: &impl ParameterView,
+    name: &str,
+    longest: usize,
+) -> Result<(), Error> {
+    let Some(value) = p.get(name) else {
+        return Ok(());
+    };
+    let members = value
+        .as_array()
+        .ok_or(Error::Validation("request list parameter"))?;
+    if members.len() > longest {
+        return Err(Error::Validation("documented request list maximum"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -10,6 +10,7 @@ use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
 use crate::core::parameters;
+use crate::core::validate_list;
 use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
@@ -2163,6 +2164,7 @@ impl Request for Ticker {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("ticker", p)
     }
     fn cost_with_parameters(
@@ -2264,6 +2266,7 @@ impl Request for Ticker24hr {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("ticker24hr", p)
     }
     fn cost_with_parameters(
@@ -2553,6 +2556,7 @@ impl Request for TickerTradingDay {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 100)?;
         super::validation::validate("tickerTradingDay", p)
     }
     fn cost_with_parameters(

@@ -96,7 +96,9 @@ History authority is rechecked before dispatch. For endpoints documenting three
 months without a month-end convention, local admission refuses timestamps certainly
 older than that window and leaves the boundary day to the venue; operator
 timestamps are preserved exactly. Order history follows its documented five-day
-window.
+window. Binance applies one more limit itself: a [single order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade#query-single-order) that
+ended `CANCELED` or `REJECTED` without a fill is not found once it was created over three days
+ago.
 
 ## Streams and depth evidence
 

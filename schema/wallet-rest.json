@@ -1492,7 +1492,8 @@
       "path": "/sapi/v1/asset/dribblet",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- Only return last 100 records\n- Only return records after 2020/12/01"
     },
     {
       "tags": [

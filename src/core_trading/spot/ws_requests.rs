@@ -10,6 +10,7 @@ use super::ws_models::UserDataFilterInput;
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
+use crate::core::validate_list;
 use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
@@ -1193,6 +1194,7 @@ impl Request for Ticker {
             ],
             &[],
         )?;
+        validate_list(p, "symbols", 200)?;
         super::validation::validate("ticker", p)
     }
     fn cost_with_parameters(

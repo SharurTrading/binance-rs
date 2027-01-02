@@ -41,7 +41,9 @@ pub(crate) use request::{
     ExitRead, Operation, PositionModeControl, ReadStreamControl, RecoveryRead, Request, Security,
     WeightScope,
 };
-pub(crate) use request::{ParameterView, Parameters, parameters, validate_parameters};
+pub(crate) use request::{
+    ParameterView, Parameters, parameters, validate_list, validate_parameters,
+};
 pub(crate) use socket::{Socket, SocketEvent};
 pub(crate) use socket_uri::SocketUri;
 pub(crate) use time::validate_url;

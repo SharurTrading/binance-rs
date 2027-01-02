@@ -614,7 +614,7 @@
           }
         }
       },
-      "x-parameters-notes": "- Total Algo open orders max allowed: `30` orders.\n- `duration` cannot be less than 5 minutes or greater than 24 hours."
+      "x-parameters-notes": "- Total Algo open orders max allowed: `30` orders.\n- `quantity * 60 / duration` must be greater than `minQty`.\n- `duration` cannot be less than 5 minutes or greater than 24 hours.\n- For delivery contracts, TWAP end time should be one hour earlier than symbol delivery time."
     },
     {
       "operationId": "volumeParticipationFutureAlgo",

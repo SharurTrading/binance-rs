@@ -18,7 +18,8 @@ pub(crate) fn required(p: &impl ParameterView, names: &[&str]) -> Result<(), Err
     Ok(())
 }
 
-/// A batch cancellation names its orders in one of two lists, each of at most ten:
+/// A batch cancellation names its orders in one of two lists. The generated bindings hold each
+/// to its documented ten orders; an empty list names none:
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders>.
 pub(crate) fn cancellation_lists(p: &impl ParameterView) -> Result<(), Error> {
@@ -30,10 +31,8 @@ pub(crate) fn cancellation_lists(p: &impl ParameterView) -> Result<(), Error> {
         let orders = list
             .as_array()
             .ok_or(Error::Validation("batch cancellation identities"))?;
-        if orders.is_empty() || orders.len() > 10 {
-            return Err(Error::Validation(
-                "documented ten-order cancellation maximum",
-            ));
+        if orders.is_empty() {
+            return Err(Error::Validation("empty batch cancellation list"));
         }
     }
     Ok(())

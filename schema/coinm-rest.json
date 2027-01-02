@@ -498,7 +498,7 @@
       "path": "/dapi/v1/order/asyn",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history",
-      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
+      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- This endpoint uses the IP rate limit bucket and costs 1000 weight per call. The maximum is 2 calls per minute; the 3rd call within the same minute will trigger a ban.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -578,7 +578,7 @@
       "path": "/dapi/v1/trade/asyn",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-trade-history",
-      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
+      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- This endpoint uses the IP rate limit bucket and costs 1000 weight per call. The maximum is 2 calls per minute; the 3rd call within the same minute will trigger a ban.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -658,7 +658,7 @@
       "path": "/dapi/v1/income/asyn",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-transaction-history",
-      "x-parameters-notes": "- The request limit is 100 times per month, shared across the front end download page and rest api, as well as between USDⓈ-M and COIN-M contracts.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
+      "x-parameters-notes": "- The request limit is 100 times per month, shared across the front end download page and rest api, as well as between USDⓈ-M and COIN-M contracts.\n- This endpoint uses the IP rate limit bucket and costs 1000 weight per call. The maximum is 2 calls per minute; the 3rd call within the same minute will trigger a ban.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -741,7 +741,8 @@
       },
       "path": "/dapi/v1/order/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -824,7 +825,8 @@
       },
       "path": "/dapi/v1/trade/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-trade-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -907,7 +909,8 @@
       },
       "path": "/dapi/v1/income/asyn/id",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-transaction-history-download-link-by-id",
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "tags": [
@@ -1596,7 +1599,8 @@
       "path": "/dapi/v1/aggTrades",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list",
-      "x-parameters-notes": "- only trade histories within the past 48 hours (counted from now) can be queried\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 1 hour."
+      "x-parameters-notes": "- only trade histories within the past 48 hours (counted from now) can be queried\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 1 hour.",
+      "x-parameters-notes-cn": "- 接口仅支持查询最近24小时的交易数据"
     },
     {
       "tags": [
@@ -7761,7 +7765,8 @@
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#users-force-orders",
       "x-ip-weight": 0,
-      "x-parameters-notes": "- Only support querying data in the past 90 days"
+      "x-parameters-notes": "- Only support querying data in the past 90 days",
+      "x-parameters-notes-cn": "- 如果没有传\"startTime\", 只会返回\"endTime\"之前 200 天内的数据"
     },
     {
       "tags": [

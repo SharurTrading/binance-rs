@@ -1302,7 +1302,8 @@
           }
         }
       },
-      "x-parameters-notes": "- The interval between `startTime` and `endTime` can not exceed 200 days:"
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` can not exceed 200 days:",
+      "x-parameters-notes-cn": "- 如果`startTime` 和 `endTime` 均未发送, 只会返回最近7天的数据.\n- 仅保留最近3个月的数据。"
     },
     {
       "operationId": "getDownloadIdForCmFuturesOrderHistory",
@@ -1448,7 +1449,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTradeHistory",
@@ -1594,7 +1596,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTransactionHistory",
@@ -1740,7 +1743,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForUmFuturesOrderHistory",
@@ -2445,7 +2449,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTradeDownloadLinkById",
@@ -2522,7 +2527,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTransactionDownloadLinkById",
@@ -2599,7 +2605,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmIncomeHistory",
@@ -2741,7 +2748,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Income history only contains data for the last three months"
     },
     {
       "operationId": "getUserCommissionRateForCm",
@@ -3263,7 +3271,7 @@
           }
         }
       },
-      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryMarginMaxWithdraw",
@@ -3468,7 +3476,7 @@
           }
         }
       },
-      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryPortfolioMarginNegativeBalanceInterestHistory",
@@ -5248,7 +5256,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cancelMarginAccountAllOpenOrdersOnASymbol",
@@ -6931,7 +6940,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cmAccountTradeList",
@@ -8026,7 +8036,8 @@
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
       },
-      "x-parameters-notes": "- created time + 7 days  * The query time period must be less than 7 days( default as the recent 7 days)."
+      "x-parameters-notes": "- These orders will not be found:\n- order strategyStatus is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days  * The query time period must be less than 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- **注意:** - 请注意，如果订单满足如下条件，不会被查询到： - 订单的最终状态为 `CANCELED` 或者 `EXPIRED`, 并且 - 订单没有任何的成交记录, 并且 - 订单生成时间 + 3 天 < 当前时间 - 查询时间范围最大不得超过 7 天(默认查询最近 7 天内的数据)."
     },
     {
       "operationId": "queryAllCmOrders",
@@ -8188,7 +8199,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "queryAllCurrentCmOpenConditionalOrders",
@@ -8884,7 +8896,8 @@
           }
         }
       },
-      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days)."
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- 订单的最终状态为 `CANCELED` 或 `EXPIRED`，并且\n- 订单没有任何的成交记录，并且\n- 订单生成时间 + 3天  * 查询时间范围最大不得超过7天"
     },
     {
       "operationId": "queryCmConditionalOrderHistory",
@@ -9035,7 +9048,9 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days < current time",
+      "x-parameters-notes-cn": "- 订单生成时间 + 3天 < 当前时间"
     },
     {
       "operationId": "queryCmModifyOrderHistory",
@@ -10268,7 +10283,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried"
     },
     {
       "operationId": "queryUsersMarginForceOrders",
@@ -10546,7 +10562,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- If `startTime` is not sent, data within 7 days before `endTime` can be queried"
     },
     {
       "operationId": "umAccountTradeList",

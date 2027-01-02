@@ -202,7 +202,8 @@ release only their own admission-interval weight reservation, never observed
 venue usage. Failed/ambiguous responses retain the reservation. UM/CM clients from
 `Config::new` share one futures IP pool per environment; an account shared across
 them still needs one explicit owner. COIN-M order and trade history download jobs enforce their own
-eight-per-calendar-month quotas and do not borrow USDⓈ-M quotas. Transaction-history jobs draw on one
+eight-per-calendar-month quotas and do not borrow USDⓈ-M quotas. Each job weighs 1,000, so a third
+in one minute is refused before sending; Binance documents that it would bring a ban. Transaction-history jobs draw on one
 quota of 100 a month across both futures markets, as the
 [2026-10-20 change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-10-20)
 states; an account owner shared by both clients counts them together. Clones share budgets; `for_account()` retains a common IP owner.
@@ -221,7 +222,9 @@ bindings. The comparison found two limits that the client did not hold:
   ends before it starts, is refused before sending.
 - [`ticker`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market#ticker), `ticker/24hr` and `ticker/tradingDay` take at most
   100 symbols on REST, and [`ticker`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market#ticker) at most 200 on the WebSocket
-  API. The client does not count them: Binance refuses a longer list.
+  API. A longer list is refused before sending. The other reads that take a list state no
+  maximum, `ticker.24hr` and `ticker.tradingDay` on the WebSocket API among them, so the client
+  sets none.
 
 Where the catalogs and the facts still differ:
 
@@ -597,10 +600,21 @@ request is built, as on [USDⓈ-M](coverage.md#documented-limits):
 | [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history) and the three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year, taken as 366 days |
 | [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |
 
-The limits that Binance applies itself are those [listed for USDⓈ-M](coverage.md#documented-limits),
-with these differences. The Chinese note of `aggTrades` says 24 hours where the English one
-says 48. `forceOrders` covers only the past 90 days. The page of `positionMargin/history`
-states no limit.
+The other limits depend on Binance's clock or on the state of the account, so the client sends
+the request and Binance decides. They are not the same as on USDⓈ-M:
+
+| Operation | What Binance documents |
+| --- | --- |
+| [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Only the past 48 hours in the English note, 24 in the Chinese one |
+| [`historicalTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#old-trades-lookup) | Only the last month |
+| The `/futures/data/` statistics | Only the latest 30 days, open interest included |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list), [`orderAmendment`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#get-order-modify-history) | Only the past 3 months |
+| [`order`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-order), `allOrders`, [`algoOrder`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order), `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
+| [`forceOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#users-force-orders) | Only the past 90 days. Without `startTime`, the Chinese note returns the 200 days before `endTime`; the English one does not say |
+| [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
+| The three [history download links](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-futures-order-history-download-link-by-id) | Expire after 7 days |
+
+The pages of `income` and `positionMargin/history` do not say how far back they reach.
 
 The sources leave two points open. The REST page's `type` list for a new algo order also
 holds `LIMIT` and `MARKET`, while its description and the WebSocket API page give only the

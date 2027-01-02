@@ -206,9 +206,11 @@ far is refused or only comes back shorter, so check the times of the rows you re
 | `historicalTrades` | Only the last month |
 | The `/futures/data/` statistics | Only the latest 30 days; open interest, the latest month |
 | `userTrades`, `orderAmendment` | Only the past 3 months |
+| [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history) | Only the last 3 months; without times, the last 7 days. Older rows come from a download job |
 | `positionMargin/history` | Only the past 30 days |
 | `order`, `allOrders`, `algoOrder`, `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
 | `forceOrders` | Without `startTime`, the 7 days before `endTime` |
+| The three history download links | Expire after 7 days |
 | [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
 
 ## Change log 2026-09-28 to 2026-12-03
@@ -256,10 +258,6 @@ no builder accepts it, since no request page lists it
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The query reply of that
 recording also carries `isActivated`, which no page lists. `QueryAlgoOrderResponse` types it
 as an optional boolean, as on COIN-M.
-
-Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
-and returns the last seven days when no time is given; older rows come from a
-download job.
 
 ## REST operations
 

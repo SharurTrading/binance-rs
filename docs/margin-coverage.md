@@ -83,6 +83,10 @@ applies them:
 - capital flow and interest history cover only the past 90 days;
 - a [trading pair's isolated account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#disable-isolated-margin-account) can be
   disabled once in 24 hours;
+- [leaving special key mode](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#exit-special-key-mode) needs an account without liabilities
+  that is not in liquidation, and blocks new special keys for a time, 24 hours by default;
+- on the [limit price pairs](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-limit-price-pairs), a buy order priced over 15%
+  above the index price or a sell order priced over 15% below it is rejected;
 - a small-liability exchange takes only liabilities worth less than 10 USDT;
 - an account whose [borrow or repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#margin-account-borrow-repay) is still
   being processed answers `-3007`. Binance suggests 100 ms between requests.

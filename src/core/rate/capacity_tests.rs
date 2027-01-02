@@ -292,6 +292,31 @@ fn transaction_history_jobs_of_both_futures_markets_share_one_monthly_quota() {
     }
 }
 
+/// Binance documents at most two COIN-M download jobs a minute, and a ban for the third. The
+/// weight of the jobs enforces that:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history>.
+#[test]
+fn a_third_coinm_download_job_in_one_minute_is_refused_before_it_is_sent() {
+    use crate::{coinm::rest_requests as coinm, core::Request};
+    let none = BTreeMap::new();
+    let orders = coinm::GetDownloadIdForFuturesOrderHistory::new();
+    let trades = coinm::GetDownloadIdForFuturesTradeHistory::new();
+    let transactions = coinm::GetDownloadIdForFuturesTransactionHistory::new();
+    let budgets = Budgets::new(BudgetLimits::coinm()).unwrap();
+    for cost in [
+        orders.cost_with_parameters(&none).unwrap(),
+        trades.cost_with_parameters(&none).unwrap(),
+    ] {
+        budgets.admit(cost, 60_000).unwrap();
+    }
+    let third = transactions.cost_with_parameters(&none).unwrap();
+    assert!(matches!(
+        budgets.admit(third, 60_000),
+        Err(Error::Admission { .. })
+    ));
+    budgets.admit(third, 120_000).unwrap();
+}
+
 #[test]
 fn spot_full_weight_raw_and_connection_budgets_share_an_ip_owner() {
     let budgets = Budgets::new(BudgetLimits::spot()).unwrap();

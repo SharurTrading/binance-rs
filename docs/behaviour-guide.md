@@ -722,8 +722,8 @@ account, list or answer:
   lists, the [tokenized assets](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets)
   and [open orders](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders)
   of Stocks, and Wallet's [asset tags](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-spot-asset-tags);
-- the histories whose requests can name neither, because only another time or page could leave
-  the odd row out:
+- the histories whose requests can name neither, so no filter by asset or contract could
+  leave the odd row out:
   Convert's [trades](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history),
   Margin's [liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
   and [small liability exchanges](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-history),
@@ -750,8 +750,9 @@ account, list or answer:
   be `PENDING`, and the [repayment history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
   lists it by the same `repayId`. Read `success` of `margin/repay-debt`.
 
-Only assets are kept this way. Another identity in these replies, such as the symbol of an
-Options position or the `network` of a coin, still refuses the reply when its type refuses it.
+Apart from the account alias and the contract address described above, only assets are kept this
+way. Another identity in these replies, such as the symbol of an Options position or the
+`network` of a coin, still refuses the reply when its type refuses it.
 
 Any other reply, such as a page of one contract's trades, is refused for such an asset, and the
 error names the field. So is the answer to a new order, which leaves its outcome

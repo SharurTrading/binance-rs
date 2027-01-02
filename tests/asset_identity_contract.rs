@@ -196,9 +196,9 @@ fn every_other_list_without_a_filter_arrives_with_any_asset() {
     }
 }
 
-/// A page of these histories can be narrowed by time, page or account, and not by asset. The
-/// request of Wallet's transfer history names a contract only for an isolated margin account. One
-/// repayment with an odd asset must not hide whether another, still `PENDING`, was settled:
+/// No filter by asset or contract could leave an odd row out of these histories. The request of
+/// Wallet's transfer history names a contract only for an isolated margin account. One repayment
+/// with an odd asset must not hide whether another, still `PENDING`, was settled:
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-history>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history>,

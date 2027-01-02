@@ -187,6 +187,27 @@ def generate_enums():
     write(product_root(PRODUCT)/'enums.rs', HEADER+'//! Generated venue enumerations; regenerate with scripts/codegen/generate.py.\n\n'+text+'\n')
 
 
+def event_shapes(name, code, event, names, variants):
+    """Decode the one event that has two documented shapes. Another event is refused by its name, and
+    the key that only one shape requires tells them apart, so that a malformed field is still named."""
+    required = [set(v['required']) for v in variants]
+    if any(len(keys) != 1 for keys in [required[0]-required[1], required[1]-required[0]]):
+        raise ValueError(('indistinct event alternatives', PRODUCT, name))
+    first, second = (next(iter(keys)) for keys in [required[0]-required[1], required[1]-required[0]])
+    return code.replace('Serialize, Deserialize', 'Serialize')+'\n'+'\n'.join([
+        f"impl<'de> Deserialize<'de> for {name} {{",
+        "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
+        '        let value=crate::core::decode::whole_part(d)?;',
+        f'        if crate::core::decode::part_tag(&value,"e")?!={lit(event)} {{',
+        f'            return Err(crate::core::decode::refused_member("e","the event name {event}"));',
+        '        }',
+        f'        if value.get({lit(first)}).is_none_or(serde_json::Value::is_null) && value.get({lit(second)}).is_some() {{',
+        f'            crate::core::decode::decode_part(&value).map(|v|Self::{names[1]}(Box::new(v)))',
+        '        } else {',
+        f'            crate::core::decode::decode_part(&value).map(|v|Self::{names[0]}(Box::new(v)))',
+        '        }', '    }', '}'])
+
+
 class Models:
     def __init__(self, components):
         self.components = components
@@ -277,6 +298,10 @@ class Models:
                         '            _ => Self::Unknown(super::event_payloads::UnknownMessage::kept(value)),',
                         '        })', '    }', '}'])
                     return name
+                events = [self.resolve(v).get('properties', {}).get('e', {}).get('enum') for v in variants]
+                if any(events) and (len(variants) != 2 or events[0] != events[1] or len(events[0]) != 1):
+                    # Shape cannot tell events apart: an order report also has a margin level's fields.
+                    raise ValueError(('union of distinct events', PRODUCT, name))
                 names = schema.get('x-variant-names', ['Variant'+str(i+1) for i in range(len(types))])
                 if len(names) != len(types) or len(set(names)) != len(names) or any(not re.fullmatch(r'[A-Z][A-Za-z0-9]*', n) for n in names):
                     raise ValueError(('invalid response variant names', PRODUCT, name))
@@ -307,6 +332,8 @@ class Models:
                     code += ('        };\n        Ok(decoded.unwrap_or_else(||Self::Unknown(super::event_payloads::UnknownMessage::kept(value))))\n'
                              if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'
+                elif any(events):
+                    self.defs[name] = event_shapes(name, self.defs[name], events[0][0], names, variants)
                 elif response and len(types) == 2 and [t.startswith('Vec<') for t in types].count(True) == 1:
                     # The shape decides. serde's own untagged decoder would lose the field at fault.
                     many = next(i for i, t in enumerate(types) if t.startswith('Vec<'))
@@ -814,27 +841,13 @@ def generate_margin_events():
     snap=json.loads((ROOT/'schema/margin-streams.json').read_text())
     models=Models(snap['components']['schemas'])
     for name,schema in snap['components']['schemas'].items():
-        models.type(schema,pascal(name)+'Event')
+        # A `oneOf` only lists the events of a page. `user_payload` tells them apart by their names.
+        if 'oneOf' not in schema: models.type(schema,pascal(name)+'Event')
     text='\n\n'.join(models.defs.values())
     imports=['use serde::{Serialize, Deserialize};']
     for line,token in [('use crate::Decimal;','Decimal'),('use crate::Symbol;','Symbol'),('use crate::ClientOrderId;','ClientOrderId'),('use crate::SensitiveString;','SensitiveString')]:
         if re.search(r'(?<!::)\b'+token+r'\b', re.sub(r'^\s*///.*$', '', text, flags=re.M)):imports.append(line)
     write(CORE_TRADING/'margin/stream_models.rs',HEADER+'//! Generated native Margin risk and execution payloads.\n\n'+'\n'.join(imports)+'\n\n'+text+'\n')
-
-
-def market_arm(stream, schema):
-    """Decode one market event. An event with two documented shapes is told apart by the
-    key only one of them requires, so that a malformed field is still named."""
-    kind=stream['name'][0].lower()+stream['name'][1:]
-    decode='crate::core::decode::decode_event(kind,value)'
-    if 'oneOf' not in schema:
-        return f'        "{kind}"=>{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(v))),\n'
-    required=[set(v['required']) for v in schema['oneOf']]
-    if len(required)!=2 or any(len(keys)!=1 for keys in [required[0]-required[1],required[1]-required[0]]):
-        raise ValueError(('indistinct event alternatives',PRODUCT,stream['name']))
-    first,second=(next(iter(keys)) for keys in [required[0]-required[1],required[1]-required[0]])
-    arms=[f'{decode}.map(|v|MarketPayload::{stream["name"]}(Box::new(super::stream_models::{stream["type"]}::{name}(Box::new(v)))))' for name in schema['x-variant-names']]
-    return f'        "{kind}"=>if value.get({lit(first)}).is_none_or(Value::is_null) && value.get({lit(second)}).is_some() {{{arms[1]}}} else {{{arms[0]}}},\n'
 
 
 def generate_events(coverage):
@@ -870,7 +883,16 @@ def generate_events(coverage):
         /// Current server timestamp.
         #[serde(rename="serverTime")]
         pub server_time:Option<i64>,
-        /// Authenticated API key; redacted by default.
+        /// Whether responses on this connection state their rate limits by default.
+        #[serde(rename="returnRateLimits")]
+        pub return_rate_limits:Option<bool>,
+    '''
+    if PRODUCT=='spot':
+        text+='''    /// Whether the connection has an active user data stream subscription.
+        #[serde(rename="userDataStream")]
+        pub user_data_stream:Option<bool>,
+    '''
+    text+='''        /// Authenticated API key; redacted by default.
         #[serde(rename="apiKey")]
         pub api_key:Option<SensitiveString>,
         /// Unknown future session fields.
@@ -916,9 +938,9 @@ pub(crate) fn market_payload(kind:&str,value:Value)->Result<MarketPayload,Error>
     match kind {
 '''
     snap=json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-streams.json').read_text())
-    shapes={pascal(op['operationId']):op['responses'].get('Raw Stream',next(iter(op['responses'].values()))) for op in snap['operations']}
     for o in coverage['streams']:
-     text+=market_arm(o,next(iter(shapes[o['name']]['content'].values()))['schema'])
+     kind=o['name'][0].lower()+o['name'][1:]
+     text+=f'        "{kind}"=>crate::core::decode::decode_event(kind,value).map(|v|MarketPayload::{o["name"]}(Box::new(v))),\n'
     text+='''        // An unrecognized stream kind is retained evidence, not a continuity
         // break; a malformed payload of a known kind names its field.
         _=>Ok(MarketPayload::Unknown(value.into())),
@@ -972,7 +994,7 @@ def main():
     check='--check' in sys.argv
     files=['rest_models.rs','rest_requests.rs','ws_models.rs','ws_requests.rs','stream_models.rs','stream_names.rs','event_payloads.rs','enums.rs']
     paths=[*(product_root(p)/f for p in ['usdm','spot','coinm'] for f in files), ROOT/'schema/coverage.json', ROOT/'schema/spot-coverage.json', ROOT/'schema/coinm-coverage.json']
-    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'schema/response-shape-coverage.json']
+    paths += [ROOT/'tests/support/response_shape_dispatch.rs',ROOT/'tests/support/binary_shape_dispatch.rs',ROOT/'tests/support/stream_shape_dispatch.rs',ROOT/'tests/support/unread_models.rs',ROOT/'schema/response-shape-coverage.json']
     before={p:p.read_bytes() if p.exists() else None for p in paths}
     rest_products = ['wallet','convert','margin','options','sub_account',*ADVANCED_PRODUCTS]
     paths += [*(product_root(p)/f for p in rest_products for f in ['rest_models.rs','rest_requests.rs']),*(product_root(p)/'enums.rs' for p in rest_products),*(ROOT/'schema'/f'{fact_name(p)}-coverage.json' for p in rest_products),*(CORE_TRADING/'options'/f for f in ['stream_models.rs','stream_names.rs']),CORE_TRADING/'margin/stream_models.rs']

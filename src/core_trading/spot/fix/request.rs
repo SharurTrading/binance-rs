@@ -3,7 +3,10 @@
 
 use super::{
     Fields, Header, Role, Value,
-    codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
+    codec::{
+        Dictionary, MISSING, Rules, dictionary, missing_required, native_tag, validate_value,
+        wire_value,
+    },
     order_fields, order_lists,
 };
 use crate::{Decimal, Error, core::zeroized::written};
@@ -158,6 +161,15 @@ impl RequestBuilder {
     /// unsupported enum values, malformed list/trigger relationships, fields that the type
     /// of the order does not have, order lists whose orders or sides the venue does not
     /// document, a `MarketDepth` outside 1 to 7,500, and invalid money.
+    ///
+    /// When the message, the type of the order or another of its fields needs a field that is
+    /// missing, the refusal is an [`Error::FixField`] with the tag of that field. Where any of
+    /// several fields would do, none of them is the missing one, and the refusal stays an
+    /// [`Error::Validation`]: `OrderQty (38)` or `CashOrderQty (152)` of a market order,
+    /// `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`, and the IDs that name the
+    /// order or list to cancel, replace or amend. Every other type of order needs `OrderQty`,
+    /// which is the missing field also when `CashOrderQty` stands in its place. Only the
+    /// pending orders of an OPO or OPOCO state no quantity.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -194,7 +206,12 @@ pub(super) fn validate_fields(
     rules: &Rules,
     fields: &Fields,
 ) -> Result<(), Error> {
-    validate_required(rules, fields)?;
+    if let Some(tag) = missing_required(rules, fields) {
+        return Err(Error::FixField {
+            tag,
+            reason: MISSING,
+        });
+    }
     for field in &fields.values {
         let name = field
             .name
@@ -238,13 +255,26 @@ fn positive(fields: &Fields, name: &str) -> Result<(), Error> {
         _ => Err(Error::Validation("FIX positive financial field required")),
     }
 }
-fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
-    if names.iter().any(|n| fields.get(n).is_none()) {
-        return Err(Error::Validation("missing conditional FIX field"));
+pub(super) fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
+    require_for(fields, names, "missing conditional FIX field")
+}
+/// Name the first of these fields that is missing, and say in `reason` what needs it.
+fn require_for(fields: &Fields, names: &[&str], reason: &'static str) -> Result<(), Error> {
+    match names.iter().find(|n| fields.get(n).is_none()) {
+        Some(name) => Err(Error::FixField {
+            tag: native_tag(fields.role, name)?,
+            reason,
+        }),
+        None => Ok(()),
     }
-    Ok(())
 }
 pub(super) fn order(fields: &Fields) -> Result<(), Error> {
+    // "Required fields based on Binance OrderType" asks `OrderQty (38)` of every type, and
+    // lets only `MARKET` state `CashOrderQty (152)` in its place:
+    // https://developers.binance.com/en/docs/products/spot/fix-api
+    if code(fields, "OrdType") != Some("1") {
+        require_for(fields, &["OrderQty"], "FIX order type needs OrderQty")?;
+    }
     let quote = fields.get("CashOrderQty").is_some();
     if fields.get("OrderQty").is_some() == quote {
         return Err(Error::Validation(
@@ -256,7 +286,6 @@ pub(super) fn order(fields: &Fields) -> Result<(), Error> {
 }
 /// Everything an order has to satisfy besides stating its quantity.
 pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
-    let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
     }
@@ -265,7 +294,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     if fields.get("QuoteNotionalLimit").is_some() {
         positive(fields, "QuoteNotionalLimit")?;
         if code(fields, "Side") != Some("1")
-            || quote
+            || fields.get("CashOrderQty").is_some()
             || code(fields, "ExecInst") == Some("6")
             || matches!(fields.get("SOR"), Some(Value::Boolean(true)))
         {
@@ -276,27 +305,18 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
-            if quote {
-                return Err(Error::Validation("FIX limit quantity uses base asset"));
-            }
             require(fields, &["Price"])?;
             if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
         Some("3" | "4") => {
-            if quote {
-                return Err(Error::Validation("FIX contingent quantity uses base asset"));
-            }
             trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
         }
         Some("P") => {
-            if quote {
-                return Err(Error::Validation("FIX pegged quantity uses base asset"));
-            }
             require(fields, &["PegPriceType", "PegMoveType"])?;
             // The peg replaces only the price. The FIX page requires the rest of a limit
             // order, or of a stop-limit order, which only its trigger fields tell apart:
@@ -353,6 +373,10 @@ fn trigger(fields: &Fields) -> Result<(), Error> {
             "FIX trigger price or trailing delta required",
         ));
     }
+    require(
+        fields,
+        &["TriggerType", "TriggerAction", "TriggerPriceType"],
+    )?;
     if code(fields, "TriggerType") != Some("4")
         || code(fields, "TriggerAction") != Some("1")
         || code(fields, "TriggerPriceType") != Some("2")
@@ -371,20 +395,25 @@ fn trigger(fields: &Fields) -> Result<(), Error> {
 // The offset fields go together and count from the peg, as on the other transports:
 // https://developers.binance.com/en/docs/products/spot/fix-api
 fn peg(fields: &Fields) -> Result<(), Error> {
-    let offset = fields.get("PegOffsetValue").is_some();
-    if offset != fields.get("PegOffsetType").is_some() {
-        return Err(Error::Validation("FIX peg offset pair"));
+    let pair = ["PegOffsetValue", "PegOffsetType"];
+    if pair.iter().any(|name| fields.get(name).is_some()) {
+        require_for(fields, &pair, "FIX peg offset pair")?;
+        require_for(
+            fields,
+            &["PegPriceType"],
+            "FIX peg offset needs PegPriceType",
+        )?;
+    }
+    // On `OrdType` `P` the caller requires the price type, whatever other fields there are.
+    if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
+        require_for(
+            fields,
+            &["PegPriceType"],
+            "FIX PegMoveType needs PegPriceType",
+        )?;
     }
     let Some(peg) = code(fields, "PegPriceType") else {
-        if offset {
-            return Err(Error::Validation("FIX peg offset needs PegPriceType"));
-        }
-        // On `OrdType` `P` the price type is a missing field, which the caller reports.
-        return if fields.get("PegMoveType").is_some() && code(fields, "OrdType") != Some("P") {
-            Err(Error::Validation("FIX PegMoveType needs PegPriceType"))
-        } else {
-            Ok(())
-        };
+        return Ok(());
     };
     if matches!(fields.get("SOR"), Some(Value::Boolean(true))) {
         return Err(Error::Validation("FIX SOR does not support pegged orders"));
@@ -464,7 +493,14 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
                 }
             }
         }
-        RequestKind::CancelAll | RequestKind::Limits | RequestKind::Instruments => (),
+        RequestKind::Instruments => {
+            // `0` asks for a single instrument, which `Symbol (55)` has to name:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#instrumentlistrequest
+            if code(f, "InstrumentListRequestType") == Some("0") {
+                require(f, &["Symbol"])?;
+            }
+        }
+        RequestKind::CancelAll | RequestKind::Limits => (),
     }
     Ok(())
 }
@@ -531,14 +567,14 @@ pub(super) fn encode(
     header: &Header,
     recv_window: Option<Decimal>,
 ) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let sender = header
-        .sender
-        .as_ref()
-        .ok_or(Error::Validation("outbound FIX sender required"))?;
-    let target = header
-        .target
-        .as_ref()
-        .ok_or(Error::Validation("outbound FIX target required"))?;
+    let sender = header.sender.as_ref().ok_or(Error::FixField {
+        tag: 49,
+        reason: "outbound FIX sender required",
+    })?;
+    let target = header.target.as_ref().ok_or(Error::FixField {
+        tag: 56,
+        reason: "outbound FIX target required",
+    })?;
     if target.as_str() != "SPOT" {
         return Err(Error::Validation("FIX target must be SPOT"));
     }

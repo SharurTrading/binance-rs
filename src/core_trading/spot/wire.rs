@@ -160,6 +160,15 @@ pub struct BatchFailure {
     pub code: i64,
     /// Raw provider diagnostic, available only through explicit sensitive-string access.
     pub msg: Option<SensitiveString>,
+    /// When the venue answered, in microseconds. Only an SBE reply has it here.
+    #[serde(rename = "serverTime", skip_serializing_if = "Option::is_none")]
+    pub server_time: Option<i64>,
+    /// When to retry, in microseconds. Only an SBE reply has it here.
+    #[serde(rename = "retryAfter", skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<i64>,
+    /// The message an SBE error can carry, as sent and with redacted Debug output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<super::event_payloads::UnknownMessage>,
     /// Additional provider evidence, with redacted Debug output.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

@@ -482,11 +482,11 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "ps": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -530,6 +530,11 @@
                       }
                     }
                   },
+                  "ps": {
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol",
+                    "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
+                  },
                   "st": {
                     "type": "integer"
                   }
@@ -570,11 +575,11 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "ps": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -617,6 +622,11 @@
                             "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                           }
                         }
+                      },
+                      "ps": {
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol",
+                        "x-evidence": "The USD-M page puts the pair here, and since the integration of the two markets this stream sends the rows of both. The COIN-M page puts it inside `o`."
                       },
                       "st": {
                         "type": "integer"
@@ -3710,11 +3720,11 @@
                     "properties": {
                       "s": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "ps": {
                         "type": "string",
-                        "x-rust-type": "crate::Symbol"
+                        "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                       },
                       "S": {
                         "$ref": "#/components/schemas/OrderSide"
@@ -3791,11 +3801,11 @@
                         "properties": {
                           "s": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "ps": {
                             "type": "string",
-                            "x-rust-type": "crate::Symbol"
+                            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                           },
                           "S": {
                             "$ref": "#/components/schemas/OrderSide"
@@ -5061,7 +5071,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "a": {
             "type": "object",
@@ -5076,7 +5088,7 @@
                   "properties": {
                     "a": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "wb": {
                       "type": "string",
@@ -5111,7 +5123,7 @@
                   "properties": {
                     "s": {
                       "type": "string",
-                      "x-rust-type": "crate::Symbol"
+                      "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                     },
                     "pa": {
                       "type": "string",
@@ -5179,7 +5191,8 @@
                 ]
               },
               "S": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               }
             }
           }
@@ -5211,7 +5224,7 @@
             "properties": {
               "caid": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "aid": {
                 "type": "integer",
@@ -5225,7 +5238,7 @@
               },
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5371,7 +5384,7 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "i": {
                 "type": "integer",
@@ -5508,7 +5521,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "cw": {
             "type": "string",
@@ -5521,7 +5536,7 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                 },
                 "ps": {
                   "$ref": "#/components/schemas/PositionSide"
@@ -5576,18 +5591,20 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "o": {
             "type": "object",
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Symbol>"
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::ClientOrderId>"
+                "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>"
               },
               "S": {
                 "$ref": "#/components/schemas/OrderSide"
@@ -5646,7 +5663,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "super::wire::StatedIdentity<crate::Asset>"
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
               },
               "n": {
                 "type": "string",

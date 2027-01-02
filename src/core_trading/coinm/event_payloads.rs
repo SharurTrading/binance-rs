@@ -58,6 +58,9 @@ pub struct SessionStatus {
     /// Current server timestamp.
     #[serde(rename = "serverTime")]
     pub server_time: Option<i64>,
+    /// Whether responses on this connection state their rate limits by default.
+    #[serde(rename = "returnRateLimits")]
+    pub return_rate_limits: Option<bool>,
     /// Authenticated API key; redacted by default.
     #[serde(rename = "apiKey")]
     pub api_key: Option<SensitiveString>,
@@ -198,21 +201,8 @@ pub(crate) fn market_payload(kind: &str, value: Value) -> Result<MarketPayload, 
             .map(|v| MarketPayload::DiffBookDepthStreams(Box::new(v))),
         "indexKlineCandlestickStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndexKlineCandlestickStreams(Box::new(v))),
-        "indexPriceStream" => {
-            if value.get("i").is_none_or(Value::is_null) && value.get("s").is_some() {
-                crate::core::decode::decode_event(kind, value).map(|v| {
-                    MarketPayload::IndexPriceStream(Box::new(
-                        super::stream_models::IndexPriceStreamEvent::SymbolName(Box::new(v)),
-                    ))
-                })
-            } else {
-                crate::core::decode::decode_event(kind, value).map(|v| {
-                    MarketPayload::IndexPriceStream(Box::new(
-                        super::stream_models::IndexPriceStreamEvent::IndexName(Box::new(v)),
-                    ))
-                })
-            }
-        }
+        "indexPriceStream" => crate::core::decode::decode_event(kind, value)
+            .map(|v| MarketPayload::IndexPriceStream(Box::new(v))),
         "individualSymbolBookTickerStreams" => crate::core::decode::decode_event(kind, value)
             .map(|v| MarketPayload::IndividualSymbolBookTickerStreams(Box::new(v))),
         "individualSymbolMiniTickerStream" => crate::core::decode::decode_event(kind, value)

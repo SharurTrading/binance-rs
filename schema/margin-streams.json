@@ -54,7 +54,7 @@
           "a": {
             "type": "string",
             "description": "Asset",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "t": {
             "type": "string",
@@ -115,7 +115,7 @@
           "a": {
             "type": "string",
             "description": "Asset",
-            "x-rust-type": "crate::Asset"
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
           },
           "d": {
             "type": "string",
@@ -154,12 +154,12 @@
           "s": {
             "type": "string",
             "description": "Symbol",
-            "x-rust-type": "crate::Symbol"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "c": {
             "type": "string",
-            "description": "Client order ID. The venue states null when it ends one side of an OCO because the other side filled.",
-            "x-rust-type": "crate::margin::ClientOrderId",
+            "description": "Client order ID. `None` when the venue states null, as it does when it ends one side of an OCO because the other side filled, or leaves the field out.",
+            "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>",
             "nullable": true,
             "x-rust-optional": true
           },
@@ -203,7 +203,11 @@
           },
           "C": {
             "type": "string",
-            "description": "Original client order ID; This is the ID of the order being canceled"
+            "description": "Original client order ID; This is the ID of the order being canceled",
+            "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>",
+            "x-rust-optional": true,
+            "x-deserialize-with": "crate::core::wire::stated_option_empty",
+            "x-empty-string-meaning": "`None` when the report states no ID here: the value is empty, as in the official example, or the field is absent."
           },
           "x": {
             "type": "string",
@@ -246,7 +250,7 @@
           "N": {
             "type": "string",
             "description": "Commission asset",
-            "x-rust-type": "crate::Asset",
+            "x-rust-type": "crate::StatedIdentity<crate::Asset>",
             "nullable": true
           },
           "T": {
@@ -355,7 +359,7 @@
           "Cs": {
             "type": "string",
             "description": "Counter Symbol",
-            "x-rust-type": "crate::Symbol"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "pl": {
             "type": "string",
@@ -443,7 +447,7 @@
           "s": {
             "type": "string",
             "description": "Symbol",
-            "x-rust-type": "crate::Symbol"
+            "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
           },
           "g": {
             "type": "integer",
@@ -470,7 +474,7 @@
           "C": {
             "type": "string",
             "description": "List Client Order ID",
-            "x-rust-type": "crate::margin::ClientOrderId"
+            "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>"
           },
           "T": {
             "type": "integer",
@@ -485,7 +489,8 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "description": "Symbol"
+                  "description": "Symbol",
+                  "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
                 },
                 "i": {
                   "type": "integer",
@@ -495,7 +500,8 @@
                 },
                 "c": {
                   "type": "string",
-                  "description": "ClientOrderId"
+                  "description": "ClientOrderId",
+                  "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>"
                 }
               },
               "required": [
@@ -573,7 +579,7 @@
                 "a": {
                   "type": "string",
                   "description": "Asset",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "f": {
                   "type": "string",
@@ -706,7 +712,7 @@
               "properties": {
                 "a": {
                   "type": "string",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "p": {
                   "type": "string",
@@ -735,6 +741,28 @@
           "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25"
         ],
         "x-announced-effective-date": "2026-10-14"
+      },
+      "eventStreamTerminated": {
+        "type": "object",
+        "properties": {
+          "e": {
+            "type": "string",
+            "enum": [
+              "eventStreamTerminated"
+            ]
+          },
+          "E": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "e",
+          "E"
+        ],
+        "x-sources": [
+          "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream#event-event-stream-terminated"
+        ]
       }
     }
   },

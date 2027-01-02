@@ -49,76 +49,7 @@ pub struct UserLiabilityChangeEvent {
     /// Asset
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
-    /// Liability Update Type
-    /// Wire key: `t`; required.
-    #[serde(rename = "t")]
-    pub t: String,
-    /// Principle Quantity
-    /// Wire key: `p`; required.
-    #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
-    pub p: Decimal,
-    /// Interest Quantity
-    /// Wire key: `i`; required.
-    #[serde(rename = "i", deserialize_with = "super::wire::decimal")]
-    pub i: Decimal,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider alternatives for `RiskDataStreamEventsEvent`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(untagged)]
-pub enum RiskDataStreamEventsEvent {
-    /// Wire alternative 1.
-    Variant1(Box<RiskDataStreamEventsEventVariant1>),
-    /// Wire alternative 2.
-    Variant2(Box<RiskDataStreamEventsEventVariant2>),
-}
-
-/// Provider-native `RiskDataStreamEventsEventVariant1` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct RiskDataStreamEventsEventVariant1 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Margin level
-    /// Wire key: `l`; required.
-    #[serde(rename = "l", deserialize_with = "super::wire::decimal")]
-    pub l: Decimal,
-    /// Margin call status
-    /// Wire key: `s`; required.
-    #[serde(rename = "s")]
-    pub s: String,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `RiskDataStreamEventsEventVariant2` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct RiskDataStreamEventsEventVariant2 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Asset
-    /// Wire key: `a`; required.
-    #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Liability Update Type
     /// Wire key: `t`; required.
     #[serde(rename = "t")]
@@ -151,7 +82,7 @@ pub struct BalanceUpdateEvent {
     /// Asset
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Balance Delta
     /// Wire key: `d`; required.
     #[serde(rename = "d", deserialize_with = "super::wire::decimal")]
@@ -184,11 +115,11 @@ pub struct ExecutionReportEvent {
     /// Symbol
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
-    /// Client order ID. The venue states null when it ends one side of an OCO because the other side filled.
+    pub s: crate::StatedIdentity<crate::Symbol>,
+    /// Client order ID. `None` when the venue states null, as it does when it ends one side of an OCO because the other side filled, or leaves the field out.
     /// Wire key: `c`; optional.
     #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
-    pub c: Option<crate::margin::ClientOrderId>,
+    pub c: Option<crate::StatedIdentity<crate::margin::ClientOrderId>>,
     /// Side
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -222,9 +153,15 @@ pub struct ExecutionReportEvent {
     #[serde(rename = "g")]
     pub g: crate::margin::OrderListId,
     /// Original client order ID; This is the ID of the order being canceled
-    /// Wire key: `C`; required.
-    #[serde(rename = "C")]
-    pub upper_c: String,
+    /// Wire key: `C`; optional.
+    /// `None` when the report states no ID here: the value is empty, as in the official example, or the field is absent.
+    #[serde(
+        rename = "C",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::stated_option_empty"
+    )]
+    pub upper_c: Option<crate::StatedIdentity<crate::margin::ClientOrderId>>,
     /// Current execution type
     /// Wire key: `x`; required.
     #[serde(rename = "x")]
@@ -260,7 +197,7 @@ pub struct ExecutionReportEvent {
     /// Commission asset
     /// Wire key: `N`; optional.
     #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
-    pub upper_n: Option<crate::Asset>,
+    pub upper_n: Option<crate::StatedIdentity<crate::Asset>>,
     /// Transaction time
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
@@ -358,7 +295,7 @@ pub struct ExecutionReportEvent {
     /// Counter Symbol
     /// Wire key: `Cs`; optional.
     #[serde(rename = "Cs", skip_serializing_if = "Option::is_none")]
-    pub cs: Option<crate::Symbol>,
+    pub cs: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Prevented Execution Quantity
     /// Wire key: `pl`; optional.
     #[serde(
@@ -422,7 +359,7 @@ pub struct ListStatusEvent {
     /// Symbol
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// `OrderListId`
     /// Wire key: `g`; required.
     #[serde(rename = "g")]
@@ -446,7 +383,7 @@ pub struct ListStatusEvent {
     /// List Client Order ID
     /// Wire key: `C`; required.
     #[serde(rename = "C")]
-    pub upper_c: crate::margin::ClientOrderId,
+    pub upper_c: crate::StatedIdentity<crate::margin::ClientOrderId>,
     /// Transaction Time
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
@@ -467,7 +404,7 @@ pub struct ListStatusEventUpperOItem {
     /// Symbol
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// `orderId`
     /// Wire key: `i`; required.
     #[serde(rename = "i")]
@@ -475,7 +412,7 @@ pub struct ListStatusEventUpperOItem {
     /// `ClientOrderId`
     /// Wire key: `c`; required.
     #[serde(rename = "c")]
-    pub c: String,
+    pub c: crate::StatedIdentity<crate::margin::ClientOrderId>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -534,498 +471,7 @@ pub struct OutboundAccountPositionEventUpperBItem {
     /// Asset
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
-    /// Free
-    /// Wire key: `f`; required.
-    #[serde(rename = "f", deserialize_with = "super::wire::decimal")]
-    pub f: Decimal,
-    /// Locked
-    /// Wire key: `l`; required.
-    #[serde(rename = "l", deserialize_with = "super::wire::decimal")]
-    pub l: Decimal,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider alternatives for `TradeDataStreamEventsEvent`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(untagged)]
-pub enum TradeDataStreamEventsEvent {
-    /// Wire alternative 1.
-    Variant1(Box<TradeDataStreamEventsEventVariant1>),
-    /// Wire alternative 2.
-    Variant2(Box<TradeDataStreamEventsEventVariant2>),
-    /// Wire alternative 3.
-    Variant3(Box<TradeDataStreamEventsEventVariant3>),
-    /// Wire alternative 4.
-    Variant4(Box<TradeDataStreamEventsEventVariant4>),
-    /// Wire alternative 5.
-    Variant5(Box<TradeDataStreamEventsEventVariant5>),
-    /// Wire alternative 6.
-    Variant6(Box<TradeDataStreamEventsEventVariant6>),
-    /// Wire alternative 7.
-    Variant7(Box<TradeDataStreamEventsEventVariant7>),
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant1` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant1 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Margin level
-    /// Wire key: `l`; required.
-    #[serde(rename = "l", deserialize_with = "super::wire::decimal")]
-    pub l: Decimal,
-    /// Margin call status
-    /// Wire key: `s`; required.
-    #[serde(rename = "s")]
-    pub s: String,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant2` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant2 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Asset
-    /// Wire key: `a`; required.
-    #[serde(rename = "a")]
-    pub a: crate::Asset,
-    /// Liability Update Type
-    /// Wire key: `t`; required.
-    #[serde(rename = "t")]
-    pub t: String,
-    /// Principle Quantity
-    /// Wire key: `p`; required.
-    #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
-    pub p: Decimal,
-    /// Interest Quantity
-    /// Wire key: `i`; required.
-    #[serde(rename = "i", deserialize_with = "super::wire::decimal")]
-    pub i: Decimal,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant3` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant3 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Asset
-    /// Wire key: `a`; required.
-    #[serde(rename = "a")]
-    pub a: crate::Asset,
-    /// Balance Delta
-    /// Wire key: `d`; required.
-    #[serde(rename = "d", deserialize_with = "super::wire::decimal")]
-    pub d: Decimal,
-    /// Clear Time
-    /// Wire key: `T`; required.
-    #[serde(rename = "T")]
-    pub upper_t: i64,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant4` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent provider wire flags must retain their native meaning"
-)]
-pub struct TradeDataStreamEventsEventVariant4 {
-    /// Event type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Symbol
-    /// Wire key: `s`; required.
-    #[serde(rename = "s")]
-    pub s: crate::Symbol,
-    /// Client order ID. The venue states null when it ends one side of an OCO because the other side filled.
-    /// Wire key: `c`; optional.
-    #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
-    pub c: Option<crate::margin::ClientOrderId>,
-    /// Side
-    /// Wire key: `S`; required.
-    #[serde(rename = "S")]
-    pub upper_s: String,
-    /// Order type
-    /// Wire key: `o`; required.
-    #[serde(rename = "o")]
-    pub o: String,
-    /// Time in force
-    /// Wire key: `f`; required.
-    #[serde(rename = "f")]
-    pub f: String,
-    /// Order quantity
-    /// Wire key: `q`; required.
-    #[serde(rename = "q", deserialize_with = "super::wire::decimal")]
-    pub q: Decimal,
-    /// Order price
-    /// Wire key: `p`; required.
-    #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
-    pub p: Decimal,
-    /// Stop price
-    /// Wire key: `P`; required.
-    #[serde(rename = "P", deserialize_with = "super::wire::decimal")]
-    pub upper_p: Decimal,
-    /// Iceberg quantity
-    /// Wire key: `F`; required.
-    #[serde(rename = "F", deserialize_with = "super::wire::decimal")]
-    pub upper_f: Decimal,
-    /// `OrderListId`
-    /// Wire key: `g`; required.
-    #[serde(rename = "g")]
-    pub g: crate::margin::OrderListId,
-    /// Original client order ID; This is the ID of the order being canceled
-    /// Wire key: `C`; required.
-    #[serde(rename = "C")]
-    pub upper_c: String,
-    /// Current execution type
-    /// Wire key: `x`; required.
-    #[serde(rename = "x")]
-    pub x: String,
-    /// Current order status
-    /// Wire key: `X`; required.
-    #[serde(rename = "X")]
-    pub upper_x: String,
-    /// Order reject reason; will be an error code.
-    /// Wire key: `r`; required.
-    #[serde(rename = "r")]
-    pub r: String,
-    /// Order ID
-    /// Wire key: `i`; required.
-    #[serde(rename = "i")]
-    pub i: crate::margin::OrderId,
-    /// Last executed quantity
-    /// Wire key: `l`; required.
-    #[serde(rename = "l", deserialize_with = "super::wire::decimal")]
-    pub l: Decimal,
-    /// Cumulative filled quantity
-    /// Wire key: `z`; required.
-    #[serde(rename = "z", deserialize_with = "super::wire::decimal")]
-    pub z: Decimal,
-    /// Last executed price
-    /// Wire key: `L`; required.
-    #[serde(rename = "L", deserialize_with = "super::wire::decimal")]
-    pub upper_l: Decimal,
-    /// Commission amount
-    /// Wire key: `n`; required.
-    #[serde(rename = "n", deserialize_with = "super::wire::decimal")]
-    pub n: Decimal,
-    /// Commission asset
-    /// Wire key: `N`; optional.
-    #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
-    pub upper_n: Option<crate::Asset>,
-    /// Transaction time
-    /// Wire key: `T`; required.
-    #[serde(rename = "T")]
-    pub upper_t: i64,
-    /// Trade ID
-    /// Wire key: `t`; required.
-    #[serde(rename = "t")]
-    pub t: crate::margin::TradeId,
-    /// Ignore
-    /// Wire key: `I`; required.
-    #[serde(rename = "I")]
-    pub upper_i: crate::margin::RecordId,
-    /// Is the order on the book?
-    /// Wire key: `w`; required.
-    #[serde(rename = "w")]
-    pub w: bool,
-    /// Is this trade the maker side?
-    /// Wire key: `m`; required.
-    #[serde(rename = "m")]
-    pub m: bool,
-    /// Ignore
-    /// Wire key: `M`; required.
-    #[serde(rename = "M")]
-    pub upper_m: bool,
-    /// Order creation time
-    /// Wire key: `O`; required.
-    #[serde(rename = "O")]
-    pub upper_o: i64,
-    /// Cumulative quote asset transacted quantity
-    /// Wire key: `Z`; required.
-    #[serde(rename = "Z", deserialize_with = "super::wire::decimal")]
-    pub upper_z: Decimal,
-    /// Last quote asset transacted quantity (i.e. `lastPrice` * `lastQty`)
-    /// Wire key: `Y`; required.
-    #[serde(rename = "Y", deserialize_with = "super::wire::decimal")]
-    pub upper_y: Decimal,
-    /// Quote Order Quantity
-    /// Wire key: `Q`; required.
-    #[serde(rename = "Q", deserialize_with = "super::wire::decimal")]
-    pub upper_q: Decimal,
-    /// Working Time; This is only visible if the order has been placed on the book.
-    /// Wire key: `W`; optional.
-    #[serde(rename = "W", skip_serializing_if = "Option::is_none")]
-    pub upper_w: Option<i64>,
-    /// `selfTradePreventionMode`
-    /// Wire key: `V`; required.
-    #[serde(rename = "V")]
-    pub upper_v: String,
-    /// Trailing Delta; This is only visible if the order was a trailing stop order.
-    /// Wire key: `d`; optional.
-    #[serde(rename = "d", skip_serializing_if = "Option::is_none")]
-    pub d: Option<i64>,
-    /// Trailing Time
-    /// Wire key: `D`; optional.
-    #[serde(rename = "D", skip_serializing_if = "Option::is_none")]
-    pub upper_d: Option<i64>,
-    /// Strategy Id
-    /// Wire key: `j`; optional.
-    #[serde(rename = "j", skip_serializing_if = "Option::is_none")]
-    pub j: Option<i64>,
-    /// Strategy Type
-    /// Wire key: `J`; optional.
-    #[serde(rename = "J", skip_serializing_if = "Option::is_none")]
-    pub upper_j: Option<i64>,
-    /// Prevented Match Id
-    /// Wire key: `v`; optional.
-    #[serde(rename = "v", skip_serializing_if = "Option::is_none")]
-    pub v: Option<i64>,
-    /// Prevented Quantity
-    /// Wire key: `A`; optional.
-    #[serde(
-        rename = "A",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub upper_a: Option<Decimal>,
-    /// Last Prevented Quantity
-    /// Wire key: `B`; optional.
-    #[serde(
-        rename = "B",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub upper_b: Option<Decimal>,
-    /// Trade Group Id
-    /// Wire key: `u`; optional.
-    #[serde(rename = "u", skip_serializing_if = "Option::is_none")]
-    pub u: Option<i64>,
-    /// Counter Order Id
-    /// Wire key: `U`; optional.
-    #[serde(rename = "U", skip_serializing_if = "Option::is_none")]
-    pub upper_u: Option<i64>,
-    /// Counter Symbol
-    /// Wire key: `Cs`; optional.
-    #[serde(rename = "Cs", skip_serializing_if = "Option::is_none")]
-    pub cs: Option<crate::Symbol>,
-    /// Prevented Execution Quantity
-    /// Wire key: `pl`; optional.
-    #[serde(
-        rename = "pl",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub pl: Option<Decimal>,
-    /// Prevented Execution Price
-    /// Wire key: `pL`; optional.
-    #[serde(
-        rename = "pL",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub p_l: Option<Decimal>,
-    /// Prevented Execution Quote Qty
-    /// Wire key: `pY`; optional.
-    #[serde(
-        rename = "pY",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub p_y: Option<Decimal>,
-    /// Match Type
-    /// Wire key: `b`; optional.
-    #[serde(rename = "b", skip_serializing_if = "Option::is_none")]
-    pub b: Option<String>,
-    /// Allocation ID
-    /// Wire key: `a`; optional.
-    #[serde(rename = "a", skip_serializing_if = "Option::is_none")]
-    pub a: Option<i64>,
-    /// Working Floor
-    /// Wire key: `k`; optional.
-    #[serde(rename = "k", skip_serializing_if = "Option::is_none")]
-    pub k: Option<String>,
-    /// `UsedSor`
-    /// Wire key: `uS`; optional.
-    #[serde(rename = "uS", skip_serializing_if = "Option::is_none")]
-    pub u_s: Option<bool>,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant5` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant5 {
-    /// Event Type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Symbol
-    /// Wire key: `s`; required.
-    #[serde(rename = "s")]
-    pub s: crate::Symbol,
-    /// `OrderListId`
-    /// Wire key: `g`; required.
-    #[serde(rename = "g")]
-    pub g: crate::margin::OrderListId,
-    /// Contingency Type
-    /// Wire key: `c`; required.
-    #[serde(rename = "c")]
-    pub c: String,
-    /// List Status Type
-    /// Wire key: `l`; required.
-    #[serde(rename = "l")]
-    pub l: String,
-    /// List Order Status
-    /// Wire key: `L`; required.
-    #[serde(rename = "L")]
-    pub upper_l: String,
-    /// List Reject Reason
-    /// Wire key: `r`; required.
-    #[serde(rename = "r")]
-    pub r: String,
-    /// List Client Order ID
-    /// Wire key: `C`; required.
-    #[serde(rename = "C")]
-    pub upper_c: crate::margin::ClientOrderId,
-    /// Transaction Time
-    /// Wire key: `T`; required.
-    #[serde(rename = "T")]
-    pub upper_t: i64,
-    /// An array of objects
-    /// Wire key: `O`; required.
-    #[serde(rename = "O")]
-    pub upper_o: Vec<TradeDataStreamEventsEventVariant5UpperOItem>,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant5UpperOItem` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant5UpperOItem {
-    /// Symbol
-    /// Wire key: `s`; required.
-    #[serde(rename = "s")]
-    pub s: String,
-    /// `orderId`
-    /// Wire key: `i`; required.
-    #[serde(rename = "i")]
-    pub i: crate::margin::OrderId,
-    /// `ClientOrderId`
-    /// Wire key: `c`; required.
-    #[serde(rename = "c")]
-    pub c: String,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant6` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant6 {
-    /// Event type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: String,
-    /// Exact `listenKey` wire field.
-    /// Wire key: `listenKey`; required.
-    #[serde(rename = "listenKey")]
-    pub listen_key: SensitiveString,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant7` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant7 {
-    /// Event type
-    /// Wire key: `e`; required.
-    #[serde(rename = "e")]
-    pub e: String,
-    /// Event Time
-    /// Wire key: `E`; required.
-    #[serde(rename = "E")]
-    pub upper_e: i64,
-    /// Time of last account update
-    /// Wire key: `u`; required.
-    #[serde(rename = "u")]
-    pub u: i64,
-    /// Balances Array
-    /// Wire key: `B`; required.
-    #[serde(rename = "B")]
-    pub upper_b: Vec<TradeDataStreamEventsEventVariant7UpperBItem>,
-    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
-    #[serde(flatten)]
-    pub extra: super::event_payloads::UnknownMessage,
-}
-
-/// Provider-native `TradeDataStreamEventsEventVariant7UpperBItem` payload.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct TradeDataStreamEventsEventVariant7UpperBItem {
-    /// Asset
-    /// Wire key: `a`; required.
-    #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Free
     /// Wire key: `f`; required.
     #[serde(rename = "f", deserialize_with = "super::wire::decimal")]
@@ -1096,7 +542,7 @@ pub struct LiabilityChangeEventUpperLItem {
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Exact `p` wire field.
     /// Wire key: `p`; required.
     #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
@@ -1105,6 +551,23 @@ pub struct LiabilityChangeEventUpperLItem {
     /// Wire key: `i`; required.
     #[serde(rename = "i", deserialize_with = "super::wire::decimal")]
     pub i: Decimal,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `EventStreamTerminatedEvent` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EventStreamTerminatedEvent {
+    /// Exact `e` wire field.
+    /// Wire key: `e`; required.
+    #[serde(rename = "e")]
+    pub e: String,
+    /// Exact `E` wire field.
+    /// Wire key: `E`; required.
+    #[serde(rename = "E")]
+    pub upper_e: i64,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

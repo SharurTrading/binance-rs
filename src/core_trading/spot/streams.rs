@@ -5,7 +5,7 @@
 
 use super::{
     Config, ConnectionDriver,
-    event_payloads::{MarketPayload, market_payload},
+    event_payloads::{MarketPayload, UnknownMessage, market_payload},
 };
 use crate::Error;
 use crate::core::control::{self, Membership};
@@ -158,6 +158,7 @@ impl Streams {
                             generation,
                             event_time,
                             shutdown_time,
+                            payload: UnknownMessage::kept(value),
                         },
                         Err(error) => StreamEvent::RecordLoss {
                             generation,
@@ -382,6 +383,8 @@ pub enum StreamEvent {
         /// A stated time that is not an integer is `Err(Error::MalformedEvent)`; the notice
         /// itself is still delivered.
         shutdown_time: Result<Option<i64>, Error>,
+        /// Exact shutdown notice, with the envelope of a combined stream if it came in one.
+        payload: UnknownMessage,
     },
     /// A control answer that arrived after its caller stopped waiting.
     LateControl {

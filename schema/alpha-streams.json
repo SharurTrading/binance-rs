@@ -102,7 +102,8 @@
                     "x-decimal": true
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   }
                 },
                 "required": [
@@ -254,7 +255,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "string",
@@ -410,7 +412,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "c": {
                     "type": "string",
@@ -576,7 +579,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "p": {
                     "type": "string",
@@ -806,7 +810,9 @@
                       "type": "object",
                       "properties": {
                         "ca": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<super::TokenContract>",
+                          "description": "The token's contract address and the chain it is on."
                         },
                         "cnt24": {
                           "type": "integer"
@@ -835,7 +841,8 @@
                           "x-decimal": true
                         },
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "t": {
                           "type": "integer"
@@ -881,7 +888,9 @@
                           "type": "object",
                           "properties": {
                             "ca": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<super::TokenContract>",
+                              "description": "The token's contract address and the chain it is on."
                             },
                             "cnt24": {
                               "type": "integer"
@@ -1016,7 +1025,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "string",
@@ -1218,7 +1228,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "array",
@@ -1450,7 +1461,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "b": {
                     "type": "array",
@@ -1682,7 +1694,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "k": {
                     "type": "object",
@@ -1694,7 +1707,8 @@
                         "type": "integer"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "i": {
                         "type": "string"
@@ -1967,7 +1981,9 @@
                 "type": "object",
                 "properties": {
                   "ca": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "super::TokenContract",
+                    "description": "The token's contract address and the chain it is on."
                   },
                   "e": {
                     "type": "string"
@@ -2035,7 +2051,9 @@
                     "type": "object",
                     "properties": {
                       "ca": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "super::TokenContract",
+                        "description": "The token's contract address and the chain it is on."
                       },
                       "e": {
                         "type": "string"
@@ -2160,7 +2178,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "c": {
                     "type": "string",
@@ -2334,7 +2353,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "p": {
                     "type": "string",
@@ -2573,7 +2593,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "t": {
                     "type": "integer"

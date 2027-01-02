@@ -271,6 +271,17 @@ with status 401, code `-2015` and a null ID. In both formats that reply ends the
 with a `Gap` and then `Retired`. When the SBE reply does not decode but these three do, a
 `RecordLoss` comes first.
 
+The [schema file](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml)
+states some fields that the JSON pages do not show for the same reply. The native models have
+them as optional fields: `orderCapacity` on orders (`y` on an execution report), `tradeGroupId`
+on a placement and on the account, `matchType` and `allocId` on every fill, the account's
+`reduceOnlyAssets`, an allocation's `sourceTradeId`, `sourceAllocationId` and `sourceSymbol`, a
+subscription's `expirationTime`, and `serverTime`, `retryAfter` and `data` on a refused half of a
+cancel-replace. The binary reply to an order through smart order routing or to a legacy OCO
+also has room for `quoteNotionalLimit`. Such an order
+[cannot have one](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md),
+so that field stays with the unknown ones.
+
 Mantissas and exponents become exact Decimal strings before native deserialization;
 no float or rounding intervenes. Nullable fields retain documented null/default
 semantics. User events retain their event kind and subscription identity. Partial

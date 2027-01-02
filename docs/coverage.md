@@ -126,7 +126,7 @@ reconnect, replay orders, or reconcile trading state. Inject adjusted clocks and
 perform those documented operations explicitly. A listen-key expiry event remains
 visible. Unknown user event kinds are retained; a malformed known event is a record
 loss that [names its kind, field and expected type](behaviour-guide.md#socket-lifecycle-and-failure-causes).
-Stream events carry [validated identities](behaviour-guide.md#identities-on-futures-events).
+Stream events carry [validated identities](behaviour-guide.md#identities-on-stream-events).
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows
@@ -174,15 +174,17 @@ example provides no evidence for an empty-rate sentinel. See
 [USD-M trade reference](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade).
 
 The `!contractInfo` push matches COIN-M: `ct`, `dt`, `ot` and `cs` are required,
-while `bks`, sent only on a bracket update, and `st` stay optional. A `ps` field,
-which the USD-M page does not document, is retained with unknown fields. See the
-[USD-M contract info stream](https://developers.binance.info/docs/derivatives/usds-margined-futures/websocket-market-streams/Contract-Info-Stream).
+while `bks`, sent only on a bracket update, and `st` stay optional. So does the pair `ps`.
+The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream)
+does not show it and the
+[COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream)
+does, and both streams carry the contracts of both markets.
 
 Both markets' `!forceOrder@arr` sent the pair `ps` and the market `st` inside `o` on 2027-01-02.
 The [USD-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams)
 puts both outside it, and the
 [COIN-M page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams)
-`st`. Each place has its own optional field, so read `o` first. `ps` is a pair such as
+`st`. Each place has its own optional field in the models of both markets, so read `o` first. `ps` is a pair such as
 `BTCUSDT`, not a position side.
 
 ## Catalogs of 2027-01-02

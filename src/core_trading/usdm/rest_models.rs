@@ -726,10 +726,10 @@ pub struct AccountInformationV3ResponsePositionsItem {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FuturesAccountBalanceV2ResponseItem {
-    /// Exact `accountAlias` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `accountAlias`; optional.
     #[serde(rename = "accountAlias", skip_serializing_if = "Option::is_none")]
-    pub account_alias: Option<String>,
+    pub account_alias: Option<crate::StatedIdentity<String>>,
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
@@ -799,10 +799,10 @@ pub type FuturesAccountBalanceV2Response = Vec<FuturesAccountBalanceV2ResponseIt
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FuturesAccountBalanceV3ResponseItem {
-    /// Exact `accountAlias` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `accountAlias`; optional.
     #[serde(rename = "accountAlias", skip_serializing_if = "Option::is_none")]
-    pub account_alias: Option<String>,
+    pub account_alias: Option<crate::StatedIdentity<String>>,
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]

@@ -5060,7 +5060,8 @@
       "method": "POST",
       "path": "/api/v3/order/cancelReplace",
       "cases": [
-        "json-0040"
+        "json-0040",
+        "json-1028"
       ]
     },
     {
@@ -5711,7 +5712,8 @@
       "method": "POST",
       "path": "/order.cancelReplace",
       "cases": [
-        "json-0104"
+        "json-0104",
+        "json-1029"
       ]
     },
     {
@@ -5807,7 +5809,8 @@
       "method": "POST",
       "path": "/sor.order.place",
       "cases": [
-        "json-0115"
+        "json-0115",
+        "json-1030"
       ]
     },
     {
@@ -8205,7 +8208,7 @@
     }
   ],
   "count": 654,
-  "cases": 1027,
+  "cases": 1030,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [
@@ -8227,7 +8230,8 @@
         "cases": [
           "stream-0002",
           "stream-0072",
-          "stream-0118"
+          "stream-0118",
+          "stream-0253"
         ]
       },
       {
@@ -8440,7 +8444,8 @@
           "stream-0024",
           "stream-0025",
           "stream-0026",
-          "stream-0108"
+          "stream-0108",
+          "stream-0255"
         ]
       },
       {
@@ -8553,7 +8558,8 @@
         "cases": [
           "stream-0037",
           "stream-0063",
-          "stream-0088"
+          "stream-0088",
+          "stream-0254"
         ]
       },
       {
@@ -8698,7 +8704,8 @@
         "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair",
         "cases": [
           "stream-0051",
-          "stream-0103"
+          "stream-0103",
+          "stream-0257"
         ]
       },
       {
@@ -8741,7 +8748,8 @@
           "stream-0055",
           "stream-0056",
           "stream-0057",
-          "stream-0080"
+          "stream-0080",
+          "stream-0256"
         ]
       },
       {
@@ -9582,7 +9590,7 @@
         ]
       }
     ],
-    "cases": 252
+    "cases": 257
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

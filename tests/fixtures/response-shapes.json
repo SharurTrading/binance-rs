@@ -26194,12 +26194,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1571110484038,
+          "updateTime": 1571110484038
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0710"
+      "id": "json-0710",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26231,12 +26234,15 @@
           "origType": "LIMIT",
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0711"
+      "id": "json-0711",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -26269,12 +26275,15 @@
           "workingType": "CONTRACT_PRICE",
           "priceProtect": false,
           "priceMatch": "NONE",
-          "selfTradePreventionMode": "EXPIRE_MAKER",
+          "selfTradePreventionMode": "EXPIRE_MAKER"
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0712"
+      "id": "json-0712",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "coinm",
@@ -27476,7 +27485,10 @@
                 "filterType": "PRICE_FILTER",
                 "minPrice": "0.02",
                 "maxPrice": "80000.01",
-                "tickSize": "0.01",
+                "tickSize": "0.01"
+              },
+              {
+                "filterType": "LOT_SIZE",
                 "minQty": "0.01",
                 "maxQty": "100",
                 "stepSize": "0.01"
@@ -27512,7 +27524,8 @@
           }
         ]
       },
-      "id": "json-0760"
+      "id": "json-0760",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "options",
@@ -33160,12 +33173,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 0,
+          "goodTillDate": 0
+        },
+        {
           "code": -2011,
           "msg": "Unknown order sent."
         }
       ],
-      "id": "json-0902"
+      "id": "json-0902",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33198,12 +33214,15 @@
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
           "goodTillDate": 0,
-          "updateTime": 1629182711600,
+          "updateTime": 1629182711600
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0903"
+      "id": "json-0903",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -33234,12 +33253,15 @@
           "priceProtect": false,
           "priceMatch": "NONE",
           "selfTradePreventionMode": "EXPIRE_MAKER",
-          "goodTillDate": 1693207680000,
+          "goodTillDate": 1693207680000
+        },
+        {
           "code": -2022,
           "msg": "ReduceOnly Order is rejected."
         }
       ],
-      "id": "json-0904"
+      "id": "json-0904",
+      "note": "The page lists the fields of two alternatives as one object; each is stated here by itself."
     },
     {
       "product": "usdm",
@@ -36115,6 +36137,137 @@
         }
       ],
       "id": "json-1027"
+    },
+    {
+      "product": "spot",
+      "transport": "rest",
+      "operation": "orderCancelReplace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-an-existing-order-and-send-a-new-order-trade",
+      "variant": "official-markdown.lines.2992-3012.status-409-data",
+      "response": {
+        "cancelResult": "FAILURE",
+        "newOrderResult": "SUCCESS",
+        "cancelResponse": {
+          "code": -2011,
+          "msg": "Unknown order sent."
+        },
+        "newOrderResponse": {
+          "symbol": "BTCUSDT",
+          "orderId": 11,
+          "orderListId": -1,
+          "clientOrderId": "pfojJMg6IMNDKuJqDxvoxN",
+          "transactTime": 1648540168818
+        }
+      },
+      "source_line": 2992,
+      "source_sha256": "4929c0b0b48f59f636997304364a22a974da331223b7f7ab43fc2989669a5740",
+      "source_heading": "Cancel an Existing Order and Send a New Order (TRADE)",
+      "id": "json-1028"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderCancelReplace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-and-replace-order-trade",
+      "variant": "official-markdown.lines.4886-4945.status-409-data",
+      "response": {
+        "cancelResult": "FAILURE",
+        "newOrderResult": "SUCCESS",
+        "cancelResponse": {
+          "code": -2011,
+          "msg": "Unknown order sent."
+        },
+        "newOrderResponse": {
+          "symbol": "BTCUSDT",
+          "orderId": 12569099453,
+          "orderListId": -1,
+          "clientOrderId": "bX5wROblo6YeDwa9iTLeyY",
+          "transactTime": 1660813156959,
+          "price": "23416.10000000",
+          "origQty": "0.00847000",
+          "executedQty": "0.00000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "0.00000000",
+          "status": "NEW",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "SELL",
+          "workingTime": 1669693344508,
+          "fills": [],
+          "selfTradePreventionMode": "NONE"
+        }
+      },
+      "source_line": 4886,
+      "source_sha256": "47446c55dbacf7e76baf3dc7743fe36769b3629906d49505cda798a5e77a5fc7",
+      "source_heading": "Cancel and replace order (TRADE)",
+      "id": "json-1029"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "sorOrderPlace",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
+      "variant": "official-example-with-the-fields-of-sbe-template-302",
+      "response": [
+        {
+          "symbol": "BTCUSDT",
+          "orderId": 2,
+          "orderListId": -1,
+          "clientOrderId": "sBI1KM6nNtOfj5tccZSKly",
+          "transactTime": 1689149087774,
+          "price": "31000.00000000",
+          "origQty": "0.50000000",
+          "executedQty": "0.50000000",
+          "origQuoteOrderQty": "0.000000",
+          "cummulativeQuoteQty": "14000.00000000",
+          "status": "FILLED",
+          "timeInForce": "GTC",
+          "type": "LIMIT",
+          "side": "BUY",
+          "workingTime": 1689149087774,
+          "fills": [
+            {
+              "matchType": "ONE_PARTY_TRADE_REPORT",
+              "price": "28000.00000000",
+              "qty": "0.50000000",
+              "commission": "0.00000000",
+              "commissionAsset": "BTC",
+              "tradeId": -1,
+              "allocId": 0
+            }
+          ],
+          "workingFloor": "SOR",
+          "selfTradePreventionMode": "NONE",
+          "usedSor": true,
+          "stopPrice": "0.00000000",
+          "trailingDelta": 10,
+          "icebergQty": "0.00000000",
+          "strategyId": 1,
+          "strategyType": 1000000,
+          "preventedMatchId": 0,
+          "preventedQuantity": "1.200000",
+          "trailingTime": -1,
+          "pegPriceType": "PRIMARY_PEG",
+          "pegOffsetType": "PRICE_LEVEL",
+          "pegOffsetValue": 5,
+          "peggedPrice": "87523.83710000",
+          "expiryReason": "INSUFFICIENT_LIQUIDITY",
+          "orderCapacity": "PRINCIPAL",
+          "tradeGroupId": 1,
+          "preventedMatches": [
+            {
+              "preventedMatchId": 1,
+              "makerOrderId": 1,
+              "price": "28000.00000000",
+              "takerPreventedQuantity": "0.10000000",
+              "makerPreventedQuantity": "0.10000000",
+              "effectiveSelfTradePreventionMode": "DECREMENT",
+              "makerSymbol": "BTCUSDT"
+            }
+          ]
+        }
+      ],
+      "id": "json-1030"
     }
   ]
 }

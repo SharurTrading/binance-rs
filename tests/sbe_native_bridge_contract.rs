@@ -48,7 +48,7 @@ async fn native_binary_and_json_shutdown_keep_one_generation_and_source_order() 
             .unwrap();
         for frame in [
             Message::binary(quote()),
-            Message::text(r#"{"data":{"e":"serverShutdown","E":456,"T":789}}"#),
+            Message::text(r#"{"data":{"e":"serverShutdown","E":456,"T":789,"futureField":1}}"#),
             Message::binary(quote()),
             Message::binary(vec![0]),
             Message::text(r#"{"stream":"btcusdt@bestBidAsk","data":{"e":"futureSbeText"}}"#),
@@ -86,7 +86,7 @@ async fn native_binary_and_json_shutdown_keep_one_generation_and_source_order() 
         let event = events.recv().await.unwrap();
         if index == 1 {
             assert!(
-                matches!(event, StreamEvent::ServerShutdown { generation: g, event_time: 456, shutdown_time: Ok(Some(789)) } if g == generation)
+                matches!(event, StreamEvent::ServerShutdown { generation: g, event_time: 456, shutdown_time: Ok(Some(789)), payload } if g == generation && payload.as_value()["data"]["futureField"] == 1)
             );
         } else {
             let StreamEvent::Data {

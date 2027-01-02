@@ -628,10 +628,10 @@ pub struct TokenListResponseDataItem {
     /// Wire key: `chainName`; optional.
     #[serde(rename = "chainName", skip_serializing_if = "Option::is_none")]
     pub chain_name: Option<String>,
-    /// Exact `contractAddress` wire field.
+    /// Contract address, which Binance documents as text without a grammar.
     /// Wire key: `contractAddress`; optional.
     #[serde(rename = "contractAddress", skip_serializing_if = "Option::is_none")]
-    pub contract_address: Option<String>,
+    pub contract_address: Option<crate::StatedIdentity<String>>,
     /// Exact `name` wire field.
     /// Wire key: `name`; optional.
     #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
@@ -639,7 +639,7 @@ pub struct TokenListResponseDataItem {
     /// Exact `symbol` wire field.
     /// Wire key: `symbol`; optional.
     #[serde(rename = "symbol", skip_serializing_if = "Option::is_none")]
-    pub symbol: Option<Symbol>,
+    pub symbol: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `iconUrl` wire field.
     /// Wire key: `iconUrl`; optional.
     #[serde(rename = "iconUrl", skip_serializing_if = "Option::is_none")]

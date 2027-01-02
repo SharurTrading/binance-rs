@@ -52,7 +52,7 @@ pub struct AggregateTradeStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -81,7 +81,7 @@ pub struct AllBookTickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
     #[serde(rename = "b", deserialize_with = "super::wire::decimal")]
@@ -118,7 +118,7 @@ pub struct AllMiniTickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c", deserialize_with = "super::wire::decimal")]
@@ -163,7 +163,7 @@ pub struct AllTickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `p` wire field.
     /// Wire key: `p`; required.
     #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
@@ -250,10 +250,10 @@ pub struct AllTokens24hTickerStreamEvent {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct AllTokens24hTickerStreamEventDItem {
-    /// Exact `ca` wire field.
+    /// The token's contract address and the chain it is on.
     /// Wire key: `ca`; required.
     #[serde(rename = "ca")]
-    pub ca: String,
+    pub ca: crate::StatedIdentity<super::TokenContract>,
     /// Exact `cnt24` wire field.
     /// Wire key: `cnt24`; optional.
     #[serde(rename = "cnt24", skip_serializing_if = "Option::is_none")]
@@ -310,7 +310,7 @@ pub struct AllTokens24hTickerStreamEventDItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::StatedIdentity<crate::Asset>,
     /// Exact `t` wire field.
     /// Wire key: `t`; optional.
     #[serde(rename = "t", skip_serializing_if = "Option::is_none")]
@@ -352,7 +352,7 @@ pub struct BookTickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
     #[serde(rename = "b", deserialize_with = "super::wire::decimal")]
@@ -405,7 +405,7 @@ pub struct PartialDepthStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
     #[serde(rename = "b")]
@@ -450,7 +450,7 @@ pub struct FullDepthStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `b` wire field.
     /// Wire key: `b`; required.
     #[serde(rename = "b")]
@@ -479,7 +479,7 @@ pub struct KlineStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `k` wire field.
     /// Wire key: `k`; required.
     #[serde(rename = "k")]
@@ -504,7 +504,7 @@ pub struct KlineStreamEventK {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `i` wire field.
     /// Wire key: `i`; required.
     #[serde(rename = "i")]
@@ -570,10 +570,10 @@ pub struct KlineStreamEventK {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct ContractKlineStreamEvent {
-    /// Exact `ca` wire field.
+    /// The token's contract address and the chain it is on.
     /// Wire key: `ca`; optional.
     #[serde(rename = "ca", skip_serializing_if = "Option::is_none")]
-    pub ca: Option<String>,
+    pub ca: Option<super::TokenContract>,
     /// Exact `e` wire field.
     /// Wire key: `e`; required.
     #[serde(rename = "e")]
@@ -643,7 +643,7 @@ pub struct MiniTickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c", deserialize_with = "super::wire::decimal")]
@@ -688,7 +688,7 @@ pub struct TickerStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `p` wire field.
     /// Wire key: `p`; required.
     #[serde(rename = "p", deserialize_with = "super::wire::decimal")]
@@ -773,7 +773,7 @@ pub struct TradeStreamEvent {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: String,
+    pub s: crate::Symbol,
     /// Exact `t` wire field.
     /// Wire key: `t`; required.
     #[serde(rename = "t")]

@@ -1740,10 +1740,10 @@ pub struct AllCoinsInformationResponseItemNetworkListItem {
     /// Wire key: `contractAddressUrl`; optional.
     #[serde(rename = "contractAddressUrl", skip_serializing_if = "Option::is_none")]
     pub contract_address_url: Option<String>,
-    /// Exact `contractAddress` wire field.
+    /// Contract address, which Binance documents as text without a grammar.
     /// Wire key: `contractAddress`; optional.
     #[serde(rename = "contractAddress", skip_serializing_if = "Option::is_none")]
-    pub contract_address: Option<String>,
+    pub contract_address: Option<crate::StatedIdentity<String>>,
     /// Exact `denomination` wire field.
     /// Wire key: `denomination`; optional.
     #[serde(rename = "denomination", skip_serializing_if = "Option::is_none")]

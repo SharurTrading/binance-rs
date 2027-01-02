@@ -622,6 +622,15 @@ fn fix_refusal(kind: fix::RequestKind, fields: FixFields) -> Option<Error> {
         .err()
 }
 
+/// The reason of a refusal, and the tag of the field if it names one.
+fn fix_reason(error: Option<&Error>) -> Option<String> {
+    match error? {
+        Error::Validation(reason) => Some((*reason).into()),
+        Error::FixField { tag, reason } => Some(format!("{reason} {tag}")),
+        _ => None,
+    }
+}
+
 /// What each FIX order message refuses about the order: alone, as a replacement, and as
 /// the pending and the working order of a list.
 fn fix_refusals(order: &FixFields) -> [Option<Error>; 4] {
@@ -679,7 +688,11 @@ const IOC: (&str, &str) = ("TimeInForce", "3");
 /// required.
 #[test]
 fn every_fix_order_message_applies_the_same_peg_rules() {
-    const MISSING: &str = "missing conditional FIX field";
+    const UNTIMED: &str = "missing conditional FIX field 59";
+    const UNTYPED: &str = "missing conditional FIX field 1100";
+    const INACTIVE: &str = "missing conditional FIX field 1101";
+    const UNWATCHED: &str = "missing conditional FIX field 1107";
+    const UNDIRECTED: &str = "missing conditional FIX field 1109";
     const NO_ACTIVATION: &str = "FIX trigger price or trailing delta required";
     let stop_limit = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]);
     let until_canceled = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
@@ -735,14 +748,13 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
             fix_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]),
             "FIX PRIMARY_PEG on a limit order requires GTC",
         ),
-        (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
-        (fix_order(&[PEGGED, FIXED, MARKET_PEG]), MISSING),
-        (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), MISSING),
-        (
-            without(&stop_limit, "TriggerType"),
-            "FIX trigger constants required",
-        ),
-        (without(&stop_limit, "TriggerPriceDirection"), MISSING),
+        (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
+        (fix_order(&[PEGGED, FIXED, MARKET_PEG]), UNTIMED),
+        (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
+        (without(&stop_limit, "TriggerType"), UNTYPED),
+        (without(&stop_limit, "TriggerAction"), INACTIVE),
+        (without(&stop_limit, "TriggerPriceType"), UNWATCHED),
+        (without(&stop_limit, "TriggerPriceDirection"), UNDIRECTED),
         (without(&stop_limit, "TriggerPrice"), NO_ACTIVATION),
         (without(&until_canceled, "TriggerPrice"), NO_ACTIVATION),
         // Each trigger field alone still says that the order waits for a trigger.
@@ -752,10 +764,8 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
         (pegged_with("TriggerPriceDirection", "U"), NO_ACTIVATION),
     ] {
         for error in fix_refusals(&refused) {
-            assert!(
-                matches!(error, Some(Error::Validation(found)) if found == reason),
-                "{refused:?}: {error:?}"
-            );
+            let found = fix_reason(error.as_ref());
+            assert_eq!(found.as_deref(), Some(reason), "{refused:?}: {error:?}");
         }
     }
 }
@@ -783,10 +793,11 @@ fn fix_priced(
 fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
     const TIER: Option<&str> = Some("3");
     const LIMIT: (&str, &str) = ("OrdType", "2");
-    const PAIR: &str = "FIX peg offset pair";
-    const UNPEGGED: &str = "FIX peg offset needs PegPriceType";
+    const NO_OFFSET_VALUE: &str = "FIX peg offset pair 211";
+    const NO_OFFSET_TYPE: &str = "FIX peg offset pair 836";
+    const UNPEGGED: &str = "FIX peg offset needs PegPriceType 1094";
     const NOT_PEGGED_TYPE: &str = "FIX PegPriceType needs the pegged order type";
-    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType";
+    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType 1094";
     let pegged = || fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
     let limit = || fix_order(&[LIMIT, GTC]);
     let market = || fix_order(&[("OrdType", "1")]);
@@ -805,10 +816,10 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
         }
     }
     for (refused, reason) in [
-        (fix_priced(pegged(), None, None, Some(5)), PAIR),
-        (fix_priced(pegged(), None, TIER, None), PAIR),
-        (fix_priced(limit(), Some(50), None, Some(5)), PAIR),
-        (fix_priced(limit(), Some(50), TIER, None), PAIR),
+        (fix_priced(pegged(), None, None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(pegged(), None, TIER, None), NO_OFFSET_VALUE),
+        (fix_priced(limit(), Some(50), None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(limit(), Some(50), TIER, None), NO_OFFSET_VALUE),
         (fix_priced(limit(), Some(50), TIER, Some(5)), UNPEGGED),
         (fix_priced(market(), None, TIER, Some(5)), UNPEGGED),
         (
@@ -839,18 +850,16 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
         (fix_order(&[("OrdType", "1"), FIXED]), MOVE_ONLY),
         (
             fix_order(&[PEGGED, PRIMARY_PEG, GTC]),
-            "missing conditional FIX field",
+            "missing conditional FIX field 835",
         ),
         (
             fix_order(&[PEGGED, FIXED, GTC]),
-            "missing conditional FIX field",
+            "missing conditional FIX field 1094",
         ),
     ] {
         for error in fix_refusals(&refused) {
-            assert!(
-                matches!(error, Some(Error::Validation(found)) if found == reason),
-                "{refused:?}: {error:?}"
-            );
+            let found = fix_reason(error.as_ref());
+            assert_eq!(found.as_deref(), Some(reason), "{refused:?}: {error:?}");
         }
     }
 }
@@ -865,7 +874,10 @@ fn a_triggered_fix_peg_is_a_stop_limit_order() {
             assert!(
                 matches!(
                     error,
-                    Some(Error::Validation("missing conditional FIX field"))
+                    Some(Error::FixField {
+                        tag: 59,
+                        reason: "missing conditional FIX field"
+                    })
                 ),
                 "{untimed:?}: {error:?}"
             );

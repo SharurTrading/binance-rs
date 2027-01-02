@@ -14,7 +14,7 @@ pub(crate) use crate::core::wire::{
 };
 
 pub use super::super::futures_wire::{
-    BatchFailure, BatchResult, MarginAsset, PriceKline, PriceLevel, StatedIdentity,
+    BatchFailure, BatchResult, MarginAsset, PriceKline, PriceLevel,
 };
 
 /// A Futures REST candlestick's documented twelve columns.

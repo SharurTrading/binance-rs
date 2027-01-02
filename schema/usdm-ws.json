@@ -650,7 +650,9 @@
                     "items": {
                       "properties": {
                         "accountAlias": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
                           "type": "string"
@@ -797,7 +799,9 @@
                     "items": {
                       "properties": {
                         "accountAlias": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Account alias, which Binance documents as text without a grammar."
                         },
                         "asset": {
                           "type": "string"

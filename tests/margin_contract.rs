@@ -560,7 +560,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
     let margin::event_payloads::UserPayload::UserLiabilityChange(value) = payload else {
         panic!("liability")
     };
-    assert_eq!(value.a.as_str(), "ETH");
+    assert_eq!(value.a.named().unwrap().as_str(), "ETH");
     assert_eq!(value.p, Decimal::new(1, 3));
     assert_eq!(value.i, Decimal::new(1, 5));
     assert!(
@@ -574,7 +574,7 @@ fn native_partial_events_preserve_margin_liabilities_and_fail_missing_evidence()
         panic!("partial balances")
     };
     assert_eq!(value.upper_b.len(), 1);
-    assert_eq!(value.upper_b[0].a.as_str(), "BTC");
+    assert_eq!(value.upper_b[0].a.named().unwrap().as_str(), "BTC");
     assert_eq!(value.upper_b[0].f, Decimal::ONE);
 }
 fn issued_token() -> margin::ListenToken {
@@ -912,7 +912,7 @@ mod sockets {
             matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::UserLiabilityChange(_),})if g==generation)
         );
         assert!(
-            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated{event_time:124},})if g==generation)
+            matches!(events.recv().await,Some(margin::ApiEvent::UserData{generation:g,subscription_id:7,payload:margin::event_payloads::UserPayload::EventStreamTerminated(event),})if g==generation&&event.upper_e==124)
         );
         client.close().await.unwrap();
         assert!(matches!(events.recv().await,Some(margin::ApiEvent::Retired(g))if g==generation));
@@ -1058,7 +1058,7 @@ mod sockets {
             assert_eq!(g, generation);
             assert_eq!(value.upper_e, event_time);
             assert_eq!(value.p, principal);
-            assert_eq!(value.a.as_str(), "ETH");
+            assert_eq!(value.a.named().unwrap().as_str(), "ETH");
         }
         assert!(
             matches!(risk.recv().await,Some(margin::RiskEvent::RecordLoss{generation:g,error:Error::MalformedEvent{kind,..},})if g==generation && kind=="USER_LIABILITY_CHANGE")

@@ -141,7 +141,7 @@ async fn spot_api_signature_subscription_delivers_partial_balances_and_shutdown_
         } => {
             assert_eq!(g, generation);
             assert_eq!(p.upper_b.len(), 1);
-            assert_eq!(p.upper_b[0].a.as_str(), "BTC");
+            assert_eq!(p.upper_b[0].a.named().unwrap().as_str(), "BTC");
             assert_eq!(
                 p.upper_b[0].f,
                 Decimal::from_str_exact("1.0000000000000000000000000001").unwrap()

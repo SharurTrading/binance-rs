@@ -20,7 +20,7 @@ pub use core::{
 pub use core::{
     Asset, ClientOrderId, Clock, Credentials, Error, MalformedField, OperationLeg, Outcome,
     PartialOperation, RateEvidence, RequestAdmission, RequestId, RequestReceipt, Response,
-    ResponseMeta, SensitiveString, Signer, StreamControl, Symbol, SystemClock, TimeUnit,
-    TransportFailure, VenueFailure, VenueMessage,
+    ResponseMeta, SensitiveString, Signer, StatedIdentity, StreamControl, Symbol, SystemClock,
+    TimeUnit, TransportFailure, VenueFailure, VenueMessage,
 };
 pub use rust_decimal::Decimal;

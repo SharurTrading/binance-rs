@@ -742,13 +742,16 @@
                           "type": "string"
                         },
                         "contractAddress": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<String>",
+                          "description": "Contract address, which Binance documents as text without a grammar."
                         },
                         "name": {
                           "type": "string"
                         },
                         "symbol": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "iconUrl": {
                           "type": "string"

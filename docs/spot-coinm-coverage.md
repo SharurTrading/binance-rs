@@ -84,12 +84,17 @@ and [Spot reference price streams](https://github.com/binance/binance-spot-api-d
 
 An `executionReport` may name no client order ID: `c` is JSON `null` when the venue
 itself ends one side of an OCO because the other side filled. The order's own ID is then
-in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; an empty string is still
-refused. The official pages do not document the `null`. It was recorded on Spot Demo on
-2026-12-26 for a filled stop and a filled target
-(`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and replays in
-`tests/spot_order_list_wire_contract.rs`. Margin documents the same report, so its model
-follows without a recording of its own.
+in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`, as it does when a report leaves
+it out; any other value the type refuses, an empty one included, is [kept as
+sent](behaviour-guide.md#identities-on-stream-events). The official pages do not
+document the `null`. It was recorded on Spot Demo on 2026-12-26 for a filled stop and a
+filled target (`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and
+replays in `tests/spot_order_list_wire_contract.rs`. Margin and Portfolio Margin
+document the same report, so their models follow without recordings of their own.
+
+In a `listStatus` event, the list's own `c` is its contingency type, and the `c` of each
+order in `O` is that order's
+[client order ID](https://developers.binance.com/en/docs/products/spot/user-data-stream).
 
 COIN-M single-symbol and pair mark-price streams retain required exact index
 prices (`i`). Their required funding-rate field (`r`) decodes the documented empty
@@ -341,7 +346,7 @@ entries dated after the previous review, and what each changed here:
 | 2026-11-11 | `preventedMatches[]` of a `FULL` response and `eV` on `executionReport` state the [self-trade prevention mode applied](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/stp_faq.md) when it differs from the order's own | `prevented_matches` is typed on `newOrder`, `orderPlace`, both SOR placements, the cancel-replace new-order leg and every order-list placement's `orderReports`, with exact prices and quantities and the applied mode as `SelfTradePreventionMode`; `executionReport` gains `Qq` and `eV` |
 | 2026-11-11 | [Expiry reasons](https://github.com/binance/binance-spot-api-docs/blob/master/enums.md#expiry-reasons) `INSUFFICIENT_QUOTE_NOTIONAL_LIMIT` and `EXHAUSTED` | `expiryReason` and `eR` stay exact strings, so both arrive unchanged. REST `newOrder`, `deleteOpenOrders`, `sorOrder` and the OCO and legacy OCO reports now type the field as the other order responses did, and the WebSocket API cancel-replace new-order leg types its `fills` as REST does |
 | 2026-11-11 | `userDataStream.subscribe` and `userDataStream.subscribe.signature` accept a [`filter`](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#user-data-stream-subscription-filters) | `ws_models::UserDataFilterInput` carries assets, event types, symbols and execution types. It refuses what the page's validation table refuses: an empty filter, an empty or repeated list, and an event type the page does not list. Execution types are sent as given, since the table refuses none. A signature subscription signs the filter as compact JSON with sorted keys. Symbols and assets are `Symbol` and `Asset` values, so an empty one or one with a control character is refused before there is a filter; whether the venue lists it is the venue's answer (`-1121` or `-1108`) |
-| 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. The WebSocket API event also retains the whole notice |
+| 2026-11-11 | `serverShutdown` states the shutdown time `T` | `ServerShutdown` on the JSON and SBE market sockets and on the WebSocket API carries `shutdown_time`: `Ok(None)` when the notice omits it, and `Err` when `T` is not an integer, with the notice still delivered. Each event retains the whole notice in `payload` |
 | 2026-11-11 | `PARAM_OVERFLOW` is `-1018`; `-1108` is `BAD_ASSET` | Both are request refusals on the [error page](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-1018-param_overflow), so a mutation refused with either below HTTP 500, except at `408`, is `Outcome::Rejected`, as it is for `-1014`, `-1020` and every other code that page documents as a refusal; see [Provenance](#provenance) |
 | 2026-11-11 | New `-1015` message text; BUY limit orders release surplus lock when they rest; SBE order-list cancel replies carry the original `listClientOrderId` | No wire change. Error text is never matched, balances arrive as the venue pushes them, and identities are decoded as sent |
 | 2026-11-11 | FIX order entry gains `QuoteNotionalLimit (25057)`, `EffectiveSelfTradePreventionMode (25058)` and two `ExpiryReason (25056)` values | See [FIX and SBE](core-protocols.md#sources-and-pinned-facts) |
@@ -736,7 +741,7 @@ decimals without a documented unit, so read them together with `spt`.
 
 Both events carry the symbol, and `ALGO_UPDATE` the client order ID `caid`, as
 `ORDER_TRADE_UPDATE` carries its own: validated when readable, and otherwise
-[kept as sent](behaviour-guide.md#identities-on-futures-events). An algo order placed outside
+[kept as sent](behaviour-guide.md#identities-on-stream-events). An algo order placed outside
 this client under an id that no request may carry still reports its updates.
 
 The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog

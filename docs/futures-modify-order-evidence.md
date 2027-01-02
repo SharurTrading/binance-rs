@@ -9,12 +9,15 @@ The shared Futures transport preserves each product's native request models and
 validation. This record resolves the `modifyOrder` finding in
 [issue #150](https://github.com/SharurTrading/binance-rs/issues/150).
 
+The `checked` and `sha256` fields at the top of each schema file name the catalog copy it
+holds. The texts quoted here were read again in the catalogs of 2027-01-02.
+
 | Product and transport | Pinned evidence | Client contract |
 | --- | --- | --- |
-| USDⓈ-M REST | `schema/usdm-rest.json`, checked 2026-09-26, requires `quantity` and `price` | Both remain required |
-| USDⓈ-M WebSocket API | `schema/usdm-ws.json`, checked 2026-09-26, requires `quantity` and `price` | Both remain required |
-| COIN-M REST | `schema/coinm-rest.json`, checked 2026-10-03, leaves both optional in its schema; the official endpoint text states “Either quantity or price must be sent. (After CM migration, both quantity and price are required.)” | The existing client requires both, matching the migrated contract |
-| COIN-M WebSocket API | `schema/coinm-ws.json`, checked 2026-09-27, requires both; official text states “Both quantity and price must be sent.” | Both remain required |
+| USDⓈ-M REST | `schema/usdm-rest.json` requires `quantity` and `price` | Both remain required |
+| USDⓈ-M WebSocket API | `schema/usdm-ws.json` requires `quantity` and `price` | Both remain required |
+| COIN-M REST | `schema/coinm-rest.json` leaves both optional in its schema; the official endpoint text states “Either quantity or price must be sent. (After CM migration, both quantity and price are required.)” | The existing client requires both, matching the migrated contract |
+| COIN-M WebSocket API | `schema/coinm-ws.json` requires both; official text states “Both quantity and price must be sent.” | Both remain required |
 
 The same pages also describe `priceMatch` and forbid combining it with `price`.
 That text conflicts with the mandatory-price contract. It does not establish that

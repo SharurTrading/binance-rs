@@ -667,14 +667,14 @@ recovery_metadata!(
 );
 
 recovery_read!(
-    coinm_position_information_uses_one_native_unit,
+    coinm_position_information_uses_only_its_native_weight,
     coinm,
     coinm::rest_models::PositionInformationResponse,
     "positionInformation",
     position_information,
     position_information_for_recovery,
     coinm::rest_requests::PositionInformation::new(),
-    1,
+    5,
     "/dapi/v1/positionRisk",
     check_server_time_for_recovery,
     coinm::rest_requests::CheckServerTime::new()

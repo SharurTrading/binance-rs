@@ -1053,6 +1053,18 @@
     {
       "product": "coinm",
       "transport": "rest",
+      "operation": "cancelAllAlgoOpenOrders",
+      "model": "binance_client::core_trading::coinm::rest_models::CancelAllAlgoOpenOrdersResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
+      "method": "DELETE",
+      "path": "/dapi/v1/algoOpenOrders",
+      "cases": [
+        "json-1016"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "rest",
       "operation": "queryAlgoOrder",
       "model": "binance_client::core_trading::coinm::rest_models::QueryAlgoOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order",
@@ -1126,6 +1138,18 @@
     {
       "product": "coinm",
       "transport": "ws",
+      "operation": "cancelAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.cancel",
+      "cases": [
+        "json-1017"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
       "operation": "modifyOrder",
       "model": "binance_client::core_trading::coinm::ws_models::ModifyOrderResponse",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order",
@@ -1145,6 +1169,18 @@
       "path": "/order.place",
       "cases": [
         "json-0161"
+      ]
+    },
+    {
+      "product": "coinm",
+      "transport": "ws",
+      "operation": "newAlgoOrder",
+      "model": "binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order",
+      "method": "POST",
+      "path": "/algoOrder.place",
+      "cases": [
+        "json-1018"
       ]
     },
     {
@@ -8126,8 +8162,8 @@
       ]
     }
   ],
-  "count": 648,
-  "cases": 1015,
+  "count": 651,
+  "cases": 1018,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

@@ -643,6 +643,8 @@ def generate(kind):
         if PRODUCT == 'margin' and op['operationId'] == 'keepaliveUserDataStreamV2':
             return_type='super::ListenKeyRenewal'
             call='self.renew_user_data_key(request, deadline).await'
+        # What a caller must know about an outcome that the reply alone does not show.
+        method_docs = ['    ///', *('    /// '+line if line else '    ///' for line in op['x-method-doc'].split('\n'))] if op.get('x-method-doc') else []
         limit_docs = ['    /// Adopts counted IP limits for every client sharing this pool.'] if kind == 'ws' and (PRODUCT, op['operationId']) == ('spot', 'exchangeInfo') else []
         limit_errors = ['    /// A counted limit without a positive value fails with [`Error::Transport`] and',
             '    /// `TransportFailure::RateEvidenceFailed`. It leaves the pool\'s limits unchanged;',
@@ -660,7 +662,7 @@ def generate(kind):
             # Announced, not confirmed: the binding stays until the venue is known to refuse it.
             deprecation_docs += ['    ///', f'    /// Binance [announced that this operation is removed]({removal["source"]}) from {removal["effective"]},',
                 f'    /// naming [`{snake(removal["replacement"])}`](Self::{snake(removal["replacement"])}) as its replacement. {removal["note"]}']
-        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *limit_docs,
+        methods.append('\n'.join([f'    /// [{op["operationId"]}]({op["source"]}).', *deprecation_docs, *method_docs, *limit_docs,
             '    ///', '    /// # Errors', '    /// Returns input/admission errors before sending, or typed venue/transport evidence.',
             *limit_errors,
             f'    pub async fn {method}({args}) -> Result<crate::Response<{return_type}>, Error> {{ {call} }}']))

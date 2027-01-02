@@ -40,7 +40,7 @@ Eight separate JSON product clients are available under `binance_client::core_tr
 | Wallet | 43 | — | — | — |
 | Convert | 9 | — | — | — |
 | Sub Account | 5 | — | — | — |
-| COIN-M (initial coverage) | 69 | 10 + 3 session methods | 19 | 9 |
+| COIN-M (initial coverage) | 70 | 12 + 3 session methods | 19 | 9 |
 | Margin | 70 bindings | Listen-token subscription | V2 user-data, risk and execution streams | Native Margin events |
 | Options | 44 | — | 10 | 6 |
 
@@ -809,12 +809,15 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 | USDⓈ-M or COIN-M open orders | 40 | 1 |
 | USDⓈ-M or COIN-M open algo orders | 40 | 1 |
 | USDⓈ-M position risk V3 | 5 | 5 |
-| COIN-M position risk | 1 | 1 |
+| COIN-M position risk | 5 | 5 |
 | Spot open orders, plus one raw request | 80 | 6 |
 
-Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 81 on
-COIN-M and 80 on Spot. Every account on one IP draws on that IP's single reserve, so an
-exit of several accounts pays its reads once per account.
+Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
+COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
+or `pair` that read leaves out contracts that are not in `TRADING` status, so read once per
+margin asset or pair and add 5 for each read after the first. Every account on one IP
+draws on that IP's single reserve, so an exit of several accounts pays its reads once per
+account.
 
 A FIX session starts with message capacity configured by
 `spot::fix::Config::with_exit_reserve(messages)`. Retain its `Session` handle and call

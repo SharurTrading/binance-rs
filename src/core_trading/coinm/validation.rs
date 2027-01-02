@@ -76,9 +76,6 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             "closePosition conflicts with quantity/reduceOnly",
         ));
     }
-    if str_field(p, "timeInForce") == Some("GTD") {
-        required(p, &["goodTillDate"])?;
-    }
     if op == "cancelMultipleOrders"
         && !p.contains_key("orderIdList")
         && !p.contains_key("origClientOrderIdList")
@@ -127,7 +124,7 @@ fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
         &[
             ("side", &["BUY", "SELL"]),
             ("positionSide", &["BOTH", "LONG", "SHORT"]),
-            ("timeInForce", &["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"]),
+            ("timeInForce", &["GTC", "IOC", "FOK", "GTX"]),
             ("reduceOnly", &["true", "false"]),
             ("closePosition", &["true", "false"]),
             (
@@ -182,32 +179,13 @@ fn validate_standard_order(p: &impl ParameterView) -> Result<(), Error> {
     Ok(())
 }
 
-// GTD rules are checked against the injected venue clock immediately before sending.
-// Source: the New Order (TRADE) goodTillDate contract in the pinned catalog.
-pub(crate) fn validate_time(p: &impl ParameterView, now: u64) -> Result<(), Error> {
-    if let Some(batch) = p.get("batchOrders").and_then(Value::as_array) {
-        for member in batch {
-            let member = member
-                .as_object()
-                .ok_or(Error::Validation("batch member"))?;
-            validate_time(member, now)?;
-        }
-    }
-    if str_field(p, "timeInForce") == Some("GTD") {
-        let expiry = p
-            .get("goodTillDate")
-            .and_then(Value::as_u64)
-            .ok_or(Error::Validation("GTD expiry"))?;
-        let earliest = now
-            .checked_div(1000)
-            .and_then(|n| n.checked_add(600))
-            .ok_or(Error::Validation("GTD timestamp overflow"))?;
-        if expiry / 1000 <= earliest || expiry >= 253_402_300_799_000 {
-            return Err(Error::Validation(
-                "GTD expiry must exceed venue time by 600 seconds and precede year 10000",
-            ));
-        }
-    }
+/// No COIN-M request carries a time that is checked against the venue clock: its order
+/// pages list neither `GTD` nor `goodTillDate`.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "every product's operations share this hook's signature"
+)]
+pub(crate) fn validate_time(_p: &impl ParameterView, _now: u64) -> Result<(), Error> {
     Ok(())
 }
 

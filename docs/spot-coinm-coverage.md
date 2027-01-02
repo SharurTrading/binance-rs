@@ -11,6 +11,8 @@ The Spot depth changes were reviewed on **2027-01-01** against the
 [2026-11-24 Spot changelog](#spot-changelog-2026-11-24).
 The COIN-M stream catalog was compared again on **2027-01-01** for the
 [2026-11-27 COIN-M user events](#coin-m-user-events-2026-11-27).
+The COIN-M REST and WebSocket API catalogs were compared again on **2027-01-02**, limits
+included ([result](#coin-m-catalogs-of-2027-01-02)).
 These are initial JSON implementations, with working
 transport and deterministic fixtures. Catalog bindings do not establish complete
 product coverage or live execution readiness. Separately authorized demo probes on
@@ -26,7 +28,7 @@ advanced order/list families and account-mode changes were not exercised.
 | Product | REST | Catalog WebSocket API | Market definitions | User event kinds |
 | --- | ---: | ---: | ---: | ---: |
 | Spot | 48 | 52 | 15 | 6 |
-| COIN-M | 69 | 10 | 19 | 9 |
+| COIN-M | 70 | 12 | 19 | 9 |
 
 Each WebSocket client additionally exposes session logon/status/logout. Clients
 return a caller-owned driver: run it, close explicitly, drain the accepted prefix
@@ -388,10 +390,8 @@ check. A FIX `NewOrderList` follows the same rules, see
 
 ## COIN-M change log 2026-10-15 to 2026-10-20
 
-The REST catalog was compared again on **2026-11-20**; the WebSocket API and stream
-catalogs are unchanged since their check. Two
-[change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log)
-entries name COIN-M after that check. Since 2026-10-16 `GET /dapi/v1/income` no
+Two [change log](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log)
+entries of this period name COIN-M. Since 2026-10-16 `GET /dapi/v1/income` no
 longer takes `page`, so the setter is gone and a read is located by `startTime` and
 `endTime`. Since 2026-10-20 transaction-history download jobs share the monthly
 quota described under [product semantics](#product-semantics). The catalog now
@@ -418,15 +418,35 @@ lists. It is bound as `query_algo_order`, which reads one algo order by `algoId`
 `clientAlgoId` at weight 1. Its
 [page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order)
 says how long an ended order stays readable, and does not list `isActivated`; the
-recorded reply carries that field, so it is typed. The same change log entry lists
-three conditional-order calls that this client does not bind yet:
-`DELETE /dapi/v1/algoOpenOrders` (cancel all on one symbol) and the WebSocket API
-methods `algoOrder.place` and `algoOrder.cancel`
-([#250](https://github.com/SharurTrading/binance-rs/issues/250)).
+recorded reply carries that field, so it is typed.
 
 The venue's uncounted rate-limit sentinel (`limit: -1, count: -1`) on COIN-M
 WebSocket API replies is skipped rather than treated as a malformed statement,
 so a counted reply no longer retires the socket generation.
+
+## COIN-M catalogs of 2027-01-02
+
+Comparing every operation, parameter, limit and weight of both catalogs changed this:
+
+| Change | Binding |
+| --- | --- |
+| [Cancel all algo open orders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders), `DELETE /dapi/v1/algoOpenOrders` | `cancel_all_algo_open_orders`, weight 1, one required symbol. [What its reply proves](behaviour-guide.md#conditional-orders-and-cancel-all) |
+| [New algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order), WebSocket API `algoOrder.place` | `WsClient::new_algo_order`, with the rules of the REST builder. The page states an IP weight of 0 and no order limit; the client charges one slot on each, as the REST page states |
+| [Cancel algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order), WebSocket API `algoOrder.cancel` | `WsClient::cancel_algo_order`, weight 1, by `algoId` or `clientAlgoId` |
+| `newOrderRespType` on [new algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) | `response_type`, `ACK` or `RESULT`, on both transports |
+| [New algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) states no `recvWindow` maximum, where the facts pinned before held 60000; the two WebSocket API calls state none either | Nothing: the client refuses a `recvWindow` above 60000 on every request, these included |
+| `timeInForce` on a [new algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) and on [batch members](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#place-multiple-orders) is `GTC`, `IOC`, `FOK` or `GTX` | Anything else is refused before sending. `new_algo_order` took `GTD` with `good_till_date`, whose setter is gone; batch members took `RPI` |
+| [Position information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information) weighs 5, not 1 | Charged 5 |
+| [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-order) weighs 0, not 1, on both transports | Charged one slot on each order limit and no weight |
+
+The two cancels are admitted from the exit reserve. None of the three new calls is retried.
+
+The sources leave two points open. The REST page's `type` list for a new algo order also
+holds `LIMIT` and `MARKET`, while its description and the WebSocket API page give only the
+five conditional types; the client refuses the two. No COIN-M order page lists `GTD` or
+`goodTillDate` as an input, so the client offers neither, while the
+[all orders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders) reply shows both; the reply value decodes as
+`TimeInForce::Gtd`.
 
 ## COIN-M user events 2026-11-27
 
@@ -491,16 +511,18 @@ request and leg.
 
 COIN-M's post-migration conditional surface is bound from its catalog pages plus an
 operator-authorized demo probe (2026-10-03, tracked by
-[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)), except the three calls
-tracked in [#250](https://github.com/SharurTrading/binance-rs/issues/250). The probe
+[issue #11](https://github.com/SharurTrading/binance-rs/issues/11)). The probe
 placed one never-triggerable conditional order on demo-dapi, listed and
 cancelled it with owned cleanup, and observed the full request/response shapes
 and quotas first-hand. `newAlgoOrder` charges one slot on each documented order
 limit and no IP weight; `cancelAlgoOrder` costs weight 1; `openAlgoOrders`
 costs 1 symbol-scoped and 40 unscoped; `fundingInfo` is free (no weight header,
 no counter movement, verified read-only on production and demo). All four are
-pinned in `schema/coinm-rest.json` with their evidence, regenerated into
+pinned in `schema/coinm-rest.json`, regenerated into
 validated builders, and regression-tested against the observed wire payloads.
+`cancelAllAlgoOpenOrders` and the two WebSocket API calls are bound from their catalog
+pages and have not been sent to a venue; `tests/coinm_algo_order_contract.rs` checks them
+against local fixtures.
 Standard COIN-M order builders still refuse migrated conditional types before
 sending. The former FIX unsubscribe blocker is resolved by operator policy: the
 venue defines no success acknowledgment, so a cleanly written unsubscribe is
@@ -670,6 +692,7 @@ operator-authorized mutation probes are required before live trading.
 | [fundingInfo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#get-funding-rate-info) | GET | `/dapi/v1/fundingInfo` |
 | [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order) | POST | `/dapi/v1/algoOrder` |
 | [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-algo-order) | DELETE | `/dapi/v1/algoOrder` |
+| [cancelAllAlgoOpenOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders) | DELETE | `/dapi/v1/algoOpenOrders` |
 | [queryAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-algo-order) | GET | `/dapi/v1/algoOrder` |
 | [openAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders) | GET | `/dapi/v1/openAlgoOrders` |
 | [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | GET | `/dapi/v1/allAlgoOrders` |
@@ -723,6 +746,8 @@ operator-authorized mutation probes are required before live trading.
 | --- | --- |
 | [accountInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/account#account-information) | `/account.status` |
 | [futuresAccountBalance](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/account#futures-account-balance) | `/account.balance` |
+| [cancelAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-algo-order) | `/algoOrder.cancel` |
+| [newAlgoOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-algo-order) | `/algoOrder.place` |
 | [cancelOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#cancel-order) | `/order.cancel` |
 | [modifyOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order) | `/order.modify` |
 | [newOrder](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#new-order) | `/order.place` |

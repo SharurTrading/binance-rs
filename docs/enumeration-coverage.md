@@ -36,8 +36,13 @@ REST, WebSocket API and stream fields use the same product enum where their nati
 field has the same contract. Liquidation orders and continuous/index/mark-price
 kline events retain their native surrounding payloads. COIN-M `EXPIRED_IN_MATCH`
 and `LIQUIDATION` are documented by its own execution-event page. Its common
-definitions omit USD-M-only `GTD`, `RPI`, `OTC` and the `1s` interval, so these
+definitions omit USD-M-only `RPI`, `OTC` and the `1s` interval, so these
 decode as unknown in COIN-M.
+
+COIN-M `GTD` is a reply value only. The [all orders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders)
+reply shows it with a `goodTillDate`, so it decodes as `Gtd`. No COIN-M order page lists it
+as an input, so every COIN-M order builder, batch members included, accepts `GTC`, `IOC`,
+`FOK` and `GTX` only.
 
 Neither futures market's common definitions list `GTE_GTC`. Each market's user-data
 page names it and a [Demo recording](../tests/fixtures/demo-gte-gtc-2026-12-12.json)

@@ -54,7 +54,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "walletBalance": {
                           "type": "string",
@@ -253,7 +253,7 @@
                     },
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "balance": {
                       "type": "string",
@@ -733,7 +733,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 }
               }
@@ -817,7 +819,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 }
               }
@@ -901,7 +905,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 }
               }
@@ -1956,15 +1962,15 @@
                         },
                         "quoteAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "baseAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "pricePrecision": {
                           "type": "integer",
@@ -7397,7 +7403,7 @@
       "path": "/dapi/v1/positionRisk",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information",
-      "x-method-doc": "Send `marginAsset` or `pair` to learn whether a contract is held. Without either, the\nvenue returns only symbols in `TRADING` status, so a position on a contract that is\ndelivering, settling or halted is left out. Take the `pair` from exchange information, not\nfrom the symbol's spelling. Binance states that limit for the unscoped read only; that a\nscoped read lists the other contracts is inferred from it."
+      "x-method-doc": "Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,\nthe English note says that the venue returns only symbols in `TRADING` status, so a position\non a contract that is delivering, settling or halted may be left out. The Chinese note says\nthat it returns every listed symbol and those being settled. That a scoped read lists the\nother contracts is inferred from the English note. Take the `pair` from exchange information,\nnot from the symbol's spelling."
     },
     {
       "tags": [
@@ -8479,7 +8485,7 @@
       "path": "/dapi/v1/algoOpenOrders",
       "method": "DELETE",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders",
-      "x-method-doc": "Asks the venue to cancel every open conditional order of one symbol. Regular orders\nand other symbols are outside the request.\n\nThe documented reply is `code` 200 and a message that the operation is done. It names\nno order and gives no count, so it does not show which orders were cancelled, whether\nany was open, or that no conditional order is open now. `Ok` means an HTTP 2xx reply\nwhose `code` is not negative; read `code` for 200.\n\nAn order may have triggered first. It can then have any of these\n[statuses](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update),\nand this reply reports none of them: `TRIGGERING` (sent to the matching engine),\n`TRIGGERED` (placed there), `FINISHED` (filled or cancelled there) or `REJECTED`\n(denied there).\n\nTo learn the result, take each order's status from `ALGO_UPDATE`, read\n[`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then\nread [`Self::position_information_for_exit`] with the symbol's `pair` or `marginAsset`:\nwithout either, that read leaves out a contract that is not in `TRADING` status. Two empty\nlists do not show that an order was cancelled: one that triggered and filled is in neither,\nand it changed the position.\n\nFor an order with no `CANCELED` event, read [`Self::query_algo_order`] by its\n`clientAlgoId` or `algoId`. Without an id, read [`Self::query_all_algo_orders`] for the\nsymbol. That covers only the latest seven days unless you send `startTime` and `endTime`,\nless than seven days per request, and returns 500 orders unless `limit` asks for up to\n1000, so read earlier windows for a stop that rested longer. Neither query draws on the\nexit reserve. Not finding the order proves nothing: both also leave out an order created\nover 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created\nover three days ago.\n\nIt is admitted from the exit reserve, sent at most once and never retried. After\n[`crate::Outcome::Unknown`] the orders may be cancelled, still open or triggered: make the\nsame reads before you send it again."
+      "x-method-doc": "Asks the venue to cancel every open conditional order of one symbol. Regular orders\nand other symbols are outside the request.\n\nThe documented reply is `code` 200 and a message that the operation is done. It names\nno order and gives no count, so it does not show which orders were cancelled, whether\nany was open, or that no conditional order is open now. `Ok` means an HTTP 2xx reply\nwhose `code` is not negative; read `code` for 200.\n\nAn order may have triggered first. It can then have any of these\n[statuses](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update),\nand this reply reports none of them: `TRIGGERING` (sent to the matching engine),\n`TRIGGERED` (placed there), `FINISHED` (filled or cancelled there) or `REJECTED`\n(denied there).\n\nTo learn the result, take each order's status from `ALGO_UPDATE`, read\n[`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then\nread [`Self::position_information_for_exit`] with the symbol's `pair` or `marginAsset`:\nwithout either, that read may leave out a contract that is not in `TRADING` status. Two\nempty lists do not show that an order was cancelled: one that triggered and filled is in neither,\nand it changed the position.\n\nFor an order with no `CANCELED` event, read [`Self::query_algo_order`] by its\n`clientAlgoId` or `algoId`. Without an id, read [`Self::query_all_algo_orders`] for the\nsymbol. That covers only the latest seven days unless you send `startTime` and `endTime`,\nless than seven days per request, and returns 500 orders unless `limit` asks for up to\n1000, so read earlier windows for a stop that rested longer. Neither query draws on the\nexit reserve. Not finding the order proves nothing: both also leave out an order created\nover 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created\nover three days ago.\n\nIt is admitted from the exit reserve, sent at most once and never retried. After\n[`crate::Outcome::Unknown`] the orders may be cancelled, still open or triggered: make the\nsame reads before you send it again."
     },
     {
       "tags": [

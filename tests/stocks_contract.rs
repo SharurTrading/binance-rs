@@ -94,7 +94,7 @@ macro_rules! corporate_actions {
                 let [split, later] = page.items.as_slice() else {
                     panic!("{page:?}")
                 };
-                assert_eq!(split.asset_code, Asset::new($asset).unwrap());
+                assert_eq!(split.asset_code.as_str(), Some($asset));
                 assert_eq!(split.amount, decimal("10.5"));
                 assert_eq!(later.amount, decimal("-0.123456789"));
                 assert_eq!(later.event_type, "A_LATER_EVENT");

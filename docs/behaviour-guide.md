@@ -625,7 +625,7 @@ cancel-all row is documented, not seen.
 | A resting `STOP_MARKET` sent with `reduceOnly=true` and a quantity equal to the whole position was not cancelled when another order closed the position. It stayed working on the flat position for the 30 seconds we watched, until we cancelled it. A `closePosition=true` stop was not recorded | After any close that did not go through the protective order, cancel the protection yourself, then read the algo open-order list |
 | `ALGO_UPDATE` arrived on the USDⓈ-M user stream when a conditional order was placed and when it was cancelled. We recorded no other transition (trigger, expiry or trigger reject), and whether an `ORDER_TRADE_UPDATE` also arrived for the placement or the cancel is not recorded | Handle it as its own event: it arrives as `UserPayload::AlgoUpdate` on USDⓈ-M and on COIN-M, where Demo pushed it for a placement on 2026-12-12 |
 | USDⓈ-M `DELETE /fapi/v1/allOpenOrders` and `DELETE /fapi/v1/algoOpenOrders` each answer `{"code":200,"msg":...}` with no order list. The cancellations show only on the user stream | Keep the stream open across the call and take the cancellations from it, then read both open-order lists and the position. Two empty lists do not show that an order was cancelled: one that [triggered](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-algo-order-update) or filled first can be in neither |
-| COIN-M [`DELETE /dapi/v1/algoOpenOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders) is documented to answer `{"code":200,"msg":...}` and nothing else. It has not been recorded | Read the reply as "the venue accepted the request". It does not prove which orders were cancelled, that any was open, that none is open now, or that none triggered first. It says nothing about regular orders, other symbols or the position. Take each order's status from `ALGO_UPDATE`, read `open_algo_orders_for_exit` and `current_all_open_orders_for_exit`, then read `position_information_for_exit` with the symbol's `pair` or `marginAsset`, because a read with neither [leaves out a contract that is not in `TRADING` status](#reading-account-state). Two empty lists do not show that a stop was cancelled: one that [triggered and filled](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update) (`FINISHED`) is in neither, and it changed the position. For an order with no `CANCELED` event, read `query_algo_order` by its id. Without an id, read `query_all_algo_orders`, which [covers only the latest seven days](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) unless you send `startTime` and `endTime` (less than seven days per request) and returns 500 orders unless `limit` asks for up to 1000. Not finding the order proves nothing: both queries also leave out an order created over 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created over three days ago. Neither draws on the exit reserve. After a timeout or a lost reply the outcome is `Unknown` and the client does not send again: make the same reads, the position included, before you do |
+| COIN-M [`DELETE /dapi/v1/algoOpenOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-all-algo-open-orders) is documented to answer `{"code":200,"msg":...}` and nothing else. It has not been recorded | Read the reply as "the venue accepted the request". It does not prove which orders were cancelled, that any was open, that none is open now, or that none triggered first. It says nothing about regular orders, other symbols or the position. Take each order's status from `ALGO_UPDATE`, read `open_algo_orders_for_exit` and `current_all_open_orders_for_exit`, then read `position_information_for_exit` with the symbol's `pair` or `marginAsset`, because a read with neither [may leave out a contract that is not in `TRADING` status](#reading-account-state). Two empty lists do not show that a stop was cancelled: one that [triggered and filled](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-algo-order-update) (`FINISHED`) is in neither, and it changed the position. For an order with no `CANCELED` event, read `query_algo_order` by its id. Without an id, read `query_all_algo_orders`, which [covers only the latest seven days](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) unless you send `startTime` and `endTime` (less than seven days per request) and returns 500 orders unless `limit` asks for up to 1000. Not finding the order proves nothing: both queries also leave out an order created over 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created over three days ago. Neither draws on the exit reserve. After a timeout or a lost reply the outcome is `Unknown` and the client does not send again: make the same reads, the position included, before you do |
 | Spot `DELETE /api/v3/openOrders` answers with cancelled orders and one entry for each cancelled order list. A list entry carries no `orderId` | Match `BatchResult::Success` as `DeleteOpenOrdersResponseItem::Order` or `OrderList`. List receipts retain their member orders and reports. Unknown future or malformed members remain `BatchResult::Unknown`; resolve those members with venue reads |
 | Spot WebSocket API `openOrders.cancelAll` answers with the same two kinds of entry | Match `OpenOrdersCancelAllResponseItem::Order` or `OrderList` inside each successful batch member. Keep failures and unknown receipts alongside the known receipts |
 
@@ -720,10 +720,106 @@ Futures and Portfolio Margin, `ClientOrderId` takes the 1 to 36 characters that 
 may carry: `A-Z a-z 0-9 . - _ : /`. That is a rule for requests. An order event can carry an
 id that the venue made, such as `adl_autoclose`, or one that another client chose.
 
+These replies keep an asset as sent too, because one that the type refuses would cost the whole
+account, list or answer:
+
+- the account and balance replies that list assets: those of Spot, USDⓈ-M, COIN-M, Options,
+  Portfolio Margin and Portfolio Margin Pro, Margin's
+  [cross account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-margin-account-details),
+  a sub-account's [Spot assets](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-sub-account-assets-asset-management)
+  and [Futures accounts](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#get-detail-on-sub-accounts-futures-account-v2),
+  and Wallet's [daily snapshot](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot),
+  [user assets](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-asset),
+  [funding wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#funding-wallet),
+  [P2P wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet),
+  [wallet balances](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-wallet-balance) and
+  [coin list](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#all-coins-information),
+  which states your balance of each coin: there the `coin` of each network is kept as well;
+- the margin asset of each USDⓈ-M position and the quote asset of each
+  [Options position](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade#option-position-information);
+- the other statements of what you owe or hold whose requests cannot choose that asset: Margin's
+  [liquidation loan](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan)
+  and [small liabilities](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-coin-list),
+  Portfolio Margin Pro's [bankruptcy loan](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-amount),
+  and Wallet's dust that can be converted, [to any asset](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convertible-assets)
+  or [to BNB](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb).
+  The `targetAsset` of the first dust request is the asset to receive, and filters nothing;
+- the exchange information of [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information),
+  [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information),
+  [Options](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/market-data#exchange-information)
+  and [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#get-exchange-info),
+  which cannot be asked for one contract;
+- Margin's [lists of assets](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-all-margin-assets):
+  all margin assets, the collateral ratios, the risk-based liquidation ratios, the listing and
+  delisting schedules and the restricted assets;
+- the other listings whose requests can name neither an asset nor a contract: Convert's
+  [precision of each asset](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/market-data#query-order-quantity-precision-per-asset)
+  and [open limit orders](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#query-limit-open-orders),
+  Copy Trading's [lead symbols](https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/future-copy-trading#get-futures-lead-trading-symbol-whitelist),
+  Portfolio Margin Pro's [leverage](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#get-portfolio-margin-asset-leverage)
+  and three [collateral rate](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/market-data#portfolio-margin-collateral-rate)
+  lists, the [tokenized assets](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets)
+  and [open orders](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders)
+  of Stocks, and Wallet's [asset tags](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-spot-asset-tags);
+- the histories whose requests can name neither, so no filter by asset or contract could
+  leave the odd row out:
+  Convert's [trades](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history),
+  Margin's [liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
+  and [small liability exchanges](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-history),
+  Portfolio Margin's [automatic exchanges of a negative balance](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record),
+  Portfolio Margin Pro's [bankruptcy loan repayments](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-repay-history),
+  the sub-orders of a [Futures](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#query-sub-orders-future-algo)
+  or [Spot](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/spot-algo#query-sub-orders-spot-algo) algo order,
+  the [tokenized conversions](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history) of Stocks and its corporate actions
+  for [equities](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records)
+  and [bStocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records),
+  a master account's [universal transfers](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history),
+  and Wallet's [dust log](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog)
+  and [universal transfers](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history),
+  whose request names a contract only for an isolated margin account;
+- the answers to a repayment, a manual liquidation and a dust conversion, because the venue has
+  answered the request by then and refusing the reply would hide what it says: `asset` and
+  `specifyRepayAssets` of Portfolio Margin's
+  [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt),
+  `asset` of Margin's [liquidation loan repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay),
+  `asset` and `liabilityAsset` of its [manual liquidation](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-manual-liquidation),
+  and each `fromAsset` of Wallet's [dust transfer](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-transfer)
+  and [dust conversion](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
+  An `Ok` is not yet a settled debt. Read `status` of a liquidation loan repayment: it can still
+  be `PENDING`, and the [repayment history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
+  lists it by the same `repayId`. Read `success` of `margin/repay-debt`.
+
+Apart from the account alias and the contract address described above, only assets are kept this
+way. Another identity in these replies, such as the symbol of an Options position or the
+`network` of a coin, still refuses the reply when its type refuses it.
+
+Any other reply, such as a page of one contract's trades, is refused for such an asset, and the
+error names the field. So is the answer to a new order, which leaves its outcome
+[`Unknown`](#unknown-outcomes-and-cancels): query the order with your client order id. The
+exceptions are:
+
+- Alpha's token list, described above;
+- a batch, which keeps the member as `BatchResult::Unknown`;
+- a Spot cancel-replace, over [REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-cancel-replace)
+  and the [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-cancel-replace).
+  The call returns `Ok`, and no error names the field. A new order whose fill has such a
+  `commissionAsset` is `BatchResult::Unknown` in `new_order_response`, as sent, and the
+  cancelled leg and both results arrive as stated. The new order can exist: query it with your
+  client order id before you send another;
+- Margin's [isolated accounts](margin-coverage.md), where only the account with that asset is
+  unreadable.
+
+Margin's [available inventory](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#query-margin-available-inventory)
+has no filter by asset either, but it is a map whose keys are the assets, and a name that is no
+`Asset` refuses it.
+
 `named()` returns the validated identity, or `None` for an `Unreadable` one. Treat `None` as
 an order you cannot match by that field, not as an order without one: book the fill by its
 order id `i` and trade id `t`. An order event that leaves out an identity its model requires
 is still a `RecordLoss`.
+
+On an account, balance or history row, `None` is an amount in an asset you cannot name, not an
+asset you do not hold: keep the row apart, and add it to no other asset.
 
 An `executionReport` requires neither `c` nor `C`. `c` is `None` when the venue sends `null`,
 which [it does](spot-coinm-coverage.md#provenance) for the side of an OCO that it ends
@@ -735,7 +831,7 @@ an empty or absent `C` is `None`.
 
 | Field | Meaning |
 | --- | --- |
-| `n`, `N` | The fill's commission and its asset; the asset can differ from the pair's |
+| `n`, `N` | The fill's commission and its asset; the asset can differ from the pair's. The pages of the [Margin](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/ws-streams/~schemas#executionreport) and [Portfolio Margin](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport) `executionReport` print `N` as the text `"null"` when there is no commission, so the client reads that text there as `None`, like a null. It reads any other spelling, such as `NULL`, as an asset |
 | `rp` | Realised PnL the venue states for that fill |
 | `ep` | Entry price in the position statement. It was rounded to eight places in our samples (see [Entry price precision](#entry-price-precision)), so work out averages from the fills yourself |
 | `wb` | Wallet balance in the statement |

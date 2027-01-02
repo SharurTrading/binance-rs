@@ -40,7 +40,7 @@ impl binance_client::Clock for ManualClock {
 #[test]
 fn asset_evidence_is_required_and_exact() {
     let row: wallet::rest_models::UserAssetResponseItem = serde_json::from_str(r#"{"asset":"BTC","free":"0.123456789123456789","locked":"0.1","freeze":"0","withdrawing":"0","ipoable":"0"}"#).unwrap();
-    assert_eq!(row.asset.as_str(), "BTC");
+    assert_eq!(row.asset.as_str(), Some("BTC"));
     assert_eq!(
         row.free,
         Decimal::from_str_exact("0.123456789123456789").unwrap()
@@ -171,7 +171,7 @@ async fn p2p_funds_are_a_signed_read_with_exact_amounts() {
     let [row] = reply.data.as_slice() else {
         panic!("one asset")
     };
-    assert_eq!(row.asset.as_str(), "USDT");
+    assert_eq!(row.asset.as_str(), Some("USDT"));
     assert_eq!(
         row.free,
         Decimal::from_str_exact("100.000000000000000001").unwrap()
@@ -573,7 +573,7 @@ async fn dust_receipt_retains_caller_selected_target_asset() {
         response.data.receipt.transfer_result.as_ref().unwrap()[0]
             .from_asset
             .as_str(),
-        "BTC"
+        Some("BTC")
     );
     fixture.finish().await;
 }

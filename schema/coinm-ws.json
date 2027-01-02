@@ -101,7 +101,7 @@
                           "properties": {
                             "asset": {
                               "type": "string",
-                              "x-rust-type": "crate::Asset"
+                              "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                             },
                             "walletBalance": {
                               "type": "string",
@@ -345,7 +345,7 @@
                         },
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "balance": {
                           "type": "string",

@@ -7643,11 +7643,12 @@ impl super::RestClient {
 
     /// [positionInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information).
     ///
-    /// Send `marginAsset` or `pair` to learn whether a contract is held. Without either, the
-    /// venue returns only symbols in `TRADING` status, so a position on a contract that is
-    /// delivering, settling or halted is left out. Take the `pair` from exchange information, not
-    /// from the symbol's spelling. Binance states that limit for the unscoped read only; that a
-    /// scoped read lists the other contracts is inferred from it.
+    /// Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,
+    /// the English note says that the venue returns only symbols in `TRADING` status, so a position
+    /// on a contract that is delivering, settling or halted may be left out. The Chinese note says
+    /// that it returns every listed symbol and those being settled. That a scoped read lists the
+    /// other contracts is inferred from the English note. Take the `pair` from exchange information,
+    /// not from the symbol's spelling.
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
@@ -7774,8 +7775,8 @@ impl super::RestClient {
     /// To learn the result, take each order's status from `ALGO_UPDATE`, read
     /// [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then
     /// read [`Self::position_information_for_exit`] with the symbol's `pair` or `marginAsset`:
-    /// without either, that read leaves out a contract that is not in `TRADING` status. Two empty
-    /// lists do not show that an order was cancelled: one that triggered and filled is in neither,
+    /// without either, that read may leave out a contract that is not in `TRADING` status. Two
+    /// empty lists do not show that an order was cancelled: one that triggered and filled is in neither,
     /// and it changed the position.
     ///
     /// For an order with no `CANCELED` event, read [`Self::query_algo_order`] by its

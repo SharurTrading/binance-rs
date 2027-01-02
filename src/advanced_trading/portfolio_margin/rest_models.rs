@@ -39,7 +39,7 @@ pub struct AccountBalanceResponseMultipleItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -153,7 +153,7 @@ pub struct AccountBalanceResponseSingle {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -595,7 +595,7 @@ pub struct GetCmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -842,9 +842,14 @@ pub struct GetCmFuturesOrderDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -857,9 +862,15 @@ pub struct GetCmFuturesOrderDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -902,9 +913,14 @@ pub struct GetCmFuturesTradeDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -917,9 +933,15 @@ pub struct GetCmFuturesTradeDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -962,9 +984,14 @@ pub struct GetCmFuturesTransactionDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -977,9 +1004,15 @@ pub struct GetCmFuturesTransactionDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1146,7 +1179,7 @@ pub struct GetUmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1344,7 +1377,7 @@ pub struct GetUmAccountDetailV2ResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1485,9 +1518,14 @@ pub struct GetUmFuturesOrderDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1500,9 +1538,15 @@ pub struct GetUmFuturesOrderDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1525,9 +1569,14 @@ pub struct GetUmFuturesTradeDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1540,9 +1589,15 @@ pub struct GetUmFuturesTradeDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1565,9 +1620,14 @@ pub struct GetUmFuturesTransactionDownloadLinkByIdResponse {
     /// Wire key: `url`; optional.
     #[serde(rename = "url", skip_serializing_if = "Option::is_none")]
     pub url: Option<crate::SensitiveString>,
-    /// Exact `s3Link` wire field.
+    /// S3 link. The page prints only the text `null`, which is read as `None`.
     /// Wire key: `s3Link`; optional.
-    #[serde(rename = "s3Link", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "s3Link",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::sensitive_option_null_string"
+    )]
     pub s3_link: Option<crate::SensitiveString>,
     /// Exact `notified` wire field.
     /// Wire key: `notified`; optional.
@@ -1580,9 +1640,15 @@ pub struct GetUmFuturesTransactionDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -2205,7 +2271,7 @@ pub struct QueryUserNegativeBalanceAutoExchangeRecordResponseRowsItemDetailsItem
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `negativeBalance` wire field.
     /// Wire key: `negativeBalance`; optional.
     #[serde(
@@ -4676,11 +4742,11 @@ pub struct MarginAccountRepayDebtResponse {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `specifyRepayAssets` wire field.
     /// Wire key: `specifyRepayAssets`; optional.
     #[serde(rename = "specifyRepayAssets", skip_serializing_if = "Option::is_none")]
-    pub specify_repay_assets: Option<Vec<String>>,
+    pub specify_repay_assets: Option<Vec<crate::StatedIdentity<crate::Asset>>>,
     /// Exact `updateTime` wire field.
     /// Wire key: `updateTime`; optional.
     #[serde(rename = "updateTime", skip_serializing_if = "Option::is_none")]

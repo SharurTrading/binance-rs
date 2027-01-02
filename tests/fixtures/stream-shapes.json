@@ -8783,6 +8783,44 @@
       "transport": "streams",
       "id": "stream-0251",
       "variant": "official-schema.synthetic.coinm"
+    },
+    {
+      "product": "stocks",
+      "kind": "priceStream",
+      "model": "binance_client::advanced_trading::stocks::stream_models::PriceStreamEvent",
+      "response": {
+        "e": "price",
+        "rates": [
+          {
+            "s": "AAPL",
+            "ac": "EQ_AAPL",
+            "p": "182.5",
+            "t": 1710320400000,
+            "pc": "181.2000",
+            "tc": "182.0000",
+            "lrc": "182.0000",
+            "prc": "181.2000",
+            "mp": "O"
+          },
+          {
+            "s": "TSLA",
+            "ac": "EQ_TSLA",
+            "p": "245.12",
+            "t": null,
+            "lrc": "243.5000",
+            "prc": null,
+            "mp": "ON"
+          }
+        ]
+      },
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#price-stream",
+      "dispatch": "binance_client::advanced_trading::stocks::event_payloads::decode",
+      "dispatch_kind": "priceStream",
+      "expected_variant": "PriceStream",
+      "route": "/price",
+      "operation": "priceStream",
+      "transport": "streams",
+      "id": "stream-0252"
     }
   ]
 }

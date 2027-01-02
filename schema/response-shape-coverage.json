@@ -5955,7 +5955,8 @@
       "method": "POST",
       "path": "/sapi/v1/equity/tokenized/mint",
       "cases": [
-        "json-0604"
+        "json-0604",
+        "json-1019"
       ]
     },
     {
@@ -5967,7 +5968,8 @@
       "method": "POST",
       "path": "/sapi/v1/equity/tokenized/redeem",
       "cases": [
-        "json-0674"
+        "json-0674",
+        "json-1020"
       ]
     },
     {
@@ -5980,7 +5982,8 @@
       "path": "/sapi/v1/equity/tokenized/convert-status",
       "cases": [
         "json-0672",
-        "json-0673"
+        "json-0673",
+        "json-1021"
       ]
     },
     {
@@ -5993,7 +5996,34 @@
       "path": "/sapi/v1/equity/tokenized/history",
       "cases": [
         "json-0671",
-        "json-0874"
+        "json-0874",
+        "json-1022"
+      ]
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::CorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/equity/corp-action/history",
+      "cases": [
+        "json-1023",
+        "json-1024"
+      ]
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::BstocksCorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/bstocks/corp-action/history",
+      "cases": [
+        "json-1025",
+        "json-1026"
       ]
     },
     {
@@ -8162,8 +8192,8 @@
       ]
     }
   ],
-  "count": 651,
-  "cases": 1018,
+  "count": 653,
+  "cases": 1026,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [
@@ -9311,7 +9341,8 @@
         "operation": "priceStream",
         "source": "https://developers.binance.com/legacy-docs/stocks/websocket-streams/Price-Stream",
         "cases": [
-          "stream-0214"
+          "stream-0214",
+          "stream-0252"
         ]
       },
       {
@@ -9539,7 +9570,7 @@
         ]
       }
     ],
-    "cases": 251
+    "cases": 252
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

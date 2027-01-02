@@ -430,11 +430,11 @@ pub struct EquityOrderHistoryResponseRowsItem {
     /// Wire key: `side`; optional.
     #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
     pub side: Option<String>,
-    /// Exact `orderType` wire field.
+    /// `MARKET` or `LIMIT`. A stop-limit order placed in the app is `STOP_LOSS_LIMIT` or `TAKE_PROFIT_LIMIT`, and one not placed through Binance is `STOP_LIMIT`.
     /// Wire key: `orderType`; optional.
     #[serde(rename = "orderType", skip_serializing_if = "Option::is_none")]
     pub order_type: Option<String>,
-    /// Exact `limitPrice` wire field.
+    /// Limit price in USD that the broker reports for `LIMIT` and stop-limit orders; absent for `MARKET`.
     /// Wire key: `limitPrice`; optional.
     #[serde(
         rename = "limitPrice",
@@ -443,7 +443,7 @@ pub struct EquityOrderHistoryResponseRowsItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub limit_price: Option<Decimal>,
-    /// Exact `avgFilledPrice` wire field.
+    /// Average fill price in USD that the broker reports for every order type; absent until the first fill.
     /// Wire key: `avgFilledPrice`; optional.
     #[serde(
         rename = "avgFilledPrice",
@@ -779,6 +779,13 @@ pub struct TokenizedMintResponse {
     /// Wire key: `status`; required.
     #[serde(rename = "status")]
     pub status: String,
+    /// Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tokenized_asset_settle_wallet_type: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -796,6 +803,13 @@ pub struct TokenizedRedeemResponse {
     /// Wire key: `status`; required.
     #[serde(rename = "status")]
     pub status: String,
+    /// Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tokenized_asset_settle_wallet_type: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -851,6 +865,13 @@ pub struct TokenizedConvertStatusResponse {
     /// Wire key: `updatedAt`; optional.
     #[serde(rename = "updatedAt", skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<i64>,
+    /// Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tokenized_asset_settle_wallet_type: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -927,6 +948,121 @@ pub struct TokenizedConvertHistoryResponseRowsItem {
     /// Wire key: `updatedAt`; optional.
     #[serde(rename = "updatedAt", skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<i64>,
+    /// Wallet the tokenized asset is settled in: `MAIN` is the Spot wallet and `CARD` the Funding wallet.
+    /// Wire key: `tokenizedAssetSettleWalletType`; optional.
+    #[serde(
+        rename = "tokenizedAssetSettleWalletType",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tokenized_asset_settle_wallet_type: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `CorporateActionRecordsResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CorporateActionRecordsResponse {
+    /// Exact `items` wire field.
+    /// Wire key: `items`; required.
+    #[serde(rename = "items")]
+    pub items: Vec<CorporateActionRecordsResponseItemsItem>,
+    /// The `lastTime` of the next page; absent on the last page.
+    /// Wire key: `nextTime`; optional.
+    #[serde(rename = "nextTime", skip_serializing_if = "Option::is_none")]
+    pub next_time: Option<i64>,
+    /// The `lastId` of the next page; absent on the last page.
+    /// Wire key: `nextId`; optional.
+    #[serde(rename = "nextId", skip_serializing_if = "Option::is_none")]
+    pub next_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `CorporateActionRecordsResponseItemsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CorporateActionRecordsResponseItemsItem {
+    /// Unique record ID.
+    /// Wire key: `id`; required.
+    #[serde(rename = "id")]
+    pub id: i64,
+    /// Exact `userId` wire field.
+    /// Wire key: `userId`; optional.
+    #[serde(rename = "userId", skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<i64>,
+    /// Asset whose balance changed. Binance documents an `EQ_` prefix on every code here, as in `EQ_AAPL`.
+    /// Wire key: `assetCode`; required.
+    #[serde(rename = "assetCode")]
+    pub asset_code: crate::Asset,
+    /// Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete.
+    /// Wire key: `eventType`; required.
+    #[serde(rename = "eventType")]
+    pub event_type: String,
+    /// Signed change of the asset quantity, free and frozen balances together.
+    /// Wire key: `amount`; required.
+    #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
+    pub amount: Decimal,
+    /// Last modification time in milliseconds.
+    /// Wire key: `dbModifyTime`; required.
+    #[serde(rename = "dbModifyTime")]
+    pub db_modify_time: i64,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `BstocksCorporateActionRecordsResponse` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BstocksCorporateActionRecordsResponse {
+    /// Exact `items` wire field.
+    /// Wire key: `items`; required.
+    #[serde(rename = "items")]
+    pub items: Vec<BstocksCorporateActionRecordsResponseItemsItem>,
+    /// The `lastTime` of the next page; absent on the last page.
+    /// Wire key: `nextTime`; optional.
+    #[serde(rename = "nextTime", skip_serializing_if = "Option::is_none")]
+    pub next_time: Option<i64>,
+    /// The `lastId` of the next page; absent on the last page.
+    /// Wire key: `nextId`; optional.
+    #[serde(rename = "nextId", skip_serializing_if = "Option::is_none")]
+    pub next_id: Option<i64>,
+    /// Unknown future wire fields, retained without inventing defaults; avoid logging.
+    #[serde(flatten)]
+    pub extra: super::event_payloads::UnknownMessage,
+}
+
+/// Provider-native `BstocksCorporateActionRecordsResponseItemsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BstocksCorporateActionRecordsResponseItemsItem {
+    /// Unique record ID.
+    /// Wire key: `id`; required.
+    #[serde(rename = "id")]
+    pub id: i64,
+    /// Exact `userId` wire field.
+    /// Wire key: `userId`; optional.
+    #[serde(rename = "userId", skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<i64>,
+    /// Asset whose balance changed, such as `AAPLB`.
+    /// Wire key: `assetCode`; required.
+    #[serde(rename = "assetCode")]
+    pub asset_code: crate::Asset,
+    /// Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete.
+    /// Wire key: `eventType`; required.
+    #[serde(rename = "eventType")]
+    pub event_type: String,
+    /// Signed change of the asset quantity, free and frozen balances together.
+    /// Wire key: `amount`; required.
+    #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
+    pub amount: Decimal,
+    /// Last modification time in milliseconds.
+    /// Wire key: `dbModifyTime`; required.
+    #[serde(rename = "dbModifyTime")]
+    pub db_modify_time: i64,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

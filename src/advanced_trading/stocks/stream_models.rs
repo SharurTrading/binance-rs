@@ -47,7 +47,7 @@ pub struct PriceStreamEventRatesItem {
     /// Wire key: `t`; optional.
     #[serde(rename = "t", skip_serializing_if = "Option::is_none")]
     pub t: Option<i64>,
-    /// Exact `pc` wire field.
+    /// Close of the previous trading day; absent when Binance does not know it.
     /// Wire key: `pc`; optional.
     #[serde(
         rename = "pc",
@@ -56,7 +56,7 @@ pub struct PriceStreamEventRatesItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub pc: Option<Decimal>,
-    /// Exact `tc` wire field.
+    /// Close of today; absent before After-Hours.
     /// Wire key: `tc`; optional.
     #[serde(
         rename = "tc",
@@ -65,6 +65,24 @@ pub struct PriceStreamEventRatesItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub tc: Option<Decimal>,
+    /// Final close of the latest completed regular trading day. It moves on only after the next trading day enters Post-Market and the last minute of its regular session is available; until then Binance keeps sending the earlier `lrc` and `prc`.
+    /// Wire key: `lrc`; optional.
+    #[serde(
+        rename = "lrc",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub lrc: Option<Decimal>,
+    /// Final close of the trading day before the one in `lrc`. Absent beside a stated `lrc` when the symbol has completed only one regular trading day, as a new listing has.
+    /// Wire key: `prc`; optional.
+    #[serde(
+        rename = "prc",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub prc: Option<Decimal>,
     /// Exact `mp` wire field.
     /// Wire key: `mp`; optional.
     #[serde(rename = "mp", skip_serializing_if = "Option::is_none")]

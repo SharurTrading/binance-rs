@@ -67,6 +67,10 @@
       "sha256": "aba622d64d8a44684ad3741e32d293c82a866b2804d43f49875e24d546b57fb8"
     },
     {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f"
+    },
+    {
       "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
       "sha256": "0b5c1667bb13aa74912ef66349b108d552e99b518f16b66e89a9edc060a82bab"
     },
@@ -4385,6 +4389,24 @@
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history",
       "method": "GET",
       "path": "/sapi/v1/equity/tokenized/history"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::CorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/equity/corp-action/history"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "model": "binance_client::advanced_trading::stocks::rest_models::BstocksCorporateActionRecordsResponse",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "method": "GET",
+      "path": "/sapi/v1/bstocks/corp-action/history"
     },
     {
       "product": "stocks",
@@ -35890,6 +35912,162 @@
         "goodTillDate": 0
       },
       "id": "json-1018"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedMint",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-mint",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+        "status": "P",
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1019"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedRedeem",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-redeem",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "issuerRequestId": "redeem-20260505-a1b2c3d4e5f6",
+        "status": "P",
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1020"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedConvertStatus",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-status",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "underlyingAsset": "AAPL",
+        "underlyingAssetAmount": "1.000000000",
+        "tokenizedAsset": "AAPLB",
+        "tokenizedAssetAmount": "1.000000000",
+        "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+        "convertType": "MINT",
+        "status": "S",
+        "createdAt": 1735900000000,
+        "updatedAt": 1735900060000,
+        "tokenizedAssetSettleWalletType": "CARD"
+      },
+      "id": "json-1021"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "tokenizedConvertHistory",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "rows": [
+          {
+            "underlyingAsset": "AAPL",
+            "underlyingAssetAmount": "1.000000000",
+            "tokenizedAsset": "AAPLB",
+            "tokenizedAssetAmount": "1.000000000",
+            "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
+            "convertType": "MINT",
+            "status": "S",
+            "createdAt": 1735900000000,
+            "updatedAt": 1735900060000,
+            "tokenizedAssetSettleWalletType": "CARD"
+          }
+        ],
+        "hasMore": true,
+        "nextLastId": 10020
+      },
+      "id": "json-1022"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "EQ_AAPL",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ],
+        "nextTime": 1795593600000,
+        "nextId": 123456
+      },
+      "id": "json-1023"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "corporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "EQ_AAPL",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ]
+      },
+      "id": "json-1024"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "variant": "official-schema.synthetic.0",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "AAPLB",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ],
+        "nextTime": 1795593600000,
+        "nextId": 123456
+      },
+      "id": "json-1025"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "bstocksCorporateActionRecords",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records",
+      "variant": "official-schema.synthetic.1",
+      "response": {
+        "items": [
+          {
+            "id": 123456,
+            "userId": 100001,
+            "assetCode": "AAPLB",
+            "eventType": "FORWARD_SPLIT",
+            "amount": "10.50000000",
+            "dbModifyTime": 1795593600000
+          }
+        ]
+      },
+      "id": "json-1026"
     }
   ]
 }

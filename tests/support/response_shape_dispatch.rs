@@ -1313,25 +1313,20 @@ fn stocks_rest_0(operation: &str, value: Value) -> Result<(), String> {
     }
 }
 fn stocks_rest_1(operation: &str, value: Value) -> Result<(), String> {
+    match operation{
+        "equityOrderDetail"=>typed::<binance_client::advanced_trading::stocks::rest_models::EquityOrderDetailResponse>(value,|_|false),
+        "equityTradeHistory"=>typed::<binance_client::advanced_trading::stocks::rest_models::EquityTradeHistoryResponse>(value,|_|false),
+        "tokenizedMint"=>typed::<binance_client::advanced_trading::stocks::rest_models::TokenizedMintResponse>(value,|_|false),
+        "tokenizedRedeem"=>typed::<binance_client::advanced_trading::stocks::rest_models::TokenizedRedeemResponse>(value,|_|false),
+        "tokenizedConvertStatus"=>typed::<binance_client::advanced_trading::stocks::rest_models::TokenizedConvertStatusResponse>(value,|_|false),
+        "tokenizedConvertHistory"=>typed::<binance_client::advanced_trading::stocks::rest_models::TokenizedConvertHistoryResponse>(value,|_|false),
+        "corporateActionRecords"=>typed::<binance_client::advanced_trading::stocks::rest_models::CorporateActionRecordsResponse>(value,|_|false),
+        "bstocksCorporateActionRecords"=>typed::<binance_client::advanced_trading::stocks::rest_models::BstocksCorporateActionRecordsResponse>(value,|_|false),
+        _=>stocks_rest_2(operation,value),
+    }
+}
+fn stocks_rest_2(operation: &str, value: Value) -> Result<(), String> {
     match operation {
-        "equityOrderDetail" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::EquityOrderDetailResponse,
-        >(value, |_| false),
-        "equityTradeHistory" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::EquityTradeHistoryResponse,
-        >(value, |_| false),
-        "tokenizedMint" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::TokenizedMintResponse,
-        >(value, |_| false),
-        "tokenizedRedeem" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::TokenizedRedeemResponse,
-        >(value, |_| false),
-        "tokenizedConvertStatus" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::TokenizedConvertStatusResponse,
-        >(value, |_| false),
-        "tokenizedConvertHistory" => typed::<
-            binance_client::advanced_trading::stocks::rest_models::TokenizedConvertHistoryResponse,
-        >(value, |_| false),
         "signUsEquityDisclaimer" => typed::<
             binance_client::advanced_trading::stocks::rest_models::SignUsEquityDisclaimerResponse,
         >(value, |_| false),

@@ -61,7 +61,10 @@ The client refuses these before sending, as the catalog states them:
 
 | Request | Limit |
 | --- | --- |
-| [Interest history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#get-interest-history) | 30 days between `startTime` and `endTime` |
+| [All orders](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-all-orders) and [trade list](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-trade-list) | Under 24 hours between `startTime` and `endTime` |
+| [Capital flow](#capital-flow), v1 and v2 | 7 days |
+| [Cross margin transfer history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/transfer#get-cross-margin-transfer-history) | 30 days |
+| [Interest history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#get-interest-history) | 30 days |
 | [Interest rate history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-margin-interest-rate-history) | One month, taken as 31 days |
 | [Borrow and repay records](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-borrow-repay-records-in-margin-account) | 30 days with an `asset`, 7 without one. Not checked beside a `txId`, which takes precedence over the times |
 | [Liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history) | 90 days |
@@ -81,6 +84,9 @@ These limits depend on Binance's clock, on prices or on the state of the account
 applies them:
 
 - capital flow and interest history cover only the past 90 days;
+- an account can hold 200 open combination orders in total, a limit that the
+  [2026-09-25 entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) of the change log
+  introduced with OTO and OTOCO lists on 2026-10-14. The order pages do not repeat it;
 - a [trading pair's isolated account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#disable-isolated-margin-account) can be
   disabled once in 24 hours;
 - [leaving special key mode](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#exit-special-key-mode) needs an account without liabilities

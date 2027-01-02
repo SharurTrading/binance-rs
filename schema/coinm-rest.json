@@ -4406,7 +4406,7 @@
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list",
       "x-ip-weight": 0,
-      "x-parameters-notes": "- The time between startTime and endTime cannot be longer than 7 days.\n- Only support querying trade in the past 3 months"
+      "x-parameters-notes": "- The time between startTime and endTime cannot be longer than 7 days.\n- Only support querying trade in the past 3 months\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`"
     },
     {
       "tags": [

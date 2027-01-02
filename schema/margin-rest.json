@@ -6902,6 +6902,11 @@
         "source": "https://developers.binance.com/legacy-docs/margin_trading/trade/Margin-Account-New-OTO",
         "checked": "2026-10-11",
         "pending_trailing_delta_type": "DECIMAL"
+      },
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "checked": "2027-01-02",
+        "reason": "From 2026-10-14 the change log limits each UID to 200 open combination orders in total. The catalog page does not repeat it."
       }
     },
     {
@@ -7329,6 +7334,11 @@
         "checked": "2026-10-11",
         "pending_trailing_delta_type": "DECIMAL",
         "pending_below_type_required": false
+      },
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25",
+        "checked": "2027-01-02",
+        "reason": "From 2026-10-14 the change log limits each UID to 200 open combination orders in total. The catalog page does not repeat it."
       }
     },
     {

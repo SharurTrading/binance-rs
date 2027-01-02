@@ -191,7 +191,7 @@ that ends before it starts is refused. A "year" is taken as 366 days.
 | --- | --- |
 | [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Under one hour |
 | [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders) and [`allAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders) | Under 7 days |
-| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list) | 7 days |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list) | 7 days, and no `fromId` beside `startTime` or `endTime` |
 | [`positionMargin/history`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history) | 30 days |
 | The three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year |
 | [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |
@@ -209,7 +209,8 @@ far is refused or only comes back shorter, so check the times of the rows you re
 | [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history) | Only the last 3 months; without times, the last 7 days. Older rows come from a download job |
 | `positionMargin/history` | Only the past 30 days |
 | `order`, `allOrders`, `algoOrder`, `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
-| `forceOrders` | Without `startTime`, the 7 days before `endTime` |
+| [`forceOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders) | Only the past 90 days, which the [2026-04-06 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-04-06) of the change log says and the page does not. Without `startTime`, the 7 days before `endTime` |
+| [New algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) | 200 conditional orders across all symbols, in the [2025-12-29 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-29) of the change log alone |
 | The three history download links | Expire after 7 days |
 | [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
 

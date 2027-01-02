@@ -6538,7 +6538,7 @@
       "path": "/fapi/v1/userTrades",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list",
-      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- Only support querying trade in the past 3 months"
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- Only support querying trade in the past 3 months\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`."
     },
     {
       "tags": [
@@ -7186,7 +7186,12 @@
       },
       "path": "/fapi/v1/algoOrder",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-29",
+        "checked": "2027-01-02",
+        "reason": "The change log limits an account to 200 conditional orders across all symbols. The catalog page does not repeat it, and exchange information no longer states it."
+      }
     },
     {
       "tags": [
@@ -11065,7 +11070,12 @@
       "path": "/fapi/v1/forceOrders",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders",
-      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried"
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
+      }
     },
     {
       "tags": [

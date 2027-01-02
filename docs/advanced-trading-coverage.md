@@ -107,11 +107,24 @@ preserve local usage and bind all clients sharing that account. BNB transfers en
 10-per-10-minute ceiling; auto-collection enforces 500/hour. Other interfaces,
 including the venue UI, may consume account capacity outside this process.
 
-Each history read is refused before sending when its range is longer than its page allows,
-among them three months, taken as 92 days, for the
-[negative-balance exchange records](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record)
-and one year, taken as 366 days, for the download jobs. Binance applies the limits that
-depend on its clock or on prices. The English and Chinese notes of a page do not always agree:
+A history read is refused before sending when both times are sent and its range is longer than
+its page allows, or ends before it starts:
+
+| Operation under `/papi/v1/` | Longest range |
+| --- | --- |
+| [`cm/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cm-account-trade-list) | 24 hours |
+| [`margin/myTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-trade-list) | Under 24 hours |
+| [`um/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#um-account-trade-list) | 7 days |
+| [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders), [`um/algo/allAlgoOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-algo-order-history), [`cm/algo/allAlgoOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history), [`cm/conditional/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders) | Under 7 days |
+| [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record), [`margin/marginInterestHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-margin-borrow-loan-interest-history), [`portfolio/interest-history`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-portfolio-margin-negative-balance-interest-history) | 30 days |
+| [`portfolio/negative-balance-exchange-record`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record) | Three months, taken as 92 days |
+| [`cm/income`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-income-history) | 200 days |
+| The six [download jobs](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-um-futures-order-history) | One year, taken as 366 days |
+
+The two `userTrades` reads also refuse a `fromId` beside either time, as their pages say.
+
+Binance applies the limits that depend on its clock or on prices. The English and Chinese notes
+of a page do not always agree:
 
 | Operation under `/papi/v1/` | What Binance documents |
 | --- | --- |
@@ -120,7 +133,7 @@ depend on its clock or on prices. The English and Chinese notes of a page do not
 | [`um/order`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-order), [`cm/order`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-order), [`cm/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-orders) | Not an order that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago. For [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders) only the Chinese note says so |
 | [`cm/conditional/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders), [`cm/conditional/orderHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-conditional-order-history) | Not such an order created over 7 days ago in the English notes, over 3 days ago in the Chinese ones |
 | [`um/algo/algoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-um-open-algo-order), [`cm/algo/algoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order) | Not such an order created over 3 days ago, nor any order created over 90 days ago |
-| [`um/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-um-force-orders), [`cm/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-cm-force-orders) | Without `startTime`, the 7 days before `endTime` |
+| [`um/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-um-force-orders), [`cm/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-cm-force-orders) | Only the past 90 days, which the [2026-04-06 entry](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06) of the change log says and the pages do not. Without `startTime`, the 7 days before `endTime` |
 | [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record), [`margin/marginInterestHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-margin-borrow-loan-interest-history) | Data from 6 months ago only with `archived` set to `true` |
 | [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt) | At most 50,000 USD a request |
 | The six download links | Expire after 7 days |
@@ -144,7 +157,9 @@ updates. BNB transfers enforce two calls per rolling ten minutes, independently
 of endpoint weight; auto-collection enforces 500/hour. SAPI IP/UID endpoint
 weight scopes remain shared with the other SAPI clients. Execution connects to
 `wss://fstream.binance.com/pm-classic/ws/<listenKey>`; the documented key is
-issued through the existing USDⓈ-M `POST /fapi/v1/listenKey` binding.
+issued through the existing USDⓈ-M `POST /fapi/v1/listenKey` binding. The
+[bankruptcy loan repayment history](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-repay-history) is refused
+before sending when its range is longer than 360 days.
 
 ### Copy Trading
 

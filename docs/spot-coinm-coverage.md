@@ -215,7 +215,7 @@ pool through `pool_usage()` and each REST request's admission weight through
 ## Spot catalogs of 2027-01-02
 
 The REST, WebSocket API and stream catalogs add no operation, parameter or weight to the
-bindings. The comparison found two limits that the client did not hold:
+bindings. The comparison found limits that the client did not hold:
 
 - [`allOrders`, `allOrderList`, `myTrades` and `myAllocations`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account), and
   their WebSocket API twins, cover at most 24 hours a request. A longer range, or one that
@@ -225,6 +225,18 @@ bindings. The comparison found two limits that the client did not hold:
   API. A longer list is refused before sending. The other reads that take a list state no
   maximum, `ticker.24hr` and `ticker.tradingDay` on the WebSocket API among them, so the client
   sets none.
+- `myTrades` takes neither `fromId` nor `orderId` beside `startTime` or `endTime`. The
+  [WebSocket API page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-trades) rules both out, and the
+  [REST page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-trades) leaves them out of its list of every supported
+  combination. [`myAllocations`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations) leaves out `fromAllocationId` and
+  `orderId` with a time in the same way. Each is refused before sending on both transports.
+- [`trades.aggregate`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market#trades-aggregate) on the WebSocket API takes no `fromId`
+  beside a time either. The REST page of `aggTrades` does not say, so the client sends that one.
+
+An order that was canceled or expired without a fill over 90 days ago is archived, and a query for it answers
+[`-2026`](https://github.com/binance/binance-spot-api-docs/blob/master/errors.md#-2026-order_archived). Binance decides that by its own clock, so
+the client sends the query. Only the error page and the changelog say so. No Spot page gives a
+history read another limit on how far back it reaches.
 
 Where the catalogs and the facts still differ:
 
@@ -595,7 +607,7 @@ request is built, as on [USDⓈ-M](coverage.md#documented-limits):
 | --- | --- |
 | [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Under one hour between `startTime` and `endTime` |
 | [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders) and [`allAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders) | Under 7 days |
-| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list) | 7 days |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list) | 7 days, and no `fromId` beside `startTime` or `endTime` |
 | [`klines`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#kline-candlestick-data), `continuousKlines`, `indexPriceKlines` and `markPriceKlines` | 200 days. The page of `premiumIndexKlines` states no range |
 | [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history) and the three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year, taken as 366 days |
 | [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |

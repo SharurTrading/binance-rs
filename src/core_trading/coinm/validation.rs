@@ -5,7 +5,7 @@ use crate::{
     Error,
     core::{
         ParameterView,
-        interval::{DAY, HOUR, Interval, YEAR},
+        interval::{DAY, HOUR, Interval, YEAR, id_excludes_times},
     },
 };
 use serde_json::Value;
@@ -87,6 +87,10 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     }
     if let Some(interval) = history_interval(op) {
         interval.check(p)?;
+    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list
+    if op == "accountTradeList" {
+        id_excludes_times(p, &["fromId"])?;
     }
     Ok(())
 }

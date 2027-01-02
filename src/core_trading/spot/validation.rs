@@ -5,7 +5,7 @@ use crate::{
     Decimal, Error,
     core::{
         ParameterView,
-        interval::{DAY, Interval},
+        interval::{DAY, Interval, id_excludes_times},
     },
 };
 use serde::Deserialize;
@@ -79,6 +79,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     ) {
         Interval::AtMost(DAY).check(p)?;
     }
+    id_excludes_times(p, ids_without_times(op))?;
     if matches!(
         op,
         "getOrder" | "deleteOrder" | "orderStatus" | "orderCancel"
@@ -120,6 +121,22 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
         }
     }
     validate_advanced(op, p)
+}
+/// The ids that a history read does not take beside `startTime` or `endTime`. The WebSocket API
+/// pages of `myTrades` and `tradesAggregate` say so. The REST page of `myTrades` and both pages
+/// of `myAllocations` list every supported combination, and none has an id and a time. The REST
+/// page of `aggTrades` says nothing, so that read is left to the venue:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-trades>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-trades>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market#trades-aggregate>
+fn ids_without_times(op: &str) -> &'static [&'static str] {
+    match op {
+        "allOrderList" | "allOrderLists" | "tradesAggregate" => &["fromId"],
+        "myTrades" => &["fromId", "orderId"],
+        "myAllocations" => &["fromAllocationId", "orderId"],
+        _ => &[],
+    }
 }
 // A subscription filter names events by their own short fields. The venue's
 // validation table refuses an empty filter, an empty or repeated value list, an
@@ -483,12 +500,6 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
             if !p.contains_key("orderId") && !p.contains_key("preventedMatchId") =>
         {
             return Err(Error::Validation("prevented match identity required"));
-        }
-        "allOrderList" | "allOrderLists"
-            if p.contains_key("fromId")
-                && (p.contains_key("startTime") || p.contains_key("endTime")) =>
-        {
-            return Err(Error::Validation("fromId conflicts with time range"));
         }
         _ => (),
     }

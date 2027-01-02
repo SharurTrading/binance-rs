@@ -7096,7 +7096,7 @@
           }
         }
       },
-      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 24 hours."
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 24 hours.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`"
     },
     {
       "operationId": "cmPositionAdlQuantileEstimation",
@@ -10284,7 +10284,12 @@
           }
         }
       },
-      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried"
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
+      }
     },
     {
       "operationId": "queryUsersMarginForceOrders",
@@ -10563,7 +10568,12 @@
           }
         }
       },
-      "x-parameters-notes": "- If `startTime` is not sent, data within 7 days before `endTime` can be queried"
+      "x-parameters-notes": "- If `startTime` is not sent, data within 7 days before `endTime` can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
+      }
     },
     {
       "operationId": "umAccountTradeList",
@@ -10703,7 +10713,7 @@
           }
         }
       },
-      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days."
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`."
     },
     {
       "operationId": "umPositionAdlQuantileEstimation",

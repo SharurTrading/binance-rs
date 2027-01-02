@@ -1004,7 +1004,7 @@
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
       "x-ip-weight": 0,
-      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- `fromId` cannot be used together with `startTime` and `endTime`.\n- `startTime` and `endTime` cannot be used together with `orderId`."
     },
     {
       "tags": [
@@ -3977,7 +3977,8 @@
       },
       "path": "/trades.aggregate",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
+      "x-parameters-notes": "- `fromId` cannot be used together with `startTime` and `endTime`."
     },
     {
       "tags": [
@@ -7489,7 +7490,7 @@
       "path": "/myAllocations",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations",
-      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- Supported parameter combinations: `symbol`; `symbol` + `startTime`; `symbol` + `endTime`; `symbol` + `startTime` + `endTime`; `symbol` + `fromAllocationId`; `symbol` + `orderId`; `symbol` + `orderId` + `fromAllocationId`"
     },
     {
       "tags": [

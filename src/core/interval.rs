@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! The longest time a history read may span, where its catalog page states one.
+//! What a history read may select, where its catalog page limits it: the longest time it may
+//! span, and whether an id may stand beside a time range.
 
 use super::ParameterView;
 use crate::Error;
@@ -11,6 +12,17 @@ pub(crate) const HOUR: i64 = 3_600_000;
 pub(crate) const DAY: i64 = 86_400_000;
 /// The longest calendar year: Binance says "1 year" and does not say how many days that is.
 pub(crate) const YEAR: i64 = 366 * DAY;
+
+/// Refuse an id to start from, or an order, beside either bound of a time range. For the reads
+/// whose page rules the two out together.
+pub(crate) fn id_excludes_times(p: &impl ParameterView, ids: &[&str]) -> Result<(), Error> {
+    if ids.iter().any(|id| p.contains_key(id))
+        && (p.contains_key("startTime") || p.contains_key("endTime"))
+    {
+        return Err(Error::Validation("history id conflicts with time range"));
+    }
+    Ok(())
+}
 
 /// A documented limit, in milliseconds, on the time between `startTime` and `endTime`.
 #[derive(Clone, Copy)]

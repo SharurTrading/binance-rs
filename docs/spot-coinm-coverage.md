@@ -324,12 +324,76 @@ say so for `strategyType` and for its name on every list leg, `limitStrategyType
 `TargetStrategy (847)`. Every builder that takes one refuses a lower value before sending.
 No page limits `strategyId`.
 
+## Spot order types
+
+The type of an order decides which fields it can state. The client refuses the others before
+sending, over REST, the WebSocket API and FIX: alone, as a test, in a cancel-replace, with SOR,
+and as a leg of a list.
+
+| Field | FIX field | Order types that have it |
+| --- | --- | --- |
+| `price` | `Price (44)` | `LIMIT`, `LIMIT_MAKER`, `STOP_LOSS_LIMIT`, `TAKE_PROFIT_LIMIT` |
+| `icebergQty` | `MaxFloor (111)` | The same four |
+| `stopPrice`, `trailingDelta` | Every field that starts with `Trigger` | `STOP_LOSS`, `STOP_LOSS_LIMIT`, `TAKE_PROFIT`, `TAKE_PROFIT_LIMIT` |
+| None | `ExecInst (18)` `6`, post-only | `LIMIT_MAKER` |
+
+The pages behind it:
+
+- Price and trigger: the
+  [OCO table](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco)
+  names the types of a leg that can have a price, and those that can have a stop price. The
+  [order page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order)
+  names the same types for the stop price of a single order, and the
+  [trailing stop page](https://developers.binance.com/en/docs/products/spot/faqs/trailing-stop-faq)
+  for a trailing delta. A `STOP_LOSS` or `TAKE_PROFIT` executes as a `MARKET` order.
+- Iceberg: the table of the order page gives `icebergQty` to three of the types, and the notes
+  below it add `LIMIT_MAKER`. Two other tables have a market type to leave out, and do.
+  [SOR](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#sor-order)
+  takes `LIMIT` and `MARKET` orders and has `icebergQty` for `LIMIT`. The stop leg of the
+  [deprecated OCO](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco)
+  is a `STOP_LOSS` or a `STOP_LOSS_LIMIT`, and `stopIcebergQty` is for the second. The
+  [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) describes
+  `MaxFloor (111)` as the quantity on show on the book, where a
+  [`MARKET` order](https://developers.binance.com/en/docs/products/spot/faqs/market_orders_faq)
+  never rests: what it cannot fill expires.
+- Post-only: for the combinations of fields it supports, the FIX page refers to its table
+  "Supported Order Types". `ExecInst (18)` `6` is there only with `OrdType (40)` `2`, as the
+  `LIMIT_MAKER`; market, stop and stop-limit orders are there without it. A
+  [pegged order](#pegged-spot-orders) with a trigger is a stop-limit order, so it cannot be
+  post-only either.
+
+The [error page](https://developers.binance.com/en/docs/products/spot/errors) has answers for a
+parameter that is not required (`-1106`) and for an unsupported combination of order type, time
+in force, stop price and iceberg quantity, but lists no combinations. Were the venue to ignore a
+field instead, an order meant to wait, to rest or to keep to a price would trade at once or at
+any price. The
+[WebSocket catalog examples](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-cancel-replace)
+are no evidence that it is accepted: they fill in every parameter at once, such as a `MARKET`
+order with a price, a stop price, both quantities and `icebergQty`.
+
+A `MARKET` order that states a time in force is refused with SOR only, over REST and the
+WebSocket API, because the
+[WebSocket SOR table](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#sor-order-place)
+says that the parameter applies only to `LIMIT`.
+
+Two more combinations are ruled out by no page. They are sent as given, and the venue answers:
+
+- A time in force in any other request on a type that does not require one: `LIMIT_MAKER`,
+  `MARKET`, `STOP_LOSS` and `TAKE_PROFIT`.
+  [Error `-1114`](https://developers.binance.com/en/docs/products/spot/errors) refuses it "when
+  not required", but no page says for which types, and the reply on the
+  [OTO page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oto)
+  reports a `MARKET` order as `GTC`.
+- `SOR (25032)` on a FIX order that is not pegged, whatever its type or quantity. The REST and
+  WebSocket SOR requests take only `LIMIT` and `MARKET` orders, without `quoteOrderQty`; the FIX
+  page states neither limit for its field.
+
 ## Spot iceberg orders
 
-An order with `icebergQty` has to be `GTC`. With any other time in force, or none, it is
-refused before sending, over REST and the WebSocket API: alone, as a test, in a
-cancel-replace, with SOR, and as a leg of an OCO, OTO, OTOCO, OPO or OPOCO. Only a
-`LIMIT_MAKER` order or leg may leave its time in force out.
+Only the four limit types can be [icebergs](#spot-order-types), and an order with `icebergQty`
+has to be `GTC`. With any other time in force, or none, it is refused before sending, over REST
+and the WebSocket API: alone, as a test, in a cancel-replace, with SOR, and as a leg of an OCO,
+OTO, OTOCO, OPO or OPOCO. Only a `LIMIT_MAKER` order or leg may leave its time in force out.
 
 The documentation contradicts itself on that exception:
 
@@ -348,8 +412,8 @@ rather than about the parameter, for single orders and for every list. No order 
 to confirm this. If the venue does insist on the parameter, it refuses the order, and the
 caller can state `GTC`, which the client sends as given.
 
-The deprecated `orderOco` and `orderListPlace` need `stopLimitTimeInForce` `GTC` beside
-`stopIcebergQty`, as the
+The deprecated `orderOco` and `orderListPlace` need `stopLimitPrice` beside `stopIcebergQty`,
+because without it the stop leg is a `STOP_LOSS`, and `stopLimitTimeInForce` `GTC`, as the
 [WebSocket API page](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place)
 says. FIX order entry follows the same rule with `MaxFloor (111)`, see
 [FIX and SBE](core-protocols.md#sources-and-pinned-facts).

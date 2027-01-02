@@ -4,7 +4,7 @@
 use super::{
     Fields, Header, Role, Value,
     codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
-    order_lists,
+    order_fields, order_lists,
 };
 use crate::{Decimal, Error};
 use std::{
@@ -155,9 +155,9 @@ impl RequestBuilder {
     ///
     /// # Errors
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
-    /// unsupported enum values, malformed list/trigger relationships, order lists whose
-    /// orders or sides the venue does not document, a `MarketDepth` outside 1 to 7,500,
-    /// and invalid money.
+    /// unsupported enum values, malformed list/trigger relationships, fields that the type
+    /// of the order does not have, order lists whose orders or sides the venue does not
+    /// document, a `MarketDepth` outside 1 to 7,500, and invalid money.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -310,7 +310,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         }
         _ => return Err(Error::Validation("unsupported FIX order type")),
     }
-    iceberg(fields)?;
+    order_fields::validate(fields)?;
     if let Some(Value::Integer(v)) = fields.get("TriggerTrailingDeltaBips")
         && *v <= 0
     {
@@ -320,20 +320,6 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
         && *v < 1_000_000
     {
         return Err(Error::Validation("FIX target strategy minimum"));
-    }
-    Ok(())
-}
-// Error -1160 asks GTC of an order with `MaxFloor (111)`. Only a `LIMIT_MAKER` is that without
-// `TimeInForce (59)`. A market or stop order may leave the field out too, except as an
-// iceberg. docs/spot-coinm-coverage.md#spot-iceberg-orders compares the pages:
-// https://developers.binance.com/en/docs/products/spot/errors
-fn iceberg(fields: &Fields) -> Result<(), Error> {
-    let gtc = match code(fields, "TimeInForce") {
-        Some(time_in_force) => time_in_force == "1",
-        None => limit_maker(fields),
-    };
-    if fields.get("MaxFloor").is_some() && !gtc {
-        return Err(Error::Validation("FIX iceberg requires GTC"));
     }
     Ok(())
 }

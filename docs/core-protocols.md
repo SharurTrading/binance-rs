@@ -155,6 +155,14 @@ request refuses it on a SELL order, beside `CashOrderQty (152)`, with
 [FIX API](https://github.com/binance/binance-spot-api-docs/blob/master/fix-api.md#newordersingle-d)
 documents. The market-data dictionary no longer defines the unused tag 25056.
 
+An order states only the fields of its
+[type](spot-coinm-coverage.md#spot-order-types), alone, in a cancel-replace and in a list.
+`ExecInst (18)` `6` makes a limit order, pegged or not, a `LIMIT_MAKER`, and is refused on a
+market or stop order and on any order with a trigger. `Price (44)` and `MaxFloor (111)` are
+refused with `OrdType (40)` `1` and `3`, and the trigger fields with `1` and `2`. That section
+also says why a `TimeInForce (59)` that the type does not require, and `SOR (25032)` on any
+type, are sent as given.
+
 A request with `PegPriceType (1094)` follows the
 [pegged orders page](https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders),
 alone, in a cancel-replace and in a list. That page gives `OrdType (40)` `P` as the FIX

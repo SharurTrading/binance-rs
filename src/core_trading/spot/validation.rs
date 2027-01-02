@@ -157,24 +157,7 @@ fn validate_filter<'a>(
 /// The rules of one order, whether it is sent alone or is a leg of a list.
 pub(super) fn validate_order(p: &impl ParameterView) -> Result<(), Error> {
     validate_order_terms(p)?;
-    validate_iceberg(p)
-}
-
-// An iceberg has to be GTC. A LIMIT_MAKER is that without naming a time in force. The pages
-// disagree on whether it has to name one beside `icebergQty`, so the client does not ask for
-// it; docs/spot-coinm-coverage.md#spot-iceberg-orders compares them:
-// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order
-// https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco
-// https://developers.binance.com/en/docs/products/spot/errors
-fn validate_iceberg(p: &impl ParameterView) -> Result<(), Error> {
-    let time_in_force = match text(p, "type") {
-        Some("LIMIT_MAKER") if !p.contains_key("timeInForce") => Some("GTC"),
-        _ => text(p, "timeInForce"),
-    };
-    if p.contains_key("icebergQty") && time_in_force != Some("GTC") {
-        return Err(Error::Validation("iceberg requires GTC"));
-    }
-    Ok(())
+    super::order_fields::validate(p)
 }
 
 fn validate_order_terms(p: &impl ParameterView) -> Result<(), Error> {
@@ -448,6 +431,10 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
             {
                 return Err(Error::Validation("SOR order type/amount"));
             }
+            // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#sor-order-place
+            if text(p, "type") == Some("MARKET") && p.contains_key("timeInForce") {
+                return Err(Error::Validation("SOR time in force needs a LIMIT order"));
+            }
         }
         "orderOco" | "orderListPlace" => {
             required(
@@ -463,10 +450,17 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
             if p.contains_key("stopLimitPrice") {
                 required(p, &["stopLimitTimeInForce"])?;
             }
-            // The LIMIT_MAKER leg has no time in force to state beside `limitIcebergQty`:
+            // `stopIcebergQty` is for a STOP_LOSS_LIMIT leg. Without `stopLimitPrice` that leg is
+            // a STOP_LOSS. The LIMIT_MAKER leg has no time in force to state beside
+            // `limitIcebergQty`:
             // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place
-            if p.contains_key("stopIcebergQty") && text(p, "stopLimitTimeInForce") != Some("GTC") {
-                return Err(Error::Validation("iceberg requires GTC"));
+            if p.contains_key("stopIcebergQty") {
+                if !p.contains_key("stopLimitPrice") {
+                    return Err(Error::Validation(super::order_fields::MARKET_ICEBERG));
+                }
+                if text(p, "stopLimitTimeInForce") != Some("GTC") {
+                    return Err(Error::Validation("iceberg requires GTC"));
+                }
             }
         }
         name if name.starts_with("orderListO") || name.starts_with("orderListPlaceO") => {

@@ -19,8 +19,12 @@ use serde::de::value::{BorrowedStrDeserializer, StringDeserializer};
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use std::{borrow::Cow, fmt};
 
-/// The name of the one member of an object in which `serde_json` hands over digits. It is
-/// private there, and the tests below fail if it changes.
+/// The name of the one member of an object in which `serde_json` hands over digits. The name,
+/// and that this object states no size, are private there. The tests below fail if either
+/// changes.
+///
+/// `serde_json` reserves the name: where it reads a [`serde_json::Value`], it takes an object
+/// that holds the name first for a number, or refuses it. Binance documents no such member.
 const DIGITS: &str = "$serde_json::private::Number";
 
 /// JSON that a model can keep whole.
@@ -155,9 +159,13 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Exact<V> {
         self.0.visit_seq(Exact(entries))
     }
     fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<V::Value, A::Error> {
+        // An object of a value states how many members it has, and digits come without a count.
+        // Only that tells them apart when the venue sends a member of this name.
+        let counted = fields.size_hint().is_some();
         let first = fields.next_key()?;
         if let Some(Name(name)) = &first
             && name == DIGITS
+            && !counted
         {
             return self.digits(&fields.next_value::<String>()?);
         }
@@ -335,6 +343,24 @@ mod tests {
         .unwrap();
         for fields in [first, second, third, fourth, fifth] {
             assert_eq!(fields.extra["other"], number);
+        }
+    }
+
+    #[test]
+    fn an_object_with_a_member_named_like_a_number_is_kept_whole() {
+        for other in [json!("7"), json!("text"), json!(7), json!(null)] {
+            let sent = json!({"named": "caller-1", DIGITS: other});
+            for decoded in [
+                Fields::deserialize(Exact(&sent)),
+                Fields::deserialize(Exact(sent.clone())),
+            ] {
+                let fields = decoded.unwrap();
+                assert_eq!(fields.named, Some(json!("caller-1")));
+                assert_eq!(
+                    fields.extra,
+                    BTreeMap::from([(DIGITS.to_owned(), other.clone())])
+                );
+            }
         }
     }
 

@@ -3894,7 +3894,7 @@ pub struct QueryMarginAccountOrderResponse {
         rename = "preventedMatchId",
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::core::wire::integer_option"
+        deserialize_with = "crate::core::wire::integer_option_null_string"
     )]
     pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
@@ -5393,7 +5393,7 @@ pub struct QueryAllMarginAccountOrdersResponseItem {
         rename = "preventedMatchId",
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::core::wire::integer_option"
+        deserialize_with = "crate::core::wire::integer_option_null_string"
     )]
     pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.
@@ -6066,7 +6066,7 @@ pub struct QueryCurrentMarginOpenOrderResponseItem {
         rename = "preventedMatchId",
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::core::wire::integer_option"
+        deserialize_with = "crate::core::wire::integer_option_null_string"
     )]
     pub prevented_match_id: Option<i64>,
     /// Exact `preventedQuantity` wire field.

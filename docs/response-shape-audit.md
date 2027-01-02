@@ -141,9 +141,11 @@ Additional corrections from the all-product audit:
   because each stream carries the rows of both markets.
 - The new order of a Spot WebSocket cancel-replace types `workingTime`, as the REST reply does.
 - The three Portfolio Margin replies that query margin orders type `preventedMatchId` as an integer
-  (`Option<i64>`, before `Option<String>`), and accept text with an integer. Their catalog pages
-  declare text with the one example `"null"`, but the order event of the same product and the
-  Margin and Spot replies state this identity as an integer. An integer made the whole reply fail.
+  (`Option<i64>`, before `Option<String>`). Their catalog pages declare text with the one example
+  `"null"`, but the order event of the same product and the Margin and Spot replies state this
+  identity as an integer. An integer made the whole reply fail. The printed text `"null"` and a null
+  are both read as no identity, as they are for `preventedQuantity`, text with an integer is
+  accepted, and any other text refuses the reply.
 - COIN-M `fundingInfo` no longer has `last_funding_rate` and `next_funding_time`. Neither its page
   nor a recorded reply states them.
 - The `ServerShutdown` events of both Spot market sockets carry the whole notice, as the one of

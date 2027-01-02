@@ -217,6 +217,16 @@ pub(crate) fn integer_option<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i
         .transpose()
 }
 
+/// Only a field whose page prints the text "null" for an absent integer uses this parser.
+pub(crate) fn integer_option_null_string<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<i64>, D::Error> {
+    Option::<Value>::deserialize(d)?
+        .filter(|value| value != "null")
+        .map(|value| integer_value(value).map_err(serde::de::Error::custom))
+        .transpose()
+}
+
 pub(crate) fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     integer_value(Value::deserialize(d)?).map_err(serde::de::Error::custom)
 }
@@ -292,6 +302,11 @@ mod tests {
         #[serde(default, deserialize_with = "integer_option")]
         amount: Option<i64>,
     }
+    #[derive(Debug, Deserialize)]
+    struct NullSentinelInteger {
+        #[serde(default, deserialize_with = "integer_option_null_string")]
+        amount: Option<i64>,
+    }
 
     #[test]
     fn exact_decimal_rejects_unrepresentable_values_without_rounding() {
@@ -347,6 +362,29 @@ mod tests {
         assert!(serde_json::from_str::<EmptySentinel>(r#"{"amount":"null"}"#).is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>("{}").is_err());
         assert!(serde_json::from_str::<RequiredEmptySentinel>(r#"{"amount":null}"#).is_err());
+    }
+
+    #[test]
+    fn an_integer_printed_as_the_text_null_is_absent_only_where_a_page_prints_it() {
+        let read = |text| serde_json::from_str::<NullSentinelInteger>(text).map(|row| row.amount);
+        for text in ["{}", r#"{"amount":null}"#, r#"{"amount":"null"}"#] {
+            assert_eq!(read(text).unwrap(), None, "{text}");
+        }
+        for text in [r#"{"amount":3}"#, r#"{"amount":"3"}"#] {
+            assert_eq!(read(text).unwrap(), Some(3), "{text}");
+        }
+        for text in [
+            r#"{"amount":""}"#,
+            r#"{"amount":"NULL"}"#,
+            r#"{"amount":"garbage"}"#,
+            r#"{"amount":1.5}"#,
+            r#"{"amount":true}"#,
+            r#"{"amount":["null"]}"#,
+        ] {
+            assert!(read(text).is_err(), "{text}");
+        }
+        assert!(serde_json::from_str::<OptionalInteger>(r#"{"amount":"null"}"#).is_err());
+        assert!(serde_json::from_str::<RequiredInteger>(r#"{"amount":"null"}"#).is_err());
     }
 
     #[test]

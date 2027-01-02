@@ -465,7 +465,9 @@ fn an_order_that_self_trade_prevention_expired_is_read_on_portfolio_margin() {
         assert_eq!(order(json!(3)).unwrap(), (Some(3), quantity));
         assert_eq!(order(json!("3")).unwrap(), (Some(3), quantity));
         assert_eq!(order(Value::Null).unwrap(), (None, quantity));
-        for malformed in [json!("garbage"), json!(1.5), json!(true)] {
+        // The pages print this text as the example of an order that prevented no match.
+        assert_eq!(order(json!("null")).unwrap(), (None, quantity));
+        for malformed in [json!("garbage"), json!(""), json!(1.5), json!(true)] {
             assert!(order(malformed.clone()).is_err(), "{malformed}");
         }
     }

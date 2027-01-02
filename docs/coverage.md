@@ -164,10 +164,11 @@ financial annotations. Cumulative base/quote amounts, annualized basis, funding
 rates, withdrawable amounts and liquidation fees use Decimal. Documented empty
 funding/interest rates for delivery contracts, empty trailing fields on new algo
 receipts, and the algo iceberg `"null"` sentinel map to absent amounts rather than
-zero; other malformed financial strings fail. USD-M Basis also documents an empty
-`annualizedBasisRate` for perpetual contracts: this decodes as `None`, distinct from
-an exact numeric zero. COIN-M Basis retains its numeric contract; its current
-example provides no evidence for an empty-rate sentinel. See
+zero; other malformed financial strings fail. The same `"null"` text in the
+`preventedMatchId` and `preventedQuantity` of a Portfolio Margin margin order is absent
+too. USD-M Basis also documents an empty `annualizedBasisRate` for perpetual contracts:
+this decodes as `None`, distinct from an exact numeric zero. COIN-M Basis retains its
+numeric contract; its current example provides no evidence for an empty-rate sentinel. See
 [USD-M Basis](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis),
 [COIN-M Basis](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#basis),
 [wire corrections #23](https://github.com/SharurTrading/binance-rs/issues/23) and the

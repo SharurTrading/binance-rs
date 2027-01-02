@@ -28408,11 +28408,10 @@
         "updateTime": 1562133008725,
         "accountId": 152950866,
         "selfTradePreventionMode": "EXPIRE_TAKER",
-        "preventedMatchId": null,
-        "preventedQuantity": null
+        "preventedMatchId": "null",
+        "preventedQuantity": "null"
       },
-      "id": "json-0796",
-      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
+      "id": "json-0796"
     },
     {
       "product": "portfolio_margin",
@@ -28547,12 +28546,11 @@
           "updateTime": 1565769342148,
           "accountId": 152950866,
           "selfTradePreventionMode": "EXPIRE_TAKER",
-          "preventedMatchId": null,
-          "preventedQuantity": null
+          "preventedMatchId": "null",
+          "preventedQuantity": "null"
         }
       ],
-      "id": "json-0801",
-      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
+      "id": "json-0801"
     },
     {
       "product": "portfolio_margin",
@@ -28610,12 +28608,11 @@
           "updateTime": 1562040170089,
           "accountId": 152950866,
           "selfTradePreventionMode": "EXPIRE_TAKER",
-          "preventedMatchId": null,
-          "preventedQuantity": null
+          "preventedMatchId": "null",
+          "preventedQuantity": "null"
         }
       ],
-      "id": "json-0803",
-      "note": "The field examples of the page, with a null where it prints \"null\" as text and the earlier page shows a null."
+      "id": "json-0803"
     },
     {
       "product": "portfolio_margin",

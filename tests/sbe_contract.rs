@@ -961,6 +961,66 @@ async fn an_order_answered_in_json_on_an_sbe_connection_keeps_its_evidence() {
     }
 }
 
+/// The times of a JSON event are milliseconds, and this connection says that its events are in
+/// microseconds. An event or a notice in JSON is therefore delivered as the venue wrote it and is
+/// not read, and the generation ends.
+#[tokio::test]
+async fn an_event_in_json_on_an_sbe_connection_is_not_read() {
+    use binance_client::{Error, spot};
+    use futures_util::{SinkExt, StreamExt};
+    use serde_json::json;
+    let time = 1_700_000_000_000_u64;
+    let shutdown = json!({"e": "serverShutdown", "E": time, "shutdownTime": time});
+    for frame in [
+        json!({"subscriptionId": 0, "event": {"e": "balanceUpdate", "E": time, "a": "BTC",
+            "d": "1.5", "T": time}}),
+        json!({"subscriptionId": 0, "event": {"e": "eventStreamTerminated", "E": time}}),
+        // An execution report that lacks most of its fields, and an event without a subscription.
+        json!({"subscriptionId": 0, "event": {"e": "executionReport", "E": time}}),
+        json!({"event": {"e": "balanceUpdate", "E": time}}),
+        json!({"event": shutdown}),
+        shutdown,
+    ] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+        let text = frame.to_string();
+        let venue = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let accepted = tokio_websockets::ServerBuilder::new().accept(stream).await;
+            let mut peer = accepted.unwrap().1;
+            let message = tokio_websockets::Message::text(text);
+            peer.send(message).await.unwrap();
+            assert!(peer.next().await.unwrap().unwrap().is_close());
+            peer.flush().await.unwrap();
+        });
+        let config = spot::Config::with_pools(spot::Environment::Demo, &WeightPools::new())
+            .unwrap()
+            .websocket_url(&endpoint)
+            .unwrap();
+        let (_client, mut events, driver) = spot::WsClient::connect_sbe(config).await.unwrap();
+        assert_eq!(events.time_unit(), binance_client::TimeUnit::Microseconds);
+        let owner = tokio::spawn(driver.run());
+        let established = events.recv().await;
+        assert!(matches!(established, Some(spot::ApiEvent::Established(_))));
+        let event = events.recv().await;
+        let Some(spot::ApiEvent::Unknown { payload, .. }) = event else {
+            panic!("{frame}: {event:?}")
+        };
+        assert_eq!(payload.as_value(), &frame);
+        let gap = events.recv().await;
+        let fallback = "SBE API successful JSON fallback";
+        assert!(
+            matches!(gap, Some(spot::ApiEvent::Gap { error: Error::Gap(cause), .. })
+                if cause == fallback),
+            "{frame}: {gap:?}"
+        );
+        let end = events.recv().await;
+        assert!(matches!(end, Some(spot::ApiEvent::Retired(_))), "{end:?}");
+        owner.await.unwrap().unwrap();
+        venue.await.unwrap();
+    }
+}
+
 #[tokio::test]
 async fn binary_api_refuses_json_success_and_a_ban_without_retry_timing() {
     use binance_client::{Error, RequestId, spot};

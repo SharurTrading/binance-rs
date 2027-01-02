@@ -23,7 +23,8 @@ use std::{sync::Arc, time::Duration};
 /// [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info)
 /// and [Margin](https://developers.binance.com/en/docs/products/margin-trading/general-info).
 const TOO_MANY_ORDERS: i64 = -1015;
-/// The venue code for too many requests, which are counted for the address.
+/// The Spot code for too many requests, which are counted for the address. Only a Spot reply
+/// has legs that could state it beside an order limit.
 const TOO_MANY_REQUESTS: i64 = -1003;
 
 /// Whose requests wait for the retry timing of a reply.
@@ -38,19 +39,30 @@ pub(crate) enum RetryScope {
 impl RetryScope {
     /// Read the scope from the error of a reply to a request that `places_orders`.
     ///
-    /// A Spot cancel-replace that may still cancel answers `409` and states the order limit in
-    /// the leg of the new order. A `418` is a ban of the address whatever its code.
+    /// A Spot cancel-replace that cancels whatever the order limit says is answered with its
+    /// [two legs](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade).
+    /// If the cancel succeeded, the leg of the new order states the order limit, with status `429`
+    /// for `STOP_ON_FAILURE` and `409` for `ALLOW_FAILURE`. If the cancel failed, `STOP_ON_FAILURE`
+    /// does not attempt the new order, so no leg states the limit. The page has that pair of
+    /// results with status `429` only for an account that is over its order limit.
+    ///
+    /// A `418` is a ban of the address whatever its code.
     pub(crate) fn of_error(places_orders: bool, status: u16, error: &Value) -> Self {
+        let data = |name| error.get("data").and_then(|data| data.get(name));
         let code = |value: &Value| value.get("code").and_then(Value::as_i64);
-        let leg = |name| error.pointer(name).and_then(code);
         let codes = [
             code(error),
-            leg("/data/newOrderResponse"),
-            leg("/data/cancelResponse"),
+            data("newOrderResponse").and_then(code),
+            data("cancelResponse").and_then(code),
         ];
+        let result = |name| data(name).and_then(Value::as_str);
+        let not_attempted_over_limit = status == 429
+            && result("cancelResult") == Some("FAILURE")
+            && result("newOrderResult") == Some("NOT_ATTEMPTED")
+            && data("newOrderResponse").is_none_or(Value::is_null);
         if places_orders
             && status != 418
-            && codes.contains(&Some(TOO_MANY_ORDERS))
+            && (codes.contains(&Some(TOO_MANY_ORDERS)) || not_attempted_over_limit)
             && !codes.contains(&Some(TOO_MANY_REQUESTS))
         {
             Self::AccountOrders
@@ -71,10 +83,12 @@ pub(super) enum Wait {
     After(Duration),
 }
 
-/// Every wait one owner has accepted. The longest binds.
+/// Every wait one owner has accepted. The longest binds. Each check forgets the waits that have
+/// ended, and every request that can add a wait is checked first, so refusals do not pile up.
 #[derive(Default)]
 pub(super) struct RetryWaits {
-    /// The latest end of the waits no longer kept one by one.
+    /// The latest end of the waits no longer kept one by one. It still binds if the clock goes
+    /// back.
     past: u64,
     waits: Vec<(RetryToken, Wait)>,
 }
@@ -89,14 +103,6 @@ impl RetryWaits {
     /// Add a wait of `delay` from `now`. An end beyond the representable range saturates at the
     /// widest one, which refuses longer than the venue asked.
     pub(super) fn add_dated(&mut self, now: u64, delay: Duration) -> RetryToken {
-        let past = &mut self.past;
-        self.waits.retain(|(_, wait)| match wait {
-            Wait::Until(end) if *end <= now => {
-                *past = (*past).max(*end);
-                false
-            }
-            _ => true,
-        });
         self.add(Wait::Until(now.saturating_add(retry_delay_millis(delay))))
     }
 
@@ -125,7 +131,15 @@ impl RetryWaits {
         }
     }
 
-    pub(super) fn check(&self, now: u64) -> Result<(), Error> {
+    pub(super) fn check(&mut self, now: u64) -> Result<(), Error> {
+        let past = &mut self.past;
+        self.waits.retain(|(_, wait)| match wait {
+            Wait::Until(end) if *end <= now => {
+                *past = (*past).max(*end);
+                false
+            }
+            _ => true,
+        });
         let mut end = self.past;
         for (_, wait) in &self.waits {
             match wait {
@@ -175,5 +189,41 @@ impl Budgets {
         ip.retry.date(&undated.ip, now);
         account.order_retry.date(&undated.account, now);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "synthetic rate evidence")]
+    use super::*;
+    use crate::core::{BudgetLimits, Cost, RateEvidence};
+
+    /// A process that places orders for weeks can be refused many times. `CANCEL_ONLY` does not
+    /// wait for the order limit, and can be refused for it all the same.
+    #[test]
+    fn repeated_order_limits_do_not_leave_ended_waits_behind() {
+        for cancels_past_order_limit in [false, true] {
+            let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
+            let order = Cost {
+                weight: 1,
+                orders10: 1,
+                orders_day: 1,
+                cancels_past_order_limit,
+                ..Cost::default()
+            };
+            let evidence = RateEvidence {
+                retry_after: Some(Duration::from_secs(1)),
+                ..RateEvidence::default()
+            };
+            for round in 1..=100_u64 {
+                let now = 1_700_000_000_000 + round * 10_000;
+                budgets.admit(order, now).unwrap();
+                let wait = budgets.observe_cost(order, &evidence, now, 429).unwrap();
+                budgets.hold_orders_instead(&wait.unwrap()).unwrap();
+                let (ip, account) = budgets.ip_and_account().unwrap();
+                assert!(ip.retry.waits.is_empty());
+                assert_eq!(account.order_retry.waits.len(), 1, "round {round}");
+            }
+        }
     }
 }

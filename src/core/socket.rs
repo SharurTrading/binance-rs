@@ -87,6 +87,12 @@ pub(crate) enum SocketEvent {
         generation: u64,
         payload: Box<dyn std::any::Any + Send>,
     },
+    /// A JSON frame on a connection that negotiated SBE. Its times can be in another unit than
+    /// those of the connection, so it has to be delivered without being decoded.
+    WrongFormat {
+        generation: u64,
+        value: Zeroized<Value>,
+    },
     Late {
         generation: u64,
         id: RequestId,
@@ -1099,12 +1105,13 @@ impl SocketDriver {
         self.deliver(p, Err(error))?;
         applied.and(Err(Error::Gap("WebSocket response status")))
     }
-    /// Settle a JSON reply that does not refuse its request on a connection that negotiated
-    /// SBE. Its result is not read, because JSON and SBE can state the same time in different
-    /// units: <https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq>.
+    /// Receive a JSON frame that does not refuse a request on a connection that negotiated SBE.
+    /// Neither a result nor an account event is read from it, because JSON and SBE can state the
+    /// same time in different units:
+    /// <https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq>.
     ///
-    /// The caller learns that the venue answered, with the status and the rates of the reply,
-    /// and the whole frame follows as an event before the generation retires.
+    /// If the frame answers a request, its caller learns that the venue answered, with the status
+    /// and the rates of the reply. The whole frame follows undecoded before the generation retires.
     fn json_fallback(&mut self, value: Zeroized<Value>) -> Result<(), Error> {
         let pending = value
             .get("id")
@@ -1129,7 +1136,7 @@ impl SocketDriver {
             };
             self.deliver(p, Err(error))?;
         }
-        self.emit(SocketEvent::Data {
+        self.emit(SocketEvent::WrongFormat {
             generation: self.generation,
             value,
         })?;

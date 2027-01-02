@@ -463,8 +463,8 @@ a window the pool has no figure for adds it; other intervals are not counted. In
 futures pool, USDⓈ-M and COIN-M statements replace one shared set of figures, window
 by window.
 
-An order that the venue refuses with `-1015` and a `Retry-After` is over its account's limit,
-not the address'. The client then refuses every order of that account owner until the time has
+An order that the venue refuses with `-1015` is over its account's limit, not the address'. If
+the reply has a `Retry-After`, the client refuses every order of that account owner until the time has
 passed, on REST, the WebSocket API and FIX, those that reduce a position included. Cancels and
 reads of the account, and every request of other accounts, go on.
 A Spot cancel-replace with `orderRateLimitExceededMode=CANCEL_ONLY`, and a FIX one with
@@ -472,8 +472,21 @@ A Spot cancel-replace with `orderRateLimitExceededMode=CANCEL_ONLY`, and a FIX o
 [always cancels the old order](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
 for it. It still needs room in the order windows above.
 
-This holds for Spot, USDⓈ-M, COIN-M, Options and Portfolio Margin, whose pages say that the limit
-is counted for each account. In every other case the whole pool waits: another code, a `418`, a
+Without a `Retry-After`, a `-1015` makes nothing wait. The client sends the next order as soon as
+its own order windows have room, so stop placing orders yourself until trades occur or the window
+ends. Only the [Spot](https://developers.binance.com/en/docs/products/spot/rest-api#unfilled-order-count)
+pages document the header for this limit. The
+[Margin](https://developers.binance.com/en/docs/products/margin-trading/general-info) page says
+that the refusal comes without it, and the USDⓈ-M, COIN-M, Options and Portfolio Margin pages do
+not mention it.
+
+If USDⓈ-M, COIN-M, Options or Portfolio Margin sends it, the same rule applies, because each page
+says that the limit is counted for each account. It also applies to a Spot cancel-replace whose
+[`429`](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
+says that the cancel failed and the new order was not attempted. Binance documents that pair of
+results with a `429` only over the order limit, and no code in the reply states the limit.
+
+A `Retry-After` makes the whole pool wait in every other case: another code, a `418`, a
 code or a body that cannot be read, or a request that places no order. A REST reply states its
 code after its headers, so the pool also waits from the headers until the body is read. On SAPI a
 `Retry-After` holds one endpoint, for the address or the account that its weight is counted for,

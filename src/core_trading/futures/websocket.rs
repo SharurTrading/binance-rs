@@ -265,7 +265,8 @@ impl<P: ApiProduct> ApiEvents<P> {
     /// Drain the next event. Keep draining after close to receive the accepted prefix.
     pub async fn recv(&mut self) -> Option<ApiEvent<P>> {
         Some(match self.inner.recv().await? {
-            SocketEvent::NativeBinary { generation, .. } => {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => {
                 self.inner.stop();
                 ApiEvent::Gap {
                     generation,

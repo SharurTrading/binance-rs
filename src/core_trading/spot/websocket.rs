@@ -347,6 +347,9 @@ pub enum ApiEvent {
     },
     /// An API event that this client does not model, or the whole reply to a request.
     ///
+    /// On a connection from [`WsClient::connect_sbe`] it can also be an event or a notice that
+    /// arrived in JSON, whatever its kind. That frame is not decoded and ends the generation.
+    ///
     /// A reply that names no pending request arrives here. So can the reply to a pending
     /// request when it ends the generation, for example because the client cannot read its clock
     /// or cannot use a rate limit that the reply states. That request was answered first, on
@@ -389,6 +392,10 @@ pub struct ApiEvents {
 }
 impl ApiEvents {
     /// Timestamp units for all payloads and notices in this socket generation.
+    ///
+    /// The one exception is a JSON frame that does not refuse a request on a connection from
+    /// [`WsClient::connect_sbe`]. It arrives undecoded as [`ApiEvent::Unknown`], with its times as
+    /// the venue wrote them, and a [`ApiEvent::Gap`] follows it.
     #[must_use]
     pub fn time_unit(&self) -> crate::TimeUnit {
         self.time_unit
@@ -418,6 +425,10 @@ impl ApiEvents {
                     error: Error::Configuration("unexpected native binary socket payload"),
                 }
             }
+            SocketEvent::WrongFormat { generation, value } => ApiEvent::Unknown {
+                generation,
+                payload: UnknownMessage::kept(value),
+            },
             SocketEvent::Data { generation, value } => match decode_data(generation, value) {
                 Ok(event) => event,
                 Err(error) => ApiEvent::RecordLoss { generation, error },

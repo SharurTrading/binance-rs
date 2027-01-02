@@ -80,7 +80,8 @@ for the whole process, so every client you build shares it. The details are in t
 | The documented limits are examples. Production `exchangeInfo` stated different figures on 2026-10-11 | Read exchange information once per pool before trusting a limit |
 | Every reply's `X-MBX-USED-WEIGHT-1M` states the whole IP's usage, including other processes | A second process on the same IP is seen only through this header, one reply late. Run one process per egress IP if you can |
 | A `418` ban can last "from 2 minutes to 3 days" with no end signal | Without `Retry-After` the client refuses every send until you call `release_unknown_ban()` |
-| Binance sends the same `429` and `Retry-After` for too many requests of an address (`-1003`) and too many orders of an account (`-1015`) | The first holds every client of the pool. The second holds only the orders of that account, so you can still cancel. See [Order limits](../README.md#order-limits) |
+| Spot documents `429` with `Retry-After` both for too many requests of an address (`-1003`) and for too many orders of an account (`-1015`) | The first holds every client of the pool. The second holds only the orders of that account, so you can still cancel. See [Order limits](../README.md#order-limits) |
+| The `Retry-After` of an order limit is documented for Spot only. The Margin page says that its `429` comes without one, and the Futures, Options and Portfolio Margin pages do not mention the header | A `-1015` without `Retry-After` holds nothing. The client sends your next order as soon as its own order windows have room, so stop placing orders yourself |
 | All clients on one pool must share one clock | Give every client of a registry the same `Arc<dyn Clock>`, or they charge different windows |
 | Futures order limits are per account, across keys and across USDⓈ-M and COIN-M | Give every config for one account the same `AccountKey`, or each gets its own count and you over-send |
 | A full USDⓈ-M account read cost 95 weight on Demo (2026-10-16): Account V3 (5), Balance V3 (5), Position Information V3 (5) and both open-order lists, regular and algo, without a symbol (40 each). The symbol-scoped read cost 7: Position Information V3 (5) and both lists with a symbol (1 each), with no balance read. Both matched the documented weights, so you can price your own read. Polled each second, the full read exhausts the documented 2,400-weight Futures minute, which USDⓈ-M and COIN-M share | Poll the symbol, and take the full read only when you need it, such as at connect or after a gap. The scoped read does not refresh balances, so read them separately. An open-order list is documented at 40 weight unscoped and 1 with a symbol |
@@ -245,7 +246,8 @@ is still answered and the generation ends, but without a `Gap`: the driver's `ru
 error.
 
 A malformed answer to a stream subscribe, unsubscribe or list message also ends the
-generation with a `Gap`, and so does a successful JSON reply on an SBE connection.
+generation with a `Gap`. So does any JSON message on an SBE connection that does not refuse a
+request, an account event included. That message first arrives undecoded as an `Unknown` event.
 
 For these failures and for a REST body that does not decode, `malformed` holds the `field` at
 fault, such as `fills[1].price`, and the type `expected` there. `field` is `(reply)` when the
@@ -258,7 +260,8 @@ request, and an SBE reply whose status decodes when its rate limits or request I
 SBE reply of either status whose retry timing does not decode holds the pool until you release
 it. A reply to a pending request that has no usable status still applies the retry timing it
 states, and holds the pool until you release it when that timing cannot be used. Without a
-pending request, such a reply holds nothing.
+pending request, such a reply holds nothing. A 429 that refused an order for the account's
+[order limit](../README.md#order-limits) holds only the orders of that account.
 
 A status 401 with code `-2015` and no request ID says that the API key is no longer valid. It
 ends the generation with a `Gap`, in JSON and in SBE.

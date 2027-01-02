@@ -243,7 +243,9 @@ A successful reply in JSON is refused, because JSON and SBE can state one time i
 units. Over REST and the WebSocket API its request fails with
 `TransportFailure::UnexpectedContentType`, the received status and the rate evidence, which also
 counts for the pool. A mutation's outcome is `Unknown`. The WebSocket API delivers the whole
-frame as an `Unknown` event and then ends the generation with a `Gap`. JSON negotiation errors
+frame as an `Unknown` event and then ends the generation with a `Gap`. It does the same with an
+account event or a shutdown notice in JSON, whose times would otherwise be taken for microseconds.
+JSON negotiation errors
 retain status, venue code and rate evidence. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
 the same generation owner as JSON replies. A WebSocket reply states its status, rate limits

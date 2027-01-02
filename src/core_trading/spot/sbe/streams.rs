@@ -258,7 +258,7 @@ impl MarketStreams {
                     error: Error::Gap("unexpected stream control answer"),
                 }
             }
-            SocketEvent::Late { generation, .. } => {
+            SocketEvent::Late { generation, .. } | SocketEvent::WrongFormat { generation, .. } => {
                 self.events.stop();
                 StreamEvent::Gap {
                     generation,

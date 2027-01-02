@@ -172,7 +172,7 @@ impl Budgets {
         if now < charge.admitted_at {
             return Err(invalid_charge(charge.operation));
         }
-        let ip = self
+        let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;

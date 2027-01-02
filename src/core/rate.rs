@@ -255,7 +255,7 @@ impl State {
             _ => 0,
         }
     }
-    pub(super) fn check_cooldown(&self, now: u64) -> Result<(), Error> {
+    pub(super) fn check_cooldown(&mut self, now: u64) -> Result<(), Error> {
         if self.holds.venue().is_some() {
             return Err(Error::CooldownTimingUnknown);
         }
@@ -265,11 +265,16 @@ impl State {
         self.retry.check(now)
     }
     /// Refuse an order of this account while the venue's order limit makes it wait.
-    pub(super) fn check_order_wait(&self, cost: Cost, now: u64) -> Result<(), Error> {
-        if cost.placements() == 0 || cost.cancels_past_order_limit {
+    pub(super) fn check_order_wait(&mut self, cost: Cost, now: u64) -> Result<(), Error> {
+        if cost.placements() == 0 {
             return Ok(());
         }
-        self.order_retry.check(now)
+        // The check also forgets ended waits, which every request that can add one has to do.
+        let checked = self.order_retry.check(now);
+        if cost.cancels_past_order_limit {
+            return Ok(());
+        }
+        checked
     }
 }
 

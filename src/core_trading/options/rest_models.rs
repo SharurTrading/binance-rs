@@ -228,6 +228,10 @@ pub struct ExchangeInformationResponseOptionContractsItem {
     /// Wire key: `settleAsset`; required.
     #[serde(rename = "settleAsset")]
     pub settle_asset: crate::Asset,
+    /// Exact `nakedSell` wire field.
+    /// Wire key: `nakedSell`; optional.
+    #[serde(rename = "nakedSell", skip_serializing_if = "Option::is_none")]
+    pub naked_sell: Option<bool>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -336,9 +340,9 @@ pub struct ExchangeInformationResponseOptionSymbolsItem {
     #[serde(rename = "underlyingType")]
     pub underlying_type: String,
     /// Exact `nakedSell` wire field.
-    /// Wire key: `nakedSell`; required.
-    #[serde(rename = "nakedSell")]
-    pub naked_sell: bool,
+    /// Wire key: `nakedSell`; optional.
+    #[serde(rename = "nakedSell", skip_serializing_if = "Option::is_none")]
+    pub naked_sell: Option<bool>,
     /// Exact `status` wire field.
     /// Wire key: `status`; required.
     #[serde(rename = "status")]
@@ -514,11 +518,8 @@ pub struct OpenInterestResponseItem {
     pub sum_open_interest: Decimal,
     /// Exact `sumOpenInterestUsd` wire field.
     /// Wire key: `sumOpenInterestUsd`; required.
-    #[serde(
-        rename = "sumOpenInterestUsd",
-        deserialize_with = "super::wire::decimal"
-    )]
-    pub sum_open_interest_usd: Decimal,
+    #[serde(rename = "sumOpenInterestUsd")]
+    pub sum_open_interest_usd: super::wire::WideDecimal,
     /// Exact `timestamp` wire field.
     /// Wire key: `timestamp`; optional.
     #[serde(rename = "timestamp", skip_serializing_if = "Option::is_none")]
@@ -580,9 +581,14 @@ pub struct OptionMarkPriceResponseItem {
     #[serde(rename = "lowPriceLimit", deserialize_with = "super::wire::decimal")]
     pub low_price_limit: Decimal,
     /// Exact `riskFreeInterest` wire field.
-    /// Wire key: `riskFreeInterest`; required.
-    #[serde(rename = "riskFreeInterest", deserialize_with = "super::wire::decimal")]
-    pub risk_free_interest: Decimal,
+    /// Wire key: `riskFreeInterest`; optional.
+    #[serde(
+        rename = "riskFreeInterest",
+        default,
+        deserialize_with = "super::wire::decimal_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub risk_free_interest: Option<Decimal>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

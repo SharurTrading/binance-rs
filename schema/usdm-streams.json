@@ -294,6 +294,15 @@
                       "T": {
                         "type": "integer",
                         "format": "int64"
+                      },
+                      "ps": {
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol",
+                        "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
+                      },
+                      "st": {
+                        "type": "integer",
+                        "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                       }
                     },
                     "type": "object"
@@ -371,6 +380,15 @@
                           "T": {
                             "type": "integer",
                             "format": "int64"
+                          },
+                          "ps": {
+                            "type": "string",
+                            "x-rust-type": "crate::Symbol",
+                            "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
+                          },
+                          "st": {
+                            "type": "integer",
+                            "x-evidence": "Both markets' `!forceOrder@arr` sent this field inside `o` on 2027-01-02, and not outside it. The page puts it outside."
                           }
                         },
                         "type": "object"

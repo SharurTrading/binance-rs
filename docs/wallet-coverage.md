@@ -130,7 +130,9 @@ Two things stay unconfirmed. None of these sources says the January change was u
 and no signed reply from this endpoint has been recorded. None gives a UID weight either,
 so charging the account would mean inventing one. A signed reply would settle the scope:
 Binance sends `X-SAPI-USED-IP-WEIGHT-1M` for an IP limit and `X-SAPI-USED-UID-WEIGHT-1M`
-for a UID limit, and `meta.rates.counters` keeps whichever arrives. If Binance does count
+for a UID limit, and `meta.rates.counters` keeps whichever arrives.
+[`travel_rule_v2_withdrawal_history_names_its_limit`](live-checks.md#checks-that-need-the-operator)
+prints it when the operator runs it. If Binance does count
 by account, it can refuse a read the client admitted. The client then holds this endpoint
 for the stated `Retry-After`; general info says a SAPI `429` does not escalate to an IP ban.
 

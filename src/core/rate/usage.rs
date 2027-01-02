@@ -13,8 +13,9 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LimitSource {
-    /// The venue's documented figure, which stands until an applicable
-    /// venue statement is read.
+    /// The documented figure, or for Options the one in
+    /// [`BudgetLimits::options`](crate::BudgetLimits::options), which stands until an
+    /// applicable venue statement is read.
     Documented,
     /// The strictest applicable venue statement: an exchange
     /// information `rateLimits` entry, a WebSocket reply's `rateLimits`, or an

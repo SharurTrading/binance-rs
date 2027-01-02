@@ -150,10 +150,10 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
     pub s: Option<crate::Symbol>,
-    /// Native `PositionSide` values documented for this product.
+    /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<super::enums::PositionSide>,
+    pub ps: Option<crate::Symbol>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
@@ -219,6 +219,10 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Wire key: `T`; optional.
     #[serde(rename = "T", skip_serializing_if = "Option::is_none")]
     pub upper_t: Option<i64>,
+    /// Exact `st` wire field.
+    /// Wire key: `st`; optional.
+    #[serde(rename = "st", skip_serializing_if = "Option::is_none")]
+    pub st: Option<i64>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1251,10 +1255,10 @@ pub struct MarketLiquidationOrderStreamsEventO {
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
     pub s: Option<crate::Symbol>,
-    /// Native `PositionSide` values documented for this product.
+    /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<super::enums::PositionSide>,
+    pub ps: Option<crate::Symbol>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]

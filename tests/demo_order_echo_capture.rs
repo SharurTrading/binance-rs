@@ -8,7 +8,8 @@
 //! Each one refuses to start beside an existing order or position, cancels
 //! and closes what it opened on every path, and fails unless the venue then
 //! shows no order and no position. Only after that does it check the echoes.
-//! That cleanup rule is tested here without credentials, in normal CI.
+//! That cleanup rule is in `tests/support/close_out.rs`, which tests it without
+//! credentials, in normal CI.
 //!
 //! Credentials are read from the environment (`TEST_KEY`, `TEST_SECRET`) and
 //! never logged. A probe refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`. The 2026-12-12 recordings live in
@@ -20,11 +21,12 @@
 //! reply that this crate cannot read is recorded too.
 
 #[cfg(test)]
-#[allow(
-    dead_code,
-    reason = "fixture helpers are shared across integration suites"
-)]
-mod support;
+#[path = "support/close_out.rs"]
+mod close_out;
+
+#[cfg(test)]
+#[path = "support/demo_holdings.rs"]
+mod demo_holdings;
 
 #[cfg(test)]
 #[path = "support/order_probe.rs"]
@@ -36,28 +38,23 @@ mod recording;
 
 #[cfg(test)]
 mod tests {
+    use super::close_out::close_out;
+    use super::demo_holdings::{coinm_holdings, usdm_holdings};
     use super::order_probe::credentials;
     use super::recording::{Listener, QUIET, Recorder, Target, told};
-    use super::support::{FixedClock, HttpFixture};
     use binance_client::coinm::rest_requests::{
         CancelAlgoOrder as CoinmCancelAlgoOrder, CancelOrder as CoinmCancelOrder,
-        CloseUserDataStream as CoinmCloseUserDataStream, CurrentAllOpenOrders as CoinmOpenOrders,
-        IndexPriceAndMarkPrice, NewAlgoOrder as CoinmNewAlgoOrder, NewOrder as CoinmNewOrder,
-        OpenAlgoOrders, PositionInformation, QueryAlgoOrder as CoinmQueryAlgoOrder,
-        StartUserDataStream as CoinmStartUserDataStream,
+        CloseUserDataStream as CoinmCloseUserDataStream, IndexPriceAndMarkPrice,
+        NewAlgoOrder as CoinmNewAlgoOrder, NewOrder as CoinmNewOrder,
+        QueryAlgoOrder as CoinmQueryAlgoOrder, StartUserDataStream as CoinmStartUserDataStream,
     };
     use binance_client::coinm::ws_requests::{CancelOrder, ModifyOrder, NewOrder as WsNewOrder};
     use binance_client::usdm::rest_requests::{
-        CancelAlgoOrder, CloseUserDataStream, CurrentAllAlgoOpenOrders, CurrentAllOpenOrders,
-        GetCurrentPositionMode, MarkPrice, NewAlgoOrder as UsdmNewAlgoOrder,
-        NewOrder as UsdmNewOrder, PositionInformationV3, QueryAlgoOrder, StartUserDataStream,
+        CancelAlgoOrder, CloseUserDataStream, GetCurrentPositionMode, MarkPrice,
+        NewAlgoOrder as UsdmNewAlgoOrder, NewOrder as UsdmNewOrder, QueryAlgoOrder,
+        StartUserDataStream,
     };
-    use binance_client::{
-        ClientOrderId, Credentials, Decimal, Error, RequestId, Symbol, WeightPools, coinm, usdm,
-    };
-    use std::cell::RefCell;
-    use std::collections::VecDeque;
-    use std::sync::Arc;
+    use binance_client::{ClientOrderId, Decimal, Error, RequestId, Symbol, coinm, usdm};
     use std::time::Duration;
 
     fn deadline() -> tokio::time::Instant {
@@ -70,134 +67,6 @@ mod tests {
 
     fn client_order_id(value: &str) -> ClientOrderId {
         ClientOrderId::new(value).expect("synthetic client id")
-    }
-
-    /// What the venue shows for the probed symbol.
-    #[derive(Clone, Debug, PartialEq)]
-    struct Holdings {
-        orders: usize,
-        algo_orders: usize,
-        /// One amount per position row; `None` where the venue stated none.
-        positions: Vec<Option<Decimal>>,
-    }
-
-    impl Holdings {
-        /// An amount the venue did not state is not proof of a flat position.
-        fn nothing(&self) -> bool {
-            self.orders == 0
-                && self.algo_orders == 0
-                && self
-                    .positions
-                    .iter()
-                    .all(|amount| *amount == Some(Decimal::ZERO))
-        }
-    }
-
-    /// Closes the position a probe still holds, and succeeds only once the venue shows
-    /// nothing left. Otherwise the error says what remains, so the operator can act.
-    ///
-    /// The close is sent once, and only when no order rests, since an open order can still
-    /// change the position. The venue must show nothing twice in a row, because the position
-    /// read can lag: both markets' position pages send readers who need timeliness to the
-    /// user data stream.
-    async fn close_out(
-        read: impl AsyncFn() -> Result<Holdings, Error>,
-        close: impl AsyncFn(Decimal) -> Result<(), Error>,
-    ) -> Result<(), String> {
-        let mut closed = None;
-        let mut last = None;
-        let mut empty_reads = 0;
-        for _ in 0..20 {
-            let seen = read().await;
-            empty_reads = match &seen {
-                Ok(holdings) if holdings.nothing() => empty_reads + 1,
-                _ => 0,
-            };
-            if empty_reads == 2 {
-                return Ok(());
-            }
-            if let Ok(holdings) = &seen
-                && holdings.orders == 0
-                && closed.is_none()
-                && let Some(amount) = holdings
-                    .positions
-                    .iter()
-                    .flatten()
-                    .copied()
-                    .find(|amount| *amount > Decimal::ZERO)
-            {
-                closed = Some(close(amount).await);
-            }
-            last = Some(seen);
-            tokio::time::sleep(Duration::from_millis(500)).await;
-        }
-        Err(format!(
-            "not proven empty: last read {last:?}, close {closed:?}"
-        ))
-    }
-
-    /// Orders are read before positions, so a fill between the reads is still seen.
-    async fn usdm_holdings(client: &usdm::RestClient, symbol: &Symbol) -> Result<Holdings, Error> {
-        let orders = client
-            .current_all_open_orders(
-                &CurrentAllOpenOrders::new().symbol(symbol.clone()),
-                deadline(),
-            )
-            .await?;
-        let algo_orders = client
-            .current_all_algo_open_orders(
-                &CurrentAllAlgoOpenOrders::new().symbol(symbol.clone()),
-                deadline(),
-            )
-            .await?;
-        // This read lists only symbols with a position or an open order:
-        // <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#position-information-v3>
-        let positions = client
-            .position_information_v3(
-                &PositionInformationV3::new().symbol(symbol.clone()),
-                deadline(),
-            )
-            .await?;
-        Ok(Holdings {
-            orders: orders.data.len(),
-            algo_orders: algo_orders.data.len(),
-            positions: positions.data.iter().map(|row| row.position_amt).collect(),
-        })
-    }
-
-    /// The COIN-M counterpart of [`usdm_holdings`]. This market lists flat symbols too, so
-    /// a missing row is an amount the venue did not state:
-    /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information>
-    async fn coinm_holdings(
-        client: &coinm::RestClient,
-        symbol: &Symbol,
-    ) -> Result<Holdings, Error> {
-        let orders = client
-            .current_all_open_orders(&CoinmOpenOrders::new().symbol(symbol.clone()), deadline())
-            .await?;
-        let algo_orders = client
-            .open_algo_orders(&OpenAlgoOrders::new().symbol(symbol.clone()), deadline())
-            .await?;
-        let rows = client
-            .position_information(
-                &PositionInformation::new().pair(Symbol::new("BTCUSD")?),
-                deadline(),
-            )
-            .await?;
-        let mut positions: Vec<_> = rows
-            .data
-            .iter()
-            .filter(|row| row.symbol.as_ref() == Some(symbol))
-            .map(|row| row.position_amt)
-            .collect();
-        if positions.is_empty() {
-            positions.push(None);
-        }
-        Ok(Holdings {
-            orders: orders.data.len(),
-            algo_orders: algo_orders.data.len(),
-            positions,
-        })
     }
 
     /// Sells `amount` contracts, and never more than the position holds.
@@ -636,128 +505,6 @@ mod tests {
             .await?
             .data;
         Ok((placed, modified))
-    }
-
-    fn holding(orders: usize, algo_orders: usize, positions: &[Option<Decimal>]) -> Holdings {
-        Holdings {
-            orders,
-            algo_orders,
-            positions: positions.to_vec(),
-        }
-    }
-
-    /// Runs [`close_out`] over scripted reads, the last one repeating, and returns its
-    /// answer with the amounts it closed.
-    async fn scripted(reads: Vec<Result<Holdings, Error>>) -> (Result<(), String>, Vec<Decimal>) {
-        let reads = RefCell::new(VecDeque::from(reads));
-        let closes = RefCell::new(Vec::new());
-        let answer = close_out(
-            async || {
-                let mut reads = reads.borrow_mut();
-                match reads.front() {
-                    Some(Ok(last)) if reads.len() == 1 => Ok(last.clone()),
-                    _ => reads.pop_front().unwrap(),
-                }
-            },
-            async |amount| {
-                closes.borrow_mut().push(amount);
-                Ok(())
-            },
-        )
-        .await;
-        (answer, closes.into_inner())
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn cleanup_closes_a_resting_order_that_filled_instead() {
-        let two = Some(Decimal::TWO);
-        let flat = Some(Decimal::ZERO);
-        let (answer, closes) = scripted(vec![
-            // The fill is not final while the order is still open.
-            Ok(holding(1, 0, &[Some(Decimal::ONE)])),
-            Err(Error::Closed),
-            Ok(holding(0, 0, &[two])),
-            // The close fills later; it is not sent again.
-            Ok(holding(0, 0, &[two])),
-            Ok(holding(0, 0, &[flat])),
-        ])
-        .await;
-        assert_eq!(answer, Ok(()));
-        assert_eq!(closes, [Decimal::TWO]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn cleanup_closes_a_fill_that_reaches_the_position_read_late() {
-        let flat = Some(Decimal::ZERO);
-        let (answer, closes) = scripted(vec![
-            Ok(holding(0, 0, &[flat])),
-            Ok(holding(0, 0, &[Some(Decimal::ONE)])),
-            Ok(holding(0, 0, &[flat])),
-        ])
-        .await;
-        assert_eq!(answer, Ok(()));
-        assert_eq!(closes, [Decimal::ONE]);
-    }
-
-    /// Neither a position nor a failed read may stand between the two empty reads.
-    #[tokio::test(start_paused = true)]
-    async fn cleanup_needs_two_empty_reads_in_a_row() {
-        let empty = || Ok(holding(0, 0, &[Some(Decimal::ZERO)]));
-        let held = || Ok(holding(0, 0, &[Some(Decimal::ONE)]));
-        for between in [held(), Err(Error::Closed)] {
-            let case = format!("{between:?}");
-            let (answer, closes) = scripted(vec![empty(), between, empty(), held()]).await;
-            assert!(answer.is_err(), "{case}");
-            assert_eq!(closes, [Decimal::ONE], "{case}");
-        }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn cleanup_fails_while_the_venue_has_not_shown_it_empty() {
-        let flat = Some(Decimal::ZERO);
-        for left in [
-            holding(0, 0, &[None]),
-            holding(0, 0, &[flat, None]),
-            holding(1, 0, &[flat]),
-            holding(0, 1, &[flat]),
-            // A short is not something a probe opened.
-            holding(0, 0, &[Some(Decimal::NEGATIVE_ONE)]),
-        ] {
-            let (answer, closes) = scripted(vec![Ok(left.clone())]).await;
-            assert!(answer.unwrap_err().contains(&format!("{left:?}")));
-            assert_eq!(closes, [], "{left:?}");
-        }
-    }
-
-    /// USD-M leaves a flat symbol out of its position read; COIN-M lists it.
-    #[tokio::test]
-    async fn an_empty_position_read_is_flat_on_usdm_only() {
-        let credentials = || Credentials::hmac("synthetic-key", "synthetic-secret").unwrap();
-        let clock = Arc::new(FixedClock(1_700_000_001_000));
-        let fixture = HttpFixture::new(200, "", "[]", None, false).await;
-        let usdm = usdm::RestClient::new(
-            usdm::Config::with_pools(usdm::Environment::Demo, &WeightPools::new())
-                .unwrap()
-                .rest_url(&fixture.url)
-                .unwrap()
-                .clock(clock.clone())
-                .credentials(credentials()),
-        )
-        .unwrap();
-        let coinm = coinm::RestClient::new(
-            coinm::Config::with_pools(coinm::Environment::Demo, &WeightPools::new())
-                .unwrap()
-                .rest_url(&fixture.url)
-                .unwrap()
-                .clock(clock)
-                .credentials(credentials()),
-        )
-        .unwrap();
-        let read = usdm_holdings(&usdm, &Symbol::new("BTCUSDT").unwrap()).await;
-        assert!(read.unwrap().nothing());
-        let read = coinm_holdings(&coinm, &Symbol::new("BTCUSD_PERP").unwrap()).await;
-        assert_eq!(read.unwrap(), holding(0, 0, &[None]));
-        fixture.finish().await;
     }
 
     #[test]

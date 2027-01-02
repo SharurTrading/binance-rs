@@ -297,8 +297,8 @@ pub struct OpenInterestEventItem {
     pub o: Decimal,
     /// Exact `h` wire field.
     /// Wire key: `h`; required.
-    #[serde(rename = "h", deserialize_with = "super::wire::decimal")]
-    pub h: Decimal,
+    #[serde(rename = "h")]
+    pub h: super::wire::WideDecimal,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

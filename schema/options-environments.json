@@ -55,18 +55,27 @@
       ]
     }
   },
-  "documented_baseline": {
-    "REQUEST_WEIGHT": {
-      "interval": "MINUTE",
-      "intervalNum": 1,
-      "limit": 2400
-    },
-    "ORDERS": {
-      "interval": "MINUTE",
-      "intervalNum": 1,
-      "limit": 1200
-    },
-    "source": "rate_definitions",
+  "baseline": {
+    "REQUEST_WEIGHT": [
+      {
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 400
+      }
+    ],
+    "ORDERS": [
+      {
+        "interval": "MINUTE",
+        "intervalNum": 1,
+        "limit": 100
+      },
+      {
+        "interval": "SECOND",
+        "intervalNum": 10,
+        "limit": 30
+      }
+    ],
+    "evidence": "rateLimits of GET https://eapi.binance.com/eapi/v1/exchangeInfo, read without a key on 2027-01-02. general_information makes this statement the authority; rate_definitions shows 2400 and 1200 a minute as an example of its format.",
     "ip_scope": "IP, not API key",
     "order_scope": "account",
     "scope_source": "general_information",

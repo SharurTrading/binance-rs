@@ -124,7 +124,10 @@ A named value is not proof that a COIN-M contract can have it. No COIN-M page li
 `TRADIFI_PERPETUAL`, `PRE_SETTLE`, `SETTLING` or `CLOSE` for a COIN-M contract, and no
 recorded COIN-M listing carries one. The
 [Portfolio Margin definitions](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition) list the three statuses without naming a market.
-No `!contractInfo` frame is recorded here; the merged rows rest on the pages above.
+No `!contractInfo` frame has been seen: on 2027-01-02 neither market sent one while we
+listened, so its merged rows rest on the pages above. Both markets did send USDⓈ-M rows on
+`!forceOrder@arr` that day, with no value that either market leaves undocumented
+([live checks](live-checks.md#public-reads-of-2027-01-02)).
 
 The recorded exchange information, all unsigned and all answered with HTTP 200:
 

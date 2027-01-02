@@ -7,7 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::wire::{KlineRow, PriceRow};
+use crate::core::wire::{KlineRow, PriceRow, refused};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -35,6 +35,41 @@ impl<'de> Deserialize<'de> for PriceLevel {
 impl Serialize for PriceLevel {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         [self.price.to_string(), self.quantity.to_string()].serialize(s)
+    }
+}
+
+/// A decimal number as Binance wrote it, which may have more digits than [`Decimal`] holds.
+///
+/// Two values are equal when their texts are: `1.0` is not `1.00`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct WideDecimal(String);
+impl WideDecimal {
+    /// Every digit that Binance sent.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// The same number, or `None` when [`Decimal`] cannot hold all of its digits.
+    #[must_use]
+    pub fn to_decimal(&self) -> Option<Decimal> {
+        Decimal::from_str_exact(&self.0).ok()
+    }
+}
+impl<'de> Deserialize<'de> for WideDecimal {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        const EXPECTED: &str = "a decimal number as text";
+        let Value::String(text) = Value::deserialize(d)? else {
+            return Err(refused(EXPECTED));
+        };
+        let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+        let number = text.strip_prefix('-').unwrap_or(&text);
+        let (whole, fraction) = number.split_once('.').unwrap_or((number, "0"));
+        if digits(whole) && digits(fraction) {
+            Ok(Self(text))
+        } else {
+            Err(refused(EXPECTED))
+        }
     }
 }
 

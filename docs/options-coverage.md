@@ -24,12 +24,22 @@ Protocol facts were checked on 2027-01-01 against the official
 Pinned source digests and normalized wire facts live in `schema/options-rest.json`,
 `schema/options-streams.json`, `schema/options-error-codes.json`, and
 `schema/options-environments.json`; the latter pins current Options endpoint hosts
-and baseline limits against official HTML, checked 2027-01-01. Generated
-coverage records each operation and route in `schema/options-coverage.json`.
+against official HTML, checked 2027-01-01, and the baseline limits that production stated on
+2027-01-02. Generated coverage records each operation and route in
+`schema/options-coverage.json`.
 Generated bindings are reproducible with `python3 scripts/codegen/generate.py`.
 Financial strings and numbers deserialize directly to exact `Decimal`, including
 Greeks, strike prices, quantities, fees and underlying units. Unrepresentable data
-returns an error; it is never rounded through a floating-point intermediate.
+returns an error; it is never rounded through a floating-point intermediate. One amount is not a
+`Decimal`: the open interest in USDT, `h` on the stream and `sumOpenInterestUsd` over REST. On
+2027-01-02 production sent values of up to 30 digits there, more than a `Decimal` holds, in 10
+of 24 events. `options::wire::WideDecimal` keeps the text as sent, and its `to_decimal` answers
+`None` where the number does not fit.
+
+Exchange information and mark prices also differ from their pages. On 2027-01-02 production and
+the test environment named `nakedSell` on each contract and on no symbol, where the page has it
+on the symbol, so it is optional on both. The test environment left `riskFreeInterest` out of two
+mark prices, so that is optional too.
 
 ## REST and execution
 
@@ -74,16 +84,22 @@ testnet stream routes on `fstream.binancefuture.com`: `/public/`, `/market/`, an
 `/private/`. These native Options environment facts are pinned in
 `schema/options-environments.json`. The documentation checked on 2026-10-11 named
 `demo-fapi.binance.com` and `demo-fstream.binance.com`, which the USDⓈ-M
-documentation still names for USDⓈ-M. No host was probed for Options.
+documentation still names for USDⓈ-M. On 2027-01-02 the test hosts answered every unsigned read,
+and their market route sent events; [live checks](live-checks.md#public-reads-of-2027-01-02) says
+which ones did not come.
 
 Independent configurations share the process's Options IP pool for their environment.
 `Config::with_pools(environment, &pools)` selects an explicit `WeightPools` registry;
 Options, Futures, Spot, and SAPI pools and demo/production environments stay independent.
-The native documented baseline is
-[2,400 request weight/minute and 1,200 orders/minute](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition).
-No ten-second order ceiling is inferred. Exchange-information reads apply stated IP
-limits to every client of the pool. `Config::pool_usage` and `RestClient::pool_usage`
-report that shared authority, admitted usage, and reset timing.
+Every pool starts at what production states in its exchange information: 400 request weight and
+100 orders a minute, and 30 orders per ten seconds, read on 2027-01-02. The
+[general information](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info)
+makes that statement the authority. The 2,400 and 1,200 a minute of the
+[definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-options/common-definition)
+only show its format and are more than production admits. The test environment stated 6,000
+weight and 6,000 orders a minute, and 300 orders per ten seconds. An exchange-information read
+applies the stated limits to every client of the pool, so the larger ones hold from then on.
+`Config::pool_usage` and `RestClient::pool_usage` report that shared authority, admitted usage, and reset timing.
 
 Each independent configuration receives a separate account owner; clones share it.
 `Config::budgets(owner.clone())` explicitly shares both IP and account authority;
@@ -142,7 +158,8 @@ or name only Futures products.
 The documentation checked on 2027-01-01 also differs from the earlier checks where the
 change log is silent. The open-interest stream was `<underlying>@openInterest@<expirationDate>`
 on 2026-10-10, and the test environment moved to the hosts named above. Both follow the
-current pages. Whether Binance still serves the old stream name is not documented.
+current pages. On 2027-01-02 production sent events under the new stream name only; it accepted a
+subscription to the old one and sent nothing.
 
 ## Validation
 
@@ -154,4 +171,5 @@ hosts, cancellation identity member validation, single-attempt body loss and err
 source-ordered private ingress and joined retirement, native required nested
 inputs, history admission, and native depth snapshot/update IDs and signed exact
 decimals. All network fixtures are loopback.
-Live mutation or credentialed verification is not performed by normal tests.
+Live mutation or credentialed verification is not performed by normal tests. What the venue
+itself was asked is in [live checks](live-checks.md).

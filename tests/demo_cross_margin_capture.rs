@@ -15,15 +15,24 @@
 //! identifiers and amounts.
 //!
 //! Cleanup is owned on every exit path, not only the happy one (BN-ORDER-01:
-//! a timeout or failed read does not cancel the open order): after the open
-//! order is accepted, the round trip returns a typed result — malformed
+//! a timeout or failed read does not cancel the open order): once the open
+//! order is sent, the round trip returns a typed result — malformed
 //! frames and unconfirmed fills are errors, never panics or unbounded waits —
-//! and an unconditional cleanup routine reads the venue, flattens any held
-//! position reduce-only, cancels stray orders, closes the listen key,
-//! and prints the final held state. The cleanup outcome is then
-//! verified: the probe fails rather than passing while holding venue state.
+//! and an unconditional cleanup cancels stray orders and closes the held
+//! position reduce-only. It succeeds only once the venue has shown that no order
+//! and no position is left; an amount that the venue does not state is not
+//! that proof. That rule is in `tests/support/close_out.rs`, which tests it
+//! without credentials, in normal CI.
 //! The replies and events are written before it fails, so a failed run still shows
 //! what came.
+
+#[cfg(test)]
+#[path = "support/close_out.rs"]
+mod close_out;
+
+#[cfg(test)]
+#[path = "support/demo_holdings.rs"]
+mod demo_holdings;
 
 #[cfg(test)]
 #[path = "support/order_probe.rs"]
@@ -44,11 +53,13 @@ mod support;
 
 #[cfg(test)]
 mod tests {
+    use super::close_out::close_out;
+    use super::demo_holdings::{coinm_holdings, usdm_holdings};
     use super::order_probe::credentials;
     use super::recording::{INCOMPLETE_NOTE, Recorder, Relay, SCRUB_NOTE, Target, connect, told};
     use super::recording_folder::Folder;
     use super::support::HttpFixture;
-    use binance_client::{ClientOrderId, Credentials, Decimal, Symbol};
+    use binance_client::{ClientOrderId, Credentials, Decimal, Symbol, coinm, usdm};
     use futures_util::{SinkExt, Stream, StreamExt};
     use serde_json::{Value, json};
     use std::time::Duration;
@@ -242,7 +253,7 @@ mod tests {
         use binance_client::usdm::{
             Config, Environment, RestClient,
             rest_requests::{
-                ChangeMarginType, CurrentAllOpenOrders, GetCurrentPositionMode, NewOrder,
+                ChangeMarginType, CloseUserDataStream, GetCurrentPositionMode, NewOrder,
                 PositionInformationV2, StartUserDataStream,
             },
         };
@@ -264,27 +275,12 @@ mod tests {
             .unwrap()
             .data
             .dual_side_position
-            .unwrap_or(false);
+            .expect("the venue states the position mode");
         println!("position mode: {}", if dual { "hedge" } else { "one-way" });
 
-        // The probe owns its cleanup: it never touches an existing position.
-        let before = client
-            .position_information_v2(
-                &PositionInformationV2::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-            .unwrap()
-            .data;
-        assert!(
-            before
-                .iter()
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO),
-            "refusing to run beside an existing BTCUSDT position"
-        );
+        // The probe owns its cleanup: it never touches what was there before.
+        let before = usdm_holdings(&client, &symbol).await.unwrap();
+        assert!(before.nothing(), "not ours to close: {before:?}");
 
         // -4046 is the documented "No need to change margin type." reply
         // ([error code](https://developers.binance.com/en/docs/derivatives/usds-margined-futures/error-code)):
@@ -364,36 +360,33 @@ mod tests {
 
             // A slow fill is resolved by bounded venue reads, never by an
             // unbounded wait or an assumption.
-            let (held_amt, margin_type) =
-                {
-                    let mut confirmed = None;
-                    for _ in 0..15 {
-                        let positions = client
-                            .position_information_v2(
-                                &PositionInformationV2::new()
-                                    .symbol(symbol.clone())
-                                    .build()
-                                    .unwrap(),
-                                deadline(),
-                            )
-                            .await
-                            .map_err(|error| format!("position read: {error}"))?;
-                        if let Some(found) = positions.data.iter().find(|item| {
-                            item.position_amt.unwrap_or(Decimal::ZERO) != Decimal::ZERO
-                        }) {
-                            confirmed = Some((
-                                found.position_amt.unwrap_or(Decimal::ZERO),
-                                found.margin_type.clone(),
-                            ));
-                            break;
-                        }
-                        tokio::time::sleep(Duration::from_secs(1)).await;
+            let (held_amt, margin_type) = {
+                let mut confirmed = None;
+                for _ in 0..15 {
+                    let positions = client
+                        .position_information_v2(
+                            &PositionInformationV2::new()
+                                .symbol(symbol.clone())
+                                .build()
+                                .unwrap(),
+                            deadline(),
+                        )
+                        .await
+                        .map_err(|error| format!("position read: {error}"))?;
+                    confirmed = positions.data.into_iter().find_map(|item| {
+                        let held = item.position_amt.filter(|amount| !amount.is_zero())?;
+                        Some((held, item.margin_type))
+                    });
+                    if confirmed.is_some() {
+                        break;
                     }
-                    confirmed.ok_or_else(|| {
-                        "venue reads did not confirm the demo position within the bounded 15s wait"
-                            .to_owned()
-                    })?
-                };
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+                confirmed.ok_or_else(|| {
+                    "venue reads did not confirm the demo position within the bounded 15s wait"
+                        .to_owned()
+                })?
+            };
             let margin_type = margin_type.unwrap_or_else(|| "absent".to_owned());
             println!("held {held_amt} with marginType {margin_type}");
             if margin_type != "cross" {
@@ -402,16 +395,7 @@ mod tests {
                 ));
             }
 
-            let mut close = NewOrder::new()
-                .symbol(symbol.clone())
-                .side("SELL")
-                .type_value("MARKET")
-                .quantity(held_amt.abs())
-                .reduce_only("true")
-                .new_client_order_id(ClientOrderId::new("issue69/usdm-close").unwrap());
-            if dual {
-                close = close.position_side("LONG");
-            }
+            let close = usdm_close(&symbol, held_amt, dual, "issue69/usdm-close");
             client
                 .new_order(&close.build().unwrap(), deadline())
                 .await
@@ -454,10 +438,9 @@ mod tests {
         }
         .await;
 
-        // Owned cleanup runs on every exit, success or failure, and its
-        // outcome is verified: the probe fails rather than passing while
-        // holding venue state.
-        usdm_owned_cleanup(&client, &symbol, dual).await;
+        // Owned cleanup runs on every exit, success or failure, and decides with the capture
+        // whether the run succeeded: a probe never passes while it may hold venue state.
+        let cleaned = usdm_owned_cleanup(&client, &symbol, dual).await;
         if capture.is_err() {
             // What the failed run left unread, and the events of the cleanup itself.
             let _ = capture_frames(
@@ -471,158 +454,63 @@ mod tests {
             .await;
         }
         let _ = stream.send(Message::close(None, "")).await;
-        let verified = async {
-            let after = told(
-                client
-                    .position_information_v2(
-                        &PositionInformationV2::new()
-                            .symbol(symbol.clone())
-                            .build()
-                            .unwrap(),
-                        deadline(),
-                    )
-                    .await,
-            )?
-            .data;
-            if !after
-                .iter()
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO)
-            {
-                return Err("demo position not flat after owned cleanup".to_owned());
-            }
-            let open = told(
-                client
-                    .current_all_open_orders(
-                        &CurrentAllOpenOrders::new()
-                            .symbol(symbol.clone())
-                            .build()
-                            .unwrap(),
-                        deadline(),
-                    )
-                    .await,
-            )?
-            .data;
-            if !open.is_empty() {
-                return Err("demo orders remain open after owned cleanup".to_owned());
-            }
-            Ok(())
+        if let Err(error) = client
+            .close_user_data_stream(&CloseUserDataStream::new().build().unwrap(), deadline())
+            .await
+        {
+            println!("listen-key close failed: {error}");
         }
-        .await;
-        let outcome = verified.and(capture);
+        let outcome = cleaned.and(capture);
 
         USDM.end_run(target, &recorder, relay, dual, outcome)
             .await
             .unwrap();
     }
 
-    /// Best-effort, failure-tolerant flatten-and-close: reads the venue,
-    /// closes any held position reduce-only, cancels stray orders, closes the
-    /// listen key, and always prints the final held state.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "failure-tolerant cleanup must stay one sequential routine"
-    )]
+    /// Sells what the probe bought, and never more: in one-way mode `reduceOnly` says so, which
+    /// hedge mode does not take, and there the order names the long side.
+    fn usdm_close(
+        symbol: &Symbol,
+        amount: Decimal,
+        dual: bool,
+        id: &str,
+    ) -> usdm::rest_requests::NewOrder {
+        let close = usdm::rest_requests::NewOrder::new()
+            .symbol(symbol.clone())
+            .side("SELL")
+            .type_value("MARKET")
+            .quantity(amount)
+            .new_client_order_id(ClientOrderId::new(id).unwrap());
+        if dual {
+            close.position_side("LONG")
+        } else {
+            close.reduce_only("true")
+        }
+    }
+
+    /// Cancels what rests and closes what the probe opened. The error says what is left.
     async fn usdm_owned_cleanup(
-        client: &binance_client::usdm::RestClient,
+        client: &usdm::RestClient,
         symbol: &Symbol,
         dual: bool,
-    ) {
-        use binance_client::usdm::rest_requests::{
-            CancelAllOpenOrders, CloseUserDataStream, CurrentAllOpenOrders, PositionInformationV2,
-        };
-        for attempt in 0..3 {
-            let Ok(positions) = client
-                .position_information_v2(
-                    &PositionInformationV2::new()
-                        .symbol(symbol.clone())
-                        .build()
-                        .unwrap(),
-                    deadline(),
-                )
-                .await
-            else {
-                println!("cleanup: position read failed on attempt {attempt}");
-                break;
-            };
-            let held: Vec<_> = positions
-                .data
-                .iter()
-                .filter(|item| item.position_amt.unwrap_or(Decimal::ZERO) != Decimal::ZERO)
-                .collect();
-            if held.is_empty() {
-                println!("cleanup: flat after {attempt} attempt(s)");
-                break;
-            }
-            for item in held {
-                let amount = item.position_amt.unwrap_or(Decimal::ZERO);
-                let mut close = binance_client::usdm::rest_requests::NewOrder::new()
-                    .symbol(symbol.clone())
-                    .side(if amount > Decimal::ZERO {
-                        "SELL"
-                    } else {
-                        "BUY"
-                    })
-                    .type_value("MARKET")
-                    .quantity(amount.abs())
-                    .reduce_only("true")
-                    .new_client_order_id(
-                        ClientOrderId::new(format!("issue69/usdm-clean{attempt}").as_str())
-                            .unwrap(),
-                    );
-                if dual {
-                    let Some(side) = item
-                        .position_side
-                        .as_ref()
-                        .map(binance_client::usdm::enums::PositionSide::as_str)
-                    else {
-                        println!(
-                            "cleanup: hedge position without a reported side; not auto-closed"
-                        );
-                        continue;
-                    };
-                    close = close.position_side(side);
-                }
-                match client.new_order(&close.build().unwrap(), deadline()).await {
-                    Ok(_) => println!("cleanup: reduce-only close sent for {amount}"),
-                    Err(error) => println!("cleanup: close refused: {error}"),
-                }
-            }
-            // Let the closing fills settle before the next venue read.
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
-        match client
-            .cancel_all_open_orders(
-                &CancelAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
+    ) -> Result<(), String> {
+        use binance_client::usdm::rest_requests::CancelAllOpenOrders;
+        // The probe started without any order, and the reads below show whether this worked.
+        let all = CancelAllOpenOrders::new().symbol(symbol.clone()).build();
+        if let Err(error) = client
+            .cancel_all_open_orders(&all.unwrap(), deadline())
             .await
         {
-            Ok(_) => println!("cleanup: no open orders remain"),
-            Err(error) => println!("cleanup: cancel-all failed: {error}"),
+            println!("cleanup: cancel-all failed: {error}");
         }
-        match client
-            .current_all_open_orders(
-                &CurrentAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-        {
-            Ok(orders) => println!("cleanup: {} open order(s) reported", orders.data.len()),
-            Err(error) => println!("cleanup: open-order read failed: {error}"),
-        }
-        match client
-            .close_user_data_stream(&CloseUserDataStream::new().build().unwrap(), deadline())
-            .await
-        {
-            Ok(_) => println!("cleanup: listen key closed"),
-            Err(error) => println!("cleanup: listen-key close failed: {error}"),
-        }
+        close_out(
+            async || usdm_holdings(client, symbol).await,
+            async |amount| {
+                let close = usdm_close(symbol, amount, dual, "issue69/usdm-clean").build()?;
+                client.new_order(&close, deadline()).await.map(drop)
+            },
+        )
+        .await
     }
 
     /// COIN-M: one minimal `BTCUSD_PERP` cross-margin round trip on the demo
@@ -638,7 +526,7 @@ mod tests {
         use binance_client::coinm::{
             Config, Environment, RestClient,
             rest_requests::{
-                ChangeMarginType, CurrentAllOpenOrders, GetCurrentPositionMode, NewOrder,
+                ChangeMarginType, CloseUserDataStream, GetCurrentPositionMode, NewOrder,
                 PositionInformation, StartUserDataStream,
             },
         };
@@ -660,26 +548,11 @@ mod tests {
             .unwrap()
             .data
             .dual_side_position
-            .unwrap_or(false);
+            .expect("the venue states the position mode");
         println!("position mode: {}", if dual { "hedge" } else { "one-way" });
 
-        let before = client
-            .position_information(
-                &PositionInformation::new()
-                    .pair(Symbol::new("BTCUSD").unwrap())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-            .unwrap()
-            .data;
-        assert!(
-            before
-                .iter()
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO),
-            "refusing to run beside an existing BTCUSD_PERP position"
-        );
+        let before = coinm_holdings(&client, &symbol).await.unwrap();
+        assert!(before.nothing(), "not ours to close: {before:?}");
 
         // -4046 is the documented "No need to change margin type." reply
         // ([error code](https://developers.binance.com/en/docs/derivatives/coin-margined-futures/error-code)):
@@ -770,20 +643,12 @@ mod tests {
                         )
                         .await
                         .map_err(|error| format!("position read: {error}"))?;
-                    if let Some(found) = positions
-                        .data
-                        .into_iter()
-                        .filter(|item| {
-                            item.symbol
-                                .as_ref()
-                                .is_some_and(|s| s.as_str() == "BTCUSD_PERP")
-                        })
-                        .find(|item| item.position_amt.unwrap_or(Decimal::ZERO) != Decimal::ZERO)
-                    {
-                        confirmed = Some((
-                            found.position_amt.unwrap_or(Decimal::ZERO),
-                            found.margin_type,
-                        ));
+                    confirmed = positions.data.into_iter().find_map(|item| {
+                        item.symbol.as_ref().filter(|found| **found == symbol)?;
+                        let held = item.position_amt.filter(|amount| !amount.is_zero())?;
+                        Some((held, item.margin_type))
+                    });
+                    if confirmed.is_some() {
                         break;
                     }
                     tokio::time::sleep(Duration::from_secs(1)).await;
@@ -801,16 +666,7 @@ mod tests {
                 ));
             }
 
-            let mut close = NewOrder::new()
-                .symbol(symbol.clone())
-                .side("SELL")
-                .type_value("MARKET")
-                .quantity(held_amt.abs())
-                .reduce_only("true")
-                .new_client_order_id(ClientOrderId::new("issue69/coinm-close").unwrap());
-            if dual {
-                close = close.position_side("LONG");
-            }
+            let close = coinm_close(&symbol, held_amt, dual, "issue69/coinm-close");
             client
                 .new_order(&close.build().unwrap(), deadline())
                 .await
@@ -853,10 +709,9 @@ mod tests {
         }
         .await;
 
-        // Owned cleanup runs on every exit, success or failure, and its
-        // outcome is verified: the probe fails rather than passing while
-        // holding venue state.
-        coinm_owned_cleanup(&client, &symbol, dual).await;
+        // Owned cleanup runs on every exit, success or failure, and decides with the capture
+        // whether the run succeeded: a probe never passes while it may hold venue state.
+        let cleaned = coinm_owned_cleanup(&client, &symbol, dual).await;
         if capture.is_err() {
             // What the failed run left unread, and the events of the cleanup itself.
             let _ = capture_frames(
@@ -870,49 +725,13 @@ mod tests {
             .await;
         }
         let _ = stream.send(Message::close(None, "")).await;
-        let verified = async {
-            let after = told(
-                client
-                    .position_information(
-                        &PositionInformation::new()
-                            .pair(Symbol::new("BTCUSD").unwrap())
-                            .build()
-                            .unwrap(),
-                        deadline(),
-                    )
-                    .await,
-            )?
-            .data;
-            if !after
-                .iter()
-                .filter(|item| {
-                    item.symbol
-                        .as_ref()
-                        .is_some_and(|s| s.as_str() == "BTCUSD_PERP")
-                })
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO)
-            {
-                return Err("demo position not flat after owned cleanup".to_owned());
-            }
-            let open = told(
-                client
-                    .current_all_open_orders(
-                        &CurrentAllOpenOrders::new()
-                            .symbol(symbol.clone())
-                            .build()
-                            .unwrap(),
-                        deadline(),
-                    )
-                    .await,
-            )?
-            .data;
-            if !open.is_empty() {
-                return Err("demo orders remain open after owned cleanup".to_owned());
-            }
-            Ok(())
+        if let Err(error) = client
+            .close_user_data_stream(&CloseUserDataStream::new().build().unwrap(), deadline())
+            .await
+        {
+            println!("listen-key close failed: {error}");
         }
-        .await;
-        let outcome = verified.and(capture);
+        let outcome = cleaned.and(capture);
 
         COINM
             .end_run(target, &recorder, relay, dual, outcome)
@@ -920,116 +739,65 @@ mod tests {
             .unwrap();
     }
 
-    /// COIN-M counterpart of the unconditional flatten-and-close routine.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "failure-tolerant cleanup must stay one sequential routine"
-    )]
+    /// Sells what the probe bought, and never more: in one-way mode `reduceOnly` says so, which
+    /// hedge mode does not take, and there the order names the long side.
+    fn coinm_close(
+        symbol: &Symbol,
+        amount: Decimal,
+        dual: bool,
+        id: &str,
+    ) -> coinm::rest_requests::NewOrder {
+        let close = coinm::rest_requests::NewOrder::new()
+            .symbol(symbol.clone())
+            .side("SELL")
+            .type_value("MARKET")
+            .quantity(amount)
+            .new_client_order_id(ClientOrderId::new(id).unwrap());
+        if dual {
+            close.position_side("LONG")
+        } else {
+            close.reduce_only("true")
+        }
+    }
+
+    /// COIN-M counterpart: cancels what rests and closes what the probe opened. The error says what is left.
     async fn coinm_owned_cleanup(
-        client: &binance_client::coinm::RestClient,
+        client: &coinm::RestClient,
         symbol: &Symbol,
         dual: bool,
-    ) {
-        use binance_client::coinm::rest_requests::{
-            CancelAllOpenOrders, CloseUserDataStream, CurrentAllOpenOrders, PositionInformation,
-        };
-        for attempt in 0..3 {
-            let Ok(positions) = client
-                .position_information(
-                    &PositionInformation::new()
-                        .pair(Symbol::new("BTCUSD").unwrap())
-                        .build()
-                        .unwrap(),
-                    deadline(),
-                )
-                .await
-            else {
-                println!("cleanup: position read failed on attempt {attempt}");
-                break;
-            };
-            let held: Vec<_> = positions
-                .data
-                .iter()
-                .filter(|item| {
-                    item.symbol
-                        .as_ref()
-                        .is_some_and(|s| s.as_str() == symbol.as_str())
-                        && item.position_amt.unwrap_or(Decimal::ZERO) != Decimal::ZERO
-                })
-                .collect();
-            if held.is_empty() {
-                println!("cleanup: flat after {attempt} attempt(s)");
-                break;
-            }
-            for item in held {
-                let amount = item.position_amt.unwrap_or(Decimal::ZERO);
-                let mut close = binance_client::coinm::rest_requests::NewOrder::new()
-                    .symbol(symbol.clone())
-                    .side(if amount > Decimal::ZERO {
-                        "SELL"
-                    } else {
-                        "BUY"
-                    })
-                    .type_value("MARKET")
-                    .quantity(amount.abs())
-                    .reduce_only("true")
-                    .new_client_order_id(
-                        ClientOrderId::new(format!("issue69/coinm-clean{attempt}").as_str())
-                            .unwrap(),
-                    );
-                if dual {
-                    let Some(side) = item
-                        .position_side
-                        .as_ref()
-                        .map(binance_client::coinm::enums::PositionSide::as_str)
-                    else {
-                        println!(
-                            "cleanup: hedge position without a reported side; not auto-closed"
-                        );
-                        continue;
-                    };
-                    close = close.position_side(side);
-                }
-                match client.new_order(&close.build().unwrap(), deadline()).await {
-                    Ok(_) => println!("cleanup: reduce-only close sent for {amount}"),
-                    Err(error) => println!("cleanup: close refused: {error}"),
-                }
-            }
-            // Let the closing fills settle before the next venue read.
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
-        match client
-            .cancel_all_open_orders(
-                &CancelAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
+    ) -> Result<(), String> {
+        use binance_client::coinm::rest_requests::CancelAllOpenOrders;
+        // The probe started without any order, and the reads below show whether this worked.
+        let all = CancelAllOpenOrders::new().symbol(symbol.clone()).build();
+        if let Err(error) = client
+            .cancel_all_open_orders(&all.unwrap(), deadline())
             .await
         {
-            Ok(_) => println!("cleanup: no open orders remain"),
-            Err(error) => println!("cleanup: cancel-all failed: {error}"),
+            println!("cleanup: cancel-all failed: {error}");
         }
-        match client
-            .current_all_open_orders(
-                &CurrentAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-        {
-            Ok(orders) => println!("cleanup: {} open order(s) reported", orders.data.len()),
-            Err(error) => println!("cleanup: open-order read failed: {error}"),
-        }
-        match client
-            .close_user_data_stream(&CloseUserDataStream::new().build().unwrap(), deadline())
-            .await
-        {
-            Ok(_) => println!("cleanup: listen key closed"),
-            Err(error) => println!("cleanup: listen-key close failed: {error}"),
+        close_out(
+            async || coinm_holdings(client, symbol).await,
+            async |amount| {
+                let close = coinm_close(symbol, amount, dual, "issue69/coinm-clean").build()?;
+                client.new_order(&close, deadline()).await.map(drop)
+            },
+        )
+        .await
+    }
+
+    /// A close that the client refuses leaves the position open.
+    #[test]
+    fn the_close_is_an_order_the_client_sends_in_either_position_mode() {
+        for dual in [false, true] {
+            let usdm = usdm_close(&Symbol::new("BTCUSDT").unwrap(), Decimal::ONE, dual, "a");
+            let coinm = coinm_close(
+                &Symbol::new("BTCUSD_PERP").unwrap(),
+                Decimal::ONE,
+                dual,
+                "a",
+            );
+            assert!(usdm.build().is_ok(), "{dual}");
+            assert!(coinm.build().is_ok(), "{dual}");
         }
     }
 }

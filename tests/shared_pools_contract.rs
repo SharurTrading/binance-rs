@@ -1238,8 +1238,7 @@ async fn options_account_owners_are_separate_until_explicitly_shared() {
     let clock = ManualClock::at(MINUTE_START);
     let pools = WeightPools::new();
     let body = r#"{"orderId":7,"symbol":"BTC-261030-90000-C","clientOrderId":"pool-contract"}"#;
-    let exhausted =
-        HttpFixture::new(200, "X-MBX-ORDER-COUNT-1M: 1200\r\n", body, None, false).await;
+    let exhausted = HttpFixture::new(200, "X-MBX-ORDER-COUNT-1M: 100\r\n", body, None, false).await;
     let accepted = HttpFixture::new(200, "", body, None, false).await;
     let config = options::Config::with_pools(options::Environment::Demo, &pools).unwrap();
     let first = options_client(config.clone(), &exhausted, &clock);
@@ -1293,24 +1292,27 @@ async fn options_account_owners_are_separate_until_explicitly_shared() {
     accepted.finish().await;
 }
 
+/// Production states these limits in its exchange information, and 2,400 weight and 1,200 orders
+/// are only an example on the definitions page. A client that has not read them must not send more.
 #[tokio::test]
-async fn options_has_no_borrowed_futures_ten_second_order_ceiling() {
+async fn options_starts_at_the_limits_that_production_states() {
     let limits = BudgetLimits::options();
-    assert_eq!(limits.orders_per_ten_seconds, u64::MAX);
-    assert_eq!(limits.orders_per_minute, 1200);
+    assert_eq!(limits.weight_per_minute, 400);
+    assert_eq!(limits.orders_per_minute, 100);
+    assert_eq!(limits.orders_per_ten_seconds, 30);
     let clock = ManualClock::at(MINUTE_START);
     let pools = WeightPools::new();
     let body = r#"{"orderId":7,"symbol":"BTC-261030-90000-C","clientOrderId":"pool-contract"}"#;
     let venue = HttpFixture::new(
         200,
-        "X-MBX-ORDER-COUNT-10S: 300\r\nX-MBX-ORDER-COUNT-1M: 1\r\n",
+        "X-MBX-ORDER-COUNT-10S: 30\r\nX-MBX-ORDER-COUNT-1M: 30\r\n",
         body,
         None,
         false,
     )
     .await;
     let client = options_client(
-        options::Config::with_pools(options::Environment::Demo, &pools).unwrap(),
+        options::Config::with_pools(options::Environment::Production, &pools).unwrap(),
         &venue,
         &clock,
     );
@@ -1318,12 +1320,38 @@ async fn options_has_no_borrowed_futures_ten_second_order_ceiling() {
         .new_order(&options_order(), deadline())
         .await
         .unwrap();
+    assert_refused(
+        &client
+            .new_order(&options_order(), deadline())
+            .await
+            .unwrap_err(),
+        Duration::from_secs(10),
+    );
+    assert_eq!(venue.connections_accepted(), 1);
+    venue.finish().await;
+}
+
+/// The test environment states more than production. Once read, that replaces the start.
+#[tokio::test]
+async fn options_takes_a_larger_limit_that_its_environment_states() {
+    let clock = ManualClock::at(MINUTE_START);
+    let pools = WeightPools::new();
+    let exchange = HttpFixture::new(200, "", r#"{"serverTime":1,"optionContracts":[],"optionAssets":[],"optionSymbols":[],"rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":6000}]}"#, None, false).await;
+    let client = options_client(
+        options::Config::with_pools(options::Environment::Demo, &pools).unwrap(),
+        &exchange,
+        &clock,
+    );
+    assert_eq!(client.pool_usage().unwrap().request_weight.limit, 400);
     client
-        .new_order(&options_order(), deadline())
+        .exchange_information(
+            &options::rest_requests::ExchangeInformation::new(),
+            deadline(),
+        )
         .await
         .unwrap();
-    assert_eq!(venue.connections_accepted(), 2);
-    venue.finish().await;
+    assert_eq!(client.pool_usage().unwrap().request_weight.limit, 6000);
+    exchange.finish().await;
 }
 
 #[tokio::test]

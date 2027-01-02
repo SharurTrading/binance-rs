@@ -9,7 +9,8 @@ The FIX dictionaries were read on **2026-11-20**; the API and FIX SBE schemas an
 their production lifecycle files on **2026-12-24**. These are
 initial protocol implementations with deterministic synthetic fixtures. Pinned
 schema counts do not prove every template's conformance or live execution readiness.
-No live FIX connection, private read, or mutation probe was run.
+No live FIX connection, private read, or mutation probe was run. The probes that are ready
+for the operator are in [live checks](live-checks.md#checks-that-need-the-operator).
 
 ## Sources and pinned facts
 
@@ -216,8 +217,11 @@ The table leaves `TAKE_PROFIT_LIMIT` out of an OCO and an OTOCO, but the
 [2024-12-09 change log entry](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-12-09)
 adds it to both for `NewOrderList <E>`, so the client accepts it. The table also cancels
 the pending orders of an OTOCO or OPOCO when the working order fills, with
-`ListTriggerAction (25013)` `2`, where its OTO row releases them with `1`. The client
-checks only that each instruction names another order of the list and sends it as given.
+`ListTriggerAction (25013)` `2`, where its OTO row releases them with `1`. Which one Binance
+acts on is not seen: no such list has been sent, and
+[`list_trigger_actions_on_a_pending_pair`](live-checks.md#checks-that-need-the-operator) sends
+each of them. The client checks only that each instruction names another order of the list and
+sends it as given.
 
 `schema/spot/*.json` retains normalized protocol facts, original XML SHA-256 and
 source URLs. `scripts/codegen/normalize_binary.py` accepts operator-supplied XML
@@ -390,8 +394,11 @@ added to every block. `tests/spot_sbe_json_parity_contract.rs` shows
 one message decoding to equal native values from JSON and from SBE, and the fields the
 pinned schema added on every order reply. On 2027-01-01 two unsigned production
 replies, `GET /api/v3/time` and a 7,500-level `GET /api/v3/depth`, were decoded from SBE
-with the current pin. No live SBE order reply, WebSocket API reply or market-stream frame
-has been, which [#263](https://github.com/SharurTrading/binance-rs/issues/263) tracks. `tests/fix_contract.rs` exercises framing,
+with the current pin. On 2027-01-02 the production WebSocket API answered `time`,
+`exchangeInfo`, `depth` of up to 7,500 levels and a refused `depth` in SBE 3:6, and the client
+decoded each. No live SBE order reply or market-stream frame has been decoded, and no FIX
+message: those need a key, and [live checks](live-checks.md#checks-that-need-the-operator) says
+how to run them. `tests/fix_contract.rs` exercises framing,
 required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_account_key_contract.rs` shows a keyed

@@ -118,6 +118,8 @@ def apply(product, kind):
         value=properties.get(key)
         if not value or name not in definitions: return
         if value.get('type') not in [None,'string','integer']: return
+        # A field with a stated type of its own keeps it: `ps` is the pair in a liquidation row.
+        if 'x-rust-type' in value: return
         properties[key]=reference(name,value); used.add(name)
 
     def set_array(properties,key,name,levels=1):

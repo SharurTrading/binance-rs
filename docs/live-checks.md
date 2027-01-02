@@ -102,10 +102,24 @@ cargo test --locked --test demo_spot_report_capture demo_spot_execution_reports 
 ```
 
 Do not interrupt a probe, because that skips its cleanup. The last one waits up to 15 minutes for
-the market to rise by about two hundredths of a percent. If the market falls by two percent first
-(`the stop is FILLED`), or the time runs out (`no report said in time`), nothing is left of what it
-bought and it fails; run it again. If its target filled only in part, the rest can be worth less
-than Binance lets a market order
+the market to rise by about two hundredths of a percent, so that its target fills. With these errors
+it did not fill, mostly because of how the market moved. Nothing is then left of what the probe
+bought, and the question stays open: run it again.
+
+- `no report said in time`: the time ran out. If the text does not end with `unread: []`, the client
+  could not read an event: go by the last paragraph on errors below instead.
+- `the entry is`, `the target is` or `the stop is`, then the status and, in brackets, the
+  [reason](https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons) that Binance
+  states for an expired order. Binance does not say which order it reports first, so one cause can
+  give several texts. No run has shown them yet; these are the ones that its pages lead to expect:
+  - The market fell by two percent, and the stop started to work:
+    `the target is EXPIRED (OCO_TRIGGER)`, `the stop is PARTIALLY_FILLED` or `the stop is FILLED`.
+  - Binance could not place the target, for example because the market had reached it already:
+    `the target is EXPIRED (REJECTED)`.
+  - The entry could not fill whole: `the entry is EXPIRED (UNFILLED_FOK_ORDER_EXPIRED)` or
+    `the target is EXPIRED (OTO_PHASE_ONE_EXPIRED)`.
+
+If the target filled only in part, the rest can be worth less than Binance lets a market order
 [sell](https://developers.binance.com/en/docs/products/spot/filters#notional). The error then says
 `not proven empty` and how much BTC is left. Sell that together with other BTC of the Demo account,
 or keep it: it does not stop another run.
@@ -124,8 +138,9 @@ where the text says so:
   if the listing is empty, because it may have come too early, or if it also holds an order that
   somebody else placed meanwhile.
 - `the reports on the stop changed`, and how: the size in each report while it was pending,
-  recorded as `[None]`, and each report on its end, recorded with the status `EXPIRED`, no client
-  order ID and the reason `OCO_TRIGGER`.
+  recorded as `[None]`, and each report on its end, recorded with the status `EXPIRED`, the client
+  order ID `Absent` and the reason `OCO_TRIGGER`. `Invalid` is a value that names no order either,
+  such as an empty text, and `Present` is an ID.
   - `still open 5s after the target had filled`: the fill did not end the stop, and the cleanup
     cancelled it. An end without these words is one that Binance made itself, also where the
     status is `CANCELED`.

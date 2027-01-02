@@ -170,11 +170,21 @@ async fn plan(client: &spot::RestClient) -> Result<Terms, Error> {
     terms(&rules, market(client).await?).ok_or(Error::Validation("the filters allow no order"))
 }
 
+/// What a report states in `c`.
+#[derive(Debug, PartialEq)]
+enum Stated {
+    /// Nothing, or null.
+    Absent,
+    /// A value that is no client order ID, such as an empty text.
+    Invalid,
+    Present,
+}
+
 /// How a report on the end of the stop states it.
 #[derive(Debug, PartialEq)]
 struct End {
     status: String,
-    names_a_client_order: bool,
+    client_order_id: Stated,
     reason: Option<String>,
 }
 
@@ -198,6 +208,17 @@ struct Pair {
 fn placed_as(report: &ExecutionReportEvent) -> Option<&ClientOrderId> {
     let original = report.upper_c.as_ref().and_then(StatedIdentity::named);
     original.or_else(|| report.c.as_ref().and_then(StatedIdentity::named))
+}
+
+/// The status that a report states, with the reason if the order expired. The reason tells a
+/// target that ended because the stop started to work from one that could not be placed:
+/// <https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons>
+fn status_of(report: &ExecutionReportEvent) -> String {
+    let status = report.upper_x.as_str();
+    match &report.e_r {
+        Some(reason) => format!("{status} ({reason})"),
+        None => status.to_owned(),
+    }
 }
 
 impl Pair {
@@ -255,22 +276,26 @@ impl Pair {
                 _ if over => {
                     let end = End {
                         status: status.as_str().to_owned(),
-                        names_a_client_order: report.c.is_some(),
+                        client_order_id: match &report.c {
+                            None => Stated::Absent,
+                            Some(id) if id.named().is_some() => Stated::Present,
+                            Some(_) => Stated::Invalid,
+                        },
                         reason: report.e_r.clone(),
                     };
                     self.ends.push((report.upper_t, end));
                 }
-                other => return Err(format!("the stop is {}", other.as_str())),
+                _ => return Err(format!("the stop is {}", status_of(report))),
             }
         } else if order == Some(&self.target) {
             if *status == OrderStatus::Filled {
                 self.sold = Some(report.upper_t);
             }
             if over {
-                return Err(format!("the target is {}", status.as_str()));
+                return Err(format!("the target is {}", status_of(report)));
             }
         } else if order == Some(&self.entry) && over {
-            return Err(format!("the entry is {}", status.as_str()));
+            return Err(format!("the entry is {}", status_of(report)));
         }
         Ok(())
     }
@@ -386,7 +411,7 @@ impl Pair {
     fn as_recorded(&self, quiet: Duration) -> Result<(), String> {
         let recorded = End {
             status: "EXPIRED".to_owned(),
-            names_a_client_order: false,
+            client_order_id: Stated::Absent,
             reason: Some("OCO_TRIGGER".to_owned()),
         };
         let unsized_while_pending =
@@ -457,6 +482,8 @@ enum Conduct {
     SkipsThePendingStop,
     /// As `AsRecorded`, but the end of the stop has a client order ID of its own.
     NamesTheExpiry,
+    /// As `AsRecorded`, but the end of the stop has an empty client order ID of its own.
+    EmptiesTheExpiry,
     /// As `AsRecorded`, but the end of the stop has no client order ID at all.
     LeavesTheExpiryUnnamed,
     /// As `AsRecorded`, but the venue reports that it cancelled the stop.
@@ -480,12 +507,16 @@ enum Conduct {
     RefusesTheList,
     /// The entry cannot fill whole, which ends the list.
     LeavesTheEntry,
-    /// The entry fills. The venue refuses the target and ends the stop.
+    /// The entry fills. The venue cannot place the target, which ends the stop.
     RefusesTheTarget,
     /// The entry fills, then the target, and the stop stays open.
     KeepsTheStop,
-    /// The entry fills, then the stop.
+    /// The entry fills. The stop starts to work, which ends the target, and then fills.
     StopsOut,
+    /// As `StopsOut`, but the report on the end of the target comes last.
+    StopsOutFirst,
+    /// As `StopsOutFirst`, and the stop fills in two parts.
+    StopsOutInParts,
     /// The entry fills and the pair rests.
     Waits,
     /// As `Waits`, with a list ID of the wrong type in the reply.
@@ -557,33 +588,39 @@ impl Account {
         self.send(&json!({"subscriptionId": 0, "event": event}));
     }
 
-    /// Reports an order that has a size.
-    fn tell(&self, id: &str, kind: &str, size: Decimal, status: &str) {
+    /// Reports that the venue took an order of this size.
+    fn accept(&self, id: &str, kind: &str, size: Decimal) {
         let mut event = report(0, id, kind);
-        event["q"] = json!(size);
-        (event["x"], event["X"]) = (json!(status), json!(status));
+        (event["q"], event["X"]) = (json!(size), json!("NEW"));
+        self.push(&event);
+    }
+
+    /// Reports that an order expired for one of these reasons:
+    /// <https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons>
+    fn expire(&self, id: &str, kind: &str, size: Decimal, reason: &str) {
+        let mut event = report(1, id, kind);
+        (event["q"], event["eR"]) = (json!(size), json!(reason));
         self.push(&event);
     }
 
     /// Reports the one fill of an order, and the balance after this change of it.
     fn fill(&mut self, id: &str, kind: &str, size: Decimal, price: &str, change: Decimal) {
-        self.fill_part(id, kind, (size, size), price, change);
+        self.fill_part(id, kind, (size, size, size), price, change);
     }
 
-    /// As [`Self::fill`], where only the second of these sizes may have filled.
+    /// As [`Self::fill`] for one of several fills: the size of the order, of this fill, and of all
+    /// fills so far.
     fn fill_part(
         &mut self,
         id: &str,
         kind: &str,
-        (size, filled): (Decimal, Decimal),
+        (size, last, filled): (Decimal, Decimal, Decimal),
         price: &str,
         change: Decimal,
     ) {
         let mut event = report(0, id, kind);
         event["q"] = json!(size);
-        for name in ["l", "z"] {
-            event[name] = json!(filled);
-        }
+        (event["l"], event["z"]) = (json!(last), json!(filled));
         // A maker fills at its own price, so an amount here equals a price that was asked for.
         (event["p"], event["L"]) = (json!(price), json!(price));
         (event["n"], event["N"]) = (json!("0.00000012"), json!("BTC"));
@@ -698,6 +735,28 @@ impl Account {
         self.trade(&asked);
     }
 
+    /// The market falls. The stop starts to work and fills, which ends the target. The pages do not
+    /// say which report comes first:
+    /// <https://developers.binance.com/en/docs/products/spot/rest-api#new-order-list---oco-trade>
+    fn stop_out(&mut self, stop: &str, target: &str, size: Decimal) {
+        let part = decimal("0.00004");
+        let fills = if self.conduct == Conduct::StopsOutInParts {
+            vec![(size, part, part), (size, size - part, size)]
+        } else {
+            vec![(size, size, size)]
+        };
+        let target_first = self.conduct == Conduct::StopsOut;
+        if target_first {
+            self.expire(target, "LIMIT_MAKER", size, "OCO_TRIGGER");
+        }
+        for fill in fills {
+            self.fill_part(stop, "STOP_LOSS", fill, "48999.00000000", -fill.1);
+        }
+        if !target_first {
+            self.expire(target, "LIMIT_MAKER", size, "OCO_TRIGGER");
+        }
+    }
+
     /// What the venue does once the list is there.
     fn trade(&mut self, asked: &Value) {
         let text = |name: &str| asked[name].as_str().unwrap();
@@ -721,6 +780,7 @@ impl Account {
         let mut expired = report(1, stop, "STOP_LOSS");
         match self.conduct {
             Conduct::NamesTheExpiry => expired["c"] = json!("venue-1"),
+            Conduct::EmptiesTheExpiry => expired["c"] = json!(""),
             Conduct::LeavesTheExpiryUnnamed => expired["C"] = json!(""),
             Conduct::GarblesTheExpiry => expired["i"] = json!("1005"),
             Conduct::CancelsTheStop
@@ -731,23 +791,23 @@ impl Account {
             _ => {}
         }
         if self.conduct == Conduct::LeavesTheEntry {
-            return self.tell(entry, "LIMIT", size, "EXPIRED");
+            return self.expire(entry, "LIMIT", size, "UNFILLED_FOK_ORDER_EXPIRED");
         }
         // Less a commission of a tenth of a percent, and then in whole lots.
         let bought = size * decimal("0.999");
         let exit = bought.trunc_with_scale(5);
         self.fill(entry, "LIMIT", size, "50000.01000000", bought);
-        self.tell(stop, "STOP_LOSS", exit, "NEW");
+        self.accept(stop, "STOP_LOSS", exit);
         let price = text("pendingAbovePrice");
         match self.conduct {
             Conduct::FillsTheTargetInPart => {
                 let part = decimal("0.00004");
-                self.fill_part(target, "LIMIT_MAKER", (exit, part), price, -part);
+                self.fill_part(target, "LIMIT_MAKER", (exit, part, part), price, -part);
                 self.push(&expired);
                 self.open = vec![target.to_owned()];
             }
             Conduct::RefusesTheTarget => {
-                self.tell(target, "LIMIT_MAKER", exit, "REJECTED");
+                self.expire(target, "LIMIT_MAKER", exit, "REJECTED");
                 self.push(&expired);
             }
             Conduct::CancelsTheStopAlone => {
@@ -761,7 +821,9 @@ impl Account {
                 self.open = vec![stop.to_owned()];
                 self.list_is(asked, "ALL_DONE");
             }
-            Conduct::StopsOut => self.fill(stop, "STOP_LOSS", exit, "48999.00000000", -exit),
+            Conduct::StopsOut | Conduct::StopsOutFirst | Conduct::StopsOutInParts => {
+                self.stop_out(stop, target, exit);
+            }
             Conduct::Waits
             | Conduct::Garbles
             | Conduct::EndsTheEvents
@@ -986,11 +1048,12 @@ async fn the_probe_records_both_reports_on_the_stop_of_a_pair_that_sold() {
 #[tokio::test]
 async fn the_probe_fails_once_the_venue_reports_the_stop_otherwise_than_recorded() {
     let recorded =
-        r#"[End { status: "EXPIRED", names_a_client_order: false, reason: Some("OCO_TRIGGER") }]"#;
-    let named = recorded.replace("false", "true");
+        r#"[End { status: "EXPIRED", client_order_id: Absent, reason: Some("OCO_TRIGGER") }]"#;
+    let named = recorded.replace("Absent", "Present");
+    let emptied = recorded.replace("Absent", "Invalid");
     let cancelled = recorded.replace("EXPIRED", "CANCELED");
     let cancelled_and_named = named.replace("EXPIRED", "CANCELED");
-    let cleaned_up = r#"[End { status: "CANCELED", names_a_client_order: true, reason: None }], still open 500ms after the target had filled"#;
+    let cleaned_up = r#"[End { status: "CANCELED", client_order_id: Present, reason: None }], still open 500ms after the target had filled"#;
     let unnamed = "no report that names its end";
     let over = ["LIMIT_MAKER FILLED", "STOP_LOSS EXPIRED"];
     let cancels = ["LIMIT_MAKER FILLED", "STOP_LOSS CANCELED"];
@@ -1005,6 +1068,7 @@ async fn the_probe_fails_once_the_venue_reports_the_stop_otherwise_than_recorded
         ),
         (Conduct::SkipsThePendingStop, "[]", recorded, &over),
         (Conduct::NamesTheExpiry, "[None]", &named, &over),
+        (Conduct::EmptiesTheExpiry, "[None]", &emptied, &over),
         (Conduct::LeavesTheExpiryUnnamed, "[None]", unnamed, &over),
         (Conduct::SkipsTheExpiry, "[None]", unnamed, &filled),
         (Conduct::CancelsTheStop, "[None]", &cancelled, &cancels),
@@ -1072,10 +1136,20 @@ async fn the_probe_names_what_a_target_that_filled_in_part_left_unsellable() {
 async fn a_pair_that_does_not_end_as_recorded_ends_the_run_and_leaves_nothing() {
     for (conduct, reason, sold) in [
         (Conduct::RefusesTheList, "code: Some(-1013)", 0),
-        (Conduct::LeavesTheEntry, "the entry is EXPIRED", 0),
-        (Conduct::RefusesTheTarget, "the target is REJECTED", 1),
+        (
+            Conduct::LeavesTheEntry,
+            "the entry is EXPIRED (UNFILLED_FOK_ORDER_EXPIRED)",
+            0,
+        ),
+        (
+            Conduct::RefusesTheTarget,
+            "the target is EXPIRED (REJECTED)",
+            1,
+        ),
         (Conduct::CancelsTheStopAlone, "status: \"CANCELED\"", 1),
-        (Conduct::StopsOut, "the stop is FILLED", 0),
+        (Conduct::StopsOut, "the target is EXPIRED (OCO_TRIGGER)", 0),
+        (Conduct::StopsOutFirst, "the stop is FILLED", 0),
+        (Conduct::StopsOutInParts, "the stop is PARTIALLY_FILLED", 0),
         (Conduct::Waits, "no report said in time", 1),
         (Conduct::EndsTheEvents, "is no use any more", 1),
     ] {
@@ -1218,6 +1292,8 @@ fn a_report_belongs_to_the_order_that_it_was_placed_as() {
     assert!(pair.sold.is_none() && pair.ends.is_empty());
     let mut cancelled = about(1, &pair.target, "CANCELED");
     cancelled.c = Some(StatedIdentity::Named(other));
+    // Only an expired order states a reason.
+    cancelled.e_r = None;
     let refusal = pair.hear(&cancelled).unwrap_err();
     assert_eq!(refusal, "the target is CANCELED");
 }

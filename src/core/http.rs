@@ -599,7 +599,7 @@ pub(crate) fn decode<T: DeserializeOwned>(
     meta: ResponseMeta,
 ) -> Result<Response<T>, Error> {
     let meta = accepted(op, status, value, meta)?;
-    let data = T::deserialize(value)
+    let data = T::deserialize(super::exact::Exact(value))
         .map_err(|_| refused_response(&meta, op.unconfirmed(), refused_reply::<T>(value)))?;
     Ok(Response { data, meta })
 }

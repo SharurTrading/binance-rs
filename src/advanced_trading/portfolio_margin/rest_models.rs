@@ -3073,9 +3073,11 @@ impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            serde::Deserialize::deserialize(&value).map(|v| Self::OrderList(Box::new(v)))
+            serde::Deserialize::deserialize(crate::core::exact::Exact(&value))
+                .map(|v| Self::OrderList(Box::new(v)))
         } else {
-            serde::Deserialize::deserialize(&value).map(|v| Self::Order(Box::new(v)))
+            serde::Deserialize::deserialize(crate::core::exact::Exact(&value))
+                .map(|v| Self::Order(Box::new(v)))
         };
         Ok(decoded.unwrap_or_else(|_| Self::Unknown(value.into())))
     }

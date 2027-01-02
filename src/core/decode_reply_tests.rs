@@ -7,7 +7,7 @@
 
 use super::corpus::{SECRET, VAGUE, WIDE, members, wide};
 use super::refused_reply;
-use crate::MalformedField;
+use crate::{MalformedField, core::exact::Exact};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -25,7 +25,7 @@ thread_local! {
 
 /// What a model refuses in a reply, as its operation reports it.
 fn refusal<T: DeserializeOwned>(reply: &Value) -> Option<MalformedField> {
-    T::deserialize(reply)
+    T::deserialize(Exact(reply))
         .is_err()
         .then(|| refused_reply::<T>(reply))
 }
@@ -85,10 +85,7 @@ fn check(reply: &Value, refusal: fn(&Value) -> Option<MalformedField>) -> Result
                 continue;
             };
             REFUSALS.set(REFUSALS.get() + 1);
-            // A member that the model keeps without naming it refuses nothing but its width.
-            if expected != "an integer within 64 bits"
-                && let Some((place, _)) = field.split_once('*')
-            {
+            if let Some((place, _)) = field.split_once('*') {
                 KEYED.with_borrow_mut(|keyed| keyed.insert(place.to_owned()));
             }
             // A member inside the value sent may be what was refused.
@@ -159,7 +156,7 @@ fn every_refused_field_of_every_documented_reply_is_named_with_its_type_and_with
 #[test]
 fn a_reply_that_is_neither_one_row_nor_a_list_is_refused_as_a_whole() {
     use crate::core_trading::spot::{rest_models, ws_models};
-    // The last of these reaches a model as a map, because no native type holds it exactly.
+    // No native type holds the last of these exactly.
     for reply in [json!(SECRET), json!(1), Value::Null, wide("1.10")] {
         for refused in [
             refusal::<rest_models::TickerResponse>(&reply),
@@ -169,5 +166,7 @@ fn a_reply_that_is_neither_one_row_nor_a_list_is_refused_as_a_whole() {
             let whole = (field.as_str(), expected.as_str());
             assert_eq!(whole, ("(reply)", "an object or an array"), "{reply}");
         }
+        // A caller that decodes the public model itself is refused too.
+        assert!(serde_json::from_value::<rest_models::TickerResponse>(reply).is_err());
     }
 }

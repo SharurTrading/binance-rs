@@ -9,7 +9,10 @@
 //! them (BN-ERROR-01, BN-SECRET-01). A key that no model names, such
 //! as an asset that keys a map, is a wire value too, and the path shows it as `*`.
 
-use crate::{Error, MalformedField, core::zeroized::Zeroized};
+use crate::{
+    Error, MalformedField,
+    core::{exact::Exact, zeroized::Zeroized},
+};
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{
     self, Deserialize, DeserializeOwned, EnumAccess, MapAccess, SeqAccess, Unexpected,
@@ -27,8 +30,6 @@ pub(crate) const REPLY: &str = "(reply)";
 const EVENT: &str = "(event)";
 /// What a path shows for a key that no model names.
 const UNNAMED: &str = "*";
-/// What serde expects where it buffers a value that it has no model for.
-const BUFFERED: &str = "any value";
 
 /// How a refusal inside a part begins. serde's own messages begin otherwise.
 const IN_PART: &str = "refused part at `";
@@ -55,7 +56,7 @@ enum Segment {
     /// A name that the model lists.
     Field(&'static str),
     /// A key read as a field name by a model that keeps unknown fields, and so lists none.
-    /// It is unknown to the model if its value is buffered.
+    /// The value of a field unknown to the model is kept whatever it is, so no path ends there.
     Claimed(String),
     /// A key that is data.
     Unnamed,
@@ -124,16 +125,6 @@ impl Track {
         }
         path
     }
-    /// A buffered value was refused, so the last key claimed as a field is no field.
-    fn disown(&self) {
-        let mut segments = self.segments.borrow_mut();
-        if let Some(segment) = segments
-            .iter_mut()
-            .rfind(|segment| matches!(segment, Segment::Claimed(_)))
-        {
-            *segment = Segment::Unnamed;
-        }
-    }
     fn record(&self, expected: Option<&str>, message: &str) {
         let mut failure = self.failure.borrow_mut();
         if failure.is_some() {
@@ -146,9 +137,6 @@ impl Track {
         if let Some((field, expected)) = refused_in_part(message) {
             *failure = Some((self.inner_path(field), expected.to_owned()));
             return;
-        }
-        if expected_tail(message) == Some(BUFFERED) {
-            self.disown();
         }
         let expected = expected_type(message)
             .or_else(|| expected.map(ToOwned::to_owned))
@@ -198,11 +186,6 @@ fn expected_type(message: &str) -> Option<String> {
         }
     }
     let tail = expected_tail(message)?;
-    // serde reads a field that no model names into a buffer that takes "any value". The one
-    // thing it refuses is an integer beyond 64 bits.
-    if tail == BUFFERED {
-        return Some("an integer within 64 bits".to_owned());
-    }
     if tail.is_empty()
         || tail.len() > 120
         || tail.contains('"')
@@ -243,7 +226,7 @@ pub(crate) fn decode_named<'de, T: DeserializeOwned>(
         failure: RefCell::default(),
     });
     let deserializer = Tracked {
-        inner: value,
+        inner: Exact(value),
         track: Rc::clone(&track),
     };
     T::deserialize(deserializer).map_err(|error| {
@@ -272,7 +255,7 @@ pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedFiel
 /// The model sees a part and not the reply around it, so a refusal states the path inside
 /// the part, which the decoder of the whole reply extends with the path to the part.
 pub(crate) fn decode_part<T: DeserializeOwned, E: de::Error>(part: &Value) -> Result<T, E> {
-    T::deserialize(part).map_err(|_| refused_part(&refused_reply::<T>(part)))
+    T::deserialize(Exact(part)).map_err(|_| refused_part(&refused_reply::<T>(part)))
 }
 
 /// The member that says which model a part of a reply has.
@@ -316,7 +299,8 @@ impl<'de, O: DeserializeOwned, M: Deserialize<'de>> Visitor<'de> for OneOrManyVi
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
         let one = Value::deserialize(MapAccessDeserializer::new(map))?;
-        // serde_json also hands over a number as a map when no native type holds it exactly.
+        // Without `Exact`, as in a caller's own decoding, serde_json also hands over a number
+        // as a map when no native type holds it exactly.
         if !one.is_object() {
             return Err(de::Error::invalid_type(Unexpected::Other("number"), &self));
         }
@@ -1127,7 +1111,7 @@ mod tests {
     }
 
     fn refusal<T: DeserializeOwned>(reply: &Value) -> (String, String) {
-        assert!(T::deserialize(reply).is_err(), "{reply}");
+        assert!(T::deserialize(Exact(reply)).is_err(), "{reply}");
         let MalformedField { field, expected } = refused_reply::<T>(reply);
         (field, expected)
     }
@@ -1159,13 +1143,14 @@ mod tests {
         // An integer key is read as one, and takes its own place in the path.
         let reply = serde_json::json!({"outer": {secret: {"7": {"E": "late"}}}});
         assert_eq!(refusal::<Levels>(&reply).0, "outer.*.*.E");
-        // A field that the model keeps without naming it.
+        // A field that the model keeps without naming it is never refused.
         let wide: Value = serde_json::from_str("18446744073709551616").unwrap();
         for unnamed in [wide.clone(), serde_json::json!({secret: [wide]})] {
-            let reply = serde_json::json!({"byAsset": {}, secret: unnamed});
-            let (field, expected) = refusal::<Open>(&reply);
-            assert!(field.starts_with('*') && !field.contains(secret), "{field}");
-            assert_eq!(expected, "an integer within 64 bits");
+            let reply = serde_json::json!({"byAsset": {}, secret: &unnamed});
+            assert_eq!(
+                Open::deserialize(Exact(&reply)).unwrap().rest,
+                BTreeMap::from([(secret.to_owned(), unnamed)])
+            );
         }
     }
 

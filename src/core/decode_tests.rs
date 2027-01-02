@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 pub(super) const SECRET: &str = "SECRETWIREVALUE";
-/// Integers beyond 64 bits. Those that still fit 128 bits are the ones serde cannot buffer.
+/// Integers beyond 64 bits, up to and beyond 128.
 pub(super) const WIDE: [&str; 4] = [
     "18446744073709551616",
     "-9223372036854775809",
@@ -120,16 +120,6 @@ fn corpus() -> Vec<(String, String, Value)> {
         .collect()
 }
 
-/// Whether `field` is `path` with at least one key that no model names shown as `*`.
-fn unnamed(path: &str, field: &str) -> bool {
-    let (path, field) = (path.split('.'), field.split('.'));
-    field.clone().count() == path.clone().count()
-        && field.clone().any(|key| key == "*")
-        && path
-            .zip(field)
-            .all(|(key, shown)| shown == "*" || shown == key)
-}
-
 /// The field a refusal names when `path` is absent. Where either of two members would do,
 /// it is the object that states neither.
 fn absent_field<'a>(product: &str, event: &Value, path: &'a str) -> &'a str {
@@ -195,8 +185,7 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                 // states neither of two members.
                 let inside = field.strip_prefix(path.as_str()).unwrap_or("outside");
                 assert!(
-                    expected == "an integer within 64 bits" && unnamed(path, field)
-                        || inside.is_empty()
+                    inside.is_empty()
                         || inside.starts_with(['.', '['])
                         || expected == "the asset of a nonzero commission"
                         || value.is_null() && field == absent_field(&product, &event, path),
@@ -298,6 +287,58 @@ fn an_unknown_kind_is_kept_whatever_it_carries() {
             decode(&product, "futureOperation", event).unwrap(),
             "{product} does not keep an unknown kind"
         );
+    }
+}
+
+#[test]
+fn a_number_in_a_field_no_model_names_never_costs_the_event() {
+    for (product, operation, event) in corpus() {
+        let mut fields = vec![(String::new(), String::new())];
+        members(&event, "", "", &mut fields);
+        for (pointer, path) in fields {
+            for digits in WIDE
+                .into_iter()
+                .chain(["1.10", "0.1234567890123456789012345"])
+            {
+                let number = wide(digits);
+                let mut changed = event.clone();
+                let part = changed.pointer_mut(&pointer).unwrap();
+                let Some(object) = part.as_object_mut() else {
+                    continue;
+                };
+                let nested = json!({"futureRows": [number, [{"futureId": number}]]});
+                object.insert("futureField".to_owned(), number);
+                object.insert("futureObject".to_owned(), nested);
+                let decoded = decode(&product, &operation, changed);
+                assert!(
+                    matches!(decoded, Ok(false)),
+                    "{product}/{operation} {path} with {digits}: {decoded:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_number_is_never_read_as_an_object_or_a_list() {
+    for (product, operation, event) in corpus() {
+        let mut fields = vec![(String::new(), String::new())];
+        members(&event, "", "", &mut fields);
+        for (pointer, path) in fields {
+            let part = event.pointer(&pointer).unwrap();
+            if !(part.is_object() || part.is_array()) || path.starts_with("future") {
+                continue;
+            }
+            for digits in WIDE.into_iter().chain(["1.10"]) {
+                let mut changed = event.clone();
+                *changed.pointer_mut(&pointer).unwrap() = wide(digits);
+                let decoded = decode(&product, &operation, changed);
+                assert!(
+                    decoded.is_err(),
+                    "{product}/{operation} {path} = {digits}: {decoded:?}"
+                );
+            }
+        }
     }
 }
 
@@ -432,15 +473,6 @@ fn a_refused_identity_states_what_an_identity_is() {
             json!({"e":"ORDER_TRADE_UPDATE","o":{"i":wide(WIDE[1])}}),
             "o.i",
             integer,
-        ),
-        // No model names this field, so nothing but its width can be refused, and its name
-        // is as much the venue's as its value.
-        (
-            "spot",
-            "",
-            json!({"e":"executionReport","futureField":wide(WIDE[2])}),
-            "*",
-            "an integer within 64 bits",
         ),
     ]);
 }

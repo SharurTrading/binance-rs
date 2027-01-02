@@ -294,11 +294,11 @@ class Models:
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
                     # A member that stays readable as unknown evidence refuses nothing to name.
                     keep = schema.get('x-unknown-variant')
-                    decode = 'serde::Deserialize::deserialize' if keep else 'crate::core::decode::decode_part'
+                    decode = 'serde::Deserialize::deserialize(crate::core::exact::Exact(&value))' if keep else 'crate::core::decode::decode_part(&value)'
                     code += '        let decoded=if is_list {\n' if keep else '        if is_list {\n'
-                    code += f'            {decode}(&value).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
+                    code += f'            {decode}.map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
-                    code += f'            {decode}(&value).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
+                    code += f'            {decode}.map(|v|Self::{names[order_index]}(Box::new(v)))\n'
                     code += ('        };\n        Ok(decoded.unwrap_or_else(|_|Self::Unknown(value.into())))\n'
                              if keep else '        }\n')
                     self.defs[name] = code+'    }\n}'

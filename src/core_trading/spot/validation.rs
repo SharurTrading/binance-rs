@@ -328,6 +328,7 @@ pub(crate) fn partial(status: u16, value: &Value) -> Option<crate::PartialOperat
             .map(str::to_owned);
         let client_order_id_omitted = sent_id.is_some() && client_order_id.is_none();
         let valid_ack = response.is_some_and(|v| {
+            let v = crate::core::exact::Exact(v);
             if name == "cancel" {
                 super::rest_models::OrderCancelReplaceResponseCancelResponse::deserialize(v).is_ok()
             } else {

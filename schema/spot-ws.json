@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "d42545b340c2cea3a21a805e1ef3181000248e72b18d049e5f58992a02ace195",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "10517334b7fa13cb528ee66a03200fc6811bcd1560dd9d2c77363b6d7576fe7b",
   "operations": [
     {
       "tags": [
@@ -10014,7 +10014,11 @@
       },
       "path": "/orderList.place",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place",
+      "x-deprecated": {
+        "from": "2024-04-02",
+        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02"
+      }
     },
     {
       "tags": [

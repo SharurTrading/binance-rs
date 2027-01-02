@@ -3,41 +3,18 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{Cost, Operation, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
+    // The pinned weight is that of every asset; naming one asset costs less.
     let weight = match op.name {
-        "queryPortfolioMarginAssetIndexPrice" => {
-            if p.contains_key("asset") {
-                1
-            } else {
-                50
-            }
-        }
+        "queryPortfolioMarginAssetIndexPrice" if p.contains_key("asset") => 1,
         _ => op.weight,
     };
-    if weight == 0 {
-        return Err(Error::Configuration("missing native endpoint weight"));
-    }
     Ok(Cost {
-        sapi: Some(crate::core::sapi::SapiCost {
-            endpoint: op.path,
-            weight: crate::core::sapi::SapiWeight::single(
-                matches!(
-                    op.name,
-                    "getPortfolioMarginProAccountInfo"
-                        | "portfolioMarginProBankruptcyLoanRepay"
-                        | "queryPortfolioMarginProBankruptcyLoanAmount"
-                        | "transferLdusdtRwusdForPortfolioMargin"
-                ),
-                weight,
-            ),
-            requests_per_second: op.requests_per_second,
-            requests_per_minute: op.requests_per_minute,
-        }),
-        weight: 0,
+        sapi: Some(SapiCost::new(&op, weight)?),
         rolling: match op.name {
             "bnbTransfer" => Some(crate::core::rate::RollingLimit {
                 endpoint: op.path,

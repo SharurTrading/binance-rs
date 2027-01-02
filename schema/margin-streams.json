@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/ws-streams/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "e35a3d501d455acbb47b65f9a4fb8af625f363202275e42ccdfebf561d0506ba",
-  "checked": "2026-10-10",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "marginLevelStatusChange": {
@@ -751,7 +751,7 @@
         "sha256": "c25a6b96cafe1cf023443f50d824cc37f6365abb25d33b4feecbc55036fe3b7d"
       },
       {
-        "url": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+        "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
         "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf"
       }
     ],
@@ -791,17 +791,17 @@
         "text": "`marginLevelChange` and `liabilityChange` are pushed for cross margin accounts only. Isolated margin accounts do not receive these two events."
       },
       {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
         "text": "Each successful request extends the listen key validity for 1 hour."
       },
       {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#keepaliveUserDataStreamV2",
         "field": "x-description-cn",
         "text": "\u6709\u6548\u671f\u5ef6\u957f\u81f3\u672c\u6b21\u8c03\u7528\u540e1\u5c0f\u65f6\u3002",
         "translation": "The validity is extended until one hour after this call."
       },
       {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#closeUserDataStreamV2",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#closeUserDataStreamV2",
         "text": "After this request, you will receive another WebSocket message"
       },
       {
@@ -813,7 +813,7 @@
         "text": "There is a limit of **300 connections per attempt every 5 minutes per IP**."
       },
       {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#marginAccountNewOrder",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml#marginAccountNewOrder",
         "field": "newClientOrderId",
         "text": "A unique id among open orders. Automatically generated if not sent."
       }

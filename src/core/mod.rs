@@ -38,6 +38,7 @@ pub use rate::{
 pub(crate) use rate::{Cost, ReceiptRetry, StatedLimit};
 pub(crate) use request::{
     ExitRead, Operation, PositionModeControl, ReadStreamControl, RecoveryRead, Request, Security,
+    WeightScope,
 };
 pub(crate) use request::{ParameterView, Parameters, parameters, validate_parameters};
 pub(crate) use socket::{Socket, SocketEvent};

@@ -3,17 +3,15 @@
 
 use crate::{
     Error,
-    core::{
-        Cost, Operation,
-        sapi::{SapiCost, SapiWeight},
-    },
+    core::{Cost, Operation, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
-    let (uid, weight) = match op.name {
-        "queryCrossMarginFeeData" => (false, if p.contains_key("coin") { 1 } else { 5 }),
-        "queryIsolatedMarginFeeData" => (false, if p.contains_key("symbol") { 1 } else { 10 }),
+    // The pinned weight is the one without these parameters.
+    let weight = match op.name {
+        "queryCrossMarginFeeData" if p.contains_key("coin") => 1,
+        "queryIsolatedMarginFeeData" if p.contains_key("symbol") => 1,
         "queryMarginAccountsOpenOrders" if !p.contains_key("symbol") => {
             return Err(Error::Configuration(
                 "Margin trading-symbol count authority required",
@@ -22,46 +20,15 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         "marginAccountNewOrder"
         | "marginAccountNewOco"
         | "marginAccountNewOto"
-        | "marginAccountNewOtoco" => (
-            true,
+        | "marginAccountNewOtoco"
             if p.get("sideEffectType")
                 .and_then(Value::as_str)
-                .is_some_and(|s| matches!(s, "MARGIN_BUY" | "AUTO_BORROW_REPAY"))
-            {
-                1500
-            } else {
-                6
-            },
-        ),
-        "queryMaxBorrow"
-        | "adjustCrossMarginMaxLeverage"
-        | "disableIsolatedMarginAccount"
-        | "enableIsolatedMarginAccount"
-        | "marginAccountBorrowRepay"
-        | "queryMarginAvailableInventory"
-        | "closeUserDataStream"
-        | "keepaliveUserDataStream"
-        | "startUserDataStream"
-        | "createSpecialKey"
-        | "deleteSpecialKey"
-        | "querySpecialKey"
-        | "editIpForSpecialKey"
-        | "exitSpecialKeyMode"
-        | "smallLiabilityExchange"
-        | "getSmallLiabilityExchangeHistory"
-        | "marginAccountCancelOco"
-        | "marginManualLiquidation"
-        | "queryMarginAccountsOpenOtootocoOrderLists"
-        | "querySpecialKeyList"
-        | "queryLiquidationLoan"
-        | "liquidationLoanRepay"
-        | "queryLiquidationLoanRepayHistory"
-        | "createUserListenToken" => (true, op.weight),
-        _ => (false, op.weight),
+                .is_some_and(|s| matches!(s, "MARGIN_BUY" | "AUTO_BORROW_REPAY")) =>
+        {
+            1500
+        }
+        _ => op.weight,
     };
-    if weight == 0 {
-        return Err(Error::Configuration("missing Margin quota evidence"));
-    }
     Ok(Cost {
         exit: crate::core::rate::reserve::ExitEligibility::from_flag(matches!(
             op.name,
@@ -69,12 +36,7 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
                 | "marginAccountCancelOco"
                 | "marginAccountCancelAllOpenOrdersOnASymbol"
         )),
-        sapi: Some(SapiCost {
-            endpoint: op.path,
-            weight: SapiWeight::single(uid, weight),
-            requests_per_second: None,
-            requests_per_minute: op.requests_per_minute,
-        }),
+        sapi: Some(SapiCost::new(&op, weight)?),
         orders10: match op.name {
             "marginAccountNewOrder" => 1,
             "marginAccountNewOco" | "marginAccountNewOto" => 2,
@@ -142,12 +104,7 @@ pub(crate) fn open_orders_cost(
     ))?;
     Ok(Cost {
         authority_expiry: Some(authority.expires_at_millis()),
-        sapi: Some(SapiCost {
-            endpoint: op.path,
-            weight: SapiWeight::Ip(authority.weight()),
-            requests_per_second: None,
-            requests_per_minute: op.requests_per_minute,
-        }),
+        sapi: Some(SapiCost::new(&op, authority.weight())?),
         ..Cost::default()
     })
 }

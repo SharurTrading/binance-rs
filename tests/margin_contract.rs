@@ -167,6 +167,36 @@ fn list_orders_require_every_caller_owned_leg_id() {
     );
 }
 #[test]
+fn history_ranges_and_exchanged_assets_stay_within_their_documented_limits() {
+    const DAY: i64 = 86_400_000;
+    let interest = |span| {
+        margin::rest_requests::GetInterestHistory::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(interest(30 * DAY).is_ok());
+    assert!(interest(30 * DAY + 1).is_err());
+    // "1 months": no calendar month is longer than 31 days.
+    let rates = |span| {
+        margin::rest_requests::QueryMarginInterestRateHistory::new()
+            .asset(Asset::new("BTC").unwrap())
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(rates(31 * DAY).is_ok());
+    assert!(rates(31 * DAY + 1).is_err());
+    let exchange = |count: usize| {
+        let assets: Vec<_> = (0..count).map(|n| format!("A{n}")).collect();
+        margin::rest_requests::SmallLiabilityExchange::new()
+            .asset_names(assets.join(","))
+            .build()
+    };
+    assert!(exchange(10).is_ok());
+    assert!(exchange(11).is_err());
+}
+#[test]
 fn special_key_receipts_redact_and_zeroize_secrets() {
     let response: margin::rest_models::CreateSpecialKeyResponse = serde_json::from_str(
         r#"{"apiKey":"private-api-key","secretKey":"private-secret-key","type":"HMAC_SHA256"}"#,

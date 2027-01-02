@@ -1,7 +1,7 @@
 {
   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
   "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7",
-  "checked": "2026-12-27",
+  "checked": "2027-01-02",
   "request_cost": {
     "operation": "universalTransfer",
     "ip_weight": 1,

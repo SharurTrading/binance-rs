@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "66c28bbd5ce6a9b454af32e4bcbe9b6271e0bd5241e0af6e77a82396d13a692a",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "eefdc4976a8403dd247f149f2c09e1c8df9ea602264b48651807eebac040eb61",
   "operations": [
     {
       "tags": [
@@ -3398,7 +3398,7 @@
         "market-data"
       ],
       "operationId": "getFundingRateHistory",
-      "x-weight": "share 500/5min/IP rate limit with GET /fapi/v1/fundingInfo",
+      "x-weight": "When `limit` ≤ 200: share 500/5min/IP rate limit with `GET /fapi/v1/fundingInfo`\n\nWhen `limit` > 200: 100/5min/IP rate limit",
       "parameters": [
         {
           "name": "symbol",
@@ -5495,7 +5495,10 @@
       },
       "path": "/fapi/v1/ticker/price",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker",
+      "x-deprecated": {
+        "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker"
+      }
     },
     {
       "tags": [
@@ -6191,6 +6194,30 @@
                         "type": "object"
                       },
                       "CN_EQUITY": {
+                        "properties": {
+                          "sessions": {
+                            "type": "array",
+                            "items": {
+                              "properties": {
+                                "startTime": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "endTime": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "TW_EQUITY": {
                         "properties": {
                           "sessions": {
                             "type": "array",

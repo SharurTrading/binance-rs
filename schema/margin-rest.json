@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "ebf476dcb489d2d0d345f4f4ea0a6789a777892763143df297a72d9c06a44038",
-  "checked": "2026-10-10",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -867,11 +867,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow",
       "x-quota-evidence": {
         "x-ip-weight": 100
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2027-01-01"
       }
     },
     {
@@ -1091,11 +1086,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
       "x-quota-evidence": {
         "x-ip-weight": 100
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2027-01-01"
       }
     },
     {
@@ -3471,12 +3461,7 @@
       "x-quota-evidence": {
         "x-ip-weight": 1
       },
-      "x-empty-response": true,
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
-      }
+      "x-empty-response": true
     },
     {
       "summary": "Keepalive User Data Stream V2 (USER_STREAM)",
@@ -3502,12 +3487,7 @@
       "x-quota-evidence": {
         "x-ip-weight": 1
       },
-      "x-empty-response": true,
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
-      }
+      "x-empty-response": true
     },
     {
       "summary": "Start User Data Stream V2 (USER_STREAM)",
@@ -3550,11 +3530,6 @@
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/user-data-stream#start-user-data-stream-v2",
       "x-quota-evidence": {
         "x-ip-weight": 1
-      },
-      "x-catalog-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-        "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
-        "checked": "2026-12-22"
       }
     },
     {
@@ -9446,12 +9421,13 @@
         }
       },
       "x-security-evidence": {
-        "source": "https://developers.binance.com/legacy-docs/margin_trading/trade-data-stream/Listen-Token-Websocket-API",
-        "sha256": "df7a3296a5d74104afb8914bd3ba0dd5afbc1052e9fb7346ea137d3ab6ae72dc",
-        "checked": "2026-10-11",
+        "source": "https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream.md",
+        "sha256": "91e9da5278607d4cc76e8d5341d2be5bffaac6bf887a35c3cd5cd03d9a215254",
+        "checked": "2027-01-02",
         "security_type": "USER_STREAM",
         "authentication": "API key only",
-        "general_source": "https://developers.binance.com/legacy-docs/margin_trading/general-info"
+        "general_source": "https://developers.binance.com/en/docs/products/margin-trading/general-info",
+        "reason": "The page lists neither timestamp nor signature. Its predecessor, read on 2026-10-11 and now redirected to it, named the type USER_STREAM."
       }
     }
   ],

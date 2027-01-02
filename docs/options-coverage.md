@@ -13,7 +13,7 @@ permission to trade, availability on every environment, or venue acceptance.
 
 ## Evidence
 
-Protocol facts were checked on 2027-01-01 against the official
+Protocol facts were checked on 2027-01-02 against the official
 [REST catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api),
 [stream catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams),
 [general information](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info),
@@ -24,7 +24,7 @@ Protocol facts were checked on 2027-01-01 against the official
 Pinned source digests and normalized wire facts live in `schema/options-rest.json`,
 `schema/options-streams.json`, `schema/options-error-codes.json`, and
 `schema/options-environments.json`; the latter pins current Options endpoint hosts
-and baseline limits against official HTML, checked 2027-01-01. Generated
+and baseline limits against the official pages, checked 2027-01-02. Generated
 coverage records each operation and route in `schema/options-coverage.json`.
 Generated bindings are reproducible with `python3 scripts/codegen/generate.py`.
 Financial strings and numbers deserialize directly to exact `Decimal`, including
@@ -52,7 +52,7 @@ input order. Native option symbols retain their full spelling; base, quote and
 settlement assets come from exchange information. Financial account fields retain
 their asset identities. No asset mapping is inferred from a contract's spelling.
 Batch cancellation accepts exactly one nonempty identity list. The official
-[downloadable REST schema](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml)
+[downloadable REST schema](https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml)
 explicitly forbids sending both lists in its Chinese parameter note; its English
 note only states that at least one is required. Both notes remain in the snapshot.
 

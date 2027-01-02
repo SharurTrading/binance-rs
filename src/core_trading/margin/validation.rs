@@ -150,7 +150,9 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
                 Some(604_800_000)
             }
             "queryMarginAccountsAllOrders" | "queryMarginAccountsTradeList" => Some(86_399_999),
-            "getCrossMarginTransferHistory" => Some(2_592_000_000),
+            "getCrossMarginTransferHistory" | "getInterestHistory" => Some(2_592_000_000),
+            // "1 months"; the longest month has 31 days.
+            "queryMarginInterestRateHistory" => Some(2_678_400_000),
             _ => None,
         };
         if duration < 0 || max.is_some_and(|m| duration > m) {
@@ -166,15 +168,11 @@ fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     {
         return Err(Error::Validation("isolated Margin symbol required"));
     }
-    for (key, max) in [
-        ("symbols", Some(5)),
-        ("assets", Some(20)),
-        ("assetNames", None),
-    ] {
+    for (key, max) in [("symbols", 5), ("assets", 20), ("assetNames", 10)] {
         if let Some(v) = text(p, key) {
             let members = v.split(',').collect::<Vec<_>>();
             let mut seen = BTreeSet::new();
-            if max.is_some_and(|m| members.len() > m) {
+            if members.len() > max {
                 return Err(Error::Validation("Margin list limit"));
             }
             for v in members {

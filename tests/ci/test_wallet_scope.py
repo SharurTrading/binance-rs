@@ -43,14 +43,6 @@ class WalletScope(unittest.TestCase):
             (ROOT / 'docs/wallet-coverage.md').read_text(), re.MULTILINE,
         )
         self.assertEqual(pinned, {name: (scope, weight) for name, scope, weight in documented})
-        # Generated bindings carry the weight alone; the scope is chosen by this list.
-        source = (ROOT / 'src/core_trading/wallet/rate.rs').read_text()
-        charged_to_account = re.search(r'let uid = matches!\((.*?)\);', source, re.DOTALL)
-        self.assertIsNotNone(charged_to_account)
-        self.assertEqual(
-            {name for name, (scope, _) in pinned.items() if scope == 'UID'},
-            set(re.findall(r'"(\w+)"', charged_to_account[1])),
-        )
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
   "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -1654,6 +1654,11 @@
             }
           }
         }
+      },
+      "x-ip-weight": 50,
+      "x-quota-evidence": {
+        "x-ip-weight": 50,
+        "reason": "The catalog states the two weights in prose, without IP or UID. The other two market-data reads of this API state IP."
       }
     }
   ]

@@ -318,7 +318,7 @@
       "product": "coinm",
       "transport": "streams",
       "operation": "conditionalOrderTriggerReject",
-      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
     },
     {
       "product": "coinm",
@@ -660,7 +660,7 @@
       "product": "portfolio_margin",
       "transport": "streams",
       "operation": "openOrderLoss",
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml"
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml"
     },
     {
       "product": "portfolio_margin",
@@ -1698,7 +1698,7 @@
       "provenance": "current-schema-field-examples",
       "sources": [
         "https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams",
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -7587,7 +7587,7 @@
         "E": 1678710578788,
         "o": "-310.00000000"
       },
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
       "dispatch_kind": null,
       "expected_variant": "OpenOrderLoss",
@@ -8671,7 +8671,7 @@
       "provenance": "current-schema-field-examples",
       "sources": [
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams",
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -8717,12 +8717,12 @@
       "kind": "user",
       "operation": "conditionalOrderTriggerReject",
       "model": "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent",
-      "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
       "event": "CONDITIONAL_ORDER_TRIGGER_REJECT",
       "id": "stream-0250",
       "provenance": "current-schema-field-examples",
       "sources": [
-        "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
+        "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml"
       ],
       "note": "Reconstructed from official current-schema field examples; native tuple columns retain order.",
       "response": {
@@ -8774,7 +8774,7 @@
           "ia": false
         }
       },
-      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+      "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
       "dispatch": "binance_client::advanced_trading::portfolio_margin::event_payloads::decode",
       "dispatch_kind": null,
       "expected_variant": "AlgoOrderUpdate",

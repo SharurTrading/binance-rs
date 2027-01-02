@@ -3,92 +3,89 @@
   "description": "Synthetic/source-derived native wire shapes, independent of generated response types; credentials and URLs sanitized.",
   "sources": [
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "74996f918d98c0a8a56df05f6525c9f71180d04df013b1b447d96109b7f7d378"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "dd5d52abc58022a253e13874d69c0e0d726a32846a6b82f3efb1a086e3e5daab",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "e9c1714959e0f8c31411330b089a353de1576c572484514b3cc826908bc71227"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "6ba899e576a855a9c4f460af6ac6b5aefe63cc3394392492cecbf49b0a81a128",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "184d11f7a9d36267930861783cd72770e519465f844ce14f4e5b70f2ed40eae2"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "d2c5d38e47633d9494c96871169b643bfe80bfa59dffc8e56f82818f2442d550",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "e0f3dd8fea8008bb9a2d11f4c023baced0157177b24c177e35e9fc60027de61b"
-    },
-    {
-      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "57615ba88bf3507e1ff35c49b100ee04237278a1cf3f76a95c6a7168a9dd7f09"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "b73d1742126778707e132a51ace65df3e7fae277f72b5da1c63f699bb4229296"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "968fcf27ca10e5642e972358291283323e96313c3bebf8cd298953bf11a90348"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "ebf476dcb489d2d0d345f4f4ea0a6789a777892763143df297a72d9c06a44038"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "8cda2a89f9055b1a21f1a61bef2dde41aac48cfee6a7090f3a09744a0481cdc1"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "7f5758f422aeae2a1441c17eec18647eb5e45532ece3caa969aff9f96430d38a"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "ff018c93e89f71cbcf2c41de0f534d5867c1e71db91fa0d2122d0809d2fc933b"
-    },
-    {
-      "url": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "aba622d64d8a44684ad3741e32d293c82a866b2804d43f49875e24d546b57fb8"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3",
+      "checked": "2027-01-02"
     },
     {
       "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f"
+      "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "0b5c1667bb13aa74912ef66349b108d552e99b518f16b66e89a9edc060a82bab"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-convert/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "c28d522b7d22900ddd56d97b4920b07244a400982d62175347738640638eba9b",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
-      "sha256": "307cbf971319f564cf084c8016db096d659196c8a652aacb41f507826aace4a2"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "12549bb0a299bd0e666095e89df0375eea116cec378f3989a16214adf5416809",
+      "checked": "2027-01-02"
     },
     {
-      "url": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "bdad0a6ddab5a6e21fb5906c767664b99a3bc19cbae73479b29e8f9e0c6d2c1e"
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "57615ba88bf3507e1ff35c49b100ee04237278a1cf3f76a95c6a7168a9dd7f09",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "d8ceeb0b8870fb5c45e2709b46952de16681f21ab2afc4763b417478ef11f0e5",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "eefdc4976a8403dd247f149f2c09e1c8df9ea602264b48651807eebac040eb61",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "d4f7bc5affc645529733477177804acd25137f33cfb7f8e28c9ec82bdaddd3c7",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-margin-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "5be9fe31e469269a24bba1a42fea07602565c714c5b302293a3bb8932987dddf",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "fbfce917ff7c65064bce9a3c68266b342dcebe6d96ceea6773e1bc9aae27597b",
+      "checked": "2027-01-02"
+    },
+    {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
+      "sha256": "10517334b7fa13cb528ee66a03200fc6811bcd1560dd9d2c77363b6d7576fe7b",
+      "checked": "2027-01-02"
     },
     {
       "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-wallet/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344"
+      "sha256": "44058dc642ddf0a63f777fdc0adae058fc94a33aa74b5faa533993a75ff98344",
+      "checked": "2027-01-02"
     },
     {
       "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/1.0.0/schema.yaml",
-      "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7"
+      "sha256": "697a1098304dea29229066394e60f938d798d7a5bb5133fdae9987262e6d3dc7",
+      "checked": "2027-01-02"
     }
   ],
   "operations": [
@@ -16455,6 +16452,15 @@
                 "startTime": 1780027200000,
                 "endTime": 1780084800000,
                 "type": "REGULAR"
+              }
+            ]
+          },
+          "TW_EQUITY": {
+            "sessions": [
+              {
+                "startTime": 1779955200000,
+                "endTime": 1780018200000,
+                "type": "NO_TRADING"
               }
             ]
           }
@@ -33036,7 +33042,17 @@
       "variant": "official-schema.synthetic.0",
       "response": {
         "updateTime": 1761286643918,
-        "marketSchedules": {}
+        "marketSchedules": {
+          "TW_EQUITY": {
+            "sessions": [
+              {
+                "startTime": 1779955200000,
+                "endTime": 1780018200000,
+                "type": "NO_TRADING"
+              }
+            ]
+          }
+        }
       },
       "id": "json-0899"
     },

@@ -5,13 +5,12 @@ SPDX-License-Identifier: MIT-0
 
 # Margin coverage and protocol evidence
 
-Checked **2026-10-11** against Binance's official Margin REST catalog: **66
-catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
+Checked **2027-01-02** against Binance's official Margin REST catalog, limits included. The
+catalog of 2026-10-11 had **66 catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
 operation documented on the product's new listen-token page: **66 bindings**.
-The three [v2 listen-key operations](#v2-user-data-stream), checked
-**2026-12-22**, and the [v2 capital flow read](#capital-flow), checked **2027-01-01**,
-bring this to **70 bindings** on **56 distinct REST paths**. On 2027-01-01 the
-catalog listed no other operation without a binding, except the retired one. All
+The three [v2 listen-key operations](#v2-user-data-stream) and the
+[v2 capital flow read](#capital-flow) bring this to **70 bindings** on **56 distinct REST
+paths**. The catalog lists no other operation without a binding, except the retired one. All
 are dispatchable; the open-list query stays date-gated to its 2026-10-14 start.
 Bindings cover account data/configuration, cross/isolated margin, borrow/repay and liability
 history, market metadata, risk stream key lifecycle, low-latency special keys,
@@ -21,7 +20,8 @@ leverage, portfolio equity or risk policy is selected by the library.
 
 `schema/margin-rest.json` pins the catalog URL, SHA-256, source documentation,
 quota annotations and checked date. The product changelog overrides stale catalog
-quota evidence: `queryMaxBorrow` charges 750 UID since 2026-04-16. The retired
+quota evidence: `queryMaxBorrow` charges 750 UID since 2026-04-16, where the catalog still
+states 50 IP. The retired
 Cross Margin Pro `leverageBracket` catalog operation is excluded entirely
 (retired 2026-04-13); catalog presence is not claimed as working venue coverage. `schema/margin-coverage.json` records every
 REST method/path. The extra listen-token operation cites its official product
@@ -56,6 +56,10 @@ each is decoded by itself. An account whose row cannot be read is an
 the path of the refused field and the row as sent. The other accounts are returned as
 stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
 list of accounts still fails as a whole.
+
+Interest history covers at most 30 days a request, the interest rate history one month, and
+a small-liability exchange ten assets, as the catalog states. Anything larger is refused
+before sending.
 
 SAPI budgets follow Margin general info: independent IP **12,000/minute** or
 UID **180,000/minute** per endpoint. Dynamic fees are 1/5 for cross fee queries,
@@ -238,11 +242,11 @@ renewal. The recommended trade stream uses `WsClient` on
 `wss://ws-api.binance.com:443/ws-api/v3` and the unauthenticated
 `userDataStream.subscribe.listenToken` method, charging its documented weight
 of 2. `ListenToken::new` accepts externally issued native receipts with explicit
-source scope. REST token issuance uses the official retained endpoint heading
-`USER_STREAM` and the general security table: a valid `X-MBX-APIKEY` header,
-without a signature or timestamp. The modern token page supplies the same native
-parameters, quota and response. The security source URL, checked date and HTML
-SHA-256 are pinned in the snapshot. Missing credentials refuse before admission
+source scope. REST token issuance sends a valid `X-MBX-APIKEY` header, without a signature or
+timestamp: the [token page](https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream)
+lists neither parameter. The page names no security type. The one it replaced, read on
+2026-10-11, named `USER_STREAM`, which the general security table defines as key only. The
+token page's hash is pinned in the snapshot. Missing credentials refuse before admission
 or network IO. Empty tokens, missing expiry and negative expiry in a 200 issuance
 response fail decoding with an unknown mutation outcome, original status and quota
 evidence, and no retry.

@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "d3398909c510c29d66abfcb275f39eb6c61cbb1e479d68efc6c58c2c14bdef19",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "accountConfigUpdate": {

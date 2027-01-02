@@ -1,7 +1,7 @@
 {
-  "checked": "2026-09-26",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "b81aab5381fa00f25e86c9d8c7c24a822493edef2a291097f5e9319a460fb48f",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+  "sha256": "08ecfae5be553c43be604887d44f7be1ea5e90e68b8caf3e742cc6767d476df3",
   "operations": [
     {
       "tags": [
@@ -4839,7 +4839,7 @@
                 "x-rust-name": "balances",
                 "description": "Partial balance statements; this event does not replace the full account.",
                 "x-sources": [
-                  "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
+                  "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
                 ]
               },
               "P": {
@@ -4877,7 +4877,7 @@
                       "x-decimal": true,
                       "description": "Isolated wallet when supplied by the venue; absence is retained, never interpreted as zero.",
                       "x-evidence": {
-                        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                         "checked": "2026-10-11",
                         "issue": "https://github.com/SharurTrading/binance-rs/issues/69",
                         "reason": "Official schema leaves this conditional isolated-position field optional; no client-only required constraint. The 2026-10-11 authorized demo capture for issue #69 (one-way cross-margin round trip, tests/fixtures/usdm-cross-margin-account-update-2026-10-11.json) observed the venue supplying iw 0 on every cross-margin position push: present with reported zero rather than absent."
@@ -4912,7 +4912,7 @@
                 "x-rust-name": "positions",
                 "description": "Partial position statements, retaining the native position mode.",
                 "x-sources": [
-                  "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
+                  "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml"
                 ]
               },
               "S": {
@@ -5041,7 +5041,7 @@
                 "type": "string",
                 "description": "Sub price type, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
                   "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
@@ -5051,7 +5051,7 @@
                 "type": "string",
                 "description": "Sub price value, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
                   "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
@@ -5061,7 +5061,7 @@
                 "type": "string",
                 "description": "Sub price limit value, only meaningful for CHASE order.",
                 "x-evidence": {
-                  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
                   "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
@@ -5274,7 +5274,7 @@
                   "x-decimal": true,
                   "description": "Isolated wallet when supplied by the venue; absence is retained, never interpreted as zero.",
                   "x-evidence": {
-                    "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
+                    "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                     "checked": "2026-10-11",
                     "issue": "https://github.com/SharurTrading/binance-rs/issues/69",
                     "reason": "Official schema leaves this conditional isolated-position field optional; no client-only required constraint. The 2026-10-11 authorized demo capture for issue #69 observed ACCOUNT_UPDATE pushes only; margin-call iw stays schema-optional with no live capture."

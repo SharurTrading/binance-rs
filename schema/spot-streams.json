@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "ba7bee7fe632dee4a6f90be12351e2426af1008123a7ab9c69412338ea63f8bc",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-streams/1.0.0/schema.yaml",
+  "sha256": "f38639d3e608883809867af9ece60bfe3dd63ffc5e57c821b6124ab14cc36150",
   "operations": [
     {
       "operationId": "aggTrade",

@@ -179,3 +179,31 @@ macro_rules! batch_contract {
 }
 batch_contract!(usdm_batch_members_are_refused_as_single_orders_are, usdm);
 batch_contract!(coinm_batch_members_are_refused_as_single_orders_are, coinm);
+
+#[test]
+fn usdm_algo_orders_take_post_only_and_good_till_date_on_both_transports() {
+    macro_rules! stop {
+        ($requests:ident) => {
+            usdm::$requests::NewAlgoOrder::new()
+                .symbol(symbol())
+                .side("SELL")
+                .algo_type("CONDITIONAL")
+                .type_value("STOP")
+                .quantity(Decimal::ONE)
+                .price(Decimal::ONE)
+                .trigger_price(Decimal::ONE)
+                .client_algo_id(id())
+        };
+    }
+    for accepted in ["GTC", "IOC", "FOK", "GTX"] {
+        let rest = stop!(rest_requests).time_in_force(accepted).build();
+        let socket = stop!(ws_requests).time_in_force(accepted).build();
+        assert!(rest.is_ok(), "{accepted}");
+        assert!(socket.is_ok(), "{accepted}");
+    }
+    // A good-till-date order needs its date.
+    let dated = || stop!(ws_requests).time_in_force("GTD");
+    assert!(dated().build().is_err());
+    assert!(dated().good_till_date(1_800_000_000_000).build().is_ok());
+    assert!(stop!(ws_requests).time_in_force("DAY").build().is_err());
+}

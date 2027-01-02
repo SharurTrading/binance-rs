@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: MIT-0
 
 // USD-M operation costs are product policy; the shared core only admits/observes budgets.
-use crate::{Error, core::Cost};
+use crate::{
+    Error,
+    core::{
+        Cost,
+        rate::{DownloadQuota, FundingQuota},
+    },
+};
 use std::collections::BTreeMap;
 
 pub(crate) fn cost(
@@ -34,14 +40,24 @@ pub(crate) fn cost(
         c.orders10 = 5;
         c.orders60 = 1;
     }
-    c.funding = matches!(op.name, "getFundingRateHistory" | "getFundingRateInfo");
+    c.funding = match op.name {
+        "getFundingRateHistory"
+            if p.get("limit")
+                .and_then(serde_json::Value::as_u64)
+                .is_some_and(|limit| limit > 200) =>
+        {
+            Some(FundingQuota::LargeHistory)
+        }
+        "getFundingRateHistory" | "getFundingRateInfo" => Some(FundingQuota::Shared),
+        _ => None,
+    };
     c.history = op.path.starts_with("/futures/data/");
     c.quote = op.name == "sendQuoteRequest";
     c.download = match op.name {
-        "getDownloadIdForFuturesOrderHistory" => 1,
-        "getDownloadIdForFuturesTradeHistory" => 2,
-        "getDownloadIdForFuturesTransactionHistory" => 3,
-        _ => 0,
+        "getDownloadIdForFuturesOrderHistory" => Some(DownloadQuota::Orders),
+        "getDownloadIdForFuturesTradeHistory" => Some(DownloadQuota::Trades),
+        "getDownloadIdForFuturesTransactionHistory" => Some(DownloadQuota::FuturesTransactions),
+        _ => None,
     };
     if op.path.starts_with("/fapi/") {
         if matches!(
@@ -193,6 +209,42 @@ mod tests {
             20
         );
         assert!(cost(RpiOrderBook::OP, &parameters(&request.limit(500)).unwrap()).is_err());
+    }
+    #[test]
+    fn a_large_funding_history_read_has_its_own_smaller_quota() {
+        use crate::core::{BudgetLimits, Budgets};
+        use crate::core_trading::usdm::rest_requests::{GetFundingRateHistory, GetFundingRateInfo};
+        let history = |limit: Option<i64>| {
+            let request = GetFundingRateHistory::new();
+            let request = match limit {
+                Some(limit) => request.limit(limit),
+                None => request,
+            };
+            cost(GetFundingRateHistory::OP, &parameters(&request).unwrap()).unwrap()
+        };
+        let info = cost(GetFundingRateInfo::OP, &BTreeMap::new()).unwrap();
+        let budgets = Budgets::new(BudgetLimits::usdm()).unwrap();
+        for _ in 0..50 {
+            budgets.admit(history(Some(201)), 1000).unwrap();
+            budgets.admit(history(Some(1000)), 1000).unwrap();
+        }
+        assert!(matches!(
+            budgets.admit(history(Some(201)), 1000),
+            Err(Error::Admission { .. })
+        ));
+        // Smaller reads, and the default of 100 rows, share the other quota with fundingInfo.
+        for _ in 0..125 {
+            for cost in [info, history(None), history(Some(1)), history(Some(200))] {
+                budgets.admit(cost, 1000).unwrap();
+            }
+        }
+        for cost in [info, history(None), history(Some(200))] {
+            assert!(matches!(
+                budgets.admit(cost, 1000),
+                Err(Error::Admission { .. })
+            ));
+        }
+        budgets.admit(history(Some(1000)), 300_000).unwrap();
     }
     #[test]
     fn test_order_charges_the_verified_zero_weight_and_both_order_slots() {

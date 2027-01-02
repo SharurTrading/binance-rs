@@ -19,10 +19,10 @@ const ONE_CONNECTION: Cost = Cost {
     orders_day: 0,
     raw_requests: 0,
     ws_weight: 0,
-    funding: false,
+    funding: None,
     history: false,
     quote: false,
-    download: 0,
+    download: None,
 };
 
 struct ChargedWindow {
@@ -49,10 +49,10 @@ impl HandshakeCharge {
             orders10: 0,
             orders60: 0,
             orders_day: 0,
-            funding: false,
+            funding: None,
             history: false,
             quote: false,
-            download: 0,
+            download: None,
             weight: _,
             ws_weight: _,
             raw_requests: _,

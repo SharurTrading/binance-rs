@@ -2092,7 +2092,7 @@
       ],
       "operationId": "fundingInfo",
       "x-operation-id-evidence": {
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/1.0.0/schema.yaml",
         "checked": "2026-11-20",
         "reason": "The catalog now names this operation getFundingRateInfo. The binding keeps fundingInfo because renaming it changes the public request and method names with no wire effect: the path, parameters, response shape and probed weight are unchanged."
       },

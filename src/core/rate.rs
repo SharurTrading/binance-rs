@@ -162,9 +162,11 @@ impl BudgetLimits {
 }
 
 mod handshake;
+mod quota;
 pub(crate) mod reserve;
 mod rolling;
 pub(crate) use handshake::HandshakeCharge;
+pub(crate) use quota::{DownloadQuota, FundingQuota};
 pub use reserve::ExitReserve;
 pub(crate) use rolling::RollingLimit;
 
@@ -182,10 +184,10 @@ pub(crate) struct Cost {
     pub raw_requests: u64,
     pub connections: u64,
     pub ws_weight: u64,
-    pub funding: bool,
+    pub funding: Option<FundingQuota>,
     pub history: bool,
     pub quote: bool,
-    pub download: u8,
+    pub download: Option<DownloadQuota>,
 }
 impl Cost {
     pub(crate) fn validate_authority(self, operation: &'static str, now: u64) -> Result<(), Error> {
@@ -351,7 +353,7 @@ impl Budgets {
             self.limits
                 .connections_per_five_minutes
                 .map(|limit| ("connections", 300_000, limit, c.connections)),
-            c.funding.then_some(("funding", 300_000, 500, 1)),
+            c.funding.map(FundingQuota::window),
             c.history.then_some(("history", 300_000, 1000, 1)),
         ]
     }
@@ -1018,12 +1020,12 @@ fn order_windows(
 
 fn monthly_download(
     account: &State,
-    kind: u8,
+    quota: Option<DownloadQuota>,
     now: u64,
 ) -> Result<Option<(&'static str, u64)>, Error> {
-    if kind == 0 {
+    let Some(quota) = quota else {
         return Ok(None);
-    }
+    };
     let seconds =
         i64::try_from(now / 1000).map_err(|_| Error::Configuration("calendar timestamp"))?;
     let date = Timestamp::from_second(seconds)
@@ -1036,21 +1038,7 @@ fn monthly_download(
         .checked_mul(12)
         .and_then(|v| v.checked_add(month))
         .ok_or(Error::Configuration("calendar overflow"))?;
-    // Transaction-history jobs draw on one monthly quota across both futures
-    // markets; order and trade history jobs keep a quota per market. Kinds 7 to
-    // 10 are Portfolio Margin's, which states a limit of its own for each job.
-    let (key, limit) = match kind {
-        1 => ("downloadOrders", 10),
-        2 => ("downloadTrades", 5),
-        3 | 6 => ("downloadIncome", 100),
-        4 => ("downloadCMOrders", 8),
-        5 => ("downloadCMTrades", 8),
-        7 => ("downloadPMUMIncome", 5),
-        8 => ("downloadPMCMOrders", 10),
-        9 => ("downloadPMCMTrades", 5),
-        10 => ("downloadPMCMIncome", 5),
-        _ => return Err(Error::Configuration("download quota identity")),
-    };
+    let (key, limit) = quota.per_month();
     let current = account.counts.get(key).copied().unwrap_or_default();
     if current.0 == bucket && current.1 >= limit {
         let next = date
@@ -1490,10 +1478,6 @@ mod tests {
             budgets.admit(cost, 1_700_000_001_000),
             Err(Error::Admission { .. })
         ));
-        assert!(matches!(
-            monthly_download(&State::default(), 11, 1_700_000_001_000),
-            Err(Error::Configuration("download quota identity"))
-        ));
     }
 
     #[test]
@@ -1505,7 +1489,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 1,
+                        download: Some(DownloadQuota::Orders),
                         ..Cost::default()
                     },
                     january,
@@ -1513,12 +1497,12 @@ mod tests {
                 .unwrap();
         }
         assert!(
-            matches!(budgets.admit(Cost {download:1,..Cost::default()},january),Err(Error::Admission {retry_after}) if retry_after==Duration::from_hours(24))
+            matches!(budgets.admit(Cost {download: Some(DownloadQuota::Orders),..Cost::default()},january),Err(Error::Admission {retry_after}) if retry_after==Duration::from_hours(24))
         );
         budgets
             .admit(
                 Cost {
-                    download: 1,
+                    download: Some(DownloadQuota::Orders),
                     ..Cost::default()
                 },
                 february,
@@ -1528,7 +1512,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 2,
+                        download: Some(DownloadQuota::Trades),
                         ..Cost::default()
                     },
                     february,
@@ -1539,7 +1523,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        download: 2,
+                        download: Some(DownloadQuota::Trades),
                         ..Cost::default()
                     },
                     february
@@ -1549,7 +1533,7 @@ mod tests {
         budgets
             .admit(
                 Cost {
-                    download: 3,
+                    download: Some(DownloadQuota::FuturesTransactions),
                     ..Cost::default()
                 },
                 february,
@@ -1564,7 +1548,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        funding: true,
+                        funding: Some(FundingQuota::Shared),
                         ..Cost::default()
                     },
                     1000,
@@ -1575,7 +1559,7 @@ mod tests {
             budgets
                 .admit(
                     Cost {
-                        funding: true,
+                        funding: Some(FundingQuota::Shared),
                         ..Cost::default()
                     },
                     1000
@@ -1585,7 +1569,7 @@ mod tests {
         budgets
             .admit(
                 Cost {
-                    funding: true,
+                    funding: Some(FundingQuota::Shared),
                     ..Cost::default()
                 },
                 300_000,

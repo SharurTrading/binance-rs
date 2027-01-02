@@ -5,9 +5,10 @@ SPDX-License-Identifier: MIT-0
 
 # Advanced Trading coverage
 
-Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01**, Stocks on
-**2027-01-02** and the other products on **2026-10-17** against the
-[official catalog](https://developers.binance.com/en/docs/catalog).
+All products were checked on **2027-01-02**, limits included, against the
+[official catalog](https://developers.binance.com/en/docs/catalog). The Algo, Copy Trading
+and Alpha catalogs have moved since 2026-10-17, but no operation, parameter, limit, enum or
+weight differs from the bindings.
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
@@ -34,7 +35,9 @@ Each product has independent `schema/*-rest.json`, `*-coverage.json` and
 REST and stream facts retain the official schema URL, SHA-256 of the downloaded
 YAML and check date. Examples, translations and provider prose are removed;
 annotations retain exact financial types, native asset identity, conditional
-absence and required reconciliation evidence. The generator is offline and uses
+absence and required reconciliation evidence. Each SAPI operation states whether its weight
+counts by IP or by UID; the generator writes that into the binding and refuses an operation
+without it. The generator is offline and uses
 only Python's standard library and the pinned rustfmt:
 
 ```sh

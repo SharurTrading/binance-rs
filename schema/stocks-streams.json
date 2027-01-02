@@ -1,5 +1,5 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "32701723616d6d8894de7b43e39e92d46e649670d07310c25ad75d5e8c56099e",
   "checked": "2027-01-02",
   "components": {

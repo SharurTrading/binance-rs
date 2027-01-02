@@ -5,9 +5,8 @@ SPDX-License-Identifier: MIT-0
 
 # USDⓈ-M coverage and protocol evidence
 
-Catalog checked **2026-09-26**; response shapes reviewed **2026-10-16**; the REST
-and WebSocket API catalogs were compared again on **2026-11-20** for the
-[change log](#change-log-2026-09-28-to-2026-11-17). Bindings implement the operations in Binance's official
+Catalogs checked **2027-01-02**, limits included
+([result](#catalogs-of-2027-01-02)); response shapes reviewed **2026-10-16**. Bindings implement the operations in Binance's official
 versioned catalog: 95 REST, 18 WebSocket API, 21 market stream definitions, and
 10 user-data event schemas. Three session methods come from the WebSocket general
 reference. This is source coverage, not a claim that every endpoint has been
@@ -16,10 +15,12 @@ catalog operations remain callable and venue refusals remain explicit.
 
 ## Provenance and regeneration
 
-`schema/usdm-{rest,ws,streams}.json` contains normalized protocol facts from the
-Binance-owned `.info` documentation mirror's versioned schemas. Each records the
-original source URL, SHA-256 of the fetched YAML, and check date. These are schema
-facts, not SDK code. Descriptive prose and examples were removed; explicit decimal
+`schema/usdm-{rest,ws,streams}.json` contains normalized protocol facts from Binance's
+versioned schemas. Each records the source URL, SHA-256 of the fetched YAML, and check
+date. The URL is on `bin.bnbstatic.com`, Binance's static host, which serves the pinned
+bytes: both documentation hosts refuse to serve these files to a script. CI refuses a pin
+that cites another host, or two hashes for one catalog. These are schema
+facts, not SDK code. Descriptive prose and examples were removed, except the notes that state a limit; explicit decimal
 annotations and required execution evidence correct gaps in the upstream schema.
 
 `schema/coverage.json` and the request/model/stream/event-dispatch Rust modules
@@ -95,7 +96,8 @@ Rate-capacity tests admit the full configured allowance before refusing excess
 attempts, including concurrent clones/accounts, weighted REST requests, WebSocket
 handshakes, and shared REST/WebSocket order limits. Injected clocks check exact
 interval boundaries and cooldown expiry; local fixtures count outbound attempts.
-Additional quotas cover funding, history, hourly/daily conversion, and calendar-month
+Additional quotas cover funding (500 requests in five minutes for `fundingInfo` and for
+`fundingRate` with a `limit` up to 200, and 100 for a larger `limit`), history, hourly/daily conversion, and calendar-month
 downloads. Shared-pool contracts check that clients of one venue pool and environment
 share its IP weight, that Spot and futures and demo and production never share, that a
 stated exchange information limit replaces the baseline, that a stated `ORDERS` limit
@@ -128,7 +130,7 @@ Stream events carry [validated identities](behaviour-guide.md#identities-on-futu
 Known optional provider fields are `Option`, never invented zeroes. USD-M account
 positions and margin calls retain an absent isolated-wallet field (`iw`) as `None`;
 when supplied, it remains an exact decimal, including a reported zero. This follows
-the [official stream schema](https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml),
+the [official stream schema](https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml),
 which leaves that conditional field optional. The deterministic fixtures exercise
 schema-permitted omission and malformed money through a real loopback socket.
 A dated authorized demo capture additionally replays the recorded cross-margin pushes
@@ -183,13 +185,63 @@ puts both outside it, and the
 `st`. Each place has its own optional field, so read `o` first. `ps` is a pair such as
 `BTCUSDT`, not a position side.
 
-## Change log 2026-09-28 to 2026-11-17
+## Catalogs of 2027-01-02
 
-The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M dated after the catalog
-check, and what each changed here:
+Every operation, parameter, enum, limit, weight and reply field of the three catalogs was
+compared with the facts. What differed:
+
+| Difference | In this client |
+| --- | --- |
+| [Funding rate history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#get-funding-rate-history) with a `limit` above 200 has a quota of its own, 100 requests in five minutes per IP | Counted apart from the 500 that smaller reads share with `fundingInfo`. The page gives `limit` a default of 100, and its notes say that a read without `startTime` and `endTime` returns the most recent 200 records. Neither is above 200, so a read without a `limit` counts as a smaller one |
+| [`algoOrder.place`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#new-algo-order) also takes `timeInForce` `GTX` and `GTD` | The WebSocket API builder accepts both. `GTD` needs `good_till_date`, as on REST |
+| [Trading schedule](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#trading-schedule) lists `TW_EQUITY` | Typed like the other markets |
+| [`GET /fapi/v1/ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker) is marked deprecated, with no date | Still bound; its documentation says so. `symbol_price_ticker_v2` is the newer read |
+| One [asset index stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#asset-index) page names two streams, `!assetIndex@arr` and `<assetSymbol>@assetIndex` | Each has its own constructor, so the facts list 21 definitions where the catalog lists 20 |
+| Limits the client did not hold before: the time range of eight reads, and ten orders in one batch cancellation | Checked before sending, see [limits](#documented-limits) |
+| `isActivated` on an algo order and `ma` on an account-update position are not listed | Both stay typed and optional, because Demo recordings carry them |
+
+### Documented limits
+
+Weights, order counts and the quotas above are admitted from the shared budgets, and a
+parameter's own minimum and maximum is checked when a request is built. These limits are
+checked then too. A range is checked when both `startTime` and `endTime` are sent, and one
+that ends before it starts is refused. A "year" is taken as 366 days.
+
+| Operation | Limit |
+| --- | --- |
+| [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Under one hour |
+| [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders) and [`allAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders) | Under 7 days |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list) | 7 days, and no `fromId` beside `startTime` or `endTime` |
+| [`positionMargin/history`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history) | 30 days |
+| The three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year |
+| [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |
+
+Other limits depend on Binance's clock or on the state of the account, so the client sends
+the request and Binance decides. Its pages do not say whether a read that reaches back too
+far is refused or only comes back shorter, so check the times of the rows you receive:
+
+| Operation | What Binance documents |
+| --- | --- |
+| `aggTrades` | Only the past 48 hours |
+| `historicalTrades` | Only the last month |
+| The `/futures/data/` statistics | Only the latest 30 days; open interest, the latest month |
+| `userTrades`, `orderAmendment` | Only the past 3 months |
+| [`income`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history) | Only the last 3 months; without times, the last 7 days. Older rows come from a download job |
+| `positionMargin/history` | Only the past 30 days |
+| `order`, `allOrders`, `algoOrder`, `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
+| [`forceOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#users-force-orders) | Only the past 90 days, which the [2026-04-06 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-04-06) of the change log says and the page does not. Without `startTime`, the 7 days before `endTime` |
+| [New algo order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) | 200 conditional orders across all symbols, in the [2025-12-29 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-29) of the change log alone |
+| The three history download links | Expire after 7 days |
+| [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
+
+## Change log 2026-09-28 to 2026-12-03
+
+The [derivatives change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log) entries for USDⓈ-M from 2026-09-28,
+and what each changed here:
 
 | Entry | What the venue changed | In this client |
 | --- | --- | --- |
+| [2026-12-03](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-12-03) (effective 2026-12-02) | The trading schedule and the trading session stream cover the Taiwan equity market, `TW_EQUITY` and `TW_EquityUpdate` | The schedule types `TW_EQUITY`. The stream event states its market as the venue's text in `e`, so `TW_EquityUpdate` decodes |
 | [2026-10-23](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-23) | `callbackRate` of a `TRAILING_STOP_MARKET` algo order may reach 20, on REST and the WebSocket API | `newAlgoOrder` accepts 0.1 to 20 on both transports. The validation-only `testOrder` keeps its legacy ceiling of 5 |
 | [2026-10-20](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-20) | Transaction-history download jobs: 100 a month, shared with the download page and between USDⓈ-M and COIN-M | One account owner admits 100 `getDownloadIdForFuturesTransactionHistory` jobs a calendar month across both markets. Jobs started on the download page are the venue's to count |
 | [2026-10-15](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2026-10-15) (effective 2026-10-16) | `GET /fapi/v1/income` no longer takes `page` | The setter is gone; a read is located by `startTime` and `endTime` |
@@ -198,8 +250,14 @@ check, and what each changed here:
 
 The entries of 2026-09-10 (`SPECIAL_FUNDING_FEE` income type), 2026-09-15
 (`reduceOnly` on order modification) and 2026-09-21 (FX trading sessions) were
-already in the catalog checked on 2026-09-26. The REST catalog also lists the `1s`
-interval for continuous-contract klines now, so that builder accepts it.
+in the catalog before them. The REST catalog also lists the `1s` interval for
+continuous-contract klines, so that builder accepts it.
+
+Do not rely on `CONDITIONAL_ORDER_TRIGGER_REJECT`; read the reject reason `rm` on
+`ALGO_UPDATE`. The [2025-12-10 entry](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2025-12-10) deprecates the event from 2025-12-15 in
+favour of `ALGO_UPDATE`, while the stream catalog and the
+[user data streams page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams)
+still describe it. It stays a typed variant, so one that does arrive is not lost.
 
 The stream catalog now lists `spt`, `spv` and `splv` on `ALGO_UPDATE` for a
 `CHASE` order. The current official ws-streams schema (fetched 2026-12-12)
@@ -221,10 +279,6 @@ no builder accepts it, since no request page lists it
 ([#181](https://github.com/SharurTrading/binance-rs/issues/181)). The query reply of that
 recording also carries `isActivated`, which no page lists. `QueryAlgoOrderResponse` types it
 as an optional boolean, as on COIN-M.
-
-Income history holds [three months](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-income-history)
-and returns the last seven days when no time is given; older rows come from a
-download job.
 
 ## REST operations
 

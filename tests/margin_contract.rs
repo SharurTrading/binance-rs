@@ -167,6 +167,65 @@ fn list_orders_require_every_caller_owned_leg_id() {
     );
 }
 #[test]
+fn history_ranges_and_exchanged_assets_stay_within_their_documented_limits() {
+    const DAY: i64 = 86_400_000;
+    let interest = |span| {
+        margin::rest_requests::GetInterestHistory::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(interest(30 * DAY).is_ok());
+    assert!(interest(30 * DAY + 1).is_err());
+    // "1 months": no calendar month is longer than 31 days.
+    let rates = |span| {
+        margin::rest_requests::QueryMarginInterestRateHistory::new()
+            .asset(Asset::new("BTC").unwrap())
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(rates(31 * DAY).is_ok());
+    assert!(rates(31 * DAY + 1).is_err());
+    let loans = || {
+        margin::rest_requests::QueryBorrowRepayRecordsInMarginAccount::new()
+            .type_value("BORROW")
+            .start_time(0)
+    };
+    let of_one_asset = |span| loans().asset(Asset::new("BTC").unwrap()).end_time(span);
+    assert!(of_one_asset(30 * DAY).build().is_ok());
+    assert!(of_one_asset(30 * DAY + 1).build().is_err());
+    assert!(loans().end_time(7 * DAY).build().is_ok());
+    assert!(loans().end_time(7 * DAY + 1).build().is_err());
+    // A transaction ID takes precedence over the times.
+    let transaction = margin::TransactionId::new(1);
+    assert!(
+        loans()
+            .end_time(400 * DAY)
+            .tx_id(transaction)
+            .build()
+            .is_ok()
+    );
+    let repayments = |span| {
+        margin::rest_requests::QueryLiquidationLoanRepayHistory::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    assert!(repayments(90 * DAY).is_ok());
+    assert!(repayments(90 * DAY + 1).is_err());
+    let exchange = |count: usize| {
+        let assets = (0..count)
+            .map(|n| Asset::new(format!("A{n}")).unwrap())
+            .collect();
+        margin::rest_requests::SmallLiabilityExchange::new()
+            .asset_names(assets)
+            .build()
+    };
+    assert!(exchange(10).is_ok());
+    assert!(exchange(11).is_err());
+}
+#[test]
 fn special_key_receipts_redact_and_zeroize_secrets() {
     let response: margin::rest_models::CreateSpecialKeyResponse = serde_json::from_str(
         r#"{"apiKey":"private-api-key","secretKey":"private-secret-key","type":"HMAC_SHA256"}"#,
@@ -345,6 +404,65 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
             "{message}: {error:?}"
         );
     }
+}
+#[test]
+fn a_special_key_takes_at_most_thirty_addresses() {
+    let addresses = |count: usize| vec!["192.0.2.1"; count].join(",");
+    let create = |count| {
+        margin::rest_requests::CreateSpecialKey::new()
+            .api_name("synthetic")
+            .ip(addresses(count))
+            .build()
+    };
+    let edit = |count| {
+        margin::rest_requests::EditIpForSpecialKey::new()
+            .api_key(binance_client::SensitiveString::new("synthetic"))
+            .ip(addresses(count))
+            .build()
+    };
+    assert!(create(30).is_ok());
+    assert!(create(31).is_err());
+    assert!(edit(30).is_ok());
+    assert!(edit(31).is_err());
+}
+/// "Only convert once within 6 hours" counts requests, so a second one is never sent.
+#[tokio::test]
+async fn a_small_liability_exchange_is_sent_once_in_six_hours() {
+    const SIX_HOURS: std::time::Duration = std::time::Duration::from_secs(21_600);
+    let fixture = HttpFixture::new(200, "", "{}", None, false).await;
+    let config = config().rest_url(&fixture.url).unwrap();
+    let client = margin::RestClient::new(config.clone()).unwrap();
+    let exchange = margin::rest_requests::SmallLiabilityExchange::new()
+        .asset_names(vec![Asset::new("BTC").unwrap()])
+        .build()
+        .unwrap();
+    client
+        .small_liability_exchange(&exchange, deadline())
+        .await
+        .unwrap();
+    let at =
+        |now| margin::RestClient::new(config.clone().clock(Arc::new(FixedClock(now)))).unwrap();
+    let last = at(1000 + 21_600_000 - 1);
+    for (client, remaining) in [
+        (&client, SIX_HOURS),
+        (&last, std::time::Duration::from_millis(1)),
+    ] {
+        let refused = client
+            .small_liability_exchange(&exchange, deadline())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused, Error::Admission { retry_after } if retry_after == remaining),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(fixture.connections_accepted(), 1);
+    at(1000 + 21_600_000)
+        .small_liability_exchange(&exchange, deadline())
+        .await
+        .unwrap();
+    assert_eq!(fixture.connections_accepted(), 2);
+    fixture.finish().await;
 }
 #[tokio::test]
 async fn per_ip_leverage_cap_applies_across_accounts_and_clones() {

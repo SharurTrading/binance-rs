@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "e7764484e1841b9475c2f8dd9b7627c84ddccaa8b0285de9dcca3d87e2d30a2a",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "d4f7bc5affc645529733477177804acd25137f33cfb7f8e28c9ec82bdaddd3c7",
   "operations": [
     {
       "tags": [
@@ -1999,7 +1999,8 @@
       },
       "path": "/order.modify",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#modify-order",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -2065,7 +2066,9 @@
                       "enum": [
                         "IOC",
                         "GTC",
-                        "FOK"
+                        "FOK",
+                        "GTX",
+                        "GTD"
                       ]
                     },
                     "quantity": {

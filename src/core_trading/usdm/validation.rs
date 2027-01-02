@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Error, core::ParameterView};
+use crate::{
+    Error,
+    core::{
+        ParameterView,
+        interval::{DAY, HOUR, Interval, YEAR, id_excludes_times},
+    },
+};
 use serde_json::Value;
 
 use crate::core_trading::futures::validation::{required, str_field, truth, validate_cancel_batch};
@@ -88,7 +94,29 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if op == "cancelMultipleOrders" {
         validate_cancel_batch(p)?;
     }
+    if let Some(interval) = history_interval(op) {
+        interval.check(p)?;
+    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list
+    if op == "accountTradeList" {
+        id_excludes_times(p, &["fromId"])?;
+    }
     Ok(())
+}
+
+/// The longest time each read may span, as the notes of its operation state it:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api>.
+fn history_interval(op: &str) -> Option<Interval> {
+    match op {
+        "compressedAggregateTradesList" => Some(Interval::Under(HOUR)),
+        "allOrders" | "queryAllAlgoOrders" => Some(Interval::Under(7 * DAY)),
+        "accountTradeList" => Some(Interval::AtMost(7 * DAY)),
+        "getPositionMarginChangeHistory" => Some(Interval::AtMost(30 * DAY)),
+        "getDownloadIdForFuturesOrderHistory"
+        | "getDownloadIdForFuturesTradeHistory"
+        | "getDownloadIdForFuturesTransactionHistory" => Some(Interval::AtMost(YEAR)),
+        _ => None,
+    }
 }
 
 fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {

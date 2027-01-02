@@ -440,7 +440,7 @@ change.
 | --- | --- | --- |
 | Live prints | Individual trades (`trade`) | Aggregates only (`aggTrade`); no individual-trade stream |
 | What an aggregate groups | Fills of one taker order at one time and price | Market trades within 100 ms at one price on one taking side |
-| `aggTrades` by time | `startTime` alone works, any age | Only the past 48 hours; with both `startTime` and `endTime`, under one hour |
+| `aggTrades` by time | `startTime` alone works, any age | Only the past 48 hours; with both `startTime` and `endTime`, under one hour, which the client checks |
 | Individual history | `historicalTrades`, 1,000 a page, no key needed | `historicalTrades`, 500 a page, weight 200, key header required, last "one month" only |
 | Left out | — | Insurance-fund and ADL trades, from both live and history |
 
@@ -664,8 +664,9 @@ equality.
 | USDⓈ-M Account V3 | Balances; its position rows have no entry price, so use position risk for that |
 | Position `updateTime` | A position row in USDⓈ-M Position Information V3 and Account V3 carries `updateTime`. On USDⓈ-M Demo (2026-10-14 to 2026-10-16), 26 of the 28 non-empty position reads (14 of each endpoint) carried an `updateTime` equal to the transaction time `T` of the latest `ACCOUNT_UPDATE` that stated that position, even where that `T` was one millisecond after the fill's. The other two, one of each, followed a fill made after we closed the listen key, so no statement was recorded for it; their `updateTime` equalled that fill's trade time. COIN-M Position Information and Account Information rows have the same field in the client's models, but no COIN-M row was recorded. The client models it as optional, so treat a row without it as unstamped |
 | Separate reads | Account, positions, orders and trades are separate requests with no shared instant. A trade page read during a fill can end before that fill |
-| `userTrades` (Futures) | Seven days at most per request, past three months only, 1,000 rows; send `fromId` or a time range, never both |
-| `myTrades` (Spot) | 24 hours at most per request, 1,000 rows; the client refuses `fromId` with a time range |
+| `userTrades` (Futures) | Seven days at most per request, which the client checks, past three months only, 1,000 rows; send `fromId` or a time range, since the client refuses `fromId` beside either time |
+| `myTrades` (Spot) | 24 hours at most per request, 1,000 rows; the client refuses a longer range, and `fromId` or `orderId` beside either time |
+| Other history reads | Most pages state a longest range. The client refuses a longer one before sending. Some pages also state how far back a read reaches, which the client does not check unless its page here says so. Both are listed: [USDⓈ-M](coverage.md#documented-limits), [COIN-M](spot-coinm-coverage.md#coin-m-catalogs-of-2027-01-02), [Spot](spot-coinm-coverage.md#spot-catalogs-of-2027-01-02), [Margin](margin-coverage.md), [Wallet](wallet-coverage.md#sources-and-verification), [Options](options-coverage.md#rest-and-execution), [Convert](convert-coverage.md#sources-and-verification), [Sub Account](sub-account-coverage.md#settling-a-lost-answer), [Portfolio Margin](advanced-trading-coverage.md#portfolio-margin) and [Portfolio Margin Pro](advanced-trading-coverage.md#portfolio-margin-pro). Read a longer period in several requests |
 | A full page | Proves only that the limit was reached, not that you have everything |
 | Time-range bounds | Send `startTime` and `endTime` as whole milliseconds. A page covers trades stamped up to its own `endTime`, not up to when the reply leaves the venue: seen once on USDⓈ-M Demo (2026-10-15), a page whose reply arrived after an exit fill still omitted that fill, because the fill was stamped after the page's `endTime` |
 | COIN-M income | On Demo (2026-12-23) `GET /dapi/v1/income` returned the USDⓈ-M rows of the account, with the same `tranId`, `BTCUSDT` and `USDT`, and none for `symbol=BTCUSD_PERP` although the account had COIN-M trades. No real COIN-M income row has been observed, on Demo or production. Check that a row names a COIN-M contract before you count it |

@@ -13,7 +13,7 @@ permission to trade, availability on every environment, or venue acceptance.
 
 ## Evidence
 
-Protocol facts were checked on 2027-01-01 against the official
+Protocol facts were checked on 2027-01-02 against the official
 [REST catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api),
 [stream catalog](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams),
 [general information](https://developers.binance.com/en/docs/products/derivatives-trading-options/general-info),
@@ -24,8 +24,8 @@ Protocol facts were checked on 2027-01-01 against the official
 Pinned source digests and normalized wire facts live in `schema/options-rest.json`,
 `schema/options-streams.json`, `schema/options-error-codes.json`, and
 `schema/options-environments.json`; the latter pins current Options endpoint hosts
-against official HTML, checked 2027-01-01, and the baseline limits that production stated on
-2027-01-02. Generated coverage records each operation and route in
+against the official pages, checked 2027-01-02, and the baseline limits that production stated
+that day. Generated coverage records each operation and route in
 `schema/options-coverage.json`.
 Generated bindings are reproducible with `python3 scripts/codegen/generate.py`.
 Financial strings and numbers deserialize directly to exact `Decimal`, including
@@ -62,7 +62,7 @@ input order. Native option symbols retain their full spelling; base, quote and
 settlement assets come from exchange information. Financial account fields retain
 their asset identities. No asset mapping is inferred from a contract's spelling.
 Batch cancellation accepts exactly one nonempty identity list. The official
-[downloadable REST schema](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml)
+[downloadable REST schema](https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml)
 explicitly forbids sending both lists in its Chinese parameter note; its English
 note only states that at least one is required. Both notes remain in the snapshot.
 `autoCancelAllOpenOrders` takes its `underlyings` as a list of `Symbol` and sends them as the
@@ -114,7 +114,9 @@ History authority is rechecked before dispatch. For endpoints documenting three
 months without a month-end convention, local admission refuses timestamps certainly
 older than that window and leaves the boundary day to the venue; operator
 timestamps are preserved exactly. Order history follows its documented five-day
-window.
+window. Binance applies one more limit itself: a [single order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade#query-single-order) that
+ended `CANCELED` or `REJECTED` without a fill is not found once it was created over three days
+ago.
 
 ## Streams and depth evidence
 

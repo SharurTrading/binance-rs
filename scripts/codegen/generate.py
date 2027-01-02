@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CORE_TRADING = ROOT/'src'/'core_trading'
 ADVANCED_PRODUCTS = ['algo', 'copy_trading', 'portfolio_margin', 'portfolio_margin_pro', 'alpha', 'stocks']
+# Products on the SAPI host, where each endpoint counts its weight by address, by account or both.
+SAPI_PRODUCTS = {'algo', 'convert', 'copy_trading', 'margin', 'portfolio_margin_pro', 'stocks', 'sub_account', 'wallet'}
 PRODUCT = 'usdm'
 
 
@@ -512,6 +514,20 @@ def request_type(models, schema, name, field):
     return models.type(schema, name, response=False)
 
 
+def weight_scope(product, op):
+    """The counter an operation's weight is charged to, which only the pinned schema states."""
+    ip, uid = op.get('x-ip-weight'), op.get('x-uid-weight')
+    if product not in SAPI_PRODUCTS:
+        if uid is not None:
+            raise ValueError(f'{op["operationId"]}: {product} counts weight by address only')
+        return 'WeightScope::Ip'
+    if ip is None and uid is None:
+        raise ValueError(f'{op["operationId"]}: state x-ip-weight or x-uid-weight')
+    if uid is None:
+        return 'WeightScope::Ip'
+    return 'WeightScope::Uid' if ip is None else f'WeightScope::IpAndUid {{ uid: {uid} }}'
+
+
 def generate(kind):
     snap = json.loads((ROOT/'schema'/f'{fact_name(PRODUCT)}-{kind}.json').read_text())
     models = Models(snap.get('components', {}).get('schemas', {}))
@@ -543,6 +559,7 @@ def generate(kind):
         enums=[]
         bounds=[]
         lists=[]
+        comma_lists=[]
         for key,s in props.items():
             typ = request_type(models,s,name+pascal(key)+'Input',key)
             setter = snake(key)
@@ -555,7 +572,7 @@ def generate(kind):
             arg = 'impl Into<String>' if typ=='String' else f'Vec<{members}>' if members else typ
             val = 'value.into()' if typ=='String' or members else 'value'
             if members:
-                lists.append(field)
+                comma_lists.append(field)
             if PRODUCT == 'wallet' and op['operationId'] == 'depositHistoryV2' and key == 'depositId':
                 setters += ['    /// Set one numeric provider `depositId` without changing its wire spelling.',
                     '    #[must_use]',
@@ -570,6 +587,10 @@ def generate(kind):
                     '    #[must_use]',f'    pub fn {setter}(mut self, value: {arg}) -> Self {{ self.{field} = Some({val}); self }}']
             if s.get('enum'):
                 enums.append('('+lit(key)+', &['+', '.join(lit(str(v)) for v in request_enum(s, op['operationId'], key))+'])')
+            # The USD-M catalog states the maximum of a list as `maxLength`.
+            longest = s.get('maxItems', s.get('maxLength')) if s.get('type')=='array' else None
+            if longest is not None:
+                lists.append(f'validate_list(p, {lit(key)}, {longest})?;')
             if typ=='i64' and ('minimum' in s or 'maximum' in s):
                 bounds.append('('+lit(key)+', '+format(s.get('minimum',-9223372036854775808),'_')+', '+format(s.get('maximum',9223372036854775807),'_')+')')
         margin_open_orders = ((PRODUCT == 'margin' and op['operationId'] == 'queryMarginAccountsOpenOrders')
@@ -580,9 +601,6 @@ def generate(kind):
                 '    /// This local authority and its expiry are never sent to Binance.',
                 '    #[must_use]', '    pub fn trading_symbol_count(mut self, value: super::TradingSymbolCount) -> Self { self.trading_symbol_count = Some(value); self }']
         cost_fn = 'super::rate::open_orders_cost(Self::OP, p, self.trading_symbol_count)' if margin_open_orders else 'super::rate::cost(Self::OP, p)'
-        if 'x-ip-weight' in op and 'x-uid-weight' in op:
-            # `Operation::weight` carries the IP weight; the UID weight is charged beside it.
-            cost_fn = f'super::rate::cost_in_both_scopes(Self::OP, p, {op["x-uid-weight"]})'
         authority_fn = ['    fn validate_authority_with_parameters(&self, p: &std::collections::BTreeMap<String, serde_json::Value>, now: u64) -> Result<(), Error> { self.cost_with_parameters(p)?.validate_authority(Self::OP.name, now) }'] if margin_open_orders else []
         security = 'Signed' if op.get('x-signed') else 'Key' if op.get('x-security-type') in ['MARKET_DATA','USER_STREAM'] else 'Public'
         mutation = op['method']!='GET' if kind=='rest' else op['path'] in ['/order.place','/order.modify','/order.cancel','/algoOrder.place','/algoOrder.cancel','/userDataStream.start','/userDataStream.stop','/userDataStream.ping']
@@ -602,10 +620,10 @@ def generate(kind):
         time_validator = op.get('x-time-validator','super::validation::validate_time')
         # An operation that is itself a repayment is refused by a repayment code as well.
         definitive = 'super::validation::definitive' + ('_repayment' if op.get('x-repayment') else '')
-        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
+        op_expr = f'Operation {{ name: {lit(op["operationId"])}, path: {lit(op["path"])}, method: {lit(op["method"])}, security: Security::{security}, mutation: {str(mutation).lower()}, weight: {op.get("x-ip-weight",op.get("x-uid-weight",0))}, scope: {weight_scope(PRODUCT, op)}, requests_per_second: {requests_per_second}, requests_per_minute: {requests_per_minute}, validate_time: {time_validator}, definitive: {definitive}, success_weight: {success_weight}, partial: {partial} }}'
         required_rust='&['+', '.join(lit(v) for v in sorted(required))+']'
-        list_checks=''.join(f'if let Some(list) = &self.{field} {{ list.validate()?; }} ' for field in lists)
-        validation=list_checks+f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; super::validation::validate({lit(op["operationId"])}, p)'
+        list_checks=''.join(f'if let Some(list) = &self.{field} {{ list.validate()?; }} ' for field in comma_lists)
+        validation=list_checks+f'validate_parameters(p, {required_rust}, &[{", ".join(enums)}], &[{", ".join(bounds)}])?; {"".join(lists)} super::validation::validate({lit(op["operationId"])}, p)'
         # The weight admission charges, reported before sending; the venue's pools only.
         weight_fn = ['    /// The weight admission charges this request against its pool\'s minute weight',
             '    /// window, as the venue documents it for these parameters; read before sending.',
@@ -680,7 +698,9 @@ def generate(kind):
                 '    /// `Outcome::ReadFailed`, `TransportFailure::RateEvidenceFailed` and retained',
                 '    /// metadata; no limit is changed. WebSocket drivers also emit a gap.']
         deprecated = op.get('x-deprecated')
-        deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}) from {deprecated["from"]}.'] if deprecated else []
+        # Binance marks some operations deprecated without stating from when.
+        since = f' from {deprecated["from"]}' if deprecated and 'from' in deprecated else ''
+        deprecation_docs = [f'    /// Binance [deprecates this operation]({deprecated["source"]}){since}.'] if deprecated else []
         removal = op.get('x-removal')
         if removal:
             # Announced, not confirmed: the binding stays until the venue is known to refuse it.
@@ -698,7 +718,10 @@ def generate(kind):
         if op.get('x-effective-from') is not None:
             coverage_entry['effective_from']=op['x-effective-from']
         if deprecated:
-            coverage_entry['deprecated_from']=deprecated['from']
+            if 'from' in deprecated:
+                coverage_entry['deprecated_from']=deprecated['from']
+            else:
+                coverage_entry['deprecated']=True
         coverage.append(coverage_entry)
     common='use std::collections::BTreeMap;\nuse serde::{Serialize, Deserialize};\nuse crate::{Decimal, Symbol, ClientOrderId, SensitiveString};\nuse super::wire::{PriceLevel, Kline};\n'
     # Output only necessary imports to keep strict lint gates unchanged.
@@ -708,8 +731,9 @@ def generate(kind):
         if re.search(r'(?<!::)\b'+re.escape(token)+r'\b',model_text):imports.append('use super::ClientOrderId;' if PRODUCT == 'spot' and token == 'ClientOrderId' else line)
     write((product_root(PRODUCT)/f'{kind}_models.rs'), HEADER+f'//! Generated {kind} response DTOs; regenerate with scripts/codegen/generate.py.\n\n'+'\n'.join(imports)+'\n\n'+model_text+'\n')
     request_text='\n\n'.join(requests)
-    imports=['use serde::Serialize;','use crate::Error;','use crate::core::{Request, Operation, Security, validate_parameters};']
+    imports=['use serde::Serialize;','use crate::Error;','use crate::core::{Request, Operation, Security, WeightScope, validate_parameters};']
     if re.search(r'\bparameters\(', request_text):imports.append('use crate::core::parameters;')
+    if re.search(r'\bvalidate_list\(', request_text):imports.append('use crate::core::validate_list;')
     for token in ['Symbol','ClientOrderId','SensitiveString','Decimal']:
         if re.search(r'(?<!::)\b'+token+r'\b',request_text):imports.append(f'use super::{token};' if PRODUCT == 'spot' and token == 'ClientOrderId' else f'use crate::{token};')
     # Nested input objects are emitted into the models module and imported here.

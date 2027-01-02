@@ -11,7 +11,7 @@ use serde_json::json;
 
 // Official COIN-M stream schema: index price is financial evidence; delivery
 // symbols retain the funding-rate field as an empty string, never a zero.
-// https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml
+// https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml
 fn coinm_mark() -> serde_json::Value {
     json!({"e":"markPriceUpdate","E":1_596_095_725_000_i64,"s":"BTCUSD_201225",
         "p":"10934.62615417","P":"10962.17178236","i":"10933.62615417","r":"","T":0,"st":2})

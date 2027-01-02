@@ -20,6 +20,18 @@ pub(crate) enum Security {
     Signed,
 }
 
+/// The venue counter that [`Operation::weight`] is charged to, generated from the pinned
+/// schema. Only SAPI counts by account; every other host counts weight by address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WeightScope {
+    Ip,
+    Uid,
+    /// `weight` is the IP weight; this UID weight is charged beside it.
+    IpAndUid {
+        uid: u64,
+    },
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Operation {
     pub name: &'static str,
@@ -28,6 +40,7 @@ pub(crate) struct Operation {
     pub security: Security,
     pub mutation: bool,
     pub weight: u64,
+    pub scope: WeightScope,
     /// Documented per-second request cap for the rare endpoint whose provider
     /// page annotates one (for example Wallet `withdrawHistory`); admission
     /// derives its bucket from this pinned fact instead of a local constant.
@@ -308,6 +321,24 @@ pub(crate) fn validate_parameters(
                 return Err(Error::Validation("positive financial magnitude"));
             }
         }
+    }
+    Ok(())
+}
+
+/// Refuse a list of more members than its page allows in one request.
+pub(crate) fn validate_list(
+    p: &impl ParameterView,
+    name: &str,
+    longest: usize,
+) -> Result<(), Error> {
+    let Some(value) = p.get(name) else {
+        return Ok(());
+    };
+    let members = value
+        .as_array()
+        .ok_or(Error::Validation("request list parameter"))?;
+    if members.len() > longest {
+        return Err(Error::Validation("documented request list maximum"));
     }
     Ok(())
 }

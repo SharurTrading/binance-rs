@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-// Spot endpoint weights: pinned catalog and the March 2026 success-weight change, except
-// order-book depth, which cites its own source because it changed after the catalog was pinned.
+// Spot endpoint weights: the pinned catalog and the March 2026 success-weight change.
 use crate::{
     Error,
     core::{Cost, Operation},

@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT-0
 
 // COIN-M operation costs are product policy; the shared core only admits/observes budgets.
-use crate::{Error, core::Cost};
+use crate::{
+    Error,
+    core::{Cost, rate::DownloadQuota},
+};
 use std::collections::BTreeMap;
 
 pub(crate) fn cost(
@@ -36,10 +39,10 @@ pub(crate) fn cost(
     }
 
     c.download = match op.name {
-        "getDownloadIdForFuturesOrderHistory" => 4,
-        "getDownloadIdForFuturesTradeHistory" => 5,
-        "getDownloadIdForFuturesTransactionHistory" => 6,
-        _ => 0,
+        "getDownloadIdForFuturesOrderHistory" => Some(DownloadQuota::CoinmOrders),
+        "getDownloadIdForFuturesTradeHistory" => Some(DownloadQuota::CoinmTrades),
+        "getDownloadIdForFuturesTransactionHistory" => Some(DownloadQuota::FuturesTransactions),
+        _ => None,
     };
     if op.path.starts_with("/dapi/") {
         // Whether these count against the USDⓈ-M WebSocket API limit, as USDⓈ-M's

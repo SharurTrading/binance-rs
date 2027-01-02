@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "968fcf27ca10e5642e972358291283323e96313c3bebf8cd298953bf11a90348",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "d2c5d38e47633d9494c96871169b643bfe80bfa59dffc8e56f82818f2442d550",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },

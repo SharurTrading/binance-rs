@@ -8757,7 +8757,7 @@
         "product": "coinm",
         "transport": "streams",
         "operation": "conditionalOrderTriggerReject",
-        "source": "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/1.0.0/schema.yaml",
         "cases": [
           "stream-0250"
         ]
@@ -9297,7 +9297,7 @@
         "product": "portfolio_margin",
         "transport": "streams",
         "operation": "openOrderLoss",
-        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
+        "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/1.0.0/schema.yaml",
         "cases": [
           "stream-0208"
         ]

@@ -274,7 +274,8 @@
       "name": "orderOco",
       "method": "POST",
       "path": "/api/v3/order/oco",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco",
+      "deprecated_from": "2024-04-02"
     },
     {
       "name": "sorOrder",
@@ -558,7 +559,8 @@
       "name": "orderListPlace",
       "method": "POST",
       "path": "/orderList.place",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place",
+      "deprecated_from": "2024-04-02"
     },
     {
       "name": "orderListPlaceOco",

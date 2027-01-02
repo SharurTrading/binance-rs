@@ -3,7 +3,7 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{Cost, Operation, rate::DownloadQuota},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -58,13 +58,17 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         // Each job kind states its own monthly limit. Only the Futures products
         // document a transaction-history quota shared by both markets.
         download: match op.name {
-            "getDownloadIdForUmFuturesOrderHistory" => 1,
-            "getDownloadIdForUmFuturesTradeHistory" => 2,
-            "getDownloadIdForUmFuturesTransactionHistory" => 7,
-            "getDownloadIdForCmFuturesOrderHistory" => 8,
-            "getDownloadIdForCmFuturesTradeHistory" => 9,
-            "getDownloadIdForCmFuturesTransactionHistory" => 10,
-            _ => 0,
+            "getDownloadIdForUmFuturesOrderHistory" => Some(DownloadQuota::Orders),
+            "getDownloadIdForUmFuturesTradeHistory" => Some(DownloadQuota::Trades),
+            "getDownloadIdForUmFuturesTransactionHistory" => {
+                Some(DownloadQuota::PortfolioUmTransactions)
+            }
+            "getDownloadIdForCmFuturesOrderHistory" => Some(DownloadQuota::PortfolioCmOrders),
+            "getDownloadIdForCmFuturesTradeHistory" => Some(DownloadQuota::PortfolioCmTrades),
+            "getDownloadIdForCmFuturesTransactionHistory" => {
+                Some(DownloadQuota::PortfolioCmTransactions)
+            }
+            _ => None,
         },
         ..Cost::default()
     })

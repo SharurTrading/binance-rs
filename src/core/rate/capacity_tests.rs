@@ -49,10 +49,18 @@ fn every_interval_budget_admits_its_full_allowance_and_resets_only_at_its_bounda
         ),
         (
             Cost {
-                funding: true,
+                funding: Some(FundingQuota::Shared),
                 ..Cost::default()
             },
             500,
+            300_000,
+        ),
+        (
+            Cost {
+                funding: Some(FundingQuota::LargeHistory),
+                ..Cost::default()
+            },
+            100,
             300_000,
         ),
         (
@@ -211,13 +219,23 @@ fn counter_overflow_is_refused_without_spending_other_budgets() {
 }
 
 #[test]
-fn all_download_kinds_admit_the_full_calendar_quota_and_reset_together() {
+fn every_download_quota_admits_its_full_calendar_quota_and_reset_together() {
     let january = 1_769_817_600_000; // 2026-01-31T00:00:00Z
     let february = january + 86_400_000;
     let budgets = Budgets::new(BudgetLimits::usdm()).unwrap();
-    for (kind, capacity) in [(1, 10), (2, 5), (3, 100)] {
+    for (kind, capacity) in [
+        (DownloadQuota::Orders, 10),
+        (DownloadQuota::Trades, 5),
+        (DownloadQuota::FuturesTransactions, 100),
+        (DownloadQuota::CoinmOrders, 8),
+        (DownloadQuota::CoinmTrades, 8),
+        (DownloadQuota::PortfolioUmTransactions, 5),
+        (DownloadQuota::PortfolioCmOrders, 10),
+        (DownloadQuota::PortfolioCmTrades, 5),
+        (DownloadQuota::PortfolioCmTransactions, 5),
+    ] {
         let cost = Cost {
-            download: kind,
+            download: Some(kind),
             ..Cost::default()
         };
         for _ in 0..capacity {
@@ -235,27 +253,68 @@ fn all_download_kinds_admit_the_full_calendar_quota_and_reset_together() {
 }
 #[test]
 fn transaction_history_jobs_of_both_futures_markets_share_one_monthly_quota() {
+    use crate::{coinm::rest_requests as coinm, core::Request, usdm::rest_requests as usdm};
+    // A job also costs IP weight, which is not this test's subject.
+    fn job(request: &impl Request) -> Cost {
+        Cost {
+            weight: 0,
+            ..request.cost_with_parameters(&BTreeMap::new()).unwrap()
+        }
+    }
     let budgets = Budgets::new(BudgetLimits::usdm()).unwrap();
-    let job = |kind| Cost {
-        download: kind,
-        ..Cost::default()
-    };
-    for _ in 0..60 {
-        budgets.admit(job(3), 1000).unwrap();
+    let shared = [
+        job(&usdm::GetDownloadIdForFuturesTransactionHistory::new()),
+        job(&coinm::GetDownloadIdForFuturesTransactionHistory::new()),
+    ];
+    for cost in std::iter::repeat_n(shared[0], 60).chain(std::iter::repeat_n(shared[1], 40)) {
+        budgets.admit(cost, 1000).unwrap();
     }
-    for _ in 0..40 {
-        budgets.admit(job(6), 1000).unwrap();
-    }
-    for kind in [3, 6] {
+    for cost in shared {
         assert!(matches!(
-            budgets.admit(job(kind), 1000),
+            budgets.admit(cost, 1000),
             Err(Error::Admission { .. })
         ));
     }
     // Order and trade history jobs of either market keep their own quotas.
-    for kind in [1, 2, 4, 5] {
-        budgets.admit(job(kind), 1000).unwrap();
+    for (cost, quota) in [
+        (job(&usdm::GetDownloadIdForFuturesOrderHistory::new()), 10),
+        (job(&usdm::GetDownloadIdForFuturesTradeHistory::new()), 5),
+        (job(&coinm::GetDownloadIdForFuturesOrderHistory::new()), 8),
+        (job(&coinm::GetDownloadIdForFuturesTradeHistory::new()), 8),
+    ] {
+        for _ in 0..quota {
+            budgets.admit(cost, 1000).unwrap();
+        }
+        assert!(matches!(
+            budgets.admit(cost, 1000),
+            Err(Error::Admission { .. })
+        ));
     }
+}
+
+/// Binance documents at most two COIN-M download jobs a minute, and a ban for the third. The
+/// weight of the jobs enforces that:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history>.
+#[test]
+fn a_third_coinm_download_job_in_one_minute_is_refused_before_it_is_sent() {
+    use crate::{coinm::rest_requests as coinm, core::Request};
+    let none = BTreeMap::new();
+    let orders = coinm::GetDownloadIdForFuturesOrderHistory::new();
+    let trades = coinm::GetDownloadIdForFuturesTradeHistory::new();
+    let transactions = coinm::GetDownloadIdForFuturesTransactionHistory::new();
+    let budgets = Budgets::new(BudgetLimits::coinm()).unwrap();
+    for cost in [
+        orders.cost_with_parameters(&none).unwrap(),
+        trades.cost_with_parameters(&none).unwrap(),
+    ] {
+        budgets.admit(cost, 60_000).unwrap();
+    }
+    let third = transactions.cost_with_parameters(&none).unwrap();
+    assert!(matches!(
+        budgets.admit(third, 60_000),
+        Err(Error::Admission { .. })
+    ));
+    budgets.admit(third, 120_000).unwrap();
 }
 
 #[test]

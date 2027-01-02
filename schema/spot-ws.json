@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
-  "sha256": "d42545b340c2cea3a21a805e1ef3181000248e72b18d049e5f58992a02ace195",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/ws-api/1.0.0/schema.yaml",
+  "sha256": "10517334b7fa13cb528ee66a03200fc6811bcd1560dd9d2c77363b6d7576fe7b",
   "operations": [
     {
       "tags": [
@@ -814,7 +814,8 @@
       },
       "path": "/allOrders",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -1002,7 +1003,8 @@
       "path": "/myTrades",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- `fromId` cannot be used together with `startTime` and `endTime`.\n- `startTime` and `endTime` cannot be used together with `orderId`."
     },
     {
       "tags": [
@@ -2497,7 +2499,8 @@
                       "items": {
                         "type": "string",
                         "x-rust-type": "crate::Symbol"
-                      }
+                      },
+                      "maxItems": 200
                     },
                     "type": {
                       "type": "string",
@@ -2846,7 +2849,8 @@
       "path": "/ticker",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- Maximum number of symbols in one request: 200."
     },
     {
       "tags": [
@@ -3980,7 +3984,8 @@
       },
       "path": "/trades.aggregate",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
+      "x-parameters-notes": "- `fromId` cannot be used together with `startTime` and `endTime`."
     },
     {
       "tags": [
@@ -7302,7 +7307,8 @@
       },
       "path": "/allOrderLists",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -7490,7 +7496,8 @@
       },
       "path": "/myAllocations",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- Supported parameter combinations: `symbol`; `symbol` + `startTime`; `symbol` + `endTime`; `symbol` + `startTime` + `endTime`; `symbol` + `fromAllocationId`; `symbol` + `orderId`; `symbol` + `orderId` + `fromAllocationId`"
     },
     {
       "tags": [
@@ -10021,7 +10028,11 @@
       },
       "path": "/orderList.place",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-list-place",
+      "x-deprecated": {
+        "from": "2024-04-02",
+        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02"
+      }
     },
     {
       "tags": [

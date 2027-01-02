@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/ws-streams/1.0.0/schema.yaml",
   "sha256": "45713fac5f9a218bd210bf5704a61904d19f5c6b12f8dd22ed5e451f76da62f7",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {
       "pmProAccountUpdate": {

@@ -8,7 +8,7 @@
 use crate::Decimal;
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`cancelAlgoOrderFutureAlgo`](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#cancel-algo-order-future-algo).
@@ -66,6 +66,7 @@ impl Request for CancelAlgoOrderFutureAlgo {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -132,6 +133,7 @@ impl Request for QueryCurrentAlgoOpenOrdersFutureAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -246,6 +248,7 @@ impl Request for QueryHistoricalAlgoOrdersFutureAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -339,6 +342,7 @@ impl Request for QuerySubOrdersFutureAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -472,6 +476,7 @@ impl Request for TimeWeightedAveragePriceFutureAlgo {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -608,6 +613,7 @@ impl Request for VolumeParticipationFutureAlgo {
         security: Security::Signed,
         mutation: true,
         weight: 300,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -694,6 +700,7 @@ impl Request for CancelAlgoOrderSpotAlgo {
         security: Security::Signed,
         mutation: true,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -760,6 +767,7 @@ impl Request for QueryCurrentAlgoOpenOrdersSpotAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -874,6 +882,7 @@ impl Request for QueryHistoricalAlgoOrdersSpotAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -967,6 +976,7 @@ impl Request for QuerySubOrdersSpotAlgo {
         security: Security::Signed,
         mutation: false,
         weight: 1,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1076,6 +1086,7 @@ impl Request for TimeWeightedAveragePriceSpotAlgo {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -1190,6 +1201,7 @@ impl Request for VolumeParticipation {
         security: Security::Signed,
         mutation: true,
         weight: 3000,
+        scope: WeightScope::Uid,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,

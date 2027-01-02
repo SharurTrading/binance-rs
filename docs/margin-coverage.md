@@ -5,13 +5,12 @@ SPDX-License-Identifier: MIT-0
 
 # Margin coverage and protocol evidence
 
-Checked **2026-10-11** against Binance's official Margin REST catalog: **66
-catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
+Checked **2027-01-02** against Binance's official Margin REST catalog, limits included. The
+catalog of 2026-10-11 had **66 catalog operations**, minus one retired Cross Margin Pro operation, plus the recommended `POST /sapi/v1/userListenToken`
 operation documented on the product's new listen-token page: **66 bindings**.
-The three [v2 listen-key operations](#v2-user-data-stream), checked
-**2026-12-22**, and the [v2 capital flow read](#capital-flow), checked **2027-01-01**,
-bring this to **70 bindings** on **56 distinct REST paths**. On 2027-01-01 the
-catalog listed no other operation without a binding, except the retired one. All
+The three [v2 listen-key operations](#v2-user-data-stream) and the
+[v2 capital flow read](#capital-flow) bring this to **70 bindings** on **56 distinct REST
+paths**. The catalog lists no other operation without a binding, except the retired one. All
 are dispatchable; the open-list query stays date-gated to its 2026-10-14 start.
 Bindings cover account data/configuration, cross/isolated margin, borrow/repay and liability
 history, market metadata, risk stream key lifecycle, low-latency special keys,
@@ -21,7 +20,8 @@ leverage, portfolio equity or risk policy is selected by the library.
 
 `schema/margin-rest.json` pins the catalog URL, SHA-256, source documentation,
 quota annotations and checked date. The product changelog overrides stale catalog
-quota evidence: `queryMaxBorrow` charges 750 UID since 2026-04-16. The retired
+quota evidence: `queryMaxBorrow` charges 750 UID since 2026-04-16, where the catalog still
+states 50 IP. The retired
 Cross Margin Pro `leverageBracket` catalog operation is excluded entirely
 (retired 2026-04-13); catalog presence is not claimed as working venue coverage. `schema/margin-coverage.json` records every
 REST method/path. The extra listen-token operation cites its official product
@@ -60,6 +60,46 @@ each is decoded by itself. An account whose row cannot be read is an
 the path of the refused field and the row as sent. The other accounts are returned as
 stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
 list of accounts still fails as a whole.
+
+The client refuses these before sending, as the catalog states them:
+
+| Request | Limit |
+| --- | --- |
+| [All orders](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-all-orders) and [trade list](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-trade-list) | Under 24 hours between `startTime` and `endTime` |
+| [Capital flow](#capital-flow), v1 and v2 | 7 days |
+| [Cross margin transfer history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/transfer#get-cross-margin-transfer-history) | 30 days |
+| [Interest history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#get-interest-history) | 30 days |
+| [Interest rate history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-margin-interest-rate-history) | One month, taken as 31 days |
+| [Borrow and repay records](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-borrow-repay-records-in-margin-account) | 30 days with an `asset`, 7 without one. Not checked beside a `txId`, which takes precedence over the times |
+| [Liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history) | 90 days |
+| [Small-liability exchange](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#small-liability-exchange) | Ten assets, and one request in six hours |
+| [Special key](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key) creation and IP edit | 30 addresses |
+
+Binance's English note on the exchange says "only convert once within 6 hours" and its
+Chinese note calls that a request limit. So the client counts every exchange it admits for an
+account, one that Binance then refuses included, and refuses a second with
+`Error::Admission`, whose `retry_after` is the time left.
+
+Send both times to have a range checked. With `startTime` alone the range ends now, and
+Binance documents that it then shortens an interest history to the last 30 days and a
+liquidation loan history to the last 90 without an error.
+
+These limits depend on Binance's clock, on prices or on the state of the account, so Binance
+applies them:
+
+- capital flow and interest history cover only the past 90 days;
+- an account can hold 200 open combination orders in total, a limit that the
+  [2026-09-25 entry](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) of the change log
+  introduced with OTO and OTOCO lists on 2026-10-14. The order pages do not repeat it;
+- a [trading pair's isolated account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#disable-isolated-margin-account) can be
+  disabled once in 24 hours;
+- [leaving special key mode](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#exit-special-key-mode) needs an account without liabilities
+  that is not in liquidation, and blocks new special keys for a time, 24 hours by default;
+- on the [limit price pairs](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-limit-price-pairs), a buy order priced over 15%
+  above the index price or a sell order priced over 15% below it is rejected;
+- a small-liability exchange takes only liabilities worth less than 10 USDT;
+- an account whose [borrow or repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#margin-account-borrow-repay) is still
+  being processed answers `-3007`. Binance suggests 100 ms between requests.
 
 SAPI budgets follow Margin general info: independent IP **12,000/minute** or
 UID **180,000/minute** per endpoint. Dynamic fees are 1/5 for cross fee queries,
@@ -244,11 +284,11 @@ renewal. The recommended trade stream uses `WsClient` on
 `wss://ws-api.binance.com:443/ws-api/v3` and the unauthenticated
 `userDataStream.subscribe.listenToken` method, charging its documented weight
 of 2. `ListenToken::new` accepts externally issued native receipts with explicit
-source scope. REST token issuance uses the official retained endpoint heading
-`USER_STREAM` and the general security table: a valid `X-MBX-APIKEY` header,
-without a signature or timestamp. The modern token page supplies the same native
-parameters, quota and response. The security source URL, checked date and HTML
-SHA-256 are pinned in the snapshot. Missing credentials refuse before admission
+source scope. REST token issuance sends a valid `X-MBX-APIKEY` header, without a signature or
+timestamp: the [token page](https://developers.binance.com/en/docs/products/margin-trading/listen-token-data-stream)
+lists neither parameter. The page names no security type. The one it replaced, read on
+2026-10-11, named `USER_STREAM`, which the general security table defines as key only. The
+token page's hash is pinned in the snapshot. Missing credentials refuse before admission
 or network IO. Empty tokens, missing expiry and negative expiry in a 200 issuance
 response fail decoding with an unknown mutation outcome, original status and quota
 evidence, and no retry.

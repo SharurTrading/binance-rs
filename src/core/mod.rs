@@ -9,6 +9,7 @@ pub(crate) mod error;
 pub(crate) mod exact;
 pub(crate) mod http;
 mod identity;
+pub(crate) mod interval;
 pub(crate) mod listing;
 pub(crate) mod rate;
 mod reply_body;
@@ -41,8 +42,11 @@ pub use rate::{
 pub(crate) use rate::{Cost, ReceiptRetry, StatedLimit};
 pub(crate) use request::{
     ExitRead, Operation, PositionModeControl, ReadStreamControl, RecoveryRead, Request, Security,
+    WeightScope,
 };
-pub(crate) use request::{ParameterView, Parameters, parameters, validate_parameters};
+pub(crate) use request::{
+    ParameterView, Parameters, parameters, validate_list, validate_parameters,
+};
 pub(crate) use socket::{Socket, SocketEvent};
 pub(crate) use socket_uri::SocketUri;
 pub(crate) use time::validate_url;

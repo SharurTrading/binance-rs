@@ -1037,7 +1037,8 @@
       "path": "/order.modify",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#modify-order",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- One order can only be modified for less than 10000 times."
     },
     {
       "tags": [

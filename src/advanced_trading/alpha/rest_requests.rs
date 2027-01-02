@@ -7,7 +7,7 @@
 
 use crate::Error;
 use crate::Symbol;
-use crate::core::{Operation, Request, Security, validate_parameters};
+use crate::core::{Operation, Request, Security, WeightScope, validate_parameters};
 use serde::Serialize;
 
 /// Validated request builder for [`aggregatedTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#aggregated-trades).
@@ -81,6 +81,7 @@ impl Request for AggregatedTrades {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -155,6 +156,7 @@ impl Request for FullDepth {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -212,6 +214,7 @@ impl Request for GetExchangeInfo {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -305,6 +308,7 @@ impl Request for Klines {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -377,6 +381,7 @@ impl Request for Ticker {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
@@ -429,6 +434,7 @@ impl Request for TokenList {
         security: Security::Public,
         mutation: false,
         weight: 0,
+        scope: WeightScope::Ip,
         requests_per_second: None,
         requests_per_minute: None,
         validate_time: super::validation::validate_time,

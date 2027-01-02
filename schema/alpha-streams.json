@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams/1.0.0/schema.yaml",
-  "sha256": "dc090f6899f4a430b3937813610460f127a2b2cc1d8c5581fec4dc6c32bd16d9",
-  "checked": "2026-10-17",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams/1.0.0/schema.yaml",
+  "sha256": "3f5b45ad0ad800020af021e8aa5addeeef462bf36ff5736629a37018863d6ddf",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },

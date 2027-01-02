@@ -322,7 +322,8 @@
       "name": "symbolPriceTicker",
       "method": "GET",
       "path": "/fapi/v1/ticker/price",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker",
+      "deprecated": true
     },
     {
       "name": "symbolPriceTickerV2",

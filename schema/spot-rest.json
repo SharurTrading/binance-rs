@@ -1,7 +1,7 @@
 {
-  "checked": "2026-11-20",
-  "source": "https://developers.binance.info/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
-  "sha256": "50338b1e09114f7fb7093a2dec87aa6fd5fe317224bc398500466d19922a2502",
+  "checked": "2027-01-02",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-spot-trading/api/rest-api/1.0.0/schema.yaml",
+  "sha256": "fbfce917ff7c65064bce9a3c68266b342dcebe6d96ceea6773e1bc9aae27597b",
   "operations": [
     {
       "tags": [
@@ -370,7 +370,8 @@
       },
       "path": "/api/v3/allOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -2748,7 +2749,8 @@
       "path": "/api/v3/myTrades",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- These are the supported combinations of all parameters: `symbol`; `symbol` + `orderId`; `symbol` + `startTime`; `symbol` + `endTime`; `symbol` + `fromId`; `symbol` + `startTime` + `endTime`; `symbol` + `orderId` + `fromId`"
     },
     {
       "tags": [
@@ -4391,7 +4393,8 @@
             "items": {
               "type": "string",
               "x-rust-type": "crate::Symbol"
-            }
+            },
+            "maxItems": 100
           }
         },
         {
@@ -4694,7 +4697,8 @@
             "items": {
               "type": "string",
               "x-rust-type": "crate::Symbol"
-            }
+            },
+            "maxItems": 100
           }
         },
         {
@@ -5146,7 +5150,8 @@
             "items": {
               "type": "string",
               "x-rust-type": "crate::Symbol"
-            }
+            },
+            "maxItems": 100
           }
         },
         {
@@ -6007,7 +6012,8 @@
       },
       "path": "/api/v3/allOrderList",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#all-order-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#all-order-list",
+      "x-parameters-notes": "- Note that the time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -6547,7 +6553,8 @@
       },
       "path": "/api/v3/myAllocations",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours.\n- Supported parameter combinations: `symbol`; `symbol` + `startTime`; `symbol` + `endTime`; `symbol` + `startTime` + `endTime`; `symbol` + `fromAllocationId`; `symbol` + `orderId`; `symbol` + `orderId` + `fromAllocationId`"
     },
     {
       "tags": [
@@ -11471,7 +11478,11 @@
       },
       "path": "/api/v3/order/oco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-oco",
+      "x-deprecated": {
+        "from": "2024-04-02",
+        "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02"
+      }
     },
     {
       "tags": [

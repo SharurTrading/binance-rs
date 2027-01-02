@@ -288,6 +288,7 @@ const SUBSCRIBE: Operation = Operation {
     security: Security::Public,
     mutation: true,
     weight: 2,
+    scope: crate::core::WeightScope::Ip,
     requests_per_second: None,
     requests_per_minute: None,
     success_weight: None,

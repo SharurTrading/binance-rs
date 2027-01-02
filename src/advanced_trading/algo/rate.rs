@@ -3,33 +3,14 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation},
+    core::{Cost, Operation, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
+
 pub(crate) fn cost(op: Operation, _p: &BTreeMap<String, Value>) -> Result<Cost, Error> {
-    let weight = op.weight;
-    if weight == 0 {
-        return Err(Error::Configuration("missing native endpoint weight"));
-    }
     Ok(Cost {
-        sapi: Some(crate::core::sapi::SapiCost {
-            endpoint: op.path,
-            weight: crate::core::sapi::SapiWeight::single(
-                matches!(
-                    op.name,
-                    "timeWeightedAveragePriceFutureAlgo"
-                        | "volumeParticipationFutureAlgo"
-                        | "timeWeightedAveragePriceSpotAlgo"
-                        | "volumeParticipation"
-                ),
-                weight,
-            ),
-            requests_per_second: op.requests_per_second,
-            requests_per_minute: op.requests_per_minute,
-        }),
-        weight: 0,
-        rolling: None,
+        sapi: Some(SapiCost::new(&op, op.weight)?),
         ..Cost::default()
     })
 }

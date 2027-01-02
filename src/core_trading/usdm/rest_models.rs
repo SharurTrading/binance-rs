@@ -4034,6 +4034,10 @@ pub struct TradingScheduleResponseMarketSchedules {
     /// Wire key: `CN_EQUITY`; optional.
     #[serde(rename = "CN_EQUITY", skip_serializing_if = "Option::is_none")]
     pub upper_cn_equity: Option<TradingScheduleResponseMarketSchedulesUpperCnEquity>,
+    /// Exact `TW_EQUITY` wire field.
+    /// Wire key: `TW_EQUITY`; optional.
+    #[serde(rename = "TW_EQUITY", skip_serializing_if = "Option::is_none")]
+    pub upper_tw_equity: Option<TradingScheduleResponseMarketSchedulesUpperTwEquity>,
     /// Exact `FX` wire field.
     /// Wire key: `FX`; optional.
     #[serde(rename = "FX", skip_serializing_if = "Option::is_none")]
@@ -4196,6 +4200,40 @@ pub struct TradingScheduleResponseMarketSchedulesUpperCnEquity {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct TradingScheduleResponseMarketSchedulesUpperCnEquitySessionsItem {
+    /// Exact `startTime` wire field.
+    /// Wire key: `startTime`; optional.
+    #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]
+    pub start_time: Option<i64>,
+    /// Exact `endTime` wire field.
+    /// Wire key: `endTime`; optional.
+    #[serde(rename = "endTime", skip_serializing_if = "Option::is_none")]
+    pub end_time: Option<i64>,
+    /// Exact `type` wire field.
+    /// Wire key: `type`; optional.
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub type_value: Option<String>,
+    /// Unknown future wire fields, retained without inventing defaults.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Provider-native `TradingScheduleResponseMarketSchedulesUpperTwEquity` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TradingScheduleResponseMarketSchedulesUpperTwEquity {
+    /// Exact `sessions` wire field.
+    /// Wire key: `sessions`; optional.
+    #[serde(rename = "sessions", skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<Vec<TradingScheduleResponseMarketSchedulesUpperTwEquitySessionsItem>>,
+    /// Unknown future wire fields, retained without inventing defaults.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Provider-native `TradingScheduleResponseMarketSchedulesUpperTwEquitySessionsItem` payload.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TradingScheduleResponseMarketSchedulesUpperTwEquitySessionsItem {
     /// Exact `startTime` wire field.
     /// Wire key: `startTime`; optional.
     #[serde(rename = "startTime", skip_serializing_if = "Option::is_none")]

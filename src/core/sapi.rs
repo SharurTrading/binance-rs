@@ -3,21 +3,21 @@
 
 //! SAPI endpoint budgets: Wallet/Convert/Margin/Sub Account general-info defines independent
 //! endpoint counters, IP 12,000/minute or UID 180,000/minute.
-use super::{Budgets, Cost, Error, RateEvidence};
+use super::{Budgets, Cost, Error, Operation, RateEvidence, WeightScope};
 use std::time::Duration;
 #[derive(Clone, Copy)]
 pub(crate) struct SapiCost {
-    pub endpoint: &'static str,
-    pub weight: SapiWeight,
-    pub requests_per_second: Option<u64>,
+    pub(in crate::core) endpoint: &'static str,
+    pub(in crate::core) weight: SapiWeight,
+    pub(in crate::core) requests_per_second: Option<u64>,
     /// Additional per-IP request cap, independent of the endpoint weight scope.
-    pub requests_per_minute: Option<u64>,
+    pub(in crate::core) requests_per_minute: Option<u64>,
 }
 
 /// The documented scopes one request is charged to. Binance documents some
 /// endpoints with an IP weight and a UID weight at once.
 #[derive(Clone, Copy)]
-pub(crate) enum SapiWeight {
+pub(in crate::core) enum SapiWeight {
     /// Charged to the IP scope alone.
     Ip(u64),
     /// Charged to the account scope alone.
@@ -27,14 +27,6 @@ pub(crate) enum SapiWeight {
 }
 
 impl SapiWeight {
-    pub(crate) fn single(uid: bool, weight: u64) -> Self {
-        if uid {
-            Self::Uid(weight)
-        } else {
-            Self::Ip(weight)
-        }
-    }
-
     fn in_scope(self, uid: bool) -> Option<u64> {
         match (self, uid) {
             (Self::Ip(weight) | Self::IpAndUid { ip: weight, .. }, false)
@@ -45,6 +37,24 @@ impl SapiWeight {
 }
 
 impl SapiCost {
+    /// The charge of `weight`, which a product may vary with the parameters. Its scope is the
+    /// operation's own, so a product cannot state another one.
+    pub(crate) fn new(op: &Operation, weight: u64) -> Result<Self, Error> {
+        if weight == 0 {
+            return Err(Error::Configuration("missing SAPI endpoint weight"));
+        }
+        Ok(Self {
+            endpoint: op.path,
+            weight: match op.scope {
+                WeightScope::Ip => SapiWeight::Ip(weight),
+                WeightScope::Uid => SapiWeight::Uid(weight),
+                WeightScope::IpAndUid { uid } => SapiWeight::IpAndUid { ip: weight, uid },
+            },
+            requests_per_second: op.requests_per_second,
+            requests_per_minute: op.requests_per_minute,
+        })
+    }
+
     /// One scope's `(window, limit, amount)` charges; empty when the scope is not drawn on.
     fn windows(self, uid: bool) -> impl Iterator<Item = (u64, u64, u64)> {
         let weight = self

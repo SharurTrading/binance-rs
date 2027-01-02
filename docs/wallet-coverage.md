@@ -180,6 +180,14 @@ receipt evidence. `schema/wallet-coverage.json` and bindings regenerate offline.
 [Capital histories](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital) and [Travel Rule histories](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule) require explicit intervals strictly shorter than 90 days; capital and V2 Travel Rule withdrawals queried by caller ID require strictly less than 7 days.
 Dividend history allows up to and including 180 days, as its [page](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#asset-dividend-record) notes.
 
+Three reads reach back only so far. Binance applies these limits and the client does not check
+them, so check the times of the rows you receive:
+
+- [daily snapshots](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot) cover the last month;
+- the [universal transfer history](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history) covers the last
+  six months;
+- the [dust log](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog) returns the last 100 records, none from before 2020-12-01.
+
 > [!NOTE]
 > The [V2 Travel Rule deposit history endpoint](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/travel-rule#deposit-history-v2)
 > describes `depositId` as a comma-separated list while annotating it as scalar
@@ -203,8 +211,9 @@ Travel Rule deposit/withdrawal intervals shorter than 90 days
 bounds. V2 Travel Rule withdrawal identity lists preserve the documented
 maximum of 45 records.
 It also holds the V2 Travel Rule withdrawal history and the P2P Funds read to IP weight 1,
-shared by every account and never charged to one. `tests/ci/test_wallet_scope.py` checks
-the scopes and weights below, and the client's list of UID endpoints, against the pinned schema.
+shared by every account and never charged to one. The generator writes each
+scope and weight from the pinned schema into its binding, `tests/ci/test_weight_scopes.py`
+compares the two, and `tests/ci/test_wallet_scope.py` checks the table below against the schema.
 `tests/internal_transfer_contract.rs` exercises signed transfer and explicit
 history pages, exact Decimal and native identities, required evidence, ambiguous
 mutation outcomes without replay, and independent POST UID versus GET IP quotas

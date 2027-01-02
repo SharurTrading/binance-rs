@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT-0
 
 # Sub Account REST coverage and protocol evidence
 
-Checked **2026-12-27** against the official catalog: five SAPI REST operations for a
+Checked **2027-01-02** against the official catalog: five SAPI REST operations for a
 master account. No credentialed or live probe was run.
 
 `sub_account::RestClient` lists the master's own sub-accounts, moves an asset between

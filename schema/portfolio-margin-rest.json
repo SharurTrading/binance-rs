@@ -1,7 +1,7 @@
 {
-  "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
+  "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/1.0.0/schema.yaml",
   "sha256": "f9c3f758da72f463b5f888f7b843a71032c558bd920c749a87b9cf8e06bc6cc3",
-  "checked": "2027-01-01",
+  "checked": "2027-01-02",
   "components": {
     "schemas": {}
   },
@@ -342,7 +342,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The endpoint can only be called 10 times per 10 minutes in a rolling manner"
     },
     {
       "operationId": "changeAutoRepayFuturesStatus",
@@ -953,7 +954,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Rolling window endpoint can be called at most 500 times per hour."
     },
     {
       "operationId": "fundCollectionByAsset",
@@ -1299,7 +1301,9 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` can not exceed 200 days:",
+      "x-parameters-notes-cn": "- 如果`startTime` 和 `endTime` 均未发送, 只会返回最近7天的数据.\n- 仅保留最近3个月的数据。"
     },
     {
       "operationId": "getDownloadIdForCmFuturesOrderHistory",
@@ -1367,7 +1371,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesOrderDownloadLinkById",
@@ -1444,7 +1449,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTradeHistory",
@@ -1512,7 +1518,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTradeDownloadLinkById",
@@ -1589,7 +1596,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForCmFuturesTransactionHistory",
@@ -1657,7 +1665,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTransactionDownloadLinkById",
@@ -1734,7 +1743,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getDownloadIdForUmFuturesOrderHistory",
@@ -1802,7 +1812,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTradeHistory",
@@ -1870,7 +1881,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTransactionHistory",
@@ -1938,7 +1950,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getMarginBorrowLoanInterestHistory",
@@ -2079,7 +2092,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between startTime and endTime is 30 days. It is a MUST to ensure data correctness."
     },
     {
       "operationId": "getUmAccountDetail",
@@ -2435,7 +2449,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTradeDownloadLinkById",
@@ -2512,7 +2527,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmFuturesTransactionDownloadLinkById",
@@ -2589,7 +2605,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Download link expiration: 7 days"
     },
     {
       "operationId": "getUmIncomeHistory",
@@ -2731,7 +2748,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Income history only contains data for the last three months"
     },
     {
       "operationId": "getUserCommissionRateForCm",
@@ -3252,7 +3270,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryMarginMaxWithdraw",
@@ -3456,7 +3475,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days.\n- Set `archived` to `true` to query data from 6 months ago"
     },
     {
       "operationId": "queryPortfolioMarginNegativeBalanceInterestHistory",
@@ -3558,7 +3578,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query range cannot exceed 30 days to ensure data correctness."
     },
     {
       "operationId": "queryUmPositionInformation",
@@ -3759,7 +3780,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 3 months."
     },
     {
       "operationId": "queryUserRateLimit",
@@ -5234,7 +5256,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cancelMarginAccountAllOpenOrdersOnASymbol",
@@ -6917,7 +6940,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "cmAccountTradeList",
@@ -7071,7 +7095,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 24 hours.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`"
     },
     {
       "operationId": "cmPositionAdlQuantileEstimation",
@@ -7712,7 +7737,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The repay asset amount cannot exceed 50000 USD equivalent value for a single request."
     },
     {
       "operationId": "marginAccountTradeList",
@@ -7848,7 +7874,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` must be less than 24 hours."
     },
     {
       "operationId": "queryAllCmConditionalOrders",
@@ -8009,7 +8036,9 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order strategyStatus is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days  * The query time period must be less than 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- **注意:** - 请注意，如果订单满足如下条件，不会被查询到： - 订单的最终状态为 `CANCELED` 或者 `EXPIRED`, 并且 - 订单没有任何的成交记录, 并且 - 订单生成时间 + 3 天 < 当前时间 - 查询时间范围最大不得超过 7 天(默认查询最近 7 天内的数据)."
     },
     {
       "operationId": "queryAllCmOrders",
@@ -8171,7 +8200,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 3 days < current time"
     },
     {
       "operationId": "queryAllCurrentCmOpenConditionalOrders",
@@ -8866,7 +8896,9 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days).",
+      "x-parameters-notes-cn": "- 订单的最终状态为 `CANCELED` 或 `EXPIRED`，并且\n- 订单没有任何的成交记录，并且\n- 订单生成时间 + 3天  * 查询时间范围最大不得超过7天"
     },
     {
       "operationId": "queryCmConditionalOrderHistory",
@@ -9017,7 +9049,9 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- These orders will not be found:\n- order status is `CANCELED` or `EXPIRED`, **AND**\n- order has NO filled trade, **AND**\n- created time + 7 days < current time",
+      "x-parameters-notes-cn": "- 订单生成时间 + 3天 < 当前时间"
     },
     {
       "operationId": "queryCmModifyOrderHistory",
@@ -10250,6 +10284,12 @@
             }
           }
         }
+      },
+      "x-parameters-notes": "- If \"startTime\" is not sent, data within 7 days before \"endTime\" can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
       }
     },
     {
@@ -10528,6 +10568,12 @@
             }
           }
         }
+      },
+      "x-parameters-notes": "- If `startTime` is not sent, data within 7 days before `endTime` can be queried",
+      "x-evidence": {
+        "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06",
+        "checked": "2027-01-02",
+        "reason": "The change log limits this read to the past 90 days. The catalog page does not repeat it."
       }
     },
     {
@@ -10667,7 +10713,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days.\n- The parameter `fromId` cannot be sent with `startTime` or `endTime`."
     },
     {
       "operationId": "umPositionAdlQuantileEstimation",
@@ -11769,7 +11816,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "newCmAlgoOrder",
@@ -12609,7 +12657,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "futuresTradfiPerpsContract",

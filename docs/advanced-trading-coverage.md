@@ -5,9 +5,11 @@ SPDX-License-Identifier: MIT-0
 
 # Advanced Trading coverage
 
-Portfolio Margin and Portfolio Margin Pro were checked on **2027-01-01**, Stocks on
-**2027-01-02** and the other products on **2026-10-17** against the
-[official catalog](https://developers.binance.com/en/docs/catalog).
+All products were checked on **2027-01-02**, limits included, against the
+[official catalog](https://developers.binance.com/en/docs/catalog). Where the pages of a
+product state limits that Binance applies itself, its section below names them.
+The Algo, Copy Trading and Alpha catalogs have moved since 2026-10-17, but no operation,
+parameter, limit, enum or weight differs from the bindings.
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
@@ -32,9 +34,12 @@ read-only withdrawal records and internal Binance transfers remain available.
 Each product has independent `schema/*-rest.json`, `*-coverage.json` and
 `*-error-codes.json` facts. Streaming products also have `*-streams.json`.
 REST and stream facts retain the official schema URL, SHA-256 of the downloaded
-YAML and check date. Examples, translations and provider prose are removed;
+YAML and check date. Examples, translations and provider prose are removed, except the parameter
+notes that state a limit. A Chinese note is kept where it disagrees with the English one;
 annotations retain exact financial types, native asset identity, conditional
-absence and required reconciliation evidence. The generator is offline and uses
+absence and required reconciliation evidence. Each SAPI operation states whether its weight
+counts by IP or by UID; the generator writes that into the binding and refuses an operation
+without it. The generator is offline and uses
 only Python's standard library and the pinned rustfmt:
 
 ```sh
@@ -62,7 +67,14 @@ automatic ID generation is never used. Cancellations require `algoId` or
 Quantities, execution amounts, prices and fees remain exact, with fee asset
 identity preserved. `success: true` acknowledges the service request and does
 not guarantee execution: query the corresponding native historical/sub-order
-operations to resolve the final result.
+operations to resolve the final result. Binance applies these limits itself:
+
+| Order | What Binance documents |
+| --- | --- |
+| [Futures TWAP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#time-weighted-average-price-future-algo) | 30 open orders. A notional above 1,000 USDT and up to a maximum set by symbol. `quantity * 60 / duration` above the symbol's `minQty`. On a delivery contract, an end one hour before delivery |
+| [Futures VP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#volume-participation-future-algo) | 10 open orders. A notional above 10,000 USDT and up to a maximum set by symbol |
+| [Spot TWAP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/spot-algo#time-weighted-average-price-spot-algo) | 20 open orders. A maximum notional set by symbol |
+| [Spot VP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/spot-algo#volume-participation) | A notional of at least 1,000 USDT and up to a maximum set by symbol |
 
 ### Portfolio Margin
 
@@ -98,6 +110,37 @@ preserve local usage and bind all clients sharing that account. BNB transfers en
 10-per-10-minute ceiling; auto-collection enforces 500/hour. Other interfaces,
 including the venue UI, may consume account capacity outside this process.
 
+A history read is refused before sending when both times are sent and its range is longer than
+its page allows, or ends before it starts:
+
+| Operation under `/papi/v1/` | Longest range |
+| --- | --- |
+| [`cm/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cm-account-trade-list) | 24 hours |
+| [`margin/myTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-trade-list) | Under 24 hours |
+| [`um/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#um-account-trade-list) | 7 days |
+| [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders), [`um/algo/allAlgoOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-algo-order-history), [`cm/algo/allAlgoOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-algo-order-history), [`cm/conditional/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders) | Under 7 days |
+| [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record), [`margin/marginInterestHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-margin-borrow-loan-interest-history), [`portfolio/interest-history`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-portfolio-margin-negative-balance-interest-history) | 30 days |
+| [`portfolio/negative-balance-exchange-record`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record) | Three months, taken as 92 days |
+| [`cm/income`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-income-history) | 200 days |
+| The six [download jobs](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-um-futures-order-history) | One year, taken as 366 days |
+
+The two `userTrades` reads also refuse a `fromId` beside either time, as their pages say.
+
+Binance applies the limits that depend on its clock or on prices. The English and Chinese notes
+of a page do not always agree:
+
+| Operation under `/papi/v1/` | What Binance documents |
+| --- | --- |
+| [`um/income`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-income-history) | Only the last three months, in both languages |
+| [`cm/income`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-income-history) | Only the last three months, in the Chinese note alone. Without times, the English note returns the last 200 days and the Chinese one the last 7 |
+| [`um/order`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-um-order), [`cm/order`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-order), [`cm/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-orders) | Not an order that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago. For [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders) only the Chinese note says so |
+| [`cm/conditional/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-conditional-orders), [`cm/conditional/orderHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-cm-conditional-order-history) | Not such an order created over 7 days ago in the English notes, over 3 days ago in the Chinese ones |
+| [`um/algo/algoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-um-open-algo-order), [`cm/algo/algoOrder`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-current-cm-open-algo-order) | Not such an order created over 3 days ago, nor any order created over 90 days ago |
+| [`um/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-um-force-orders), [`cm/forceOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-users-cm-force-orders) | Only the past 90 days, which the [2026-04-06 entry](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-04-06) of the change log says and the pages do not. Without `startTime`, the 7 days before `endTime` |
+| [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record), [`margin/marginInterestHistory`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-margin-borrow-loan-interest-history) | Data from 6 months ago only with `archived` set to `true` |
+| [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt) | At most 50,000 USD a request |
+| The six download links | Expire after 7 days |
+
 The risk event has two names. The [user streams](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams)
 page calls it `RISK_LEVEL_CHANGE`, and the
 [stream catalog](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams)
@@ -117,7 +160,9 @@ updates. BNB transfers enforce two calls per rolling ten minutes, independently
 of endpoint weight; auto-collection enforces 500/hour. SAPI IP/UID endpoint
 weight scopes remain shared with the other SAPI clients. Execution connects to
 `wss://fstream.binance.com/pm-classic/ws/<listenKey>`; the documented key is
-issued through the existing USDⓈ-M `POST /fapi/v1/listenKey` binding.
+issued through the existing USDⓈ-M `POST /fapi/v1/listenKey` binding. The
+[bankruptcy loan repayment history](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-repay-history) is refused
+before sending when its range is longer than 360 days.
 
 ### Copy Trading
 
@@ -155,6 +200,13 @@ two-decimal limit-price ceiling and fractional GTC session restriction. The
 caller must separately accept the venue's disclaimer; the client never accepts
 it automatically. Trading and tokenization submissions require caller IDs.
 Mint/redeem are internal venue conversions and expose no withdrawal destination.
+
+The catalog gives each of the 18 operations a weight of 1 and does not say whether it counts
+by IP or by UID. The client counts it by IP. That is inferred: the
+[general info](https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits)
+puts the product under "the shared SAPI weight / IP limits" and names UID only for the three
+request caps. `schema/stocks-rest.json` records this beside each operation. A history page
+takes at most 100 records.
 
 SAPI endpoint weight and additional UID request caps both bind: 200 order, 200 redeem
 and 50 mint requests/minute, conservatively enforced as rolling windows.

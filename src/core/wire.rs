@@ -145,6 +145,9 @@ pub(crate) fn decimal_empty<'de, D: Deserializer<'de>>(d: D) -> Result<Option<De
 
 /// Unknown future payloads are retained, with redacted Debug output. One can name a listen
 /// key, so its text is zeroized on drop.
+///
+/// `serde_json` reserves the member name `$serde_json::private::Number`. An object whose only
+/// member has that name and holds a number as text is kept as that number.
 #[derive(Clone, PartialEq, Eq)]
 pub struct UnknownMessage(Zeroized<Value>);
 impl UnknownMessage {
@@ -249,6 +252,7 @@ where
 )]
 mod tests {
     use super::*;
+    use crate::core::exact::{DIGITS, Exact};
 
     #[test]
     fn an_unknown_payload_is_kept_as_received_and_zeroized_on_drop() {
@@ -260,6 +264,55 @@ mod tests {
         crate::core::zeroized::assert_zeroized_on_drop(&message.0);
         message.0.zeroize();
         assert_eq!(message.as_value()["listenKey"], "");
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Order {
+        #[serde(rename = "orderId")]
+        order_id: i64,
+        #[serde(flatten)]
+        extra: UnknownMessage,
+    }
+
+    fn order(reply: &Value) -> Order {
+        Order::deserialize(Exact(reply)).unwrap()
+    }
+
+    #[test]
+    fn a_member_named_like_a_number_costs_no_other_unmodelled_field() {
+        for reserved in [
+            serde_json::json!("7"),
+            serde_json::json!("text"),
+            serde_json::json!(7),
+            serde_json::json!({"deep": [1.5]}),
+        ] {
+            let extra = serde_json::json!({DIGITS: reserved, "futureField": {"a": [1, null]}});
+            let mut reply = extra.clone();
+            reply["orderId"] = 7.into();
+            let order = order(&reply);
+            assert_eq!(order.order_id, 7);
+            assert_eq!(*order.extra.as_value(), extra);
+            // A part that is kept whole is no different, at any depth.
+            let rows = serde_json::json!([extra, [extra]]);
+            let kept = UnknownMessage::deserialize(&rows).unwrap();
+            assert_eq!(*kept.as_value(), rows);
+        }
+        // Alone, it is kept unless it holds a number as text.
+        let order = order(&serde_json::json!({"orderId": 7, DIGITS: 7}));
+        assert_eq!(*order.extra.as_value(), serde_json::json!({DIGITS: 7}));
+    }
+
+    #[test]
+    fn the_reserved_member_alone_with_a_number_as_text_is_read_as_that_number() {
+        let order = order(&serde_json::json!({"orderId": 7, DIGITS: "1.10"}));
+        assert_eq!(order.order_id, 7);
+        assert_eq!(order.extra.as_value().to_string(), "1.10");
+        // The text of a message is read by `serde_json`, which looks at the first member only.
+        let text = |members: &str| serde_json::from_str::<Value>(&format!("{{{members}}}"));
+        assert!(text(&format!(r#""{DIGITS}":"7","orderId":7"#)).is_err());
+        assert!(text(&format!(r#""orderId":7,"{DIGITS}":"7""#)).is_ok());
+        let nested = text(&format!(r#""future":{{"{DIGITS}":"7"}}"#)).unwrap();
+        assert_eq!(nested, serde_json::json!({"future": 7}));
     }
 
     #[derive(Debug, Deserialize)]

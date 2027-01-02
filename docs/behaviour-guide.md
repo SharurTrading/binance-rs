@@ -134,7 +134,9 @@ rechecks the original admission before writing upgrade bytes. An elapsed charged
 quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
 When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
-and report `RateEvidenceFailed` with the original mutation/read outcome. The shared
+and report `RateEvidenceFailed` with the original mutation/read outcome, because the
+client stops before it reads the body. A WebSocket API reply has arrived whole by then, so
+[its request gets the venue's answer](#replies-without-a-readable-clock). The shared
 IP pool refuses later attempts with `ReceiptClockHold` when only receipt timing
 is unresolved. `CooldownTimingUnknown` reports an unknown venue hold, including
 when it also needs a clock reading. The client leaves counters undated and
@@ -251,11 +253,6 @@ it. A reply to a pending request that has no usable status still applies the ret
 states, and holds the pool until you release it when that timing cannot be used. Without a
 pending request, such a reply holds nothing.
 
-If the client cannot read its clock when a reply to a pending request arrives, the generation
-ends with a `Gap`. An SBE reply whose result does not decode, and a reply without a usable
-status, still fail their request as the table shows. Any other reply is delivered whole as an
-`Unknown` event, and its request fails with `failure: None` and no `meta`.
-
 A status 401 with code `-2015` and no request ID says that the API key is no longer valid. It
 ends the generation with a `Gap`, in JSON and in SBE.
 
@@ -346,6 +343,21 @@ no fills, and we have not recorded such a reply. Each leg of that reply keeps th
 order ID the venue returned, unless it is over 4 KiB: then `client_order_id_omitted` is set
 and an acknowledged leg is `Unknown`. Query by the ID you sent.
 
+#### Replies without a readable clock
+
+If the client cannot read its clock when a WebSocket API reply to a pending request arrives,
+the request still gets what the reply says, on time or late, in JSON and in SBE:
+
+- An accepted order is a normal `Response`, and a refusal is `Error::Venue` with its code and
+  outcome. A reply that cannot be fully read fails as the table above shows.
+- The status, counters, stated limits and caller order IDs are in `meta`, or in the
+  `VenueFailure`. A retry deadline is reported as `retry_after_unusable`, because how far away
+  it is cannot be told.
+- The IP pool is held before the answer is delivered, so the next send by any client of the
+  pool is refused. The counters are not charged to a window.
+- After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
+  `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead.
+
 #### SBE replies that end the generation
 
 An SBE reply that does not fully decode is also a `RecordLoss`, followed by a `Gap` and
@@ -355,7 +367,6 @@ An SBE reply that does not fully decode is also a `RecordLoss`, followed by a `G
 - It answers a pending request, and the client cannot read its clock or cannot use a rate
   limit that the reply states. The request still fails with `BinaryDecodeFailed`, before the
   `RecordLoss`.
-- It names no pending request, its status is 418 or 429, and the client cannot read its clock.
 
 ### Shutdown
 

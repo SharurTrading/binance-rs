@@ -13,13 +13,14 @@ use crate::{
     Error, MalformedField,
     core::{
         exact::Exact,
+        whole::Whole,
         zeroized::{Zeroized, zeroized},
     },
 };
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{
-    self, Deserialize, DeserializeOwned, EnumAccess, MapAccess, SeqAccess, Unexpected,
-    VariantAccess, Visitor,
+    self, Deserialize, DeserializeOwned, DeserializeSeed, EnumAccess, MapAccess, SeqAccess,
+    Unexpected, VariantAccess, Visitor,
 };
 use serde_json::Value;
 use std::cell::RefCell;
@@ -260,7 +261,7 @@ pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedFiel
 pub(crate) fn whole_part<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> Result<Zeroized<Value>, D::Error> {
-    Value::deserialize(d).map(zeroized)
+    Whole.deserialize(d).map(zeroized)
 }
 
 /// Decode a part that its owner keeps as unknown evidence when no model takes it, so that a

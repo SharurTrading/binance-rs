@@ -512,6 +512,7 @@ mod tests {
         contents: serde_json::Value,
     ) -> (spot::Config, Arc<ReceiptClock>, Arc<HoldRecorder>) {
         let clock = ReceiptClock::new();
+        let timed = contents.get("retryAfter").is_some();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}", listener.local_addr().unwrap());
         let connections = Arc::new(AtomicUsize::new(0));
@@ -559,20 +560,22 @@ mod tests {
                 deadline(),
             )
             .await;
-        // The reply arrives but its counters cannot be assigned to a window: the
-        // request fails without forged evidence, and no weight is dated.
-        assert!(
-            matches!(
-                reply,
-                Err(Error::Transport {
-                    outcome: Outcome::ReadFailed,
-                    failure: None,
-                    meta: None,
-                    ..
-                })
-            ),
-            "{reply:?}"
-        );
+        // The counts cannot be assigned to a window, and how long a deadline is away cannot
+        // be told. Everything else that the reply states is the caller's.
+        let (answered, rates) = match reply {
+            Ok(reply) => {
+                assert_eq!(reply.data.server_time, Some(1_700_000_041_000));
+                (reply.meta.status, reply.meta.rates)
+            }
+            Err(Error::Venue(refusal)) => {
+                assert_eq!(refusal.code, Some(-1003));
+                (refusal.status, refusal.rates)
+            }
+            Err(error) => panic!("the reply was read: {error:?}"),
+        };
+        assert_eq!(answered, status);
+        assert_eq!(rates.retry_after, None);
+        assert_eq!(rates.retry_after_unusable, timed);
         // The generation retires with the gap for that request, reported to the
         // event consumer; a gap is the caller's answer, not the driver's result.
         drop(client);

@@ -702,23 +702,160 @@ async fn an_unread_reply_keeps_its_evidence_without_a_readable_clock()
     Ok(())
 }
 
+/// Records, whenever the pool is held, whether the caller already had its answer.
+struct AnswerAtHold(Mutex<(ResponseReceiver, Vec<bool>)>);
+
+impl super::super::HoldObserver for AnswerAtHold {
+    fn observe(&self, _: super::super::HoldEvent) {
+        if let Ok(mut state) = self.0.lock() {
+            let answered = state.0.try_recv().is_ok();
+            state.1.push(answered);
+        }
+    }
+}
+
+/// The caller may send again as soon as it has its answer, so the hold must stand by then.
 #[tokio::test]
-async fn an_unmatched_rate_refusal_holds_the_pool_without_a_readable_clock()
+async fn the_pool_is_held_before_the_answer_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut driver, _events, _peer) = fixture().await?;
+    driver.clock = Arc::new(Unreadable);
+    let (pending, rx) = pending()?;
+    driver.pending.insert("correlated".into(), pending);
+    let observer = Arc::new(AnswerAtHold(Mutex::new((rx, Vec::new()))));
+    driver.budgets.set_hold_observer(observer.clone())?;
+    let frame = json!({"id":"correlated","status":200,"result":{"orderId":7}});
+    assert!(driver.response(zeroized(frame)).is_err());
+    let mut state = observer.0.lock().map_err(|_| "observer")?;
+    assert_eq!(state.1, [false]);
+    assert!(matches!(state.0.try_recv(), Ok(Ok(_))));
+    Ok(())
+}
+
+/// Neither an unreadable clock nor malformed limits hide the other, or the venue's answer.
+#[tokio::test]
+async fn malformed_limits_are_reported_beside_the_answer_without_a_readable_clock()
 -> Result<(), Box<dyn std::error::Error>> {
     let (mut driver, mut events, _peer) = fixture().await?;
     driver.clock = Arc::new(Unreadable);
-    let frame = json!({"id":null,"status":429,"error":{"code":-1003,"retryAfter":u64::MAX}});
-    driver.response(zeroized(frame.clone()))?;
+    let (pending, rx) = pending()?;
+    driver.pending.insert("correlated".into(), pending);
+    let payload = json!({"orderId":7,"clientOrderId":"retained:1"});
+    let frame = json!({"id":"correlated","status":200,"result":payload,
+        "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":0,"count":3}]});
+    assert!(matches!(
+        driver.response(zeroized(frame.clone())),
+        Err(Error::Gap("clock unavailable after response"))
+    ));
+    let (received, meta) = rx.await??;
+    assert_eq!(**received, payload);
+    assert!(meta.rates.stated_limits_unusable);
+    assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 3);
     assert!(
         matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
     );
-    let refused = driver.budgets.admit(Cost::default(), 1_700_000_000_000);
-    assert!(
-        matches!(
-            refused,
-            Err(Error::ReceiptClockHold | Error::Admission { .. })
-        ),
-        "{refused:?}"
+    assert!(events.rx.try_recv().is_err());
+    Ok(())
+}
+
+/// An account limit query states limits, which need no date, and counts, which its caller gets.
+#[tokio::test]
+async fn an_account_limit_query_keeps_its_counts_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (mut driver, _events, _peer) = fixture().await?;
+    driver.clock = Arc::new(Unreadable);
+    let (mut pending, rx) = pending()?;
+    pending.op = <crate::spot::ws_requests::AccountRateLimitsOrders as Request>::OP;
+    driver.pending.insert("correlated".into(), pending);
+    let limits = json!([{"rateLimitType":"ORDERS","interval":"SECOND","intervalNum":10,"limit":50,"count":9}]);
+    let frame = json!({"id":"correlated","status":200,"result":limits,"rateLimits":[]});
+    assert!(matches!(
+        driver.response(zeroized(frame)),
+        Err(Error::Gap("clock unavailable after response"))
+    ));
+    let (received, meta) = rx.await??;
+    assert_eq!(**received, limits);
+    assert!(!meta.rates.stated_limits_unusable);
+    assert_eq!(meta.rates.counters["x-mbx-order-count-10s"], 9);
+    let usage = driver.budgets.account_usage(1_700_000_001_000)?;
+    let window = usage.orders.first().ok_or("the ten-second window")?;
+    assert_eq!(
+        (window.interval, window.limit, window.used),
+        (Duration::from_secs(10), 50, 0)
     );
+    Ok(())
+}
+
+/// Whatever keeps the rate evidence from being applied, the request is still answered with
+/// what the reply states, and the failure ends the generation.
+#[tokio::test]
+async fn a_reply_answers_its_request_when_its_rate_evidence_cannot_be_applied()
+-> Result<(), Box<dyn std::error::Error>> {
+    let order = json!({"orderId":7,"clientOrderId":"retained:1"});
+    for frame in [
+        json!({"id":"correlated","status":200,"result":order}),
+        json!({"id":"correlated","status":200}),
+        json!({"id":"correlated","result":order}),
+    ] {
+        let (mut driver, mut events, _peer) = fixture().await?;
+        let (pending, rx) = pending()?;
+        driver.pending.insert("correlated".into(), pending);
+        crate::core::rate::tests::poison_ip(&driver.budgets);
+        let settled = driver.response(zeroized(frame.clone()));
+        assert!(
+            matches!(settled, Err(Error::Configuration(_))),
+            "{frame}: {settled:?}"
+        );
+        let stated = frame["status"].as_u64();
+        match rx.await? {
+            Ok((received, meta)) => {
+                assert_eq!(**received, frame["result"]);
+                assert_eq!(Some(u64::from(meta.status)), stated);
+            }
+            Err(Error::Transport {
+                malformed: Some(malformed),
+                meta,
+                ..
+            }) => {
+                assert_eq!(meta.map(|meta| u64::from(meta.status)), stated);
+                let field = if stated.is_some() { REPLY } else { "status" };
+                assert_eq!(malformed.field, field);
+            }
+            Err(error) => return Err(error.into()),
+        }
+        assert!(
+            matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unmatched_rate_refusal_holds_the_pool_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    for decoded in [true, false] {
+        let (mut driver, mut events, _peer) = fixture().await?;
+        driver.clock = Arc::new(Unreadable);
+        let frame = json!({"id":null,"status":429,"error":{"code":-1003,"retryAfter":u64::MAX}});
+        // Neither form ends the generation.
+        if decoded {
+            driver.response(zeroized(frame.clone()))?;
+        } else {
+            driver.unread_response(&zeroized(frame.clone()), unread())?;
+        }
+        match events.recv().await {
+            Some(SocketEvent::Data { value, .. }) if decoded => assert_eq!(**value, frame),
+            Some(SocketEvent::RecordLoss { .. }) if !decoded => {}
+            _ => return Err("the refusal is delivered".into()),
+        }
+        let refused = driver.budgets.admit(Cost::default(), 1_700_000_000_000);
+        assert!(
+            matches!(
+                refused,
+                Err(Error::ReceiptClockHold | Error::Admission { .. })
+            ),
+            "{refused:?}"
+        );
+    }
     Ok(())
 }

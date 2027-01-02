@@ -22,6 +22,7 @@ mod socket_handshake;
 mod socket_uri;
 mod time;
 mod venue_message;
+mod whole;
 pub(crate) mod wire;
 pub(crate) mod zeroized;
 

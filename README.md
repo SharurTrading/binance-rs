@@ -256,8 +256,10 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   `Expired("connect")` at this check. The attempt remains charged in its original
   window; no refund, repricing or retry occurs. Raw headers, URLs and server text
   are not exposed.
-  A failed receipt-clock observation returns `RateEvidenceFailed` with received
-  metadata. Later admission reports `ReceiptClockHold` when unavailable receipt
+  A failed receipt-clock observation of an HTTP or upgrade response returns
+  `RateEvidenceFailed` with received metadata. A WebSocket API reply still gives its request
+  the venue's answer, an accepted order included, and then ends the generation with a `Gap`.
+  Later admission reports `ReceiptClockHold` when unavailable receipt
   timing holds the pool. Counters and relative retry timing are never dated at
   send time. Restore valid time and resolve the received quota evidence before
   releasing the receipt-clock hold. The hold stays in force across quota

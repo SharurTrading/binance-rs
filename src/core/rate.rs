@@ -246,6 +246,49 @@ impl State {
             _ => 0,
         }
     }
+    /// The windows that `costs` charges, each with the limit that this kind of attempt has.
+    fn windows<'a>(
+        &'a self,
+        costs: &'a [Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+    ) -> impl Iterator<Item = Window> + 'a {
+        costs
+            .iter()
+            .flatten()
+            .filter(|(_, _, _, amount)| *amount > 0)
+            .map(move |&(name, interval, limit, amount)| {
+                let reserve = match name {
+                    "weight" => weight_reserve,
+                    "raw" => self.exit_reserve.raw_requests,
+                    "orders10" | "orders60" | "ordersDay" => self.exit_reserve.orders,
+                    _ => 0,
+                };
+                Window {
+                    interval,
+                    amount,
+                    count: self.current(name, interval, now),
+                    limit: reserve::admission_limit(limit, reserve, exit),
+                }
+            })
+    }
+    /// Add the wait of each window that has no room for one more attempt of `costs`.
+    fn check_windows(
+        &self,
+        costs: &[Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+        refusal: &mut Refusal,
+    ) {
+        for window in self.windows(costs, weight_reserve, exit, now) {
+            let next = window.count.checked_add(window.amount);
+            if next.is_none_or(|count| count > window.limit) {
+                refusal.add_window(window.interval, now);
+            }
+        }
+    }
     /// A hold of unknown length is an error of its own; a venue cooldown states its wait.
     pub(super) fn check_cooldown(&self, now: u64, refusal: &mut Refusal) -> Result<(), Error> {
         if self.holds.venue().is_some() {
@@ -259,6 +302,14 @@ impl State {
         }
         Ok(())
     }
+}
+
+/// One aligned window that an attempt is charged to.
+struct Window {
+    interval: u64,
+    amount: u64,
+    count: u64,
+    limit: u64,
 }
 
 /// FIX connection attempts one IP scope has admitted, per role window. Binance
@@ -447,22 +498,7 @@ impl Budgets {
             ),
             (&account, account_cost.as_slice(), 0),
         ] {
-            for &(name, window, limit, amount) in costs.iter().flatten() {
-                if amount == 0 {
-                    continue;
-                }
-                let reserve = match name {
-                    "weight" => weight_reserve,
-                    "raw" => state.exit_reserve.raw_requests,
-                    "orders10" | "orders60" | "ordersDay" => state.exit_reserve.orders,
-                    _ => 0,
-                };
-                let limit = reserve::admission_limit(limit, reserve, exit);
-                let count = state.current(name, window, now);
-                if count.checked_add(amount).is_none_or(|v| v > limit) {
-                    refusal.add_window(window, now);
-                }
-            }
+            state.check_windows(costs, weight_reserve, exit, now, &mut refusal);
         }
         refusal.check()?;
         for (state, costs) in [

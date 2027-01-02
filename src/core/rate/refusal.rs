@@ -35,6 +35,11 @@ impl Refusal {
         Self(self.0.max(other.0))
     }
 
+    /// Whether a budget has no room.
+    pub(crate) fn is_refused(self) -> bool {
+        self.0.is_some()
+    }
+
     /// Whether every budget asked has room.
     ///
     /// # Errors

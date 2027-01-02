@@ -430,9 +430,11 @@ Each `Config::new` keeps its own account owner; clone a product `Config` to shar
 budgets between its REST and WebSocket clients. Across products or credentials of
 one account, name the account with an `AccountKey` (see
 [Sharing an account](#sharing-an-account)). Spot shares REST/WS weight,
-daily/ten-second order counts, and connection-attempt limits. Successful ordinary
-Spot submits/cancels release the documented weight reservation; failures remain
-charged and observed venue counters are never reduced.
+daily/ten-second order counts, and connection-attempt limits. A Spot order request
+that Binance makes
+[free on success](docs/behaviour-guide.md#weight-of-successful-spot-order-requests)
+releases its weight reservation; failures remain charged and observed venue counters
+are never reduced.
 
 Spot FIX connection attempts count twice — once against the account's own window
 and once against the IP's — because the venue checks both independently. Two

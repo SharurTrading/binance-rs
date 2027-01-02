@@ -163,8 +163,6 @@ struct PendingAdmission {
     budgets: Budgets,
     clock: Arc<dyn Clock>,
     charge: crate::core::rate::HandshakeCharge,
-    /// The attempt's place in another owner's connection window.
-    window: Option<(Budgets, crate::core::rate::HandshakeCharge)>,
     deadline: Instant,
     evidence: Arc<Mutex<Head>>,
 }
@@ -177,13 +175,7 @@ impl PendingAdmission {
         self.budgets
             .with_receipt_retry(self.clock.as_ref(), self.clock.now_millis()?, |now| {
                 self.budgets.validate_handshake_charge(&self.charge, now)
-            })?;
-        match &self.window {
-            Some((owner, charge)) => {
-                owner.validate_connection_window(charge, self.clock.now_millis()?)
-            }
-            None => Ok(()),
-        }
+            })
     }
 }
 
@@ -345,20 +337,10 @@ async fn connect_on_setup(
     let charge = budgets.with_receipt_retry(clock.as_ref(), admitted_at, |now| {
         budgets.admit_handshake(policy.handshake, now, policy.connection_window.as_ref())
     })?;
-    let window = policy
-        .connection_window
-        .as_ref()
-        .map(|owner| {
-            owner
-                .admit_connection_window(admitted_at)
-                .map(|charge| (owner.clone(), charge))
-        })
-        .transpose()?;
     let admission = WriteAdmission::Pending(Box::new(PendingAdmission {
         budgets: budgets.clone(),
         clock: Arc::clone(&clock),
         charge,
-        window,
         deadline,
         evidence: Arc::clone(&capture),
     }));
@@ -909,7 +891,6 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock(),
                     charge,
-                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),
@@ -1004,7 +985,6 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock.clone(),
                     charge,
-                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),

@@ -25,6 +25,7 @@ const ONE_CONNECTION: Cost = Cost {
     download: None,
 };
 
+#[derive(PartialEq, Eq)]
 struct ChargedWindow {
     name: &'static str,
     interval: u64,
@@ -38,6 +39,8 @@ pub(crate) struct HandshakeCharge {
     admitted_at: u64,
     ip: Vec<ChargedWindow>,
     websocket: Vec<ChargedWindow>,
+    /// The attempt's place in another owner's connection window.
+    other: Option<(Budgets, Vec<ChargedWindow>)>,
 }
 
 impl HandshakeCharge {
@@ -68,6 +71,7 @@ impl HandshakeCharge {
             admitted_at,
             ip: Vec::new(),
             websocket: Vec::new(),
+            other: None,
         })
     }
 
@@ -78,6 +82,18 @@ impl HandshakeCharge {
     ) {
         self.ip = charged(ip, self.admitted_at);
         self.websocket = charged(websocket, self.admitted_at);
+    }
+
+    fn invalid(&self) -> Error {
+        Error::NotSent {
+            client_order_ids: BTreeMap::new(),
+            operation: self.operation,
+            reason: if self.operation == "connect" {
+                "handshake quota admission is no longer valid"
+            } else {
+                "native quota admission is no longer valid"
+            },
+        }
     }
 }
 
@@ -97,8 +113,8 @@ fn charged(costs: &[Option<WindowCharge>], admitted_at: u64) -> Vec<ChargedWindo
 }
 
 impl Budgets {
-    /// Charge one upgrade. `window` is another owner whose connection window also counts it:
-    /// if that window is full, nothing is charged here, and the longest wait is given.
+    /// Charge one upgrade. `window` is another owner whose connection window also counts it.
+    /// A refusal gives the longest wait over both owners, and charges neither.
     pub(crate) fn admit_handshake(
         &self,
         cost: Cost,
@@ -106,14 +122,21 @@ impl Budgets {
         window: Option<&Self>,
     ) -> Result<HandshakeCharge, Error> {
         let mut refusal = Refusal::default();
-        if let Some(window) = window {
-            let ip = window
-                .ip
-                .lock()
-                .map_err(|_| Error::Configuration("IP budget poisoned"))?;
-            window.check_connection_window(&ip, now, &mut refusal);
+        // The two owners are never locked together: a caller may give one owner for both.
+        let other = match window {
+            Some(owner) => owner
+                .charge_connection_window(now, &mut refusal)?
+                .map(|windows| (owner.clone(), windows)),
+            None => None,
+        };
+        match (self.precharge(cost, now, "connect", refusal), other) {
+            (Ok(charge), other) => Ok(HandshakeCharge { other, ..charge }),
+            (Err(refused), Some((owner, windows))) => {
+                owner.release_connection_window(&windows)?;
+                Err(refused)
+            }
+            (Err(refused), None) => Err(refused),
         }
-        self.precharge(cost, now, "connect", refusal)
     }
 
     pub(crate) fn admit_precharged(
@@ -137,176 +160,158 @@ impl Budgets {
         Ok(charge)
     }
 
-    /// Add the wait of this owner's connection window if it has no room for one attempt.
-    fn check_connection_window(&self, ip: &State, now: u64, refusal: &mut Refusal) {
-        for (name, interval, limit, amount) in
-            self.ip_cost(ip, ONE_CONNECTION).into_iter().flatten()
-        {
-            let count = ip.current(name, interval, now);
-            if amount > 0 && count.checked_add(amount).is_none_or(|count| count > limit) {
-                refusal.add_window(interval, now);
-            }
-        }
-    }
-
-    /// Count one attempt in this owner's five-minute connection window alone. Its
-    /// holds are neither checked nor changed: they concern another host.
-    pub(crate) fn admit_connection_window(&self, now: u64) -> Result<HandshakeCharge, Error> {
-        let mut charge = HandshakeCharge::new(ONE_CONNECTION, now, "connect")?;
-        let mut refusal = Refusal::default();
+    /// Count one attempt in this owner's five-minute connection window alone, or add that
+    /// window's wait if it is full. The owner's holds are neither checked nor changed: they
+    /// concern another host.
+    fn charge_connection_window(
+        &self,
+        now: u64,
+        refusal: &mut Refusal,
+    ) -> Result<Option<Vec<ChargedWindow>>, Error> {
         let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;
-        self.check_connection_window(&ip, now, &mut refusal);
-        refusal.check()?;
         let costs = self.ip_cost(&ip, ONE_CONNECTION);
-        for &(name, interval, _, amount) in costs.iter().flatten() {
-            if amount == 0 {
-                continue;
-            }
-            let count = ip
-                .current(name, interval, now)
-                .checked_add(amount)
-                .ok_or(Error::Configuration("budget overflow"))?;
-            ip.counts.insert(name, (now / interval, count));
+        let mut full = Refusal::default();
+        ip.check_windows(&costs, 0, false, now, &mut full);
+        if full.is_refused() {
+            *refusal = refusal.and(full);
+            return Ok(None);
         }
-        charge.record(&costs, &[]);
-        Ok(charge)
+        let windows = charged(&costs, now);
+        for window in &windows {
+            let count = ip
+                .current(window.name, window.interval, now)
+                .checked_add(window.amount)
+                .ok_or(Error::Configuration("budget overflow"))?;
+            ip.counts.insert(window.name, (window.bucket, count));
+        }
+        Ok(Some(windows))
     }
 
-    /// Recheck that a charged connection still counts in the current window.
-    pub(crate) fn validate_connection_window(
-        &self,
-        charge: &HandshakeCharge,
-        now: u64,
-    ) -> Result<(), Error> {
-        if now < charge.admitted_at {
-            return Err(invalid_charge(charge.operation));
-        }
-        let ip = self
+    /// Take back an attempt that the other owner refused before any connection was opened.
+    /// Binance states no connection count, so the window holds only what the client charged.
+    fn release_connection_window(&self, windows: &[ChargedWindow]) -> Result<(), Error> {
+        let mut ip = self
             .ip
             .lock()
             .map_err(|_| Error::Configuration("IP budget poisoned"))?;
-        validate(
-            charge.operation,
-            &charge.ip,
-            &self.ip_cost(&ip, charge.cost),
-            &ip,
-            0,
-            false,
-            now,
-        )?
-        .check()
+        for window in windows {
+            if let Some((bucket, count)) = ip.counts.get_mut(window.name)
+                && *bucket == window.bucket
+            {
+                *count = count.saturating_sub(window.amount);
+            }
+        }
+        Ok(())
     }
 
+    /// Check a charged attempt again, just before its first byte.
+    ///
+    /// A refused attempt keeps its charge: its connection to Binance is open by then, and what
+    /// Binance counted for it is unknown. The wait is therefore that of a new attempt beside
+    /// this one.
+    ///
+    /// # Errors
+    /// Refuses with [`Error::Admission`] during a cooldown, or when a limit or an exit reserve
+    /// has changed so that a charged window is over it. Without such a wait, a charge that no
+    /// longer counts in the current windows is [`Error::NotSent`].
     pub(crate) fn validate_handshake_charge(
         &self,
         charge: &HandshakeCharge,
         now: u64,
     ) -> Result<(), Error> {
         if now < charge.admitted_at {
-            return Err(invalid_charge(charge.operation));
+            return Err(charge.invalid());
         }
-        let ip = self
-            .ip
-            .lock()
-            .map_err(|_| Error::Configuration("IP budget poisoned"))?;
-        let websocket = self
-            .ws_ip
-            .lock()
-            .map_err(|_| Error::Configuration("WS IP budget poisoned"))?;
-        let mut refusal = Refusal::default();
-        ip.check_cooldown(now, &mut refusal)?;
-        let exit = charge.cost.exit.is_eligible();
-        let windows = validate(
-            charge.operation,
-            &charge.ip,
-            &self.ip_cost(&ip, charge.cost),
-            &ip,
-            ip.exit_reserve.request_weight,
-            exit,
-            now,
-        )
-        .and_then(|shared| {
-            let separate = validate(
-                charge.operation,
+        let mut cooldown = Refusal::default();
+        let mut recheck = Recheck::new(charge.admitted_at, now);
+        {
+            let ip = self
+                .ip
+                .lock()
+                .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+            let websocket = self
+                .ws_ip
+                .lock()
+                .map_err(|_| Error::Configuration("WS IP budget poisoned"))?;
+            ip.check_cooldown(now, &mut cooldown)?;
+            let exit = charge.cost.exit.is_eligible();
+            recheck.windows(
+                &ip,
+                &charge.ip,
+                &self.ip_cost(&ip, charge.cost),
+                ip.exit_reserve.request_weight,
+                exit,
+            );
+            recheck.windows(
+                &websocket,
                 &charge.websocket,
                 &self.ws_cost(&websocket, charge.cost),
-                &websocket,
                 websocket.exit_reserve.websocket_weight,
                 exit,
-                now,
-            )?;
-            Ok(shared.and(separate))
-        });
-        match windows {
-            Ok(windows) => refusal.and(windows).check(),
-            // A charge that no longer holds states no wait, and a cooldown does.
-            Err(invalid) => refusal.check().and(Err(invalid)),
+            );
         }
-    }
-}
-
-fn validate(
-    operation: &'static str,
-    charged: &[ChargedWindow],
-    current: &[Option<WindowCharge>],
-    state: &State,
-    weight_reserve: u64,
-    exit: bool,
-    now: u64,
-) -> Result<Refusal, Error> {
-    let mut refusal = Refusal::default();
-    for charge in charged {
-        if now / charge.interval != charge.bucket
-            || state.current(charge.name, charge.interval, now) < charge.amount
-            || !current
-                .iter()
-                .flatten()
-                .any(|&(name, interval, _, amount)| {
-                    name == charge.name && interval == charge.interval && amount == charge.amount
-                })
-        {
-            return Err(invalid_charge(operation));
+        if let Some((owner, windows)) = &charge.other {
+            let ip = owner
+                .ip
+                .lock()
+                .map_err(|_| Error::Configuration("IP budget poisoned"))?;
+            let costs = owner.ip_cost(&ip, ONE_CONNECTION);
+            recheck.windows(&ip, windows, &costs, 0, false);
         }
-    }
-    for &(name, interval, limit, amount) in current.iter().flatten() {
-        if amount == 0 {
-            continue;
+        if cooldown.is_refused() || (recheck.counted && recheck.over_limit) {
+            return cooldown.and(recheck.next_attempt).check();
         }
-        let charge = charged
-            .iter()
-            .find(|charge| charge.name == name && charge.interval == interval)
-            .ok_or_else(|| invalid_charge(operation))?;
-        if now / interval != charge.bucket {
-            return Err(invalid_charge(operation));
-        }
-        let count = state.current(name, interval, now);
-        if count < charge.amount {
-            return Err(invalid_charge(operation));
-        }
-        let retained = match name {
-            "weight" => weight_reserve,
-            "raw" => state.exit_reserve.raw_requests,
-            _ => 0,
-        };
-        let limit = reserve::admission_limit(limit, retained, exit);
-        if count > limit {
-            refusal.add_window(interval, now);
-        }
-    }
-    Ok(refusal)
-}
-
-fn invalid_charge(operation: &'static str) -> Error {
-    Error::NotSent {
-        client_order_ids: BTreeMap::new(),
-        operation,
-        reason: if operation == "connect" {
-            "handshake quota admission is no longer valid"
+        if recheck.counted {
+            Ok(())
         } else {
-            "native quota admission is no longer valid"
-        },
+            Err(charge.invalid())
+        }
+    }
+}
+
+/// What the windows of every owner say about one charged attempt.
+struct Recheck {
+    admitted_at: u64,
+    now: u64,
+    /// Every charge still counts, in the windows that an attempt would be charged to now.
+    counted: bool,
+    /// A window holds more than its limit allows now.
+    over_limit: bool,
+    /// The wait of a new attempt with the same cost, beside this one.
+    next_attempt: Refusal,
+}
+
+impl Recheck {
+    fn new(admitted_at: u64, now: u64) -> Self {
+        Self {
+            admitted_at,
+            now,
+            counted: true,
+            over_limit: false,
+            next_attempt: Refusal::default(),
+        }
+    }
+
+    fn windows(
+        &mut self,
+        state: &State,
+        charges: &[ChargedWindow],
+        costs: &[Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+    ) {
+        let now = self.now;
+        self.counted &= charged(costs, self.admitted_at) == charges
+            && charges.iter().all(|charge| {
+                now / charge.interval == charge.bucket
+                    && state.current(charge.name, charge.interval, now) >= charge.amount
+            });
+        self.over_limit |= state
+            .windows(costs, weight_reserve, exit, now)
+            .any(|window| window.count > window.limit);
+        state.check_windows(costs, weight_reserve, exit, now, &mut self.next_attempt);
     }
 }

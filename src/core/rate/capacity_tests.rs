@@ -704,27 +704,91 @@ fn orders_of_another_transport_wait_for_its_own_budget_too_and_are_charged_to_ne
     refused(0, full(3), 3);
 }
 
-#[test]
-fn an_upgrade_waits_for_its_own_pool_and_for_the_window_of_another_owner() {
-    let connection = Cost {
+fn connection() -> Cost {
+    Cost {
         connections: 1,
         ..Cost::default()
-    };
-    let host = Budgets::new(BudgetLimits::unpublished()).unwrap();
-    let window = Budgets::new(BudgetLimits::spot()).unwrap();
-    for _ in 0..300 {
-        window.admit_connection_window(0).unwrap();
     }
-    let wait = |now| match host.admit_handshake(connection, now, Some(&window)) {
+}
+
+/// A Spot owner whose five-minute connection window has room for `room` more attempts.
+fn spot_with_connections_left(room: u64, now: u64) -> Budgets {
+    let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
+    for _ in room..300 {
+        budgets.admit(connection(), now).unwrap();
+    }
+    budgets
+}
+
+fn wait_of<T>(result: Result<T, Error>) -> Option<Duration> {
+    match result {
         Err(Error::Admission { retry_after }) => Some(retry_after),
         Ok(_) => None,
         Err(error) => panic!("{error:?}"),
-    };
+    }
+}
+
+#[test]
+fn an_upgrade_waits_for_its_own_pool_and_for_the_window_of_another_owner() {
+    let host = Budgets::new(BudgetLimits::unpublished()).unwrap();
+    let window = spot_with_connections_left(0, 0);
+    let wait = |now| wait_of(host.admit_handshake(connection(), now, Some(&window)));
     host.observe(&cooldown(2), 1_000, false).unwrap();
     assert_eq!(wait(1_000), Some(Duration::from_secs(299)));
     host.observe(&cooldown(400), 1_000, false).unwrap();
     assert_eq!(wait(1_000), Some(Duration::from_secs(400)));
     assert_eq!(wait(401_000), None);
+}
+
+#[test]
+fn an_upgrade_that_its_own_pool_refuses_takes_no_place_in_the_window_of_another_owner() {
+    let host = Budgets::new(BudgetLimits::unpublished()).unwrap();
+    let window = spot_with_connections_left(1, 0);
+    let wait = |now| wait_of(host.admit_handshake(connection(), now, Some(&window)));
+    host.observe(&cooldown(2), 1_000, false).unwrap();
+    for _ in 0..2 {
+        assert_eq!(wait(1_000), Some(Duration::from_secs(2)));
+    }
+    assert_eq!(wait(3_000), None);
+    assert_eq!(wait(3_000), Some(Duration::from_secs(297)));
+}
+
+#[test]
+fn an_attempt_refused_after_its_charge_waits_until_a_new_one_fits_beside_it() {
+    let mut one_upgrade = BudgetLimits::spot();
+    one_upgrade.weight_per_minute = 2;
+    let weight = Cost {
+        ws_weight: 2,
+        ..connection()
+    };
+    // The attempt takes the last weight, the last connection of its own pool, or the last
+    // connection of another owner. The cooldown that refuses it is shorter than any of them.
+    for (budgets, window, cost, seconds) in [
+        (Budgets::new(one_upgrade).unwrap(), None, weight, 59),
+        (
+            spot_with_connections_left(1, 1_000),
+            None,
+            connection(),
+            299,
+        ),
+        (
+            Budgets::new(BudgetLimits::unpublished()).unwrap(),
+            Some(spot_with_connections_left(1, 1_000)),
+            Cost::default(),
+            299,
+        ),
+    ] {
+        let admit = |now| budgets.admit_handshake(cost, now, window.as_ref());
+        let charge = admit(1_000).unwrap();
+        budgets.validate_handshake_charge(&charge, 1_000).unwrap();
+        budgets.observe(&cooldown(2), 1_000, false).unwrap();
+        let wait = Duration::from_secs(seconds);
+        let refused = budgets.validate_handshake_charge(&charge, 1_000);
+        assert_eq!(wait_of(refused), Some(wait));
+        let fits = 1_000 + seconds * 1_000;
+        assert_eq!(wait_of(admit(fits - 1)), Some(Duration::from_millis(1)));
+        assert_eq!(wait_of(admit(fits)), None);
+    }
 }
 
 #[test]
@@ -747,12 +811,14 @@ fn a_charged_attempt_that_no_longer_fits_waits_for_its_longest_window() {
         budgets.validate_handshake_charge(&charge, 1_000),
         Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(299)
     ));
-    // The charge lapses with its minute. What stays is the wait of a cooldown, if there is one.
+    // The charge lapses with its minute. What stays is a cooldown, if there is one, and then
+    // the wait of a new attempt.
     budgets.observe(&cooldown(100), 1_000, false).unwrap();
-    assert!(matches!(
-        budgets.validate_handshake_charge(&charge, 61_000),
-        Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(40)
-    ));
+    let lapsed = budgets.validate_handshake_charge(&charge, 61_000);
+    assert_eq!(wait_of(lapsed), Some(Duration::from_secs(239)));
+    budgets.set_exit_reserve(ExitReserve::default()).unwrap();
+    let lapsed = budgets.validate_handshake_charge(&charge, 61_000);
+    assert_eq!(wait_of(lapsed), Some(Duration::from_secs(40)));
     assert!(matches!(
         budgets.validate_handshake_charge(&charge, 101_000),
         Err(Error::NotSent { .. })

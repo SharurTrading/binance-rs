@@ -108,9 +108,23 @@ FIX messages carry no request weight.
 #### How long to wait after a refusal
 
 `retry_after` of an `Error::Admission` is the longest wait over every limit that refused the
-attempt: weight, raw requests, orders, connections, an endpoint's own limits, FIX messages and a
-cooldown. Nothing is charged for a refused attempt. After the wait the same attempt fits, unless
-another one used the shared limit first or Binance stated a stricter figure.
+attempt: weight, raw requests, orders, connections, an endpoint's own limits, stream control
+messages, FIX messages, FIX sessions and a cooldown. After the wait the same attempt fits, unless
+another one used the shared limit first, or Binance stated a higher count, a lower limit or a new
+cooldown.
+
+Two refusals have no wait that is long enough. Their `retry_after` is only an estimate, so do not
+retry on it alone:
+
+- The attempt is larger than a whole window allows, for example because your exit reserve takes
+  the whole limit. Lower the reserve or split the request.
+- Every FIX session that Binance allows is open. Close one first.
+
+A refused attempt is normally not charged. The exceptions are a WebSocket connection and
+`change_position_mode_for_recovery`. The client charges them before it connects, and checks them
+again just before the first byte of the request. An attempt refused there keeps its charge,
+because the client has already opened a connection to Binance and cannot know what Binance
+counted for it. `retry_after` allows for that charge.
 
 ### Keeping capacity for exits
 
@@ -161,6 +175,8 @@ TCP, TLS and native upgrade validation; no reconnect or retry is hidden. Setup
 rechecks the original admission before writing upgrade bytes. An elapsed charged
 quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
+A cooldown that arrives during setup returns `Admission`, and its
+[wait](#how-long-to-wait-after-a-refusal) allows for the charge that stays.
 When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
 and report `RateEvidenceFailed` with the original mutation/read outcome, because the
 client stops before it reads the body. A WebSocket API reply has arrived whole by then, so

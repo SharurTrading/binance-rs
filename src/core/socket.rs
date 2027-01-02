@@ -948,12 +948,14 @@ impl SocketDriver {
         let now = self.clock.now_millis().ok();
         let mut rates = ws_rates(value, now, self.binary_timestamps);
         let adopted = self.adopt_limits(p, status, value, read, &mut rates);
-        // Without a receipt time the counts belong to no known window, so the pool is held.
+        // Without a receipt time the counts belong to no known window, so the pool is held and
+        // the request keeps its charge.
         let applied = match now {
             Some(now) => self
                 .budgets
                 .observe_ban(status, &rates)
-                .and_then(|()| self.budgets.observe(&rates, now, true)),
+                .and_then(|()| self.budgets.observe(&rates, now, true))
+                .and_then(|()| self.refund_success(p, status, value, read)),
             None => self
                 .hold_without_receipt_time(Some(status), value, p.admitted_at)
                 .and(Err(Error::Gap("clock unavailable after response"))),
@@ -966,6 +968,34 @@ impl SocketDriver {
             rates,
         };
         (meta, applied.and(adopted))
+    }
+    /// Give back what a successful operation does not cost. The count that the reply states is
+    /// the lower bound, so it has to be applied first.
+    fn refund_success(
+        &self,
+        p: &Pending,
+        status: u16,
+        value: &Value,
+        read: bool,
+    ) -> Result<(), Error> {
+        let succeeded = read
+            && (200..300).contains(&status)
+            && value
+                .get("result")
+                .or_else(|| value.get("error"))
+                .is_some_and(|payload| {
+                    payload
+                        .get("code")
+                        .and_then(Value::as_i64)
+                        .is_none_or(|code| code >= 0)
+                });
+        match p.op.success_weight {
+            Some(success) if succeeded => {
+                let excess = p.weight.saturating_sub(success);
+                self.budgets.refund_weight(excess, p.admitted_at, true)
+            }
+            _ => Ok(()),
+        }
     }
     /// Adopt the limits that a reply states, and add an account query's counts to `rates`.
     /// An invalid statement is refused whole, and the counts of its envelope stay.
@@ -1058,7 +1088,7 @@ impl SocketDriver {
         let Some(status) = reply_status(value) else {
             return self.settle_without_status(p, value);
         };
-        let (meta, mut applied) = self.receive(&p, status, value, true);
+        let (meta, applied) = self.receive(&p, status, value, true);
         let payload_key = if value.get("result").is_some() {
             "result"
         } else {
@@ -1073,19 +1103,6 @@ impl SocketDriver {
             self.deliver(p, Err(error))?;
             return applied.and(Err(Error::Gap("WebSocket response payload")));
         };
-        if (200..300).contains(&status)
-            && payload
-                .get("code")
-                .and_then(Value::as_i64)
-                .is_none_or(|c| c >= 0)
-            && let Some(success) = p.op.success_weight
-        {
-            applied = applied.and(self.budgets.refund_weight(
-                p.weight.saturating_sub(success),
-                p.admitted_at,
-                true,
-            ));
-        }
         // Rate evidence that could not be applied has two accepted destinations: the
         // correlated answer and the full original frame before the gap. Only that path
         // copies the payload; ordinary answers move it out of the consumed frame.

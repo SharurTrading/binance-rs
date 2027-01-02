@@ -237,6 +237,11 @@ mutation's outcome is `Unknown`, because a refusal that was not read is not a re
 | Neither a result nor an error | `ResponseDecodeFailed` | Ends with a `Gap` |
 | No usable status | `ResponseDecodeFailed`, with no `meta` | Ends with a `Gap` |
 
+A reply that ends the generation as the table shows, or because the client cannot use a rate
+limit that it states, is also an `Unknown` event with the whole reply, between the answer and
+the `Gap`. Do not count it as a second answer. An SBE reply that does not fully decode is a
+`RecordLoss` instead.
+
 A malformed answer to a stream subscribe, unsubscribe or list message also ends the
 generation with a `Gap`, and so does a successful JSON reply on an SBE connection.
 
@@ -350,11 +355,18 @@ the request still gets what the reply says, on time or late, in JSON and in SBE:
 
 - An accepted order is a normal `Response`, and a refusal is `Error::Venue` with its code and
   outcome. A reply that cannot be fully read fails as the table above shows.
-- The status, counters, stated limits and caller order IDs are in `meta`, or in the
-  `VenueFailure`. A retry deadline is reported as `retry_after_unusable`, because how far away
-  it is cannot be told.
+- The status, the counters, the stated weight limit per minute and the caller order IDs are in
+  `meta`, or in the `VenueFailure`. Stated order limits are not: only their counters are. A
+  reply without a usable status has no `meta`. A retry deadline is reported as
+  `retry_after_unusable`, because how far away it is cannot be told.
 - The IP pool is held before the answer is delivered, so the next send by any client of the
-  pool is refused. The counters are not charged to a window.
+  pool is refused.
+- The client still adopts the limits that a reply with a usable status states: the weight limit
+  for every client of the pool, and the order limits for every client of the same account
+  owner. If one of them is malformed, it adopts none.
+- The counters are not charged to a window, and a successful Spot order keeps the weight that it
+  was charged when it was sent. With a readable clock that weight is given back, but never below
+  the count that the reply states.
 - After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
   `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead.
 

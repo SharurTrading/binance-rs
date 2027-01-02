@@ -758,6 +758,68 @@ async fn malformed_limits_are_reported_beside_the_answer_without_a_readable_cloc
     Ok(())
 }
 
+struct OneSecondIn;
+
+impl Clock for OneSecondIn {
+    fn now_millis(&self) -> Result<u64, Error> {
+        Ok(1_000)
+    }
+}
+
+/// A successful order costs no weight, and its charge is given back down to the count that the
+/// reply states. A count without a receipt time sets no such bound, so the charge then stays.
+#[tokio::test]
+async fn an_accepted_order_keeps_its_charge_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    // The weight limit and count that the reply states, if any, and the weight then in use.
+    for (clock, stated, used) in [
+        (Arc::new(OneSecondIn) as Arc<dyn Clock>, None, 0),
+        (Arc::new(OneSecondIn), Some((6_000, 3)), 3),
+        (Arc::new(OneSecondIn), Some((6_000, 42)), 42),
+        // A malformed limit is not adopted, and the count beside it is still a bound.
+        (Arc::new(OneSecondIn), Some((0, 3)), 3),
+        (Arc::new(Unreadable), None, 5),
+        (Arc::new(Unreadable), Some((6_000, 3)), 5),
+        (Arc::new(Unreadable), Some((6_000, 42)), 5),
+        (Arc::new(Unreadable), Some((0, 3)), 5),
+    ] {
+        let (mut driver, _events, _peer) = fixture().await?;
+        let readable = clock.now_millis().is_ok();
+        driver.clock = clock;
+        driver.budgets = Budgets::new(super::super::BudgetLimits::spot())?;
+        let charge = Cost {
+            ws_weight: 5,
+            ..Cost::default()
+        };
+        driver.budgets.admit(charge, 1_000)?;
+        assert_eq!(driver.budgets.usage(1_000)?.request_weight.used, 5);
+        let (mut pending, rx) = pending()?;
+        pending.op = <crate::spot::ws_requests::OrderPlace as Request>::OP;
+        pending.admitted_at = 1_000;
+        pending.weight = 5;
+        driver.pending.insert("correlated".into(), pending);
+        let limits: Vec<Value> = stated
+            .iter()
+            .map(|(limit, count)| {
+                json!({"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,
+                    "limit":limit,"count":count})
+            })
+            .collect();
+        let settled = driver.response(zeroized(
+            json!({"id":"correlated","status":200,"result":{"orderId":7},"rateLimits":limits}),
+        ));
+        let usable = stated.is_none_or(|(limit, _)| limit > 0);
+        assert_eq!(settled.is_ok(), readable && usable, "{settled:?}");
+        rx.await??;
+        let weight = driver.budgets.usage(1_000)?.request_weight;
+        assert_eq!(weight.used, used, "readable {readable}, stated {stated:?}");
+        // A limit needs no receipt time, so the pool adopts a valid one in either case.
+        let adopted = stated.is_some() && usable;
+        assert_eq!(weight.source == crate::LimitSource::Stated, adopted);
+    }
+    Ok(())
+}
+
 /// An account limit query states limits, which need no date, and counts, which its caller gets.
 #[tokio::test]
 async fn an_account_limit_query_keeps_its_counts_without_a_readable_clock()

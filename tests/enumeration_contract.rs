@@ -7,12 +7,15 @@
 use binance_client::{coinm, convert, spot, sub_account, usdm, wallet};
 use serde_json::json;
 
-#[allow(
-    dead_code,
-    reason = "shared recorder; the listings need only the file writer"
-)]
+#[allow(dead_code, reason = "shared recorder; public reads open no stream")]
 #[path = "support/recording.rs"]
 mod recording;
+
+#[path = "support/recording_folder.rs"]
+mod recording_folder;
+
+#[allow(dead_code, reason = "shared fixtures; only the HTTP one is used here")]
+mod support;
 
 macro_rules! strings {
     ($ty:path, $values:expr) => {{
@@ -600,55 +603,135 @@ fn spot_sbe_exchange_information_decodes_into_the_same_typed_public_model() {
     );
 }
 
+/// The exchange listings that one run records: market, venue, host and path.
+const LISTINGS: [(&str, &str, &str, &str); 4] = [
+    (
+        "usdm",
+        "production",
+        "https://fapi.binance.com",
+        "/fapi/v1/exchangeInfo",
+    ),
+    (
+        "usdm",
+        "demo",
+        "https://demo-fapi.binance.com",
+        "/fapi/v1/exchangeInfo",
+    ),
+    (
+        "coinm",
+        "production",
+        "https://dapi.binance.com",
+        "/dapi/v1/exchangeInfo",
+    ),
+    (
+        "coinm",
+        "demo",
+        "https://demo-dapi.binance.com",
+        "/dapi/v1/exchangeInfo",
+    ),
+];
+
 /// Explicitly invoked, unsigned exchange-information GETs on public production
 /// and Demo (#80). Writes the minimal contract facts of one run to a file dated
 /// by that run, never an account payload, and refuses to replace an earlier one.
 /// A spelling that a run does not carry is not proven impossible.
 #[tokio::test]
 #[ignore = "explicit operator invocation required: public production and Demo exchangeInfo GETs"]
-async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::error::Error>> {
-    use std::time::Duration;
-    let target = recording::Target::today("exchange-info")?;
+async fn record_exchange_information_enum_evidence() {
+    let target = recording::Target::today("exchange-info").unwrap();
+    record_listings(target, str::to_owned).await.unwrap();
+}
+
+/// Reads every listing, also after one of them failed, and only then says how it went.
+/// `upstream` gives the address that stands for a Binance host.
+async fn record_listings(
+    target: recording::Target,
+    upstream: impl Fn(&str) -> String,
+) -> Result<(), String> {
     let observed = jiff::Timestamp::now();
     let date = observed.to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
-    let deadline = || tokio::time::Instant::now() + Duration::from_secs(15);
     let mut evidence = json!({"run":format!("exchange-info-enum-evidence-{date}"),
         "observedAtUnixSeconds":observed.as_second(),"credentialed":false,"usdm":{},"coinm":{}});
-    for (venue, environment, host) in [
-        ("production", usdm::Environment::Production, "fapi"),
-        ("demo", usdm::Environment::Demo, "demo-fapi"),
-    ] {
-        let listing = usdm::RestClient::new(usdm::Config::new(environment)?)?
-            .exchange_information(&usdm::rest_requests::ExchangeInformation::new(), deadline())
-            .await?;
-        let symbols = listing
-            .data
-            .symbols
-            .ok_or("USD-M listing without symbols")?;
-        let rows: Vec<_> = symbols.into_iter().map(|row| json!({"symbol":row.symbol,"contractType":row.contract_type,"status":row.status})).collect();
-        evidence["usdm"][venue] = json!({"endpoint":format!("https://{host}.binance.com/fapi/v1/exchangeInfo"),
-            "evidence":{"httpStatus":listing.meta.status,"symbols":rows}});
+    let (mut answered, mut outcome) = (false, Ok(()));
+    for (market, venue, host, path) in LISTINGS {
+        let recorder = recording::Recorder::default();
+        let relay = recorder.rest(&upstream(host)).await;
+        let read = read_listing(market, venue, &relay.url).await;
+        relay.finish().await;
+        let mut listing = json!({"endpoint":format!("{host}{path}")});
+        if let Some(reply) = recorder.events().get(0) {
+            answered = true;
+            listing["evidence"] = listing_facts(market, reply);
+        }
+        evidence[market][venue] = listing;
+        outcome = outcome.and(read.map_err(|error| format!("{market} {venue}: {error}")));
     }
-    for (venue, environment, host) in [
-        ("production", coinm::Environment::Production, "dapi"),
-        ("demo", coinm::Environment::Demo, "demo-dapi"),
-    ] {
-        let listing = coinm::RestClient::new(coinm::Config::new(environment)?)?
-            .exchange_information(
-                &coinm::rest_requests::ExchangeInformation::new(),
-                deadline(),
-            )
-            .await?;
-        let symbols = listing
-            .data
-            .symbols
-            .ok_or("COIN-M listing without symbols")?;
-        let rows: Vec<_> = symbols.into_iter().map(|row| json!({"symbol":row.symbol,"contractType":row.contract_type,"status":row.contract_status})).collect();
-        evidence["coinm"][venue] = json!({"endpoint":format!("https://{host}.binance.com/dapi/v1/exchangeInfo"),
-            "evidence":{"httpStatus":listing.meta.status,"symbols":rows}});
+    if !answered {
+        return outcome;
     }
-    target.save(&evidence)?;
-    Ok(())
+    target.save_with(evidence, outcome)
+}
+
+/// Whether this crate can read the listing at `url`.
+async fn read_listing(market: &str, venue: &str, url: &str) -> Result<(), String> {
+    use recording::told;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
+    let listed = if market == "usdm" {
+        let environment = match venue {
+            "production" => usdm::Environment::Production,
+            _ => usdm::Environment::Demo,
+        };
+        let config = told(usdm::Config::new(environment).and_then(|config| config.rest_url(url)))?;
+        let request = usdm::rest_requests::ExchangeInformation::new();
+        let client = told(usdm::RestClient::new(config))?;
+        let reply = told(client.exchange_information(&request, deadline).await)?;
+        reply.data.symbols.is_some()
+    } else {
+        let environment = match venue {
+            "production" => coinm::Environment::Production,
+            _ => coinm::Environment::Demo,
+        };
+        let config = told(coinm::Config::new(environment).and_then(|config| config.rest_url(url)))?;
+        let request = coinm::rest_requests::ExchangeInformation::new();
+        let client = told(coinm::RestClient::new(config))?;
+        let reply = told(client.exchange_information(&request, deadline).await)?;
+        reply.data.symbols.is_some()
+    };
+    listed
+        .then_some(())
+        .ok_or_else(|| "a listing without symbols".to_owned())
+}
+
+/// What a recording keeps of one listing: three fields of each row, with the values as Binance
+/// sent them, or the code and message of a refusal. COIN-M calls its status `contractStatus`.
+/// Taken from the raw reply, so it does not depend on what this crate can read.
+fn listing_facts(market: &str, reply: &serde_json::Value) -> serde_json::Value {
+    let sent: serde_json::Value = reply["raw"]
+        .as_str()
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
+    let status = if market == "coinm" {
+        "contractStatus"
+    } else {
+        "status"
+    };
+    let keep = |from: &serde_json::Value, fields: &[(&str, &str)]| -> serde_json::Value {
+        fields
+            .iter()
+            .filter_map(|(kept, name)| Some(((*kept).to_owned(), from.get(name)?.clone())))
+            .collect()
+    };
+    let mut facts = keep(&sent, &[("code", "code"), ("msg", "msg")]);
+    facts["httpStatus"] = reply["httpStatus"].clone();
+    if let Some(rows) = sent["symbols"].as_array() {
+        let fields = [
+            ("symbol", "symbol"),
+            ("contractType", "contractType"),
+            ("status", status),
+        ];
+        facts["symbols"] = rows.iter().map(|row| keep(row, &fields)).collect();
+    }
+    facts
 }
 
 /// Explicitly invoked, unsigned read of the COIN-M Demo funding information. Records the whole
@@ -656,22 +739,102 @@ async fn record_exchange_information_enum_evidence() -> Result<(), Box<dyn std::
 /// holds one of its rows.
 #[tokio::test]
 #[ignore = "explicit operator invocation required: public Demo fundingInfo GET"]
-async fn record_coinm_demo_funding_information() -> Result<(), Box<dyn std::error::Error>> {
-    let target = recording::Target::today("demo-coinm-funding-info")?;
+async fn record_coinm_demo_funding_information() {
+    let target = recording::Target::today("demo-coinm-funding-info").unwrap();
+    record_funding(target, "https://demo-dapi.binance.com")
+        .await
+        .unwrap();
+}
+
+/// `upstream` is Binance, or a stand-in for it.
+async fn record_funding(target: recording::Target, upstream: &str) -> Result<(), String> {
     let recorder = recording::Recorder::default();
-    let endpoint = "https://demo-dapi.binance.com";
-    let relay = recorder.rest(endpoint).await;
-    let config = coinm::Config::new(coinm::Environment::Demo)?.rest_url(&relay.url)?;
+    let relay = recorder.rest(upstream).await;
+    let config = coinm::Config::new(coinm::Environment::Demo)
+        .and_then(|config| config.rest_url(&relay.url))
+        .unwrap();
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15);
-    let reply = coinm::RestClient::new(config)?
+    let reply = coinm::RestClient::new(config)
+        .unwrap()
         .funding_info(&coinm::rest_requests::FundingInfo::new(), deadline)
         .await;
     relay.finish().await;
-    target.save(&json!({"run":"demo-coinm-funding-info",
+    let recording = json!({"run":"demo-coinm-funding-info",
         "observedAtUnixSeconds":jiff::Timestamp::now().as_second(),"credentialed":false,
-        "endpoint":endpoint,"events":recorder.events()}))?;
-    reply?;
-    Ok(())
+        "endpoint":"https://demo-dapi.binance.com","events":recorder.events()});
+    target.save_with(recording, recording::told(reply).map(drop))
+}
+
+/// The third listing holds a contract type of a new JSON type, and the others are refused or
+/// readable. Each is kept, without the field that a recording leaves out.
+#[tokio::test]
+async fn a_listing_that_cannot_be_read_is_recorded_and_does_not_lose_the_others() {
+    let bodies = [
+        r#"{"symbols":[{"symbol":"BTCUSDT","pair":"BTCUSDT","contractType":"PERPETUAL","status":"TRADING"}]}"#,
+        r#"{"code":-1003,"msg":"Too many requests."}"#,
+        r#"{"symbols":[{"symbol":"BTCUSD_PERP","contractType":7,"contractStatus":"TRADING"}]}"#,
+        r#"{"symbols":[{"symbol":"BTCUSD_PERP","contractStatus":"TRADING"}]}"#,
+    ];
+    let mut fixtures = Vec::new();
+    for (body, status) in bodies.into_iter().zip([200, 400, 200, 200]) {
+        fixtures.push(support::HttpFixture::new(status, "", body, None, false).await);
+    }
+    let folder = recording_folder::Folder::new("listings", "exchange-info");
+    let ended = record_listings(folder.target(), |host| {
+        let at = LISTINGS.iter().position(|listing| listing.2 == host);
+        fixtures[at.unwrap()].url.clone()
+    })
+    .await;
+
+    assert!(ended.unwrap_err().starts_with("usdm demo: "));
+    let written = folder.written();
+    assert_eq!(written["note"], recording::INCOMPLETE_NOTE);
+    assert_eq!(
+        LISTINGS.map(|(market, venue, ..)| written[market][venue]["evidence"].clone()),
+        [
+            json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSDT","contractType":"PERPETUAL","status":"TRADING"}]}),
+            json!({"httpStatus":400,"code":-1003,"msg":"Too many requests."}),
+            json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSD_PERP","contractType":7,"status":"TRADING"}]}),
+            json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSD_PERP","status":"TRADING"}]}),
+        ]
+    );
+    for fixture in fixtures {
+        fixture.finish().await;
+    }
+}
+
+#[tokio::test]
+async fn funding_information_that_cannot_be_read_is_recorded_as_a_failed_run() {
+    let body = r#"[{"symbol":"SUSHIUSDT","disclaimer":"true"}]"#;
+    let fixture = support::HttpFixture::new(200, "", body, None, false).await;
+    let folder = recording_folder::Folder::new("funding", "demo-coinm-funding-info");
+    let ended = record_funding(folder.target(), &fixture.url).await;
+    assert!(ended.unwrap_err().contains("ResponseDecodeFailed"));
+    let written = folder.written();
+    assert_eq!(written["note"], recording::INCOMPLETE_NOTE);
+    assert_eq!(
+        written["events"],
+        json!([{"reply":"GET fundingInfo","httpStatus":200,"raw":body}])
+    );
+    fixture.finish().await;
+}
+
+/// Without an answer there is nothing to write, and the error still says what happened.
+#[tokio::test]
+async fn a_public_read_without_an_answer_writes_nothing_and_keeps_its_failure() {
+    let fixture = support::HttpFixture::new(200, "", "{}", Some(99), false).await;
+    let folder = recording_folder::Folder::new("unanswered", "demo-coinm-funding-info");
+    let error = record_funding(folder.target(), &fixture.url)
+        .await
+        .unwrap_err();
+    assert!(error.contains("Transport") && error.contains("nothing was recorded"));
+    assert!(!folder.file().exists());
+
+    let listings = recording_folder::Folder::new("unanswered-listings", "exchange-info");
+    let ended = record_listings(listings.target(), |_| fixture.url.clone()).await;
+    assert!(ended.unwrap_err().contains("Transport"));
+    assert!(!listings.file().exists());
+    fixture.finish().await;
 }
 
 fn assert_listing_decodes_by_name(evidence: &serde_json::Value, market: &str, venue: &str) {

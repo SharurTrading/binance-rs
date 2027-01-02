@@ -65,22 +65,31 @@ production account never are. CI stays offline and credential-free.
   cargo test --test demo_order_echo_capture usdm_close_position -- --ignored --nocapture
   ```
 
-  A probe records before it checks anything, so a reply that this crate cannot read is kept.
+  A probe keeps the replies about single orders, algo orders, funding information and
+  exchange listings, and the events of the user stream it opens. It records them before it
+  reads them, so one that this crate cannot read is kept. It leaves out every other call,
+  such as the reads of positions and open orders, so a change in those replies never shows.
+
+  Of an exchange listing, a recording keeps only each row's symbol, contract type and status.
+  COIN-M's `contractStatus` is written as `status`. No comparison shows what Binance changes
+  in the rest of a listing, or in the order of its fields.
+
   A run that failed says so in the recording's `note`. Do not commit it as a complete one,
-  and move it away before you run the probe again on the same day. If
-  Binance sent a field that nobody classified, the probe writes nothing and names the field.
-  Classify it, then run the probe again.
+  and move it away before you run the probe again on the same day. If Binance sent something
+  that the check below refuses, such as a field that nobody classified or a reply that is not
+  JSON, the probe writes nothing and names the place. Classify a new field, then run the
+  probe again.
 
   No probe repeats `demo-spot-execution-reports`, `demo-coinm-algo-lifecycle` or
   `demo-coinm-post-only-refusal` yet. Scrub a newer one of these with `--scrub`.
 
 - **Scrub** happens before the file is written. Each account identifier and amount becomes
   a stand-in with the same JSON type, length, sign and zeros, and one real value has one
-  stand-in throughout the file. Fields, events, their order, symbols, enumeration values,
-  times, public prices, and the prices and sizes that the probe's own orders asked for stay
-  as Binance sent them. To scrub other recorded text, pipe it
-  through `python3 scripts/ci/check_recordings.py --scrub NAME`, where `NAME` is the
-  fixture's file name. Keep unscrubbed text out of the repository.
+  stand-in throughout the file, whose `scrub` member says so. The fields of each reply and
+  event, their order, symbols, enumeration values, times, public prices, and the prices and
+  sizes that the probe's own orders asked for stay as Binance sent them. To scrub other
+  recorded text, pipe it through `python3 scripts/ci/check_recordings.py --scrub NAME`, where
+  `NAME` is the fixture's file name. Keep unscrubbed text out of the repository.
 - **Check** with `python3 scripts/ci/check_recordings.py`. CI runs it too. In
   `tests/fixtures` it fails on a file that
   [recording_fields.json](scripts/ci/recording_fields.json) does not declare, on a recorded
@@ -90,34 +99,49 @@ production account never are. CI stays offline and credential-free.
   fails on text shaped like a key, signature, listen key, email address or public IP address.
 
   The check cannot recognise everything. Outside `tests/fixtures`, and in the synthetic
-  files there, it knows a recording only by a named time later than September 2026, or by a
-  case's `provenance`. An order reply without a time, or an amount in prose, passes. In a
-  recording, an identifier that only a message quotes can pass when it is short or holds no
-  digits. So keep recordings in `tests/fixtures`, and read what you commit.
+  files there, it knows a recording only by a named time later than September 2026, such as
+  `"E"` or `"updateTime"`. In the synthetic files a case's `provenance` also counts. An order
+  reply without a time, or an amount in prose, passes. In `schema/` it looks for credentials
+  only.
+
+  In a recording, it refuses a message or note that repeats a value of four or more characters
+  exactly as another field held it before a stand-in replaced it. Otherwise an amount in a
+  message passes, for example one that is rounded. So does an identifier there that is short,
+  holds no digits, or is split by dashes, commas or spaces. So keep recordings in
+  `tests/fixtures`, and read what you commit.
 - **Compare** a newer recording with an older one of the same run. This lists events and
   order states that came, went or arrived in another order, and for each one its added and
-  removed fields, changed types and field order, and changed enumeration values, flags,
-  codes, messages and HTTP status:
+  removed fields, changed types and field order, and changed symbols, assets, enumeration
+  values, flags, codes, messages, rate limits and HTTP status:
 
   ```sh
   python3 scripts/ci/compare_recordings.py OLDER NEWER
   ```
 
-  It ignores times, other numbers and stand-ins. It reports a number written with other
-  zeros, such as `1.0` for `1`, only where both recordings hold that number, because
-  Binance varies the decimal places itself. Not every difference is a change at Binance:
-  an order that filled in more parts adds events. In an exchange listing, which holds other
-  markets every day, only a value that no market had before counts.
+  It ignores stand-ins, times and every other number, except one that turns from `1` to
+  `1.0` or the like: it reports that only where both recordings hold the number, because
+  Binance varies the decimal places itself. It compares the HTTP status only where both
+  recordings state it. Not every difference is a change at Binance: an order that filled in
+  more parts adds events.
+
+  Exchange listings and funding information hold other markets every day. There it ignores
+  which markets came and went, and which market has which contract type or status. It reports
+  a value that no market had before, and a funding interval, cap or floor that changed for a
+  symbol in both recordings.
 
   The first comparison with an early recording also lists what that one left out:
 
   - The run of 2026-12-12 holds both futures markets in one file, so add `--only usdm` or
     `--only coinm` to compare a newer `demo-gte-gtc-usdm` or `demo-gte-gtc-coinm` file with
     it. It holds only the algo order's placement, its first `ALGO_UPDATE` and its query, so
-    every other reply and event of the newer run counts as added.
+    every other reply and event of the newer run counts as added. Its COIN-M event lacks the
+    account alias, so the field `i` counts as added too.
   - `demo-coinm-ws-order-echo` of 2026-12-12 holds no user events.
-  - The cross-margin files of 2026-10-11 hold sorted fields and only account updates.
+  - The cross-margin files of 2026-10-11 hold sorted fields and only account updates, no order
+    replies. The COIN-M one lacks the account alias `i` too.
   - `demo-coinm-funding-info` of 2026-10-03 holds one row of the reply.
+  - The two `public-exchange-info` files of 2026-10-11 hold production only, so the Demo
+    listings of a newer `exchange-info` file count as added.
 
 ## Local build cache
 

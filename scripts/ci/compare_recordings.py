@@ -4,13 +4,16 @@
 """Report what Binance changed between an older and a newer recording of the same run.
 
 Compares the events and replies: which ones came and in which order, each one's fields,
-field order, types, enumeration values, true and false, codes, messages and HTTP status, and
-how the same number is written. An event is known by its kind and the state it reports, so a
-fill that arrives before its order's NEW report is a change of order.
+field order, types, symbols, assets, enumeration values, true and false, codes, messages and
+HTTP status, and how the same number is written. Of the numbers themselves it compares those
+that Binance sets and a run does not: rate limits, and the funding interval, cap and floor of
+a symbol. An event is known by its kind and the state it reports, so a fill that arrives
+before its order's NEW report is a change of order.
 
-Ignores times, other numbers and stand-ins, which differ in every run, and the text that the
-recorder itself wrote around the events. A listing holds other markets every day, so only
-values that no market had before count there. Works offline.
+Ignores stand-ins, times and every other number, and the text that the recorder itself wrote
+around the events. Exchange listings and funding information hold other markets every day, so
+there it ignores which markets came and went, and reports only the values that no market had
+before. Works offline.
 """
 
 import argparse
@@ -25,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import recordings  # noqa: E402  (found beside this file, however it is started)
 
 LISTING = "listing "
+FUNDING = "GET fundingInfo"
 # The recordings of 2026-12-12 name their replies instead of listing them as events.
 NAMED_REPLIES = {
     "place": "order.place", "modify": "order.modify", "cancel": "order.cancel",
@@ -37,6 +41,12 @@ STATES = {
     "ACCOUNT_UPDATE": ("a.m",),
 }
 
+# Rows with numbers that Binance sets: the fields that name such a row, and its numbers.
+SETTINGS = (
+    (("rateLimitType", "interval", "intervalNum"), ("limit",)),
+    (("symbol",), ("fundingIntervalHours", "adjustedFundingRateCap", "adjustedFundingRateFloor")),
+)
+
 
 @dataclass(frozen=True)
 class Event:
@@ -46,6 +56,10 @@ class Event:
     reply: bool
     body: recordings.Node
     http_status: str | None = None
+
+    def many_markets(self) -> bool:
+        """Whether this holds a row for every market there is, and so other rows every day."""
+        return self.reply and (self.kind == FUNDING or self.kind.startswith(LISTING))
 
     def label(self) -> str:
         """The kind, and the state that an event reports."""
@@ -81,7 +95,9 @@ def events(node, place=""):
             label = NAMED_REPLIES[name]
             yield Event(label or kind(child), label is not None, child)
         elif name == "evidence":
-            yield Event(f"{LISTING}{place}".rstrip(), True, child)
+            # The listings of 2026-10-11 are from production and do not name it.
+            named = place.endswith(("production", "demo"))
+            yield Event(LISTING + (place if named else f"{place} production".strip()), True, child)
         elif child.kind == "object":
             yield from events(child, f"{place} {name}".strip())
 
@@ -95,12 +111,13 @@ def kind(body) -> str:
 class Shape:
     """What a value looks like apart from the data that differs in every run, by field."""
 
-    def __init__(self, body):
-        self.types, self.orders, self.constants, self.numbers = {}, {}, {}, {}
+    def __init__(self, event: Event):
+        body, self.many_markets = event.body, event.many_markets()
+        self.types, self.orders, self.constants, self.numbers, self.settings = {}, {}, {}, {}, {}
         # How many objects a path has, and in how many of them each field is present.
         self.rows, self.present = Counter(), Counter()
-        event = recordings.EVENTS.get(kind(body))
-        self._read(body, "", event if event is not None else recordings.FIELDS, event is not None)
+        fields = recordings.EVENTS.get(kind(body))
+        self._read(body, "", fields if fields is not None else recordings.FIELDS, fields is not None)
 
     def _read(self, node, path, classes, nested):
         self.types.setdefault(path, set()).add("empty string" if node.value == "" else node.kind)
@@ -110,6 +127,10 @@ class Shape:
         elif node.kind == "object":
             self.rows[path] += 1
             self.orders.setdefault(path, set()).add(tuple(name for name, _ in node.value))
+            for names, numbers in SETTINGS:
+                if {*names, *numbers} & members(node).keys() > {*names}:
+                    row = f"{path} {' '.join(field(node, name) for name in names)}".strip()
+                    self.settings[row] = {name: field(node, name) for name in numbers}
             for name, child in node.value:
                 place = recordings.step(path, name).lstrip(".")
                 self.present[path, place] += 1
@@ -117,9 +138,10 @@ class Shape:
         elif node.kind != "null":
             plain = path.replace("[]", "")
             held = classes.get(plain if nested else plain.rpartition(".")[2])
+            fixed = held in ("enumeration", "text") or (held == "symbol" and not self.many_markets)
             if node.kind == "boolean":
                 self.constants.setdefault(path, set()).add(str(node.value).lower())
-            elif held in ("enumeration", "text") or plain.rpartition(".")[2] == "code":
+            elif fixed or node.value in ("true", "false") or plain.rpartition(".")[2] == "code":
                 self.constants.setdefault(path, set()).add(node.value)
             elif recordings.PLAIN_DECIMAL.fullmatch(node.value):
                 self.numbers.setdefault(path, {}).setdefault(Decimal(node.value), set()).add(node.value)
@@ -164,10 +186,9 @@ def moved(order: tuple, known: set) -> bool:
 
 def value_differences(label: str, old: Shape, new: Shape, ignored=()):
     """Values that Binance chose and that should not differ between two runs."""
-    listing = label.startswith(LISTING)
     for path in old.constants.keys() & new.constants.keys() - set(ignored):
         before, after = old.constants[path], new.constants[path]
-        came, went = sorted(after - before), [] if listing else sorted(before - after)
+        came, went = sorted(after - before), [] if new.many_markets else sorted(before - after)
         if len(before) == len(after) == 1 and came:
             yield f"{label}: {path} changed from {min(before)!r} to {came[0]!r}"
         else:
@@ -178,6 +199,20 @@ def value_differences(label: str, old: Shape, new: Shape, ignored=()):
             before, after = old.numbers[path][number], new.numbers[path][number]
             if after - before:
                 yield f"{label}: {path} writes {min(before)} as {min(after - before)}"
+    for row in old.settings.keys() & new.settings.keys():
+        for name, before in old.settings[row].items():
+            after = new.settings[row][name]
+            # A field that is missing or null on one side is reported as that.
+            if not {"?", "None"} & {before, after} and by_value(before) != by_value(after):
+                yield f"{label}: {name} of {row} changed from {before} to {after}"
+    if not new.many_markets:
+        yield from (f"{label}: added row {row}" for row in new.settings.keys() - old.settings.keys())
+        yield from (f"{label}: removed row {row}" for row in old.settings.keys() - new.settings.keys())
+
+
+def by_value(text: str):
+    """A number by its value, however it is written, and any other text as it is."""
+    return Decimal(text) if recordings.PLAIN_DECIMAL.fullmatch(text) else text
 
 
 def order_differences(old: list, new: list):
@@ -229,7 +264,7 @@ def differences(old, new) -> list:
     for label, before, after, ignored in pairs:
         if None not in (before.http_status, after.http_status) and before.http_status != after.http_status:
             report.append(f"{label}: HTTP status changed from {before.http_status} to {after.http_status}")
-        shapes = Shape(before.body), Shape(after.body)
+        shapes = Shape(before), Shape(after)
         report += sorted([*field_differences(label, *shapes), *value_differences(label, *shapes, ignored)])
     return report
 

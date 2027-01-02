@@ -52,7 +52,7 @@ impl Target {
             return Err(format!("{} exists already", path.display()));
         }
         let target = Self { path };
-        let empty = |credentialed: bool| json!({"credentialed": credentialed, "endpoint": "https://demo-fapi.binance.com"});
+        let empty = |credentialed: bool| json!({"credentialed": credentialed, "scrub": SCRUB_NOTE, "endpoint": "https://demo-fapi.binance.com"});
         target
             .scrubbed(&empty(true))
             .or_else(|_| target.scrubbed(&empty(false)))?;
@@ -117,6 +117,7 @@ impl Target {
     }
 
     /// Writes the recording of a run, marked if the run failed, and passes its outcome on.
+    /// There is no other way to write one, so every probe has to say how its run went.
     pub fn save_with<T>(
         self,
         mut recording: Value,
@@ -135,7 +136,7 @@ impl Target {
     }
 
     /// Scrubs the recording and writes it, never over an earlier one.
-    pub fn save(self, recording: &Value) -> Result<(), String> {
+    fn save(self, recording: &Value) -> Result<(), String> {
         if recording["events"].as_array().is_some_and(Vec::is_empty) {
             return Err("nothing was recorded".to_owned());
         }
@@ -153,7 +154,8 @@ impl Target {
 pub struct Recorder(Arc<Mutex<Vec<Value>>>);
 
 impl Recorder {
-    fn push(&self, entry: Value) {
+    /// Adds a frame that a probe read from a stream of its own.
+    pub fn push(&self, entry: Value) {
         self.0.lock().unwrap().push(entry);
     }
 
@@ -163,8 +165,9 @@ impl Recorder {
     }
 
     /// A loopback REST endpoint that passes each request on to `upstream` once and records the
-    /// replies about orders and funding information. The reads a probe polls for its cleanup
-    /// are left out, because their number differs from run to run.
+    /// replies about orders, funding information and exchange listings, before the client reads
+    /// them. Every other call is left out: a listen key is a secret, and the number of position
+    /// and open-order reads that a cleanup needs differs from run to run.
     pub async fn rest(&self, upstream: &str) -> Relay {
         let (recorder, upstream) = (self.clone(), upstream.to_owned());
         let client = reqwest::Client::builder()
@@ -437,7 +440,10 @@ async fn forward(
     let body = reply.bytes().await.ok()?;
     // The path without its query, which carries the signature: `/fapi/v1/algoOrder` is `algoOrder`.
     let call = target.split('?').next()?.splitn(4, '/').nth(3)?;
-    if matches!(call, "order" | "order/test" | "algoOrder" | "fundingInfo") {
+    if matches!(
+        call,
+        "order" | "order/test" | "algoOrder" | "fundingInfo" | "exchangeInfo"
+    ) {
         recorder.push(json!({
             "reply": format!("{method} {call}"),
             "httpStatus": status.as_u16(),

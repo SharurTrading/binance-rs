@@ -220,20 +220,24 @@ class Scrubber:
 
     def scrub(self, text: str, path: str = "$") -> str:
         """The recording with stand-ins; everything that is not account data stays as written."""
-        result = self._edit(text, parse(text), path, None, "")
-        for place, kept in self._kept:
-            if any(self._repeats(kind, value, kept) for value, kind in self._replaced.items()):
+        root = parse(text)
+        if root.kind not in ("object", "array"):
+            self.problems.append(f"{path} is not a JSON object or list")
+            return text
+        result = self._edit(text, root, path, None, "")
+        for place, held, kept in self._kept:
+            if any(self._repeats(kind, value, held, kept) for value, kind in self._replaced.items()):
                 self.problems.append(f"{place} repeats a value that a stand-in replaced elsewhere")
         return result
 
     @staticmethod
-    def _repeats(kind: str, value: str, kept: str) -> bool:
-        """Whether a public field still shows an account value.
+    def _repeats(kind: str, value: str, held: str, kept: str) -> bool:
+        """Whether a public field, which is classified as `held`, still shows an account value.
 
         A price or size that the order asked for may equal the one it got, so an amount counts
         only when text quotes it.
         """
-        if len(value) < TELLING or (kind == "amount" and PLAIN_DECIMAL.fullmatch(kept)):
+        if len(value) < TELLING or (kind == "amount" and held != "text"):
             return False
         return re.search(rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])", kept) is not None
 
@@ -294,7 +298,7 @@ class Scrubber:
 
     def _public(self, node, path, kind):
         value = node.value
-        self._kept.append((path, value))
+        self._kept.append((path, kind, value))
         if path.endswith(".raw"):
             self.problems.append(f"{path} holds a frame that is not readable JSON")
         elif kind == "enumeration" and value not in SPELLINGS and not SPELLING.fullmatch(value):

@@ -20,14 +20,17 @@ mod support;
 #[path = "support/recording.rs"]
 mod recording;
 
+#[path = "support/recording_folder.rs"]
+mod recording_folder;
+
 use binance_client::usdm::{
     Config, Environment, RestClient, WsClient, rest_requests::QueryAlgoOrder, ws_requests,
 };
 use binance_client::{Credentials, RequestId, WeightPools};
 use futures_util::{SinkExt, StreamExt};
 use recording::{INCOMPLETE_NOTE, QUIET, Recorder, SCRUB_NOTE, Target, told};
+use recording_folder::Folder;
 use serde_json::{Value, json};
-use std::path::PathBuf;
 use std::time::Duration;
 use support::{FixedClock, HttpFixture, deadline};
 use tokio::net::TcpListener;
@@ -38,30 +41,8 @@ const ORDER: &str = "8389765519993908929";
 const CLIENT: &str = "web_K7pQ2mXv9";
 const ALIAS: &str = "TmXqRsAuVz";
 const WALLET: &str = "18273.64550912";
+const RUN: &str = "demo-gte-gtc-usdm";
 const ENDPOINT: &str = "https://demo-fapi.binance.com";
-
-/// A place for one test's fixture, removed when the test ends. The fixture is named for today,
-/// because a recording may only hold times near the day in its name.
-struct Folder(PathBuf, String);
-impl Folder {
-    fn new(test: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("binance-{test}-{}", std::process::id()));
-        std::fs::create_dir_all(&path).unwrap();
-        let today = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
-        Self(path, format!("demo-gte-gtc-usdm-{}.json", today.date()))
-    }
-    fn target(&self) -> Target {
-        Target::new(self.file()).unwrap()
-    }
-    fn file(&self) -> PathBuf {
-        self.0.join(&self.1)
-    }
-}
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 fn frames() -> [String; 3] {
     let now = jiff::Timestamp::now().as_millisecond();
@@ -85,13 +66,13 @@ fn assert_no_account_value(text: &str) {
 }
 
 async fn assert_passes_the_check(test: &str, recorder: &Recorder) {
-    let folder = Folder::new(test);
+    let folder = Folder::new(test, RUN);
     folder
         .target()
         .end_run(recorder, [], "usdm", ENDPOINT, Ok(()))
         .await
         .unwrap();
-    assert_no_account_value(&std::fs::read_to_string(folder.file()).unwrap());
+    assert_no_account_value(&folder.text());
 }
 
 fn demo_client(url: &str) -> RestClient {
@@ -139,7 +120,7 @@ async fn user_stream(frames: Vec<String>, close: bool) -> String {
 
 #[tokio::test]
 async fn a_run_is_written_in_arrival_order_with_stand_ins_and_never_twice() {
-    let folder = Folder::new("run");
+    let folder = Folder::new("run", RUN);
     let recorder = Recorder::default();
     let frames = frames();
     let url = user_stream(frames.to_vec(), false).await;
@@ -152,9 +133,9 @@ async fn a_run_is_written_in_arrival_order_with_stand_ins_and_never_twice() {
         .await
         .unwrap();
 
-    let text = std::fs::read_to_string(folder.file()).unwrap();
+    let text = folder.text();
     assert_no_account_value(&text);
-    let written: Value = serde_json::from_str(&text).unwrap();
+    let written = folder.written();
     assert_eq!(written["scrub"], SCRUB_NOTE);
     let raw: Vec<_> = written["events"]
         .as_array()
@@ -177,16 +158,19 @@ async fn a_run_is_written_in_arrival_order_with_stand_ins_and_never_twice() {
     assert!(Target::new(folder.file()).is_err());
     let again = second.end_run(&recorder, [], "usdm", ENDPOINT, Ok(()));
     assert!(again.await.is_err());
-    assert_eq!(std::fs::read_to_string(folder.file()).unwrap(), text);
+    assert_eq!(folder.text(), text);
 }
 
 #[test]
 fn a_field_nobody_classified_stops_the_recording_without_showing_it() {
-    let folder = Folder::new("unclassified");
+    let folder = Folder::new("unclassified", RUN);
     let raw = format!(r#"{{"orderId":{ORDER},"brandNewField":"{CLIENT}"}}"#);
     let error = folder
         .target()
-        .save(&json!({"credentialed":true,"endpoint":ENDPOINT,"events":[{"raw":raw}]}))
+        .save_with::<()>(
+            json!({"credentialed":true,"scrub":SCRUB_NOTE,"endpoint":ENDPOINT,"events":[{"raw":raw}]}),
+            Ok(()),
+        )
         .unwrap_err();
     assert!(error.contains("$.events[0].raw.brandNewField"), "{error}");
     assert_no_account_value(&error);
@@ -204,10 +188,13 @@ fn a_credential_in_a_reply_is_not_written_and_not_shown() {
         json!({"symbol":key.to_uppercase()}),
     ];
     for reply in replies {
-        let folder = Folder::new("credential");
+        let folder = Folder::new("credential", RUN);
         let error = folder
             .target()
-            .save(&json!({"credentialed":true,"endpoint":ENDPOINT,"events":[{"raw":reply.to_string()}]}))
+            .save_with::<()>(
+                json!({"credentialed":true,"scrub":SCRUB_NOTE,"endpoint":ENDPOINT,"events":[{"raw":reply.to_string()}]}),
+                Ok(()),
+            )
             .unwrap_err();
         for value in [key.as_str(), "a1b2c3d4a1b2", "someone", "AB3DE6GH"] {
             assert!(!error.contains(value), "the refusal shows a credential");
@@ -221,7 +208,7 @@ fn a_credential_in_a_reply_is_not_written_and_not_shown() {
 async fn a_reply_the_client_cannot_read_is_recorded_before_the_run_fails() {
     let body = format!(r#"{{"algoStatus":"NEW","algoId":"{ORDER}"}}"#);
     let fixture = HttpFixture::new(200, "", &body, None, false).await;
-    let folder = Folder::new("undecodable");
+    let folder = Folder::new("undecodable", RUN);
     let (target, recorder) = (folder.target(), Recorder::default());
     let relay = recorder.rest(&fixture.url).await;
     let client = demo_client(&relay.url);
@@ -232,9 +219,9 @@ async fn a_reply_the_client_cannot_read_is_recorded_before_the_run_fails() {
         .await;
 
     assert!(ended.unwrap_err().contains("ResponseDecodeFailed"));
-    let text = std::fs::read_to_string(folder.file()).unwrap();
+    let text = folder.text();
     assert_no_account_value(&text);
-    let written: Value = serde_json::from_str(&text).unwrap();
+    let written = folder.written();
     assert_eq!(written["note"], INCOMPLETE_NOTE);
     assert_eq!(
         written["events"],
@@ -246,7 +233,7 @@ async fn a_reply_the_client_cannot_read_is_recorded_before_the_run_fails() {
 
 #[tokio::test]
 async fn a_run_that_recorded_nothing_writes_nothing_and_keeps_its_failure() {
-    let folder = Folder::new("nothing");
+    let folder = Folder::new("nothing", RUN);
     let ended = folder
         .target()
         .end_run::<()>(
@@ -263,7 +250,7 @@ async fn a_run_that_recorded_nothing_writes_nothing_and_keeps_its_failure() {
 }
 
 #[tokio::test]
-async fn the_rest_relay_records_orders_test_orders_and_funding_but_no_other_read() {
+async fn the_rest_relay_records_orders_funding_and_listings_but_no_other_call() {
     let fixture = HttpFixture::new(200, "", "{}", None, false).await;
     let recorder = Recorder::default();
     let relay = recorder.rest(&fixture.url).await;
@@ -273,6 +260,8 @@ async fn the_rest_relay_records_orders_test_orders_and_funding_but_no_other_read
         "/fapi/v1/time",
         "/dapi/v1/fundingInfo",
         "/fapi/v1/listenKey",
+        "/fapi/v2/positionRisk",
+        "/fapi/v1/exchangeInfo",
         "/fapi/v1/order?symbol=BTCUSDT",
     ] {
         let reply = client.get(format!("{}{path}", relay.url)).send().await;
@@ -287,12 +276,20 @@ async fn the_rest_relay_records_orders_test_orders_and_funding_but_no_other_read
         .iter()
         .map(|event| &event["reply"])
         .collect();
-    assert_eq!(replies, ["GET order/test", "GET fundingInfo", "GET order"]);
+    assert_eq!(
+        replies,
+        [
+            "GET order/test",
+            "GET fundingInfo",
+            "GET exchangeInfo",
+            "GET order"
+        ]
+    );
 }
 
 #[test]
 fn a_target_is_refused_before_the_probe_runs_when_its_name_is_not_declared() {
-    let folder = Folder::new("undeclared");
+    let folder = Folder::new("undeclared", RUN);
     assert!(Target::new(folder.0.join("something-else-2027-02-03.json")).is_err());
 }
 
@@ -308,7 +305,7 @@ fn every_probe_writes_under_a_declared_name() {
         "demo-coinm-funding-info",
         "exchange-info",
     ] {
-        let folder = Folder::new(run);
+        let folder = Folder::new(run, RUN);
         assert!(
             Target::new(folder.0.join(format!("{run}-2027-02-03.json"))).is_ok(),
             "{run}"

@@ -27,7 +27,7 @@ UUID = "0199c0de-4a5b-7c6d-8e9f-a0b1c2d3e4f5"
 WALLET, PROFIT, ENTRY = "18273.64550912", "-3.0718", "63402.7"
 # A time on the day in NAME, and identifiers that only look like a time.
 NOW = "1801612800001"
-ALGO, SHORT_ORDER = "1000000324500001", "1740100001"
+ALGO, SHORT_ORDER = "1234567890123456", "1740100001"
 RECENT = checker.recordings.FIRST_RECORDING_MS + 1
 ACCOUNT_VALUES = (ORDER, ALIAS, CLIENT, UUID, WALLET, PROFIT.lstrip("-"), ENTRY)
 
@@ -47,7 +47,7 @@ def recording(frames=None, **fields) -> str:
     frames = FRAMES if frames is None else frames
     return json.dumps({
         "run": "made-up", "credentialed": True, "endpoint": "https://demo-fapi.binance.com",
-        **fields, "events": [{"raw": frame} for frame in frames],
+        "scrub": checker.STAND_INS, **fields, "events": [{"raw": frame} for frame in frames],
     }, indent=2) + "\n"
 
 
@@ -134,6 +134,13 @@ class ScrubTests(unittest.TestCase):
                     code, text, messages = scrub(recording([json.dumps(frame) for frame in frames]))
                     self.assertEqual((code, text), (1, ""))
                     self.assertIn(f".raw.{field} repeats a value", messages)
+                    self.assertNotIn(value, messages)
+        # A message may hold the value and nothing else.
+        for value in (ENTRY, "-" + ENTRY, SHORT_ORDER):
+            for frames in ([placed, {"msg": value}], [{"msg": value}, placed]):
+                with self.subTest(message=value):
+                    code, text, messages = scrub(recording([json.dumps(frame) for frame in frames]))
+                    self.assertEqual((code, text), (1, ""))
                     self.assertNotIn(value, messages)
         # The price an order asked for is public, also when it is the price it got.
         self.assertEqual(scrub(recording([json.dumps({"avgPrice": ENTRY, "price": ENTRY})]))[0], 0)
@@ -293,6 +300,19 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(problems(recording([], credentialed=False)))
         self.assertEqual(problems(recording([], endpoint="wss://testnet.binancefuture.com")), [])
 
+    def test_an_account_recording_says_that_its_values_are_stand_ins(self):
+        for scrub_note in ("", "Nothing was replaced.", None):
+            self.assertTrue(any(one.startswith("$.scrub ") for one in problems(recording([], scrub=scrub_note))))
+        unsaid = json.loads(recording([]))
+        del unsaid["scrub"]
+        self.assertTrue(any(one.startswith("$.scrub ") for one in problems(json.dumps(unsaid))))
+
+    def test_a_recording_is_an_object_or_a_list(self):
+        for text in ("null", "7", json.dumps(ALIAS)):
+            found = problems(text)
+            self.assertIn("$ is not a JSON object or list", found)
+            self.assertNotIn(ALIAS, "".join(found))
+
     def test_a_public_recording_holds_no_account_field(self):
         name = "exchange-info-2027-02-03.json"
         listing = {"credentialed": False, "usdm": {"evidence": {"symbols": [{"symbol": "BTCUSDT"}]}}}
@@ -362,6 +382,40 @@ class CheckTests(unittest.TestCase):
                          ["$.cases[0].o.i is not a stand-in"])
         event["E"] = 1_700_000_000_000
         self.assertEqual(problems(json.dumps({"cases": [event]}), "stream-shapes.json"), [])
+
+    def test_a_recorded_event_held_as_text_in_a_synthetic_file_follows_them_too(self):
+        def frame(time):
+            return json.dumps({"e": "ACCOUNT_UPDATE", "E": time, "i": ALIAS, "a": {"B": [{"a": "USDT", "wb": WALLET}]}})
+
+        raw, old = frame(RECENT), frame(1_700_000_000_000)
+        for name in ("stream-shapes.json", "response-shapes.json"):
+            for held in (raw, json.dumps({"data": raw})):
+                with self.subTest(name=name, held=held[:9]):
+                    inner = "" if held is raw else ".data"
+                    self.assertEqual(problems(json.dumps({"cases": [{"raw": held}]}), name),
+                                     [f"$.cases[0].raw{inner}.i is not a stand-in",
+                                      f"$.cases[0].raw{inner}.a.B[0].wb is not a stand-in"])
+            # An account recording saved under the wrong name.
+            self.assertTrue(problems(recording([raw]), name))
+            for held in ("got " + raw, raw + "\n" + raw):
+                found = problems(json.dumps({"cases": [{"note": held}]}), name)
+                self.assertEqual([one.split(" ")[0] for one in found], ["$.cases[0].note"])
+                self.assertNotIn(WALLET, "".join(found))
+            self.assertEqual(problems(json.dumps({"cases": [{"raw": old}, {"raw": "got " + old}]}), name), [])
+
+    def test_a_case_that_says_it_is_recorded_holds_a_checked_reply(self):
+        def found(**case):
+            return problems(json.dumps([{"provenance": "recorded-demo-probe", **case}]), "stream-shapes.json")
+
+        reply = json.dumps({"orderId": int(ORDER)})
+        self.assertEqual(found(response=reply), ["$[0].response.orderId is not a stand-in"])
+        self.assertEqual(found(response=json.dumps({"orderId": 1000000000000000001})), [])
+        for response in (f"order {ORDER}", None, 7, True):
+            with self.subTest(response=response):
+                self.assertEqual(found(response=response), ["$[0].response is not a JSON object or list"])
+        # What lies beside the reply is checked as well.
+        beside = {"updateTime": RECENT, "orderId": int(ORDER)}
+        self.assertEqual(found(response={}, sent=beside), ["$[0].sent.orderId is not a stand-in"])
 
     def test_a_recorded_reply_in_a_synthetic_file_follows_them_too_but_a_documented_one_does_not(self):
         source = "https://developers.binance.com/en/docs/example"

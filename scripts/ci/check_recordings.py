@@ -28,6 +28,8 @@ QUOTED_TIME = re.compile(rf"\"(?:{TIME_NAME})\\?\"\s*:\s*\\?\"?([0-9][0-9_]{{9,}
 QUOTED_SECRET = re.compile(
     r"(?i)\"(?:listenKey|listenToken|apiKey|secretKey|token|signature)\\?\"\s*:\s*\\?\""
     r"(?!synthetic|[a-z]+(?:-[a-z]+)+\\?\")[^\"\\<{]{16,}")
+# Every account recording says so, because nobody can tell a stand-in from a real value.
+STAND_INS = "Account identifiers and amounts are stand-ins."
 HOST = re.compile(r"(?i)(?:[a-z0-9-]+\.)*binance[a-z]*\.[a-z]+")
 
 
@@ -77,24 +79,31 @@ def quoted_problems(text: str):
             yield f"{line(text, match.start())}: quotes a recorded event; keep the recording in {FIXTURES}"
 
 
-def recorded_events(node, path="$"):
-    """Recorded events and replies in a synthetic file: a case that says so, and any object with
-    a time as young as the recordings."""
-    if node.kind == "object":
-        members = dict(node.value)
-        provenance = members.get("provenance")
-        if provenance is not None and str(provenance.value).startswith("recorded"):
-            yield (f"{path}.response", members["response"]) if "response" in members else (path, node)
-            return
-        if any(re.fullmatch(TIME_NAME, name) and child.kind in ("string", "number") and is_recorded_time(child.value)
-               for name, child in node.value):
-            yield path, node
-            return
-        for name, child in node.value:
-            yield from recorded_events(child, recordings.step(path, name))
+def synthetic_problems(text, node, path="$"):
+    """Why `node`, a value in the JSON `text` of a synthetic file, must not be committed.
+
+    The recorded events and replies there are a case that says so, and any object with a time
+    as young as the recordings. Both may also be held as text.
+    """
+    if node.kind == "string":
+        if (inner := recordings.embedded(node)) is not None:
+            yield from synthetic_problems(node.value, inner, path)
+        elif any(quoted_problems(node.value)):
+            yield f"{path} quotes a recorded event in other text, where its fields cannot be checked"
     elif node.kind == "array":
         for index, child in enumerate(node.value):
-            yield from recorded_events(child, f"{path}[{index}]")
+            yield from synthetic_problems(text, child, f"{path}[{index}]")
+    elif node.kind == "object":
+        names = {name for name, _ in node.value}
+        says_so = any(name == "provenance" and str(child.value).startswith("recorded") for name, child in node.value)
+        if (says_so and "response" not in names) or any(
+                re.fullmatch(TIME_NAME, name) and child.kind in ("string", "number") and is_recorded_time(child.value)
+                for name, child in node.value):
+            yield from account_problems(text, node, path)
+            return
+        for name, child in node.value:
+            check_child = account_problems if says_so and name == "response" else synthetic_problems
+            yield from check_child(text, child, recordings.step(path, name))
 
 
 def scrubbed(name: str, text: str):
@@ -109,6 +118,9 @@ def scrubbed(name: str, text: str):
     if credentialed is None or credentialed.value is not (kind == "account"):
         problems.append(f"$.credentialed must be {str(kind == 'account').lower()} in a recording declared {kind}")
     if kind == "account":
+        scrub = members.get("scrub")
+        if scrub is None or not str(scrub.value).startswith(STAND_INS):
+            problems.append(f"$.scrub must begin with {STAND_INS!r}")
         hosts = [host.lower() for host in HOST.findall(text)]
         if not hosts or any("demo" not in host and "testnet" not in host for host in hosts):
             problems.append("an account recording names its Demo endpoint, and no production one")
@@ -134,18 +146,18 @@ def fixture_problems(name: str, data: bytes):
     yield from (f"{place}: {found}" for place, found in recordings.credential_places(
         root, recorded=kind != "synthetic"))
     if kind == "synthetic":
-        for path, node in recorded_events(root):
-            yield from account_problems(text[node.start:node.end], path)
+        yield from synthetic_problems(text, root)
     elif kind is not None:
         _, problems, changed = scrubbed(name, text)
         yield from problems
         yield from (f"{place} is not a stand-in" for place in changed)
 
 
-def account_problems(text: str, path: str):
-    """Why one recorded event must not be committed."""
+def account_problems(text, node, path):
+    """Why `node`, one recorded event or reply in the JSON `text`, must not be committed."""
     scrubber = recordings.Scrubber()
-    scrubber.scrub(text, path)
+    held_as_text = recordings.embedded(node) is not None
+    scrubber.scrub(node.value if held_as_text else text[node.start:node.end], path)
     yield from scrubber.problems
     yield from (f"{place} is not a stand-in" for place in scrubber.changed)
 

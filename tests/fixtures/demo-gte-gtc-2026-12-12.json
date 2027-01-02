@@ -3,6 +3,7 @@
   "observedAt": "2026-12-12",
   "credentialed": true,
   "authorization": "operator-supplied testnet credentials; owned positions opened and fully closed by the probe",
+  "scrub": "Account identifiers and amounts are stand-ins. The COIN-M event lacks the account-alias field that Binance sends. Everything else is as Binance sent it.",
   "usdm": {
     "endpoint": "https://demo-fapi.binance.com",
     "streamEndpoint": "wss://demo-fstream.binance.com/private/ws/<listenKey>",

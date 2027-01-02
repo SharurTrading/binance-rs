@@ -123,6 +123,59 @@ class CompareTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assert_reply_change((before,), (after,), expected)
 
+    def test_changed_assets_and_symbols(self):
+        fill = '{"e":"ORDER_TRADE_UPDATE","o":{"s":"BTCUSDT","x":"TRADE","X":"FILLED","N":"USDT","ma":"USDT"}}'
+        account = ('{"e":"ACCOUNT_UPDATE","a":{"m":"ORDER","B":[{"a":"USDT","wb":"5"}],'
+                   '"P":[{"s":"BTCUSDT","ma":"USDT"}]}}')
+        reply = ("POST order", '{"symbol":"BTCUSD_PERP","pair":"BTCUSD"}')
+        for before, old, new, expected in [
+            (fill, '"N":"USDT"', '"N":"BNB"', "ORDER_TRADE_UPDATE TRADE/FILLED: o.N changed from 'USDT' to 'BNB'"),
+            (fill, '"ma":"USDT"', '"ma":"BTC"', "ORDER_TRADE_UPDATE TRADE/FILLED: o.ma changed from 'USDT' to 'BTC'"),
+            (account, '"ma":"USDT"', '"ma":"BTC"', "ACCOUNT_UPDATE ORDER: a.P[].ma changed from 'USDT' to 'BTC'"),
+            (account, '"a":"USDT"', '"a":"BTC"', "ACCOUNT_UPDATE ORDER: a.B[].a changed from 'USDT' to 'BTC'"),
+            (account, '"s":"BTCUSDT"', '"s":"BTCUSDC"', "ACCOUNT_UPDATE ORDER: a.P[].s changed from 'BTCUSDT' to 'BTCUSDC'"),
+            (reply, "BTCUSD_PERP", "BTCUSD_270326", "POST order: symbol changed from 'BTCUSD_PERP' to 'BTCUSD_270326'"),
+            (reply, '"BTCUSD"', '"BTCUSDT"', "POST order: pair changed from 'BTCUSD' to 'BTCUSDT'"),
+        ]:
+            after = before.replace(old, new) if isinstance(before, str) else (before[0], before[1].replace(old, new))
+            with self.subTest(expected=expected):
+                self.assert_reports([after], expected, old=[before])
+
+    def test_a_flag_written_as_text(self):
+        self.assert_reply_change(('{"reduceOnly":"true"}',), ('{"reduceOnly":"false"}',),
+                                 "reduceOnly changed from 'true' to 'false'")
+
+    def test_changed_rate_limits(self):
+        def limits(*rows):
+            return (json.dumps({"rateLimits": [
+                {"rateLimitType": kind, "interval": "MINUTE", "intervalNum": every, "limit": limit, "count": count}
+                for kind, every, limit, count in rows]}),)
+
+        weight = ("REQUEST_WEIGHT", 1, 6000, 5)
+        before = limits(weight, ("ORDERS", 1, 1200, 4))
+        self.assertEqual(compare([("POST order", *before)],
+                                 [("POST order", *limits(("ORDERS", 1, 1200, 9), weight))])[0], 0)
+        self.assert_reply_change(before, limits(weight, ("ORDERS", 1, 600, 4)),
+                                 "limit of rateLimits[] ORDERS MINUTE 1 changed from 1200 to 600")
+        self.assert_reply_change(before, limits(weight, ("ORDERS", 5, 1200, 4)),
+                                 "added row rateLimits[] ORDERS MINUTE 5", "removed row rateLimits[] ORDERS MINUTE 1")
+
+    def test_funding_information_is_compared_symbol_by_symbol(self):
+        def funding(*rows):
+            return [("GET fundingInfo", json.dumps([
+                {"symbol": symbol, "adjustedFundingRateCap": cap, "fundingIntervalHours": hours}
+                for symbol, cap, hours in rows]))]
+
+        old = funding(("AAA", "0.0075", 8), ("BBB", "0.02", 4))
+        self.assertEqual(compare(old, funding(("CCC", "0.03", 1), ("AAA", "0.0075", 8)))[0], 0)
+        self.assert_reports(funding(("BBB", "0.02", 4), ("AAA", "0.0200", 1)),
+                            "GET fundingInfo: [].adjustedFundingRateCap writes 0.02 as 0.0200",
+                            "GET fundingInfo: adjustedFundingRateCap of [] AAA changed from 0.0075 to 0.0200",
+                            "GET fundingInfo: fundingIntervalHours of [] AAA changed from 8 to 1", old=old)
+        self.assert_reports(funding(("AAA", None, 8)),
+                            "GET fundingInfo: [].adjustedFundingRateCap changed type from string to null",
+                            old=funding(("AAA", "0.0075", 8)))
+
     def test_changed_http_status(self):
         self.assert_reply_change(("{}", 400), ("{}", 200), "HTTP status changed from 400 to 200")
         self.assertEqual(compare([("POST order", "{}")], [("POST order", "{}", 200)])[0], 0)
@@ -151,6 +204,17 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare(old, listing(("CCC", "TRADING")))[0], 0)
         self.assert_reports(listing(("AAA", "PAUSED")), "listing usdm demo: new value 'PAUSED' in symbols[].status",
                             old=old)
+
+    def test_a_listing_that_names_no_venue_is_from_production(self):
+        listing = {"evidence": {"symbols": [{"symbol": "AAA", "status": "TRADING"}]}}
+        changed = {"evidence": {"symbols": [{"symbol": "AAA", "status": "PAUSED"}]}}
+        old = json.dumps({"usdm": listing})
+        self.assertEqual(compare(old, json.dumps({"usdm": {"production": listing}}))[0], 0)
+        new = json.dumps({"usdm": {"production": changed, "demo": listing}})
+        expected = "symbols[].status changed from 'TRADING' to 'PAUSED'"
+        self.assert_reports(new, "added event listing usdm demo", f"listing usdm production: {expected}", old=old)
+        self.assertEqual(compare(old, new, "--only", "usdm")[1][:-1],
+                         ["added event listing demo", f"listing production: {expected}"])
 
     def test_a_committed_recording_equals_itself_and_can_be_narrowed_to_a_market(self):
         path = Path(comparer.__file__).parents[2] / "tests/fixtures/demo-gte-gtc-2026-12-12.json"

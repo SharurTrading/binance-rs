@@ -4,6 +4,7 @@
   "credentialed": true,
   "authorization": "operator-supplied testnet credentials; placed order was modified then cancelled by the probe",
   "endpoint": "wss://testnet.binancefuture.com/ws-dapi/v1",
+  "scrub": "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.",
   "note": "Session logon refused HMAC keys (-4056); each order request was signed individually (apiKey, timestamp, signature).",
   "place": {
     "id": "100000001",

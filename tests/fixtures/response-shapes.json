@@ -36275,7 +36275,7 @@
       "operation": "newOrder",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "symbol": "BTCUSDT",
         "orderId": 28,
@@ -36355,7 +36355,7 @@
       "operation": "deleteOpenOrders",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-all-open-orders-on-a-symbol-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": [
         {
           "symbol": "BTCUSDT",
@@ -36494,7 +36494,7 @@
       "operation": "deleteOrderList",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#cancel-order-list-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 0,
         "contingencyType": "OCO",
@@ -36578,7 +36578,7 @@
       "operation": "orderOco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-oco---deprecated-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that a legacy OCO refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
       "response": {
         "orderListId": 0,
         "contingencyType": "OCO",
@@ -36661,7 +36661,7 @@
       "operation": "orderListOco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 1,
         "contingencyType": "OCO",
@@ -36745,7 +36745,7 @@
       "operation": "orderListOto",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---oto-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 0,
         "contingencyType": "OTO",
@@ -36829,7 +36829,7 @@
       "operation": "orderListOtoco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---otoco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 1,
         "contingencyType": "OTO",
@@ -36937,7 +36937,7 @@
       "operation": "orderListOpo",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---opo-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 0,
         "contingencyType": "OTO",
@@ -37020,7 +37020,7 @@
       "operation": "orderListOpoco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-list---opoco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 2,
         "contingencyType": "OTO",
@@ -37126,7 +37126,7 @@
       "operation": "sorOrder",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#new-order-using-sor-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that an order through smart order routing refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
       "response": {
         "symbol": "BTCUSDT",
         "orderId": 2,
@@ -37179,7 +37179,7 @@
       "operation": "orderCancel",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "symbol": "BTCUSDT",
         "origClientOrderId": "4d96324ff9d44481926157",
@@ -37293,7 +37293,7 @@
       "operation": "openOrdersCancelAll",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-open-orders-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": [
         {
           "symbol": "BTCUSDT",
@@ -37413,7 +37413,7 @@
       "operation": "orderListPlace",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-oco---deprecated-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that a legacy OCO refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
       "response": {
         "orderListId": 1274512,
         "contingencyType": "OCO",
@@ -37496,7 +37496,7 @@
       "operation": "orderListPlaceOco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 2,
         "contingencyType": "OCO",
@@ -37580,7 +37580,7 @@
       "operation": "orderListPlaceOto",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---oto-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 626,
         "contingencyType": "OTO",
@@ -37664,7 +37664,7 @@
       "operation": "orderListPlaceOtoco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-list---otoco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 629,
         "contingencyType": "OTO",
@@ -37772,7 +37772,7 @@
       "operation": "orderListPlaceOpo",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opo-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 2,
         "contingencyType": "OTO",
@@ -37855,7 +37855,7 @@
       "operation": "orderListPlaceOpoco",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#opoco-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 1,
         "contingencyType": "OTO",
@@ -37961,7 +37961,7 @@
       "operation": "orderListCancel",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-list-trade",
       "variant": "official-example-with-conditional-fields",
-      "note": "The example of the page, with each field of its table of conditional fields.",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
       "response": {
         "orderListId": 1274512,
         "contingencyType": "OCO",
@@ -38043,7 +38043,7 @@
       "operation": "sorOrderPlace",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#place-new-order-using-sor-trade",
       "variant": "official-example-with-conditional-fields.one-object",
-      "note": "The order of the example of the page, as the one object of SBE template 302, with each field of the table of conditional fields.",
+      "note": "The order of the example of the page, as the one object of SBE template 302, with each field that the table of conditional fields lists for an order except `quoteNotionalLimit`, a parameter that an order through smart order routing refuses (https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md).",
       "response": {
         "symbol": "BTCUSDT",
         "orderId": 2,
@@ -38921,6 +38921,234 @@
         ]
       },
       "id": "json-1063"
+    },
+    {
+      "product": "spot",
+      "transport": "ws",
+      "operation": "orderCancel",
+      "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
+      "variant": "official-example-with-conditional-fields.one-order",
+      "note": "The example of the page, with each field that its table of conditional fields lists for an order.",
+      "response": {
+        "symbol": "BTCUSDT",
+        "origClientOrderId": "4d96324ff9d44481926157",
+        "orderId": 12569099453,
+        "orderListId": -1,
+        "clientOrderId": "91fe37ce9e69c90d6358c0",
+        "transactTime": 1684804350068,
+        "price": "23416.10000000",
+        "origQty": "0.00847000",
+        "executedQty": "0.00001000",
+        "origQuoteOrderQty": "0.000000",
+        "cummulativeQuoteQty": "0.23416100",
+        "status": "CANCELED",
+        "timeInForce": "GTC",
+        "type": "LIMIT",
+        "side": "SELL",
+        "stopPrice": "0.00000000",
+        "trailingDelta": 0,
+        "icebergQty": "0.00000000",
+        "strategyId": 37463720,
+        "strategyType": 1000000,
+        "selfTradePreventionMode": "NONE",
+        "quoteNotionalLimit": "250.00000000",
+        "trailingTime": -1,
+        "preventedMatchId": 0,
+        "preventedQuantity": "1.200000",
+        "usedSor": true,
+        "workingFloor": "SOR",
+        "pegPriceType": "PRIMARY_PEG",
+        "pegOffsetType": "PRICE_LEVEL",
+        "pegOffsetValue": 5,
+        "peggedPrice": "87523.83710000",
+        "expiryReason": "INSUFFICIENT_LIQUIDITY"
+      },
+      "id": "json-1064"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesOrderDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
+      "variant": "official-schema.synthetic.2",
+      "note": "The field examples of the page, which show these two as text.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "null",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "null"
+      },
+      "id": "json-1065"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTradeDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
+      "variant": "official-schema.synthetic.2",
+      "note": "The field examples of the page, which show these two as text.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "null",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "null"
+      },
+      "id": "json-1066"
+    },
+    {
+      "product": "portfolio_margin",
+      "transport": "rest",
+      "operation": "getCmFuturesTransactionDownloadLinkById",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
+      "variant": "official-schema.synthetic.2",
+      "note": "The field examples of the page, which show these two as text.",
+      "response": {
+        "downloadId": "545923594199212032",
+        "status": "processing",
+        "url": "",
+        "s3Link": "null",
+        "notified": false,
+        "expirationTimestamp": -1,
+        "isExpired": "null"
+      },
+      "id": "json-1067"
+    },
+    {
+      "product": "alpha",
+      "transport": "rest",
+      "operation": "fullDepth",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#full-depth",
+      "variant": "official-schema.synthetic.1",
+      "note": "The two messages as the text that the other methods of this API show.",
+      "response": {
+        "code": "000000",
+        "message": "",
+        "messageDetail": "",
+        "success": true,
+        "data": {
+          "lastUpdateId": 47534656223,
+          "symbol": "ALPHA_175USDT",
+          "bids": [
+            [
+              "0.00040161",
+              "365980.85000000"
+            ]
+          ],
+          "asks": [
+            [
+              "0.00046996",
+              "61994.70000000"
+            ]
+          ],
+          "E": 1775027836086,
+          "T": 1775027836072
+        }
+      },
+      "id": "json-1068"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "exchangeInfo",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#exchange-info",
+      "variant": "official-example-with-a-scheduled-delisting",
+      "note": "The example of the page, with a time of delisting, which it shows as null.",
+      "response": {
+        "timezone": "UTC",
+        "symbols": [
+          {
+            "symbol": "AAPL",
+            "tradability": "BUY_SELL",
+            "tradabilityUpdateTime": 1735900000000,
+            "overnightSupported": true,
+            "fractionable": true,
+            "fractionableEh": false,
+            "extendedSession": true,
+            "maxNumOrders": 200,
+            "stepSize": "0.000000001",
+            "multiplierUp": "1.10",
+            "multiplierDown": "0.90",
+            "minQty": "0.000000001",
+            "maxQty": "100000.00000000",
+            "minNotional": "1.00",
+            "maxNotional": "1000000.00",
+            "listingTime": 1700000000000,
+            "delistingTime": 1767225600000
+          }
+        ]
+      },
+      "id": "json-1069"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "currentOpenOrders",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders",
+      "variant": "official-example-of-a-market-buy",
+      "note": "The market buy in the example of Equity Order History, whose rows have the same fields, partly filled.",
+      "response": [
+        {
+          "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
+          "symbol": "TSLA",
+          "quote": "USDC",
+          "side": "BUY",
+          "orderType": "MARKET",
+          "limitPrice": null,
+          "avgFilledPrice": "245.30",
+          "qty": null,
+          "notional": "1000.00",
+          "filledQty": "2",
+          "filledTotal": "490.60",
+          "fee": "0.25",
+          "session": null,
+          "status": "PARTIALLY_FILLED",
+          "createdAt": 1735810000000,
+          "updatedAt": 1735810000500
+        }
+      ],
+      "id": "json-1070"
+    },
+    {
+      "product": "stocks",
+      "transport": "rest",
+      "operation": "equityOrderDetail",
+      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#equity-order-detail",
+      "variant": "official-example-of-a-market-buy",
+      "note": "The market buy in the example of Equity Order History, whose rows have the same fields.",
+      "response": {
+        "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
+        "clientOrderId": "web_2c9c92b74f1e4a7c8f3b9e1a2d3c4b5a",
+        "symbol": "TSLA",
+        "quote": "USDC",
+        "side": "BUY",
+        "orderType": "MARKET",
+        "limitPrice": null,
+        "avgFilledPrice": "245.30",
+        "qty": null,
+        "notional": "1000.00",
+        "filledQty": "4.076",
+        "filledTotal": "1000.00",
+        "fee": "0.50",
+        "session": null,
+        "status": "FILLED",
+        "createdAt": 1735810000000,
+        "updatedAt": 1735810000500,
+        "trades": [
+          {
+            "executionId": "exec-20260504-0002",
+            "executionAt": 1735810000400,
+            "price": "245.30",
+            "qty": "4.076"
+          }
+        ]
+      },
+      "id": "json-1071"
     }
   ]
 }

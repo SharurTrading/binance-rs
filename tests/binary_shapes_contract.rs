@@ -33,6 +33,31 @@ const NEVER_SENT: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Fields that no page or recording shows with a value, so that no message can state one: the
+/// operations with the place, and what there is instead.
+const WITHOUT_A_VALUE: &[(&[&str], &str)] = &[
+    (
+        &[
+            "portfolio-margin-rest newUmAlgoOrder .icebergQuantity",
+            "portfolio-margin-rest queryCurrentUmOpenAlgoOrder .icebergQuantity",
+            "portfolio-margin-rest queryAllCurrentUmOpenAlgoOrders [].icebergQuantity",
+            "portfolio-margin-rest queryUmAlgoOrderHistory [].icebergQuantity",
+        ],
+        "null on the page; the USDⓈ-M page calls it a reserved field to ignore",
+    ),
+    (
+        &["coinm-rest fundingInfo [].updateTime"],
+        "null in the recorded reply; the page does not list it",
+    ),
+    (
+        &[
+            "coinm-rest exchangeInformation .exchangeFilters",
+            "coinm-rest exchangeInformation .symbols[].underlyingSubType",
+        ],
+        "an empty list on the page",
+    ),
+];
+
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
 }
@@ -153,22 +178,40 @@ fn result(reply: &Value, components: &Value) -> Value {
     result.clone()
 }
 
-/// Whether `message` is of this alternative of a `oneOf`: a list or not, with every field that the
-/// alternative requires and its one value of each field that has only one, such as `filterType`.
-fn is_of(alternative: &Value, message: &Value) -> bool {
+/// Whether `message` is of this one of the `alternatives` of a `oneOf`: a list or not, with every
+/// field that the alternative requires, none that only another one names, and its one value of
+/// each field that has only one, such as `filterType`. A cancelled order list can state every
+/// field that a cancelled order requires, but it also names its `orders`, so the decoder never
+/// reads it as an order.
+fn is_of(alternative: &Value, alternatives: &[&Value], message: &Value) -> bool {
+    let names = |schema: &Value, name: &str| schema["properties"].get(name).is_some();
     let mut required = alternative["required"].as_array().into_iter().flatten();
+    let mut stated = message.as_object().into_iter().flatten();
     let mut fields = alternative["properties"].as_object().into_iter().flatten();
     message.is_array() == (alternative["type"] == "array")
         && required.all(|name| message.get(name.as_str().unwrap()).is_some())
+        && stated.all(|(name, _)| {
+            names(alternative, name) || !alternatives.iter().any(|other| names(other, name))
+        })
         && fields.all(|(name, field)| match field["enum"].as_array() {
             Some(only) if only.len() == 1 => message.get(name) == only.first(),
             _ => true,
         })
 }
 
-/// Add to `missing` the place of every field of `schema` that none of `messages` states, such as
-/// `.orderReports[].orderCapacity`. Each alternative of a `oneOf` needs a message of its own.
-/// Returns how many fields there are.
+/// Whether decoding `value` tests the type of a field: a null or an empty list fits any type.
+fn has_content(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Array(items) => items.iter().any(has_content),
+        Value::Object(members) => !members.is_empty(),
+        _ => true,
+    }
+}
+
+/// Add to `missing` the place of every field of `schema` that none of `messages` states with a
+/// value, such as `.orderReports[].orderCapacity`. Each alternative of a `oneOf` needs a message of
+/// its own. Returns how many fields there are.
 fn unstated(
     schema: &Value,
     components: &Value,
@@ -178,15 +221,24 @@ fn unstated(
 ) -> usize {
     let schema = resolved(schema, components);
     let mut checked = 0;
-    for option in schema["oneOf"].as_array().into_iter().flatten() {
-        let option = resolved(option, components);
+    let options = schema["oneOf"].as_array().into_iter().flatten();
+    let options = Vec::from_iter(options.map(|option| resolved(option, components)));
+    for message in messages.iter().filter(|message| message.is_object()) {
+        let of = options
+            .iter()
+            .filter(|option| is_of(option, &options, message));
+        assert!(of.count() < 2, "{place} is of two alternatives: {message}");
+    }
+    for option in &options {
         let messages = messages.iter().copied();
-        let messages = Vec::from_iter(messages.filter(|message| is_of(option, message)));
+        let messages = messages.filter(|message| is_of(option, &options, message));
+        let messages = Vec::from_iter(messages);
         checked += unstated(option, components, &messages, place, missing);
     }
     for (name, field) in schema["properties"].as_object().into_iter().flatten() {
         let place = format!("{place}.{name}");
-        let messages = Vec::from_iter(messages.iter().filter_map(|message| message.get(name)));
+        let values = messages.iter().filter_map(|message| message.get(name));
+        let messages = Vec::from_iter(values.filter(|value| has_content(value)));
         if messages.is_empty() {
             missing.push(place.clone());
         }
@@ -251,8 +303,9 @@ fn messages_of_each_model() -> Messages {
     (messages, models)
 }
 
-/// A misspelled field of a model fails a test only where a message states that field, so this asks
-/// for a message of every field that the facts name in a reply or an event.
+/// A misspelled field of a model, or one of a wrong type, fails a test only where a message states
+/// that field with a value, so this asks for a message of every field that the facts name in a
+/// reply or an event.
 #[test]
 fn every_field_the_facts_name_is_read_from_a_message() {
     let (messages, models) = messages_of_each_model();
@@ -290,6 +343,12 @@ fn every_field_the_facts_name_is_read_from_a_message() {
             let mut places = Vec::new();
             checked += unstated(&schema, components, &stated, "", &mut places);
             missing.extend(places.iter().map(|place| format!("{name} {id} {place}")));
+        }
+    }
+    for place in WITHOUT_A_VALUE.iter().flat_map(|(places, _)| *places) {
+        match missing.iter().position(|missing| missing == place) {
+            Some(listed) => drop(missing.swap_remove(listed)),
+            None => missing.push(format!("{place} is listed, not needed")),
         }
     }
     assert!(missing.is_empty(), "{missing:#?}");

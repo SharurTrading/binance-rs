@@ -20,8 +20,8 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 [The generated ledger](../schema/response-shape-coverage.json) maps every method
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
-methods, nine manual session methods and Margin's manual listen-token subscription.
-There are **1063 JSON method cases**, **257 stream cases covering 140 routes/event
+methods, 9 manual session methods and Margin's manual listen-token subscription.
+There are **1071 JSON method cases**, **259 stream cases covering 140 routes/event
 kinds**, and **330 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded: from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced, or from its public production market streams with
@@ -56,7 +56,7 @@ the times replaced. Authentication samples and download URLs are replaced.
   acknowledgments, errors and late replies also have loopback transport coverage
   in `product_websocket_contract`, `advanced_streams_contract` and `margin_contract`.
 - [Binary fixtures](../tests/fixtures/binary-shapes.json) cover all 92 API SBE,
-  29 FIX SBE and four market SBE templates, plus all 19 order-entry and 14 market-data
+  29 FIX SBE and 4 market SBE templates, plus all 19 order-entry and 14 market-data
   ASCII FIX definitions, with absent/present optional forms. There are 440 native
   decoding checks across 211 template/model associations and 73 explicit projection
   assertions. Source hashes match the pinned official XML/dictionaries. The SBE bytes are
@@ -74,10 +74,13 @@ fixture and fail when its model leaves anything unread at any depth: a field tha
 names, or a value kept as sent because its type refused it. Renaming a field in the facts
 therefore fails the test of every message that states it. `binary_shapes_contract` also fails
 when the facts of any product name a field of a reply or an event that no fixture of its model
-states, in JSON or in SBE. Each alternative needs a fixture of its own there, such as a
-cancelled order, a cancelled order list or one symbol filter. The fields left unread on purpose
-are listed in those tests by name with the reason, and a listed field that nothing needs fails
-too:
+states with a value, in JSON or in SBE. A null or an empty list does not count, because it fits
+any type. Each alternative needs a fixture of its own there, such as a cancelled order, a
+cancelled order list or one symbol filter, and no message may count for two of them. The fields
+that no page or recording shows with a value are listed there by name: `icebergQuantity` of a
+Portfolio Margin algo order, and `updateTime`, `exchangeFilters` and `underlyingSubType` of
+COIN-M. The fields left unread on purpose are listed in those tests by name with the reason. An
+entry of either list that nothing needs fails too. Left unread on purpose are:
 
 | Field | Reason |
 | --- | --- |

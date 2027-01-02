@@ -96,6 +96,8 @@ class ResponseShapes(unittest.TestCase):
         for corpus in (replies, events, binary):
             ids = Counter(case['id'] for case in corpus['cases'])
             self.assertEqual([name for name, count in ids.items() if count > 1], [])
+        templates = Counter(source for source, _ in {
+            (case['source'], case.get('template_id', case.get('message_type'))) for case in binary['cases']})
         checks = [(case['source'], case.get('template_id'), check['model'])
                   for case in binary['cases'] for check in case['native_checks']]
         methods = Counter((op['product'], op['transport']) for op in replies['operations'])
@@ -106,13 +108,26 @@ class ResponseShapes(unittest.TestCase):
         audit = (ROOT / 'docs/response-shape-audit.md').read_text()
         prose = ' '.join(audit.split())
         totals = (
-            f'**{len(replies["operations"])} methods**: {rest} REST, {catalog} catalog WebSocket methods,',
+            f'**{len(replies["operations"])} methods**: {rest} REST, {catalog} catalog WebSocket methods, '
+            f'{sessions} manual session methods and Margin\'s manual listen-token subscription',
             f'**{len(replies["cases"])} JSON method cases**',
             f'**{len(events["cases"])} stream cases covering {len(events["operations"])} routes/event kinds**',
             f'**{len(binary["cases"])} binary cases**',
-            f'{len(checks)} native decoding checks across {len(set(checks))} template/model associations '
+            f'all {templates["api-sbe"]} API SBE, {templates["fix-sbe"]} FIX SBE and {templates["market-sbe"]} market '
+            f'SBE templates, plus all {templates["fix-oe"]} order-entry and {templates["fix-md"]} market-data',
+            f'There are {len(checks)} native decoding checks across {len(set(checks))} template/model associations '
             f'and {sum(len(case["assertions"]) for case in binary["cases"])} explicit projection assertions')
         self.assertEqual([total for total in totals if total not in prose], [])
+        self.assertEqual({name: total for name, total in binary['coverage'].items() if name != 'notes'}, {
+            'wire_cases': len(binary['cases']),
+            'api_templates': templates['api-sbe'],
+            'fix_sbe_templates': templates['fix-sbe'],
+            'market_sbe_templates': templates['market-sbe'],
+            'ascii_order_entry_definitions': templates['fix-oe'],
+            'ascii_market_data_definitions': templates['fix-md'],
+            'native_mapped_templates': len({(source, template) for source, template, _ in checks}),
+            'native_template_model_associations': len(set(checks)),
+        })
         rows = {}
         for name, *counts in re.findall(r'^\| (.+?) \| (\d+) \| (\d+) \| (\d+)', audit, re.M):
             product = PRODUCTS.get(name, name.lower().replace(' ', '_'))

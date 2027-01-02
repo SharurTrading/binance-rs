@@ -170,7 +170,8 @@
       "path": "/bapi/defi/v1/public/alpha-trade/fullDepth",
       "cases": [
         "json-0683",
-        "json-0689"
+        "json-0689",
+        "json-1068"
       ]
     },
     {
@@ -4409,7 +4410,8 @@
       "path": "/papi/v1/cm/order/asyn/id",
       "cases": [
         "json-0993",
-        "json-0994"
+        "json-0994",
+        "json-1065"
       ]
     },
     {
@@ -4434,7 +4436,8 @@
       "path": "/papi/v1/cm/trade/asyn/id",
       "cases": [
         "json-0996",
-        "json-0997"
+        "json-0997",
+        "json-1066"
       ]
     },
     {
@@ -4459,7 +4462,8 @@
       "path": "/papi/v1/cm/income/asyn/id",
       "cases": [
         "json-0999",
-        "json-1000"
+        "json-1000",
+        "json-1067"
       ]
     },
     {
@@ -5533,7 +5537,8 @@
       "cases": [
         "json-0102",
         "json-0103",
-        "json-1041"
+        "json-1041",
+        "json-1064"
       ]
     },
     {
@@ -5867,7 +5872,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/market/exchangeInfo",
       "cases": [
-        "json-0669"
+        "json-0669",
+        "json-1069"
       ]
     },
     {
@@ -5941,7 +5947,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/order/open-orders",
       "cases": [
-        "json-0677"
+        "json-0677",
+        "json-1070"
       ]
     },
     {
@@ -5966,7 +5973,8 @@
       "method": "GET",
       "path": "/sapi/v1/equity/order/detail",
       "cases": [
-        "json-0678"
+        "json-0678",
+        "json-1071"
       ]
     },
     {
@@ -8241,7 +8249,7 @@
     }
   ],
   "count": 654,
-  "cases": 1063,
+  "cases": 1071,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [
@@ -9331,7 +9339,8 @@
         "operation": "executionReport",
         "source": "https://developers.binance.com/legacy-docs/derivatives/portfolio-margin/user-data-streams/Event-Margin-Order-Update",
         "cases": [
-          "stream-0207"
+          "stream-0207",
+          "stream-0258"
         ]
       },
       {
@@ -9367,7 +9376,8 @@
         "operation": "orderReportStream",
         "source": "https://developers.binance.com/legacy-docs/stocks/user-data-streams/Order-Report",
         "cases": [
-          "stream-0211"
+          "stream-0211",
+          "stream-0259"
         ]
       },
       {
@@ -9623,7 +9633,7 @@
         ]
       }
     ],
-    "cases": 257
+    "cases": 259
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

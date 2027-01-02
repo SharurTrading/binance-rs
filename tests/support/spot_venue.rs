@@ -16,16 +16,24 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-/// What the venue refuses over FIX.
+/// What the venue makes of the orders and the sessions of a probe.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Refuses {
-    Nothing,
-    Logons,
-    Lists,
+pub enum Conduct {
+    /// Fills an order or lets it rest, as its type says, and answers every request.
+    Normal,
+    RefusesLogons,
+    RefusesLists,
+    /// Fills half of the working order of a list. The rest stays open, and the pair pending.
+    FillsHalf,
+    /// Carries out a list and an order that rests, but never says so: FIX closes, and REST
+    /// answers that it timed out.
+    LosesReplies,
+    /// Refuses every cancel, and the order stays open.
+    KeepsOrders,
 }
 
 struct Account {
-    refuses: Refuses,
+    conduct: Conduct,
     /// `None` leaves the asset out of the balances.
     bitcoin: Option<Decimal>,
     /// The open orders, as the page "Current open orders" shows them.
@@ -47,9 +55,9 @@ pub struct SpotVenue {
 impl SpotVenue {
     /// An account without an order, that holds this much BTC; with `None` the venue states no
     /// balance of it.
-    pub async fn new(bitcoin: Option<Decimal>, refuses: Refuses) -> Self {
+    pub async fn new(bitcoin: Option<Decimal>, conduct: Conduct) -> Self {
         let account = Arc::new(Mutex::new(Account {
-            refuses,
+            conduct,
             bitcoin,
             open: Vec::new(),
             socket: Vec::new(),
@@ -69,6 +77,12 @@ impl SpotVenue {
             ],
             account,
         }
+    }
+
+    /// How many orders are open, and the BTC of the account.
+    pub fn holds(&self) -> (usize, Option<Decimal>) {
+        let account = self.account.lock().unwrap();
+        (account.open.len(), account.bitcoin)
     }
 
     /// The method of each WebSocket API request that came, in order.
@@ -108,13 +122,14 @@ impl Account {
                     "askPrice": "50000.01", "askQty": "1"})
             }
             "POST /api/v3/order" => return self.place(&request.parameters, request.sbe),
+            "DELETE /api/v3/order" | "DELETE /api/v3/openOrders"
+                if self.open.is_empty() || self.conduct == Conduct::KeepsOrders =>
+            {
+                return refusal(400, -2011, request.sbe);
+            }
             "DELETE /api/v3/order" => {
                 let cancelled = self.cancel(&request.parameters);
                 return (200, "application/sbe", cancelled);
-            }
-            "DELETE /api/v3/openOrders" if self.open.is_empty() => {
-                let refusal = r#"{"code":-2011,"msg":"Unknown order sent."}"#;
-                return (400, "application/json", refusal.into());
             }
             "DELETE /api/v3/openOrders" => json!(std::mem::take(&mut self.open)),
             other => panic!("not a request of these probes: {other}"),
@@ -140,6 +155,9 @@ impl Account {
             self.bitcoin = self.bitcoin.map(|held| held - decimal(&asked["quantity"]));
         } else {
             self.open.push(order.clone());
+            if self.conduct == Conduct::LosesReplies {
+                return refusal(504, -1007, sbe);
+            }
         }
         let full = match asked.get("newOrderRespType") {
             Some(stated) => stated != "ACK",
@@ -174,7 +192,7 @@ impl Account {
             other => panic!("not a code or an ID: {other:?}"),
         };
         let id = text(list.field("ClListID"));
-        if self.refuses == Refuses::Lists {
+        if self.conduct == Conduct::RefusesLists {
             return vec![format!("35=N|25014={id}|429=2|431=7|25016=-1013|")];
         }
         let Some(fix::Value::Group(orders)) = list.field("NoOrders") else {
@@ -183,22 +201,42 @@ impl Account {
         let Some(fix::Value::Group(first)) = orders[1].field("NoListTriggeringInstructions") else {
             panic!("a pair without instructions")
         };
-        if text(first[0].field("ListTriggerAction")) == "1" {
+        let half = self.conduct == Conduct::FillsHalf;
+        if half {
+            let working = json!({"symbol": "BTCUSDT", "orderId": 1, "type": "LIMIT",
+                "status": "PARTIALLY_FILLED"});
+            self.open.push(working);
+        } else if text(first[0].field("ListTriggerAction")) == "1" {
             for kind in ["STOP_LOSS", "LIMIT_MAKER"] {
                 self.open.push(
                     json!({"symbol": "BTCUSDT", "orderId": 2, "type": kind, "status": "NEW"}),
                 );
             }
         }
-        // 0.002 BTC less a commission of 0.1%.
-        self.bitcoin = self.bitcoin.map(|held| held + decimal("0.001998"));
+        // 0.001 or 0.002 BTC less a commission of 0.1%.
+        let bought = decimal(if half { "0.000999" } else { "0.001998" });
+        self.bitcoin = self.bitcoin.map(|held| held + bought);
         let id = text(orders[0].field("ClOrdID"));
-        [("0", "0", "0"), ("F", "1", "0.001"), ("F", "2", "0.002")]
+        let reports = [("0", "0", "0"), ("F", "1", "0.001"), ("F", "2", "0.002")];
+        reports[..if half { 2 } else { 3 }]
+            .iter()
             .map(|(execution, status, filled)| {
                 format!("35=8|11={id}|38=0.002|40=2|54=1|55=BTCUSDT|150={execution}|14={filled}|32=0.001|39={status}|")
             })
-            .to_vec()
+            .collect()
     }
+}
+
+/// An error with this code, in the format that was asked for.
+fn refusal(status: u16, code: i16, in_sbe: bool) -> Reply {
+    if in_sbe {
+        // `ErrorResponse`, in which the code comes right after the header.
+        let mut reply = sbe("api_100_empty");
+        reply[8..10].copy_from_slice(&code.to_le_bytes());
+        return (status, "application/sbe", reply);
+    }
+    let body = json!({"code": code, "msg": "synthetic"}).to_string();
+    (status, "application/json", body.into())
 }
 
 /// A message of the pinned SBE schema, from the corpus that the decoder is tested with.
@@ -296,16 +334,21 @@ async fn fix_sessions(listener: TcpListener, account: Arc<Mutex<Account>>) {
         let (mut stream, _) = listener.accept().await.unwrap();
         let mut sent = 0;
         while let Some(message) = read_fix(&mut stream).await {
-            let replies = {
+            let (replies, closes) = {
                 let mut account = account.lock().unwrap();
                 account.fix.push(message.kind.as_str().to_owned());
-                match message.kind.as_str() {
-                    "A" if account.refuses == Refuses::Logons => vec!["35=5|".to_owned()],
+                let replies = match message.kind.as_str() {
+                    "A" if account.conduct == Conduct::RefusesLogons => vec!["35=5|".to_owned()],
                     "A" => vec!["35=A|98=0|108=30|25037=synthetic-server|".to_owned()],
                     "E" => account.list(&message),
                     _ => Vec::new(),
-                }
+                };
+                let lost = account.conduct == Conduct::LosesReplies;
+                (replies, lost && message.kind.as_str() == "E")
             };
+            if closes {
+                break;
+            }
             let client = message.header.sender.unwrap();
             for reply in replies {
                 sent += 1;

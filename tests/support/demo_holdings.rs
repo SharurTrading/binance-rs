@@ -88,7 +88,7 @@ pub async fn coinm_holdings(
 pub struct Markets {
     pub usdm: usdm::RestClient,
     pub coinm: coinm::RestClient,
-    venue: Loopback,
+    pub venue: Loopback,
 }
 
 impl Markets {

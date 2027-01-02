@@ -814,13 +814,17 @@ mod tests {
     type Orders = Vec<BTreeMap<String, String>>;
 
     /// Runs both cleanups against a venue that keeps showing these positions. Returns what each
-    /// one says, and the orders that it sent.
+    /// one says, and the orders that it sent, once each has cancelled what may still rest.
     async fn cleanups(positions: &str, dual: bool) -> [(Result<(), String>, Orders); 2] {
         let markets = Markets::new(positions).await;
         let (usdm, coinm) = (USDM.symbol, COINM.symbol);
         let (usdm, coinm) = (Symbol::new(usdm).unwrap(), Symbol::new(coinm).unwrap());
         let usdm = usdm_owned_cleanup(&markets.usdm, &usdm, dual, Duration::ZERO).await;
         let coinm = coinm_owned_cleanup(&markets.coinm, &coinm, dual, Duration::ZERO).await;
+        for market in ["fapi", "dapi"] {
+            let cancels = format!("DELETE /{market}/v1/allOpenOrders");
+            assert_eq!(markets.venue.asked(&cancels).len(), 1, "{cancels}");
+        }
         let [usdm_orders, coinm_orders] = markets.orders();
         [(usdm, usdm_orders), (coinm, coinm_orders)]
     }

@@ -49,12 +49,15 @@ use binance_client::{
     },
 };
 use close_out::{Holdings, PAUSE, close_out, holding};
-use spot_venue::{Refuses, SpotVenue};
+use spot_venue::{Conduct, SpotVenue};
 use std::time::Duration;
 use tokio::time::Instant;
 
 /// The digits of BTCUSDT's `LOT_SIZE` step, 0.00001 BTC.
 const LOT_DIGITS: u32 = 5;
+
+/// How long a working order priced above the market may take to fill.
+const FILL: Duration = Duration::from_secs(20);
 
 /// The identity and price of an order, as sent and as a reply states them.
 type OrderEcho = (ClientOrderId, Option<Decimal>);
@@ -86,7 +89,9 @@ struct Site {
     fix_endpoint: String,
     /// How long a cleanup waits between two reads.
     pause: Duration,
-    /// How long a FIX session listens once its working order has filled.
+    /// How long a FIX session waits for its working order to fill.
+    fill: Duration,
+    /// How long it still listens after that.
     settled: Duration,
 }
 
@@ -104,6 +109,7 @@ impl Site {
             fix: fix.expect("the budgets of the account"),
             fix_endpoint: "tls://demo-fix-oe.binance.com:9000".to_owned(),
             pause: PAUSE,
+            fill: FILL,
             settled: Duration::from_secs(5),
         }
     }
@@ -466,11 +472,11 @@ async fn logged_on(events: &mut Events) -> Result<(), Error> {
     Err(Error::Gap("no answer to the FIX Logon"))
 }
 
-/// Prints what the session sends until `settled` after the working order has filled, and says
-/// whether it did. A refused list ends this at once.
-async fn watch(events: &mut Events, name: &str, settled: Duration) -> Result<bool, Error> {
+/// Prints what the session sends until the site's `settled` after the whole working order has
+/// filled, and says whether it did. A refused list ends this at once.
+async fn watch(events: &mut Events, name: &str, site: &Site) -> Result<bool, Error> {
     let (list, working) = (leg(name, "list")?, leg(name, "working")?);
-    let (mut end, mut filled) = (deadline(), false);
+    let (mut end, mut filled) = (Instant::now() + site.fill, false);
     while let Ok(event) = tokio::time::timeout_at(end, events.recv()).await {
         let message = match event {
             Some(Event::Message { message, .. }) => message,
@@ -485,7 +491,7 @@ async fn watch(events: &mut Events, name: &str, settled: Duration) -> Result<boo
         let complete = message.field("OrdStatus") == Some(&code("2"));
         if complete && !filled && message.field("ClOrdID") == Some(&working) {
             filled = true;
-            end = Instant::now() + settled;
+            end = Instant::now() + site.settled;
         }
     }
     Ok(filled)
@@ -517,12 +523,13 @@ async fn run_list(
         logged_on(&mut events).await?;
         let sent = session.send(RequestId::new("list")?, request).await;
         sent.map_err(|failure| failure.error)?;
-        watch(&mut events, id.as_str(), site.settled).await
+        watch(&mut events, id.as_str(), site).await
     }
     .await;
     session.shutdown();
     while events.recv().await.is_some() {}
-    let ended = driver.await.expect("the driver");
+    // The cleanup is still to come, so a driver that panicked must not end the probe here.
+    let ended = driver.await.unwrap_or(Err(Error::Closed));
     if !watched? {
         println!("{name}: no fill of the working order, so no answer about the pair");
         return ended.map(|()| None);
@@ -562,8 +569,8 @@ async fn run_lists(site: &Site) -> Result<Vec<Option<usize>>, String> {
 }
 
 /// The loopback venue with this much BTC, and how a probe reaches it.
-async fn offline(bitcoin: Option<Decimal>, refuses: Refuses) -> (SpotVenue, Site) {
-    let venue = SpotVenue::new(bitcoin, refuses).await;
+async fn offline(bitcoin: Option<Decimal>, conduct: Conduct) -> (SpotVenue, Site) {
+    let venue = SpotVenue::new(bitcoin, conduct).await;
     let (pools, key) = (WeightPools::new(), AccountKey::new("offline"));
     let credentials = ed25519::synthetic();
     let spot = spot::Config::with_pools_for_account(spot::Environment::Demo, &pools, &key)
@@ -577,6 +584,7 @@ async fn offline(bitcoin: Option<Decimal>, refuses: Refuses) -> (SpotVenue, Site
         fix: fix.expect("the budgets of the account"),
         fix_endpoint: venue.fix.clone(),
         pause: Duration::ZERO,
+        fill: FILL,
         settled: Duration::from_millis(50),
     };
     (venue, site)
@@ -585,7 +593,7 @@ async fn offline(bitcoin: Option<Decimal>, refuses: Refuses) -> (SpotVenue, Site
 /// An `ACK` has neither of the two things that this probe asks about.
 #[tokio::test]
 async fn the_iceberg_probe_asks_for_a_reply_that_states_the_time_in_force() {
-    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    let (venue, site) = offline(Some(Decimal::ONE), Conduct::Normal).await;
     assert_eq!(run_iceberg(&site).await, Ok(()));
     let placed = venue.rest.asked("POST /api/v3/order");
     assert_eq!(placed.len(), 1);
@@ -597,15 +605,16 @@ async fn the_iceberg_probe_asks_for_a_reply_that_states_the_time_in_force() {
 /// fails where a request does not.
 #[tokio::test]
 async fn the_sbe_probe_reads_the_order_it_placed_on_both_transports() {
-    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    let (venue, site) = offline(Some(Decimal::ONE), Conduct::Normal).await;
     assert_eq!(run_sbe(&site).await, Ok(()));
     assert_eq!(venue.rest.asked("DELETE /api/v3/order").len(), 1);
     assert_eq!(venue.socket_methods(), ["order.place", "order.cancel"]);
+    assert_eq!(venue.rest.asked("DELETE /api/v3/openOrders").len(), 1);
 }
 
 #[tokio::test]
 async fn the_list_probe_sends_each_list_and_tells_a_released_pair_from_a_cancelled_one() {
-    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    let (venue, site) = offline(Some(Decimal::ONE), Conduct::Normal).await;
     let answers = run_lists(&site).await;
     assert_eq!(answers, Ok(vec![Some(2), Some(0), Some(2), Some(0)]));
     // A Logon, the list and a Logout on each session.
@@ -620,20 +629,96 @@ async fn the_list_probe_sends_each_list_and_tells_a_released_pair_from_a_cancell
 /// No open order after a list that never ran is not the answer "cancelled".
 #[tokio::test]
 async fn the_list_probe_takes_no_answer_from_a_list_or_a_logon_that_was_refused() {
-    let (_venue, site) = offline(Some(Decimal::ONE), Refuses::Lists).await;
+    let (_venue, site) = offline(Some(Decimal::ONE), Conduct::RefusesLists).await;
     let answers = tokio::time::timeout_at(deadline(), run_lists(&site)).await;
     let answers = answers.expect("no wait for a fill that cannot come");
     assert_eq!(answers, Ok(vec![None; 4]));
-    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Logons).await;
+    let (venue, site) = offline(Some(Decimal::ONE), Conduct::RefusesLogons).await;
     let refusal = run_lists(&site).await.unwrap_err();
     assert!(refusal.contains("FIX Logon not acknowledged"), "{refusal}");
     assert_eq!(venue.fix_messages(), ["A"]);
 }
 
+/// The pair stays pending until the whole working order has filled, whatever its action is, so
+/// what is open before that says nothing about the action.
+#[tokio::test]
+async fn the_list_probe_takes_no_answer_from_a_working_order_that_filled_in_part() {
+    let (venue, mut site) = offline(Some(Decimal::ONE), Conduct::FillsHalf).await;
+    site.fill = Duration::from_millis(250);
+    assert_eq!(run_lists(&site).await, Ok(vec![None; 4]));
+    // Each cleanup took the rest of the working order off and sold the half that had filled.
+    assert_eq!(venue.holds(), (0, Some(decimal("1.000036"))));
+    for sold in venue.rest.asked("POST /api/v3/order") {
+        assert_eq!((&*sold["side"], &*sold["quantity"]), ("SELL", "0.00099"));
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Probe {
+    Iceberg,
+    Sbe,
+    Lists,
+}
+
+impl Probe {
+    const ALL: [Self; 3] = [Self::Iceberg, Self::Sbe, Self::Lists];
+
+    async fn run(self, site: &Site) -> Result<(), String> {
+        match self {
+            Self::Iceberg => run_iceberg(site).await,
+            Self::Sbe => run_sbe(site).await,
+            Self::Lists => run_lists(site).await.map(drop),
+        }
+    }
+}
+
+/// The cleanup cancels every open order of the symbol, so none of them may be the operator's.
+#[tokio::test]
+async fn no_probe_starts_beside_an_open_order() {
+    for probe in Probe::ALL {
+        let (venue, site) = offline(Some(Decimal::ONE), Conduct::Normal).await;
+        let order = iceberg(decimal("45000"));
+        let placed = site.rest().new_order(&order, deadline()).await;
+        placed.expect("the order of the operator");
+        let refusal = probe.run(&site).await.unwrap_err();
+        assert!(refusal.starts_with("not ours"), "{probe:?}: {refusal}");
+        assert_eq!(venue.holds(), (1, Some(Decimal::ONE)), "{probe:?}");
+    }
+}
+
+/// An order whose answer was lost can be open, or can have filled.
+#[tokio::test]
+async fn every_probe_cleans_up_after_an_order_whose_answer_was_lost() {
+    let timeout = "code: Some(-1007)";
+    for (probe, failure, held) in [
+        (Probe::Iceberg, timeout, "1"),
+        (Probe::Sbe, timeout, "1"),
+        (Probe::Lists, "FIX transport closed", "1.000008"),
+    ] {
+        let (venue, site) = offline(Some(Decimal::ONE), Conduct::LosesReplies).await;
+        let lost = probe.run(&site).await.unwrap_err();
+        assert!(lost.contains(failure), "{probe:?}: {lost}");
+        let cancels = venue.rest.asked("DELETE /api/v3/openOrders");
+        assert_eq!(cancels.len(), 1, "{probe:?}");
+        assert_eq!(venue.holds(), (0, Some(decimal(held))), "{probe:?}");
+    }
+}
+
+#[tokio::test]
+async fn every_probe_fails_while_an_order_of_it_stays_open() {
+    for (probe, open) in Probe::ALL.into_iter().zip([1, 1, 2]) {
+        let (venue, site) = offline(Some(Decimal::ONE), Conduct::KeepsOrders).await;
+        let left = probe.run(&site).await.unwrap_err();
+        assert!(left.starts_with("not proven empty"), "{probe:?}: {left}");
+        assert!(left.contains(&format!("orders: {open},")), "{left}");
+        assert_eq!(venue.holds().0, open, "{probe:?}");
+    }
+}
+
 /// The Spot counterpart of the mistake of issue #263.
 #[tokio::test]
 async fn the_cleanup_fails_and_sells_nothing_while_the_balance_is_not_stated() {
-    let (venue, site) = offline(None, Refuses::Nothing).await;
+    let (venue, site) = offline(None, Conduct::Normal).await;
     let client = site.rest();
     let refusal = begin(&client).await.unwrap_err();
     assert_eq!(refusal, "the venue states no BTC balance");

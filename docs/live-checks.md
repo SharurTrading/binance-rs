@@ -44,7 +44,8 @@ the operator authorizes and runs it, and records the answer with its date here a
 named beside it.
 
 Normal CI runs the three in `demo_spot_orders` against a loopback venue, from the first request to
-the cleanup. That shows that each can reach its answer, not what Binance answers.
+the cleanup, also where an answer is lost or a cancel is refused. That shows that each can reach
+its answer and cleans up or fails, not what Binance answers.
 
 | Question | Probe | Rests on |
 | --- | --- | --- |

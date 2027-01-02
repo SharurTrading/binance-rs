@@ -813,8 +813,11 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 | Spot open orders, plus one raw request | 80 | 6 |
 
 Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
-COIN-M and 80 on Spot. Every account on one IP draws on that IP's single reserve, so an
-exit of several accounts pays its reads once per account.
+COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
+or `pair` that read leaves out contracts that are not in `TRADING` status, so read once per
+margin asset or pair and add 5 for each read after the first. Every account on one IP
+draws on that IP's single reserve, so an exit of several accounts pays its reads once per
+account.
 
 A FIX session starts with message capacity configured by
 `spot::fix::Config::with_exit_reserve(messages)`. Retain its `Session` handle and call

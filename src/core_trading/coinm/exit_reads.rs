@@ -10,7 +10,9 @@
 //!
 //! After [`super::RestClient::cancel_all_algo_open_orders`], whose reply says neither, the
 //! two order reads show what is still open and the position read shows what the account
-//! holds. An order that triggered and filled first is in neither order list.
+//! holds. An order that triggered and filled first is in neither order list. Send the
+//! position read with a `pair` or `marginAsset`; without either it leaves out contracts
+//! that are not in `TRADING` status.
 
 use super::rest_models::{
     CurrentAllOpenOrdersResponse, OpenAlgoOrdersResponse, PositionInformationResponse,
@@ -75,6 +77,10 @@ impl super::RestClient {
     ///
     /// The same read as [`Self::position_information`], for an exit that must learn
     /// the positions it closes. It is sent at most once and never waits for capacity.
+    ///
+    /// Send `marginAsset` or `pair`. Without either, the venue returns only symbols in
+    /// `TRADING` status, so a position on a contract that is delivering, settling or
+    /// halted is left out.
     ///
     /// # Errors
     /// As [`Self::position_information`].

@@ -7355,6 +7355,14 @@ impl super::RestClient {
 
     /// [queryAllAlgoOrders](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders).
     ///
+    /// Without `startTime` and `endTime` the venue reads only the latest seven days, and one
+    /// request must cover less than seven days. A reply holds 500 orders unless `limit` asks for
+    /// up to 1000. So an order missing from one reply may be outside its window or past its limit:
+    /// when you know the order's id, prefer [`Self::query_algo_order`].
+    ///
+    /// The venue also leaves out an order created over 90 days ago, and one that ended `CANCELED`
+    /// or `EXPIRED` without a fill and was created over three days ago.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn query_all_algo_orders(
@@ -7562,6 +7570,12 @@ impl super::RestClient {
 
     /// [positionInformation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information).
     ///
+    /// Send `marginAsset` or `pair` to learn whether a contract is held. Without either, the
+    /// venue returns only symbols in `TRADING` status, so a position on a contract that is
+    /// delivering, settling or halted is left out. Take the `pair` from exchange information, not
+    /// from the symbol's spelling. Binance states that limit for the unscoped read only; that a
+    /// scoped read lists the other contracts is inferred from it.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn position_information(
@@ -7686,14 +7700,19 @@ impl super::RestClient {
     ///
     /// To learn the result, take each order's status from `ALGO_UPDATE`, read
     /// [`Self::open_algo_orders_for_exit`] and [`Self::current_all_open_orders_for_exit`], then
-    /// read [`Self::position_information_for_exit`]. Two empty lists do not show that an order
-    /// was cancelled: one that triggered and filled is in neither, and it changed the position.
+    /// read [`Self::position_information_for_exit`] with the symbol's `pair` or `marginAsset`:
+    /// without either, that read leaves out a contract that is not in `TRADING` status. Two empty
+    /// lists do not show that an order was cancelled: one that triggered and filled is in neither,
+    /// and it changed the position.
     ///
-    /// For an order with no `CANCELED` event, read [`Self::query_algo_order`], or
-    /// [`Self::query_all_algo_orders`] for the symbol. Neither draws on the exit reserve. Not
-    /// finding the order proves nothing: the venue leaves out an order created over 90 days ago,
-    /// and one that ended `CANCELED` or `EXPIRED` without a fill and was created over three days
-    /// ago.
+    /// For an order with no `CANCELED` event, read [`Self::query_algo_order`] by its
+    /// `clientAlgoId` or `algoId`. Without an id, read [`Self::query_all_algo_orders`] for the
+    /// symbol. That covers only the latest seven days unless you send `startTime` and `endTime`,
+    /// less than seven days per request, and returns 500 orders unless `limit` asks for up to
+    /// 1000, so read earlier windows for a stop that rested longer. Neither query draws on the
+    /// exit reserve. Not finding the order proves nothing: both also leave out an order created
+    /// over 90 days ago, and one that ended `CANCELED` or `EXPIRED` without a fill and was created
+    /// over three days ago.
     ///
     /// It is admitted from the exit reserve, sent at most once and never retried. After
     /// [`crate::Outcome::Unknown`] the orders may be cancelled, still open or triggered: make the

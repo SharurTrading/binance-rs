@@ -284,13 +284,15 @@ stream names. Execution uses a separate `Streams::user_data` connection. Close,
 drain through `StreamEvent::Retired`, and join the driver. Ingress is unbounded
 and source ordered, with lag diagnostics and explicit gaps. No reconnect,
 resubscription, renewal, mutation replay or background runtime is hidden.
-Known malformed financial evidence fails, except that an order, fill or balance event
-keeps [an identity its type refuses](behaviour-guide.md#identities-on-stream-events) as
-sent; future events/fields remain redacted
-native evidence. Raw frames carry no fabricated combined-stream identity. A
-`RecordLoss` names the redacted combined-stream name its envelope carried, and
-none for a raw or execution frame. For a known event it also names the event or stream
-kind, the field that failed and the type expected there.
+Known malformed financial evidence fails, except for some
+[identities that their type refuses](behaviour-guide.md#identities-on-stream-events). These
+stay on the event as sent: every symbol, asset and client order ID of an order, fill,
+balance, liability or position event, each token's name in Alpha's `tickerList`, and the
+reference-only asset code of the Stocks `price`, `tradability` and `tradingStatus` events.
+Future events/fields remain redacted native evidence. Raw frames carry no fabricated
+combined-stream identity. A `RecordLoss` names the redacted combined-stream name its
+envelope carried, and none for a raw or execution frame. For a known event it also names
+the event or stream kind, the field that failed and the type expected there.
 
 `tests/advanced_trading_contract.rs`, `tests/advanced_streams_contract.rs`,
 `tests/stocks_contract.rs` and `core::rate::rolling` fixtures cover native routes, exact financial parsing,

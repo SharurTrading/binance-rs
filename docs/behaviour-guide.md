@@ -204,9 +204,11 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   payload.
 - A field that no model names is kept with its event, or with the reply that holds it.
   A number in such a field keeps every digit, whatever its size.
-- An event that reports an order, a fill, a balance, a position or a liquidation is not lost
-  when only a symbol, an asset or a client order ID in it is unreadable. It arrives with that
-  [identity as sent](#identities-on-stream-events).
+- An event that reports an order, a fill, a balance, a liability, a position or a liquidation
+  is not lost when only a symbol, an asset or a client order ID in it is unreadable. It
+  arrives with that [identity as sent](#identities-on-stream-events). So do Alpha's list of
+  all tokens with an unreadable token name, and three Stocks market events with an unreadable
+  asset code.
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -560,14 +562,15 @@ whole balance list.
 
 ### Identities on stream events
 
-An event that reports an order, a fill, a balance, a position or a liquidation can be the
-only push that does. Its symbols, assets and client order IDs are therefore
+An event that reports an order, a fill, a balance, a liability, a position or a liquidation
+can be the only push that does. Its symbols, assets and client order IDs are therefore
 `StatedIdentity` values: one that the type refuses is `Unreadable`, holds the value as sent,
-and the rest of the event arrives with it.
+and the rest of the event arrives with it. The table lists every such field, and the few on
+Stocks and Alpha market events that are kept for the reason given there.
 
 | Product | Identities kept as sent |
 | --- | --- |
-| [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams), [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `TRADE_LITE` (`s`, `c`; USDⓈ-M only), `ALGO_UPDATE` (`s`, `caid`), `CONDITIONAL_ORDER_TRIGGER_REJECT` (`s`), `ACCOUNT_UPDATE` (each balance's `a`, each position's `s`, and `S`, the symbol of a funding fee), `MARGIN_CALL` (each position's `s`), the liquidation streams' `forceOrder` (`s`, `ps`), and `ma` on position and order rows |
+| [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams), [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `TRADE_LITE` (`s`, `c`; USDⓈ-M only), `ALGO_UPDATE` (`s`, `caid`), `CONDITIONAL_ORDER_TRIGGER_REJECT` (`s`), `ACCOUNT_UPDATE` (each balance's `a`, each position's `s`, and `S`, the symbol of a funding fee), `MARGIN_CALL` (each position's `s`), the liquidation streams' `forceOrder` (`s`, and the pair `ps` where the stream states one), and `ma` on position rows and on COIN-M order rows |
 | [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `CONDITIONAL_ORDER_TRADE_UPDATE` (`s`, `c`), `ALGO_UPDATE` (`s`, `caid`), `executionReport` (`s`, `c`, `C`, `N`, `Cs`), `ACCOUNT_UPDATE` (each balance's `a`, each position's `s`, and `S`, the symbol of a funding fee), `outboundAccountPosition`, `balanceUpdate`, `liabilityChange` (`a`) |
 | [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `BALANCE_POSITION_UPDATE` (each balance's `a`, each position's `s`) |
 | [Spot](https://developers.binance.com/en/docs/products/spot/user-data-stream) | `executionReport` (`s`, `c`, `C`, `N`, `Cs`), `listStatus` (`s`, `C`, and each order's `s` and `c`), `outboundAccountPosition`, `balanceUpdate`, `externalLockUpdate` (`a`) |
@@ -575,10 +578,10 @@ and the rest of the event arrives with it.
 | [Stocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream) | `orderReport` (`ai`, `b`, `q`), and the internal asset code, which Binance marks as [reference only](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams), of `price` (each rate's `ac`), `tradability` and `tradingStatus` (`assetCode`) |
 | [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams) | `tickerList` (each token's `s`): one push lists every token, and a token's name is not Binance's choice |
 
-Every other event, such as a price, a depth update or a leverage change, types them as
-`Symbol` and `Asset`, and one that the type refuses makes the event a `RecordLoss` that names
-the field. Portfolio Margin Pro's events carry none of these identities: their `s` is a risk
-level. On a Stocks `orderReport`, `s` is the order's status.
+Every other symbol and asset on an event, such as the symbol of a price, a depth update or a
+leverage change, is a `Symbol` or an `Asset`, and one that the type refuses makes the event a
+`RecordLoss` that names the field. Portfolio Margin Pro's events carry none of these
+identities: their `s` is a risk level. On a Stocks `orderReport`, `s` is the order's status.
 
 Order ids, the account alias `i` of COIN-M and Portfolio Margin events, and the contract
 address `ca` of an Alpha token are not of these three kinds. They are plain numbers or text,

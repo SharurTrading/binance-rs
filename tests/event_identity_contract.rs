@@ -4,9 +4,11 @@
 //! Identities on the stream events of every product other than Futures, whose events have
 //! their own file.
 //!
-//! An event that reports an order, a fill or a balance can be the only push that does, so a
-//! symbol, asset or client order ID its type refuses stays on the event exactly as the venue
-//! sent it. Any other event is a loss that names the field.
+//! An event that reports an order, a fill, a balance, a liability or a position can be the only
+//! push that does, so a symbol, asset or client order ID its type refuses stays on the event
+//! exactly as the venue sent it. So do a token's name in Alpha's list of all tokens and the
+//! reference-only asset codes of Stocks market events. Any other refused identity is a loss
+//! that names the field.
 
 #![allow(
     clippy::unwrap_used,

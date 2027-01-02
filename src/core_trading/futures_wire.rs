@@ -83,7 +83,7 @@ impl Serialize for PriceLevel {
     }
 }
 
-/// A position row's margin asset (`ma`), as the venue states it.
+/// The margin asset (`ma`) of a position row, or of a COIN-M order row, as the venue states it.
 pub type MarginAsset = StatedIdentity<crate::Asset>;
 impl MarginAsset {
     /// The stated asset, when the venue stated readable asset text.

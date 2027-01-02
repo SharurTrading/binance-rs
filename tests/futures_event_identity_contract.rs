@@ -157,6 +157,7 @@ events_keep_a_refused_identity!(coinm_events_arrive_with_an_identity_the_type_re
     OrderTradeUpdate, "orderTradeUpdate", "/o/s", update => update.o.s;
     OrderTradeUpdate, "orderTradeUpdate", "/o/c", update => update.o.c;
     OrderTradeUpdate, "orderTradeUpdate", "/o/N", update => update.o.upper_n.as_ref().unwrap();
+    OrderTradeUpdate, "orderTradeUpdate", "/o/ma", update => update.o.ma.as_ref().unwrap();
     AlgoUpdate, "algoUpdate", "/o/s", update => update.o.s;
     AlgoUpdate, "algoUpdate", "/o/caid", update => update.o.caid;
     ConditionalOrderTriggerReject, "conditionalOrderTriggerReject", "/or/s", reject => reject.or.s;

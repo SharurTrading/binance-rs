@@ -343,8 +343,8 @@ async fn assert_only_evidence(entries: &[Limit]) {
     }
 }
 
-/// The market data dictionary lists the limit type 3, which the binary schema names
-/// `SubscriptionLimit`. It counts streams, not messages or orders.
+/// The market data dictionary lists the limit type 3 as `SUBSCRIPTION_LIMIT`, and the binary
+/// schema as `SubscriptionLimit`. It counts streams, not messages or orders.
 #[tokio::test]
 async fn a_subscription_limit_is_evidence_with_or_without_a_reset_interval() {
     assert_only_evidence(&[
@@ -366,7 +366,8 @@ async fn an_unlisted_limit_type_is_evidence_and_not_a_budget() {
 }
 
 /// `LimitResetInterval` and its unit are each optional, and the unit can be one that the
-/// pinned schemas do not list. Without both there is no window to count in.
+/// pinned schemas do not list. Without both there is no window to count in, whatever number
+/// the interval is.
 #[tokio::test]
 async fn an_order_or_message_limit_without_a_known_interval_is_evidence() {
     for kind in ['1', '2'] {
@@ -376,6 +377,8 @@ async fn an_order_or_message_limit_without_a_known_interval_is_evidence() {
             limit(kind, 1, 1, None, Some('d')),
             limit(kind, 1, 1, Some(1), Some('w')),
             limit(kind, 1, 1, Some(1), Some('~')),
+            limit(kind, 1, 1, Some(0), None),
+            limit(kind, 1, 1, Some(0), Some('w')),
         ])
         .await;
     }
@@ -385,37 +388,76 @@ async fn an_order_or_message_limit_without_a_known_interval_is_evidence() {
 /// stated behind them.
 #[tokio::test]
 async fn stated_limits_stay_in_force_beside_entries_that_are_only_evidence() {
-    for encoding in ENCODINGS {
-        let account = scope();
-        let evidence = [
-            limit('3', 0, 1000, None, None),
-            limit('9', 0, 1000, Some(1), Some('d')),
-            limit('1', 0, 1000, None, None),
-            limit('2', 0, 1000, None, None),
-        ];
-        // Two of the ten messages are reserved, so one more query fits behind seven.
-        let mut limits = evidence.to_vec();
-        limits.push(limit('2', 7, 10, Some(1), Some('d')));
-        limits.push(limit('1', 1, 1, Some(1), Some('d')));
-        let replies = vec![limits.clone(), evidence.to_vec()];
-        let mut subject =
-            Running::start(&account, Role::OrderEntry, encoding, "CLIENT", replies).await;
-        let orders = Running::start(
-            &account,
-            Role::OrderEntry,
-            Encoding::Ascii,
-            "ORDERS",
-            vec![],
-        )
-        .await;
-        subject.query("first").await.unwrap();
-        subject.assert_delivered(&limits).await;
-        subject.query("second").await.unwrap();
-        subject.assert_delivered(&evidence).await;
-        assert_held(subject.query("third").await);
-        assert_held(orders.order("order").await);
-        orders.assert_clean_end(&["A", "5"]).await;
-        subject.assert_clean_end(&["A", "XLQ", "XLQ", "5"]).await;
+    let evidence = [
+        limit('3', 0, 1000, None, None),
+        limit('9', 0, 1000, Some(1), Some('d')),
+        limit('1', 0, 1000, None, None),
+        limit('2', 0, 1000, None, None),
+    ];
+    // Two of the ten messages are reserved, so one more query fits behind seven.
+    let mut limits = evidence.to_vec();
+    limits.push(limit('2', 7, 10, Some(1), Some('d')));
+    limits.push(limit('1', 1, 1, Some(1), Some('d')));
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            let account = scope();
+            let replies = vec![limits.clone(), evidence.to_vec()];
+            let mut subject = Running::start(&account, role, encoding, "CLIENT", replies).await;
+            let orders = Running::start(
+                &account,
+                Role::OrderEntry,
+                Encoding::Ascii,
+                "ORDERS",
+                vec![],
+            )
+            .await;
+            subject.query("first").await.unwrap();
+            subject.assert_delivered(&limits).await;
+            subject.query("second").await.unwrap();
+            subject.assert_delivered(&evidence).await;
+            assert_held(subject.query("third").await);
+            assert_held(orders.order("order").await);
+            orders.assert_clean_end(&["A", "5"]).await;
+            subject.assert_clean_end(&["A", "XLQ", "XLQ", "5"]).await;
+        }
+    }
+}
+
+/// `NoLimitIndicators` is a repeating group, so one reply can state a limit of the same type
+/// for several intervals. Each holds later sends, in whichever order they are stated.
+#[tokio::test]
+async fn limits_of_one_type_hold_for_every_interval_a_reply_states() {
+    // Two messages are reserved and the logout needs one, so eight of ten is used up.
+    let used = [
+        limit('2', 8, 10, Some(1), Some('d')),
+        limit('1', 1, 1, Some(1), Some('d')),
+    ];
+    let free = [
+        limit('2', 0, 1000, Some(1), Some('s')),
+        limit('1', 0, 1000, Some(1), Some('s')),
+    ];
+    for limits in [[used, free].concat(), [free, used].concat()] {
+        for role in ROLES {
+            for encoding in ENCODINGS {
+                let account = scope();
+                let replies = vec![limits.clone()];
+                let mut subject = Running::start(&account, role, encoding, "CLIENT", replies).await;
+                let orders = Running::start(
+                    &account,
+                    Role::OrderEntry,
+                    Encoding::Ascii,
+                    "ORDERS",
+                    vec![],
+                )
+                .await;
+                subject.query("first").await.unwrap();
+                subject.assert_delivered(&limits).await;
+                assert_held(subject.query("second").await);
+                assert_held(orders.order("order").await);
+                orders.assert_clean_end(&["A", "5"]).await;
+                subject.assert_clean_end(&["A", "XLQ", "5"]).await;
+            }
+        }
     }
 }
 
@@ -431,10 +473,18 @@ async fn a_malformed_limit_is_delivered_and_then_reported_as_a_gap() {
     for kind in ['1', '2'] {
         cases.push((Encoding::Ascii, limit(kind, 0, 1, Some(-1), Some('s'))));
         cases.push((Encoding::Ascii, limit(kind, 0, 1, Some(-1), None)));
+        // Only text can state an interval whose milliseconds overflow: binary has 32 bits.
+        for unit in ['s', 'm', 'h', 'd'] {
+            let overflowing = limit(kind, 0, 1, Some(i64::MAX), Some(unit));
+            cases.push((Encoding::Ascii, overflowing));
+        }
         for encoding in ENCODINGS {
             cases.push((encoding, limit(kind, 0, 1, Some(0), Some('s'))));
         }
     }
+    // This interval fits, but an order window also needs an end on the clock.
+    let endless = limit('1', 0, 1, Some(18_446_744_073_709_551), Some('s'));
+    cases.push((Encoding::Ascii, endless));
     for (encoding, entry) in cases {
         for role in ROLES {
             let replies = vec![vec![entry]];

@@ -682,10 +682,13 @@ impl SessionDriver {
     }
     /// Hold later sends to the order and message limits a `LimitResponse <XLR>` states.
     ///
+    /// Limits are kept per interval: an entry replaces the limit in force for its own interval,
+    /// and leaves those for other intervals in force beside it.
+    ///
     /// The reply has already been delivered, so an entry that sets no budget is not lost.
     /// Three kinds of entry set none, and leave the budgets in force as they are:
-    /// - A subscription limit. The market data dictionary lists type 3, and the binary schema
-    ///   names it `SubscriptionLimit`. It counts streams, not messages or orders.
+    /// - A subscription limit, type 3: `SUBSCRIPTION_LIMIT` in the market data dictionary, and
+    ///   `SubscriptionLimit` in the binary schema. It counts streams, not messages or orders.
     /// - A type that neither lists. What it counts is unknown.
     /// - An order or message limit without a known interval; see [`reset_window`].
     ///

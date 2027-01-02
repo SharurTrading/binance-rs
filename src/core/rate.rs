@@ -529,7 +529,7 @@ impl Budgets {
         }
         let until = now
             .checked_add(window)
-            .ok_or(Error::Configuration("FIX order limit overflow"))?;
+            .ok_or(Error::Gap("FIX order limit interval overflow"))?;
         let mut account = self
             .account
             .lock()

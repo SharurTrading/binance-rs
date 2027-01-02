@@ -209,11 +209,50 @@ impl Drop for Lease {
     }
 }
 
+/// The messages one session may send, in every interval a limit is known for.
+///
+/// The role's [documented limit](https://developers.binance.com/en/docs/products/spot/fix-api#message-limits)
+/// is in force from the start. A `LimitResponse <XLR>` adds the limits it states: one for the
+/// same interval replaces the earlier one, and one for another interval holds beside it. A
+/// message must fit all of them.
 pub(super) struct MessageBudget {
-    count: VecDeque<Instant>,
+    /// When each message was sent, for as long as the longest window counts it.
+    sent: VecDeque<Instant>,
+    windows: BTreeMap<Duration, MessageWindow>,
+}
+struct MessageWindow {
     limit: usize,
-    interval: Duration,
+    /// The use the venue stated, with the messages sent since, until a full interval after
+    /// the statement: when the venue's own count resets is unknown.
     observed: Option<(Instant, usize)>,
+}
+impl MessageWindow {
+    /// How long a message must wait for this window, or `None` if it fits now.
+    fn refusal(
+        &self,
+        interval: Duration,
+        sent: &VecDeque<Instant>,
+        now: Instant,
+        reserve: usize,
+    ) -> Option<Duration> {
+        let limit = self.limit.saturating_sub(reserve);
+        if let Some((until, count)) = self.observed
+            && until > now
+            && count >= limit
+        {
+            return Some(until.saturating_duration_since(now));
+        }
+        let expired = expired(sent, interval, now);
+        (sent.len() - expired >= limit).then(|| {
+            sent.get(expired).map_or(interval, |at| {
+                interval.saturating_sub(now.duration_since(*at))
+            })
+        })
+    }
+}
+/// How many of the oldest `sent` messages no longer count in a window of `interval`.
+fn expired(sent: &VecDeque<Instant>, interval: Duration, now: Instant) -> usize {
+    sent.partition_point(|at| now.duration_since(*at) >= interval)
 }
 impl MessageBudget {
     pub(super) fn new(role: Role) -> Self {
@@ -222,11 +261,13 @@ impl MessageBudget {
             Role::DropCopy => (60, 60),
             Role::MarketData => (2000, 60),
         };
-        Self {
-            count: VecDeque::new(),
+        let documented = MessageWindow {
             limit,
-            interval: Duration::from_secs(seconds),
             observed: None,
+        };
+        Self {
+            sent: VecDeque::new(),
+            windows: BTreeMap::from([(Duration::from_secs(seconds), documented)]),
         }
     }
     pub(super) fn observe(
@@ -238,16 +279,20 @@ impl MessageBudget {
         if interval.is_zero() {
             return Err(Error::Gap("FIX message limit interval is zero"));
         }
-        self.interval = interval;
-        self.limit =
-            usize::try_from(limit).map_err(|_| Error::Gap("FIX message limit overflow"))?;
+        let limit = usize::try_from(limit).map_err(|_| Error::Gap("FIX message limit overflow"))?;
         let count = usize::try_from(count).map_err(|_| Error::Gap("FIX message count overflow"))?;
-        self.observed = Some((
-            Instant::now()
-                .checked_add(interval)
-                .ok_or(Error::Gap("FIX message interval range"))?,
-            count.max(self.count.len()),
-        ));
+        let now = Instant::now();
+        let until = now
+            .checked_add(interval)
+            .ok_or(Error::Gap("FIX message interval range"))?;
+        let sent = self.sent.len() - expired(&self.sent, interval, now);
+        self.windows.insert(
+            interval,
+            MessageWindow {
+                limit,
+                observed: Some((until, count.max(sent))),
+            },
+        );
         Ok(())
     }
     pub(super) fn admit(&mut self) -> Result<(), Error> {
@@ -259,56 +304,33 @@ impl MessageBudget {
         Ok(())
     }
 
+    /// Check one message against every window. A refusal states the longest wait any of them
+    /// needs, since the message has to fit them all.
     pub(super) fn check_reserved(
         &mut self,
         reserve: usize,
         exit: bool,
     ) -> Result<MessageAdmission<'_>, Error> {
-        let limit = if exit {
-            self.limit
-        } else {
-            self.limit.saturating_sub(reserve)
-        };
+        let reserve = if exit { 0 } else { reserve };
         let now = Instant::now();
         // Expiring evidence is idempotent even if the account budget later refuses.
-        while self
-            .count
-            .front()
-            .is_some_and(|at| now.duration_since(*at) >= self.interval)
-        {
-            self.count.pop_front();
+        while self.sent.front().is_some_and(|at| {
+            let age = now.duration_since(*at);
+            self.windows.keys().all(|interval| age >= *interval)
+        }) {
+            self.sent.pop_front();
         }
-        if self
-            .observed
-            .is_some_and(|(until, count)| until > now && count >= limit)
-        {
-            return Err(Error::Admission {
-                retry_after: self.observed.map_or(self.interval, |(until, _)| {
-                    until.saturating_duration_since(now)
-                }),
-            });
+        let refusal = self
+            .windows
+            .iter()
+            .filter_map(|(interval, window)| window.refusal(*interval, &self.sent, now, reserve))
+            .max();
+        if let Some(retry_after) = refusal {
+            return Err(Error::Admission { retry_after });
         }
-        if self.count.len() >= limit {
-            return Err(Error::Admission {
-                retry_after: self.count.front().map_or(self.interval, |at| {
-                    self.interval.saturating_sub(now.duration_since(*at))
-                }),
-            });
-        }
-        // Check every fallible part before charging the shared account owner.
-        let observed = match self.observed {
-            Some((until, count)) if until > now => Some((
-                until,
-                count
-                    .checked_add(1)
-                    .ok_or(Error::Configuration("FIX message limit overflow"))?,
-            )),
-            observed => observed,
-        };
         Ok(MessageAdmission {
             budget: self,
             at: now,
-            observed,
         })
     }
 }
@@ -319,12 +341,19 @@ impl MessageBudget {
 pub(super) struct MessageAdmission<'a> {
     budget: &'a mut MessageBudget,
     at: Instant,
-    observed: Option<(Instant, usize)>,
 }
 impl MessageAdmission<'_> {
     pub(super) fn commit(self) {
-        self.budget.observed = self.observed;
-        self.budget.count.push_back(self.at);
+        for window in self.budget.windows.values_mut() {
+            if let Some((until, count)) = &mut window.observed
+                && *until > self.at
+            {
+                // The admission found this count below a limit, so one more fits. A count at
+                // the largest number would stay there, and admit nothing.
+                *count = count.saturating_add(1);
+            }
+        }
+        self.budget.sent.push_back(self.at);
     }
 }
 
@@ -341,9 +370,9 @@ mod tests {
         {
             let _uncommitted = budget.check_reserved(0, false).unwrap();
         }
-        assert!(budget.count.is_empty());
+        assert!(budget.sent.is_empty());
         budget.check_reserved(0, false).unwrap().commit();
-        assert_eq!(budget.count.len(), 1);
+        assert_eq!(budget.sent.len(), 1);
         assert!(matches!(budget.admit(), Err(Error::Admission { .. })));
     }
 
@@ -580,5 +609,96 @@ mod tests {
         assert!(matches!(budget.admit(), Err(Error::Admission { .. })));
         tokio::time::advance(Duration::from_secs(10)).await;
         budget.admit().unwrap();
+    }
+    /// Spend one message, and report whether the budget admitted it.
+    fn admitted(budget: &mut MessageBudget) -> bool {
+        match budget.admit() {
+            Ok(()) => true,
+            Err(Error::Admission { .. }) => false,
+            Err(error) => panic!("{error:?}"),
+        }
+    }
+    #[tokio::test(start_paused = true)]
+    async fn every_message_window_holds_until_its_own_interval_passes() {
+        let day = Duration::from_hours(24);
+        let second = Duration::from_secs(1);
+        for stated in [[(day, 3), (second, 2)], [(second, 2), (day, 3)]] {
+            let mut budget = MessageBudget::new(Role::OrderEntry);
+            for (interval, limit) in stated {
+                budget.observe(interval, 0, limit).unwrap();
+            }
+            assert!(admitted(&mut budget));
+            assert!(admitted(&mut budget));
+            assert!(matches!(
+                budget.admit(),
+                Err(Error::Admission { retry_after }) if retry_after == second
+            ));
+            tokio::time::advance(second).await;
+            assert!(admitted(&mut budget));
+            // Both are used up again once the second one is stated as full, and the longer
+            // wait is the one that counts.
+            budget.observe(second, 2, 2).unwrap();
+            assert!(matches!(
+                budget.admit(),
+                Err(Error::Admission { retry_after }) if retry_after == day.saturating_sub(second)
+            ));
+            tokio::time::advance(day).await;
+            assert!(admitted(&mut budget));
+        }
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_stated_message_window_leaves_the_documented_one_in_force() {
+        let mut budget = MessageBudget::new(Role::DropCopy);
+        budget.observe(Duration::from_hours(1), 0, 1000).unwrap();
+        for _ in 0..60 {
+            assert!(admitted(&mut budget));
+        }
+        assert!(!admitted(&mut budget));
+        tokio::time::advance(Duration::from_mins(1)).await;
+        assert!(admitted(&mut budget));
+        // The same interval is the same limit, so the stated maximum replaces it.
+        budget.observe(Duration::from_mins(1), 0, 2).unwrap();
+        assert!(admitted(&mut budget));
+        assert!(!admitted(&mut budget));
+    }
+    #[tokio::test(start_paused = true)]
+    async fn sent_messages_count_in_each_window_for_exactly_its_interval() {
+        // The documented window of this role is 10 s, shorter than the stated one.
+        let mut budget = MessageBudget::new(Role::OrderEntry);
+        budget.observe(Duration::from_secs(20), 0, 2).unwrap();
+        tokio::time::advance(Duration::from_secs(15)).await;
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(matches!(
+            budget.admit(),
+            Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(8)
+        ));
+        // No earlier send is inside the window of 5 s, and later only one is inside that of 10 s.
+        budget.observe(Duration::from_secs(20), 0, 10).unwrap();
+        budget.observe(Duration::from_secs(5), 0, 1).unwrap();
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(5)).await;
+        budget.observe(Duration::from_secs(5), 0, 10).unwrap();
+        budget.observe(Duration::from_secs(10), 0, 2).unwrap();
+        assert!(admitted(&mut budget));
+        assert!(!admitted(&mut budget));
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_stated_use_below_the_messages_sent_keeps_the_higher_count() {
+        let interval = Duration::from_secs(10);
+        let mut budget = MessageBudget::new(Role::OrderEntry);
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(9)).await;
+        budget.observe(interval, 0, 1).unwrap();
+        // The message sent first has left the window, but the venue's may still count it.
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert!(matches!(
+            budget.admit(),
+            Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(9)
+        ));
+        tokio::time::advance(Duration::from_secs(9)).await;
+        assert!(admitted(&mut budget));
     }
 }

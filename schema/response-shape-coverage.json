@@ -319,7 +319,8 @@
       "cases": [
         "json-0171",
         "json-0172",
-        "json-0692"
+        "json-0692",
+        "json-1097"
       ]
     },
     {
@@ -333,7 +334,8 @@
       "cases": [
         "json-0173",
         "json-0174",
-        "json-0693"
+        "json-0693",
+        "json-1098"
       ]
     },
     {
@@ -347,7 +349,8 @@
       "cases": [
         "json-0175",
         "json-0176",
-        "json-0694"
+        "json-0694",
+        "json-1099"
       ]
     },
     {
@@ -460,7 +463,8 @@
       "path": "/dapi/v1/exchangeInfo",
       "cases": [
         "json-0188",
-        "json-0698"
+        "json-0698",
+        "json-1108"
       ]
     },
     {
@@ -1037,7 +1041,8 @@
       "cases": [
         "json-0953",
         "json-1013",
-        "json-1072"
+        "json-1072",
+        "json-1085"
       ]
     },
     {
@@ -1075,7 +1080,8 @@
       "path": "/dapi/v1/algoOrder",
       "cases": [
         "json-1008",
-        "json-1056"
+        "json-1056",
+        "json-1086"
       ]
     },
     {
@@ -1090,7 +1096,8 @@
         "json-0955",
         "json-1015",
         "json-1061",
-        "json-1076"
+        "json-1076",
+        "json-1087"
       ]
     },
     {
@@ -1103,7 +1110,8 @@
       "path": "/dapi/v1/allAlgoOrders",
       "cases": [
         "json-0982",
-        "json-1062"
+        "json-1062",
+        "json-1088"
       ]
     },
     {
@@ -1190,7 +1198,8 @@
       "method": "POST",
       "path": "/algoOrder.place",
       "cases": [
-        "json-1018"
+        "json-1018",
+        "json-1089"
       ]
     },
     {
@@ -3149,7 +3158,8 @@
       "path": "/papi/v1/account",
       "cases": [
         "json-0619",
-        "json-0781"
+        "json-0781",
+        "json-1106"
       ]
     },
     {
@@ -3406,7 +3416,8 @@
       "cases": [
         "json-0641",
         "json-0642",
-        "json-0785"
+        "json-0785",
+        "json-1100"
       ]
     },
     {
@@ -3420,7 +3431,8 @@
       "cases": [
         "json-0644",
         "json-0645",
-        "json-0786"
+        "json-0786",
+        "json-1101"
       ]
     },
     {
@@ -3434,7 +3446,8 @@
       "cases": [
         "json-0646",
         "json-0647",
-        "json-0787"
+        "json-0787",
+        "json-1102"
       ]
     },
     {
@@ -4282,7 +4295,8 @@
       "cases": [
         "json-0572",
         "json-0808",
-        "json-1074"
+        "json-1074",
+        "json-1090"
       ]
     },
     {
@@ -4319,7 +4333,8 @@
       "path": "/papi/v1/um/algo/algoOrder",
       "cases": [
         "json-0593",
-        "json-0809"
+        "json-0809",
+        "json-1091"
       ]
     },
     {
@@ -4332,7 +4347,8 @@
       "path": "/papi/v1/um/algo/openAlgoOrders",
       "cases": [
         "json-0578",
-        "json-0810"
+        "json-0810",
+        "json-1092"
       ]
     },
     {
@@ -4345,7 +4361,8 @@
       "path": "/papi/v1/um/algo/allAlgoOrders",
       "cases": [
         "json-0594",
-        "json-0811"
+        "json-0811",
+        "json-1093"
       ]
     },
     {
@@ -4418,7 +4435,8 @@
       "path": "/papi/v1/cm/order/asyn/id",
       "cases": [
         "json-0993",
-        "json-0994"
+        "json-0994",
+        "json-1103"
       ]
     },
     {
@@ -4443,7 +4461,8 @@
       "path": "/papi/v1/cm/trade/asyn/id",
       "cases": [
         "json-0996",
-        "json-0997"
+        "json-0997",
+        "json-1104"
       ]
     },
     {
@@ -4468,7 +4487,8 @@
       "path": "/papi/v1/cm/income/asyn/id",
       "cases": [
         "json-0999",
-        "json-1000"
+        "json-1000",
+        "json-1105"
       ]
     },
     {
@@ -6297,7 +6317,8 @@
       "cases": [
         "json-0270",
         "json-0271",
-        "json-0878"
+        "json-0878",
+        "json-1094"
       ]
     },
     {
@@ -6311,7 +6332,8 @@
       "cases": [
         "json-0272",
         "json-0273",
-        "json-0879"
+        "json-0879",
+        "json-1095"
       ]
     },
     {
@@ -6325,7 +6347,8 @@
       "cases": [
         "json-0274",
         "json-0275",
-        "json-0880"
+        "json-0880",
+        "json-1096"
       ]
     },
     {
@@ -6528,7 +6551,8 @@
       "path": "/fapi/v1/exchangeInfo",
       "cases": [
         "json-0299",
-        "json-0888"
+        "json-0888",
+        "json-1107"
       ]
     },
     {
@@ -6944,7 +6968,8 @@
       "cases": [
         "json-0242",
         "json-0900",
-        "json-1073"
+        "json-1073",
+        "json-1080"
       ]
     },
     {
@@ -6958,7 +6983,8 @@
       "cases": [
         "json-0249",
         "json-0901",
-        "json-1055"
+        "json-1055",
+        "json-1081"
       ]
     },
     {
@@ -7109,7 +7135,8 @@
       "path": "/fapi/v1/openAlgoOrders",
       "cases": [
         "json-0235",
-        "json-0908"
+        "json-0908",
+        "json-1082"
       ]
     },
     {
@@ -7225,7 +7252,8 @@
       "path": "/fapi/v1/allAlgoOrders",
       "cases": [
         "json-0250",
-        "json-0915"
+        "json-0915",
+        "json-1083"
       ]
     },
     {
@@ -7438,7 +7466,8 @@
       "path": "/algoOrder.place",
       "cases": [
         "json-0333",
-        "json-0921"
+        "json-0921",
+        "json-1084"
       ]
     },
     {
@@ -8257,7 +8286,7 @@
     }
   ],
   "count": 654,
-  "cases": 1079,
+  "cases": 1108,
   "streams": {
     "fixture": "tests/fixtures/stream-shapes.json",
     "operations": [

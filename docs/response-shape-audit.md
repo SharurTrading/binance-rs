@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, 9 manual session methods and Margin's manual listen-token subscription.
-There are **1079 JSON method cases**, **262 stream cases covering 140 routes/event
+There are **1108 JSON method cases**, **262 stream cases covering 140 routes/event
 kinds**, and **330 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded: from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced, or from its public production market streams with
@@ -78,18 +78,24 @@ states with a value, in JSON or in SBE. A null or an empty list does not count, 
 any type. Neither does what the catalog prints for them, the text `"null"` and a list of one empty
 text, nor an empty text where the model reads it as no value. Each alternative needs a fixture of
 its own there, such as a cancelled order, a cancelled order list or one symbol filter, and no
-message may count for two of them.
+message may count for two of them. `tests/ci/test_response_shapes.py` asks for a value of every
+field of the session replies and of the listen-token subscription, whose models have no facts.
 
-Those tests list their exceptions by name with the reason, and an entry that nothing needs fails
-too. These fields have no value on any page or recording, so nothing tests their type:
+These fields have no value on any page or recording. Fixtures whose notes say so state a synthetic
+value of the type that the page declares, so that the model is tested against that type. Whether
+Binance sends it is not known:
 
-| Field | What there is instead |
+| Field | What the pages and recordings show |
 | --- | --- |
-| `icebergQuantity` of the algo orders of USDⓈ-M and COIN-M, and of the UM algo orders of Portfolio Margin | A null; the USDⓈ-M and COIN-M pages call it a reserved field to ignore |
+| `icebergQuantity` of the algo orders of USDⓈ-M and COIN-M, and of the UM algo orders of Portfolio Margin | A null. The USDⓈ-M and COIN-M pages call it a reserved field to ignore; the Portfolio Margin pages declare no type, so theirs is the one of USDⓈ-M |
 | `isExpired` of every download link of USDⓈ-M, COIN-M and Portfolio Margin, and `s3Link` of those of Portfolio Margin | A null, also for a completed download |
 | `totalAvailableBalance` and `totalMarginOpenLoss` of the Portfolio Margin account | An empty text |
-| `exchangeFilters` of USDⓈ-M and COIN-M, and `underlyingSubType` of COIN-M | An empty list |
-| `updateTime` of COIN-M `fundingInfo` | A null in the recorded reply; the page does not list it |
+| `exchangeFilters` of USDⓈ-M and COIN-M | An empty list |
+| `underlyingSubType` of COIN-M | An empty list; its fixture has the value of the USDⓈ-M page |
+
+The Rust tests list their exceptions by name with the reason, and an entry that nothing needs fails
+too. One field has no value in any fixture: `updateTime` of COIN-M `fundingInfo` is null in the
+recorded reply, and the page does not list it, so nothing tests its type.
 
 These are left unread on purpose:
 

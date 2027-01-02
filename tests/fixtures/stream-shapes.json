@@ -9073,7 +9073,7 @@
       "transport": "streams",
       "id": "stream-0258",
       "variant": "official-example-with-a-commission",
-      "note": "The example of the page as a fill, because only a commission states its asset."
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
     },
     {
       "product": "stocks",
@@ -9110,7 +9110,7 @@
       "transport": "streams",
       "id": "stream-0259",
       "variant": "official-example-of-a-market-buy",
-      "note": "The example of the page as a market buy, the one order that states its notional."
+      "note": "The example of the page as a market buy, the one order that states its notional. The notional is synthetic."
     },
     {
       "id": "stream-0260",
@@ -9173,7 +9173,7 @@
         "k": "SOR",
         "uS": true
       },
-      "note": "The example of the page as a fill, because only a commission states its asset."
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
     },
     {
       "id": "stream-0261",

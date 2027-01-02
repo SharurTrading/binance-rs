@@ -33,71 +33,12 @@ const NEVER_SENT: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Fields that no page or recording shows with a value, so that no message can state one: the
-/// operations with the place, and what there is instead. The audit page names them too.
-const WITHOUT_A_VALUE: &[(&[&str], &str)] = &[
-    (
-        &[
-            "usdm-rest newAlgoOrder .icebergQuantity",
-            "usdm-rest queryAlgoOrder .icebergQuantity",
-            "usdm-rest currentAllAlgoOpenOrders [].icebergQuantity",
-            "usdm-rest queryAllAlgoOrders [].icebergQuantity",
-            "coinm-rest newAlgoOrder .icebergQuantity",
-            "coinm-rest queryAlgoOrder .icebergQuantity",
-            "coinm-rest openAlgoOrders [].icebergQuantity",
-            "coinm-rest queryAllAlgoOrders [].icebergQuantity",
-            "portfolio-margin-rest newUmAlgoOrder .icebergQuantity",
-            "portfolio-margin-rest queryCurrentUmOpenAlgoOrder .icebergQuantity",
-            "portfolio-margin-rest queryAllCurrentUmOpenAlgoOrders [].icebergQuantity",
-            "portfolio-margin-rest queryUmAlgoOrderHistory [].icebergQuantity",
-            "usdm-ws newAlgoOrder .icebergQuantity",
-            "coinm-ws newAlgoOrder .icebergQuantity",
-        ],
-        "a null; the USDⓈ-M and COIN-M pages call it a reserved field to ignore",
-    ),
-    (
-        &[
-            "usdm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
-            "usdm-rest getFuturesTradeDownloadLinkById .isExpired",
-            "usdm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
-            "coinm-rest getFuturesOrderHistoryDownloadLinkById .isExpired",
-            "coinm-rest getFuturesTradeDownloadLinkById .isExpired",
-            "coinm-rest getFuturesTransactionHistoryDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .isExpired",
-            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .isExpired",
-            "portfolio-margin-rest getUmFuturesOrderDownloadLinkById .s3Link",
-            "portfolio-margin-rest getUmFuturesTradeDownloadLinkById .s3Link",
-            "portfolio-margin-rest getUmFuturesTransactionDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesOrderDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesTradeDownloadLinkById .s3Link",
-            "portfolio-margin-rest getCmFuturesTransactionDownloadLinkById .s3Link",
-        ],
-        "a null, also for a completed download",
-    ),
-    (
-        &[
-            "portfolio-margin-rest accountInformation .totalAvailableBalance",
-            "portfolio-margin-rest accountInformation .totalMarginOpenLoss",
-        ],
-        "an empty text, which the model reads as no amount",
-    ),
-    (
-        &["coinm-rest fundingInfo [].updateTime"],
-        "null in the recorded reply; the page does not list it",
-    ),
-    (
-        &[
-            "usdm-rest exchangeInformation .exchangeFilters",
-            "coinm-rest exchangeInformation .exchangeFilters",
-            "coinm-rest exchangeInformation .symbols[].underlyingSubType",
-        ],
-        "an empty list",
-    ),
-];
+/// Fields that no fixture states with a value, and what there is instead. Only a field whose type
+/// no page declares belongs here. The audit page names it too.
+const WITHOUT_A_VALUE: &[(&str, &str)] = &[(
+    "coinm-rest fundingInfo [].updateTime",
+    "null in the recorded reply; the page does not list it",
+)];
 
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
@@ -395,7 +336,7 @@ fn every_field_the_facts_name_is_read_from_a_message() {
             missing.extend(places.iter().map(|place| format!("{name} {id} {place}")));
         }
     }
-    for place in WITHOUT_A_VALUE.iter().flat_map(|(places, _)| *places) {
+    for (place, _) in WITHOUT_A_VALUE {
         match missing.iter().position(|missing| missing == place) {
             Some(listed) => drop(missing.swap_remove(listed)),
             None => missing.push(format!("{place} is listed, not needed")),

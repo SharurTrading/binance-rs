@@ -32,3 +32,69 @@ pub(crate) fn validate_cancel_batch(p: &impl ParameterView) -> Result<(), Error>
     }
     Ok(())
 }
+/// Refuse a field that the type of a Futures order does not take. The pages make `priceMatch`
+/// "only available for" three types, and give each of the others as "used with" its own:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order>
+pub(crate) fn validate_type_fields(p: &impl ParameterView) -> Result<(), Error> {
+    let kind = str_field(p, "type");
+    if p.contains_key("priceMatch") && !matches!(kind, Some("LIMIT" | "STOP" | "TAKE_PROFIT")) {
+        return Err(Error::Validation(
+            "priceMatch needs a LIMIT, STOP or TAKE_PROFIT order",
+        ));
+    }
+    if kind != Some("TRAILING_STOP_MARKET")
+        && ["activatePrice", "activationPrice", "callbackRate"]
+            .iter()
+            .any(|name| p.contains_key(name))
+    {
+        return Err(Error::Validation(
+            "an activation price or callback rate needs TRAILING_STOP_MARKET",
+        ));
+    }
+    if p.contains_key("stopPrice")
+        && !matches!(
+            kind,
+            Some("STOP" | "STOP_MARKET" | "TAKE_PROFIT" | "TAKE_PROFIT_MARKET")
+        )
+    {
+        return Err(Error::Validation(
+            "a stop price needs a stop or take-profit order",
+        ));
+    }
+    Ok(())
+}
+/// Refuse `priceProtect` on a type outside `types`, those that the order's page gives it to. The
+/// default, `false`, asks for nothing, so it is sent with any type.
+pub(crate) fn validate_price_protection(
+    p: &impl ParameterView,
+    types: &[&str],
+) -> Result<(), Error> {
+    if truth(p, "priceProtect") && !str_field(p, "type").is_some_and(|kind| types.contains(&kind)) {
+        return Err(Error::Validation("the order type has no price protection"));
+    }
+    Ok(())
+}
+/// An order that closes a whole position states no quantity. In Hedge Mode it cannot buy on the
+/// `LONG` side or sell on the `SHORT` side, as the notes of both algo order pages say.
+pub(crate) fn validate_close_position(p: &impl ParameterView) -> Result<(), Error> {
+    if !truth(p, "closePosition") {
+        return Ok(());
+    }
+    if p.contains_key("quantity") || p.contains_key("reduceOnly") {
+        return Err(Error::Validation(
+            "closePosition conflicts with quantity/reduceOnly",
+        ));
+    }
+    if matches!(
+        (str_field(p, "positionSide"), str_field(p, "side")),
+        (Some("LONG"), Some("BUY")) | (Some("SHORT"), Some("SELL"))
+    ) {
+        return Err(Error::Validation(
+            "closePosition must reduce the position side",
+        ));
+    }
+    Ok(())
+}

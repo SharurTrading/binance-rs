@@ -6,11 +6,15 @@ use crate::{
     core::{
         ParameterView,
         interval::{DAY, HOUR, Interval, YEAR, id_excludes_times},
+        selection::at_least_one,
     },
 };
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth, validate_cancel_batch};
+use crate::core_trading::futures::validation::{
+    required, str_field, truth, validate_cancel_batch, validate_close_position,
+    validate_price_protection, validate_type_fields,
+};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -28,6 +32,7 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     validate_batch(op, p)?;
     if matches!(op, "newOrder" | "testOrder") {
         validate_standard_order(op, p)?;
+        validate_type_fields(p)?;
     }
     if op == "rpiOrderBook" && p.get("limit").is_some_and(|v| v.as_i64() != Some(1000)) {
         return Err(Error::Validation("RPI depth supports only 1000 levels"));
@@ -53,6 +58,8 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             Some("TRAILING_STOP_MARKET") => required(p, &["quantity", "callbackRate"])?,
             _ => return Err(Error::Validation("algo order type")),
         }
+        validate_type_fields(p)?;
+        validate_price_protection(p, &["STOP_MARKET", "TAKE_PROFIT_MARKET"])?;
     }
     if op == "modifyOrder" {
         // Native pinned REST/WS catalogs and the migrated COIN-M contract
@@ -62,7 +69,11 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     }
     if matches!(
         op,
-        "cancelOrder" | "queryOrder" | "queryCurrentOpenOrder" | "modifyOrder"
+        "cancelOrder"
+            | "queryOrder"
+            | "queryCurrentOpenOrder"
+            | "modifyOrder"
+            | "getOrderModifyHistory"
     ) && !p.contains_key("orderId")
         && !p.contains_key("origClientOrderId")
     {
@@ -74,17 +85,21 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     {
         return Err(Error::Validation("algo identity required"));
     }
+    // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status
+    if op == "orderStatus" {
+        at_least_one(
+            p,
+            &["orderId", "quoteId"],
+            "conversion order or quote identity required",
+        )?;
+    }
     if p.contains_key("price") && p.contains_key("priceMatch") {
         return Err(Error::Validation("price conflicts with priceMatch"));
     }
     if str_field(p, "positionSide").is_some_and(|s| s != "BOTH") && p.contains_key("reduceOnly") {
         return Err(Error::Validation("reduceOnly is forbidden in hedge mode"));
     }
-    if truth(p, "closePosition") && (p.contains_key("quantity") || p.contains_key("reduceOnly")) {
-        return Err(Error::Validation(
-            "closePosition conflicts with quantity/reduceOnly",
-        ));
-    }
+    validate_close_position(p)?;
     if str_field(p, "timeInForce") == Some("GTD") {
         required(p, &["goodTillDate"])?;
     }

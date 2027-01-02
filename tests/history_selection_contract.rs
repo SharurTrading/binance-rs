@@ -57,10 +57,10 @@ fn a_spot_allocation_list_takes_an_id_or_a_time_range() {
     id_or_times!(order_id, socket::MyAllocations::new().symbol(symbol()));
 }
 
+/// The WebSocket API page says that the times win instead, so `allOrderLists` takes both.
 #[test]
-fn a_spot_order_list_history_takes_an_id_or_a_time_range() {
+fn a_spot_order_list_history_takes_an_id_or_a_time_range_over_rest() {
     id_or_times!(from_id, spot::rest_requests::AllOrderList::new());
-    id_or_times!(from_id, spot::ws_requests::AllOrderLists::new());
 }
 
 /// Only the WebSocket API page rules the two out for aggregate trades.

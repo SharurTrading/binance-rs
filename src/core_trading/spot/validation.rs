@@ -5,7 +5,7 @@ use crate::{
     Decimal, Error,
     core::{
         ParameterView,
-        interval::{DAY, Interval, id_excludes_times},
+        interval::{DAY, Interval},
     },
 };
 use serde::Deserialize;
@@ -40,15 +40,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
             }
         }
     }
-    if p.contains_key("symbol") && p.contains_key("symbols") {
-        return Err(Error::Validation("symbol conflicts with symbols"));
-    }
-    if matches!(op, "ticker" | "tickerTradingDay")
-        && !p.contains_key("symbol")
-        && !p.contains_key("symbols")
-    {
-        return Err(Error::Validation("ticker symbol selection required"));
-    }
+    super::selection::validate(op, p)?;
     if p.get("symbols")
         .and_then(Value::as_array)
         .is_some_and(Vec::is_empty)
@@ -74,7 +66,6 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     ) {
         Interval::AtMost(DAY).check(p)?;
     }
-    id_excludes_times(p, ids_without_times(op))?;
     if matches!(
         op,
         "getOrder" | "deleteOrder" | "orderStatus" | "orderCancel"
@@ -116,22 +107,6 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
         }
     }
     validate_advanced(op, p)
-}
-/// The ids that a history read does not take beside `startTime` or `endTime`. The WebSocket API
-/// pages of `myTrades` and `tradesAggregate` say so. The REST page of `myTrades` and both pages
-/// of `myAllocations` list every supported combination, and none has an id and a time. The REST
-/// page of `aggTrades` says nothing, so that read is left to the venue:
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-trades>
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-trades>
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations>
-/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market#trades-aggregate>
-fn ids_without_times(op: &str) -> &'static [&'static str] {
-    match op {
-        "allOrderList" | "allOrderLists" | "tradesAggregate" => &["fromId"],
-        "myTrades" => &["fromId", "orderId"],
-        "myAllocations" => &["fromAllocationId", "orderId"],
-        _ => &[],
-    }
 }
 // A subscription filter names events by their own short fields. The venue's
 // validation table refuses an empty filter, an empty or repeated value list, an
@@ -491,11 +466,6 @@ fn validate_advanced(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error>
         }
         name if name.starts_with("orderListO") || name.starts_with("orderListPlaceO") => {
             super::order_lists::validate(op, p)?;
-        }
-        "myPreventedMatches"
-            if !p.contains_key("orderId") && !p.contains_key("preventedMatchId") =>
-        {
-            return Err(Error::Validation("prevented match identity required"));
         }
         _ => (),
     }

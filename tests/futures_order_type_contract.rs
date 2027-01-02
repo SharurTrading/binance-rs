@@ -1,0 +1,355 @@
+// SPDX-FileCopyrightText: 2026 Kevin Monaghan
+// SPDX-License-Identifier: MIT-0
+
+//! The order pages of both Futures markets give some fields to some order types only. An order
+//! of another type that states one is refused before it is sent, alone, in a batch and as a test.
+
+use binance_client::{ClientOrderId, Decimal, Error, Symbol, coinm, usdm};
+
+const STOPS: [&str; 2] = ["STOP", "TAKE_PROFIT"];
+const MARKET_STOPS: [&str; 2] = ["STOP_MARKET", "TAKE_PROFIT_MARKET"];
+const TRAILING: &str = "TRAILING_STOP_MARKET";
+
+fn symbol() -> Symbol {
+    Symbol::new("BTCUSD_PERP").expect("a valid symbol")
+}
+
+fn id() -> ClientOrderId {
+    ClientOrderId::new("order-type").expect("a valid client order ID")
+}
+
+fn price() -> Decimal {
+    Decimal::from(10_000)
+}
+
+fn refusal<T>(built: Result<T, Error>) -> Option<&'static str> {
+    match built {
+        Ok(_) => None,
+        Err(Error::Validation(message)) => Some(message),
+        Err(other) => panic!("{other}"),
+    }
+}
+
+const MATCHED: Option<&str> = Some("priceMatch needs a LIMIT, STOP or TAKE_PROFIT order");
+const TRAIL: Option<&str> = Some("an activation price or callback rate needs TRAILING_STOP_MARKET");
+const TRIGGER: Option<&str> = Some("a stop price needs a stop or take-profit order");
+const PROTECT: Option<&str> = Some("the order type has no price protection");
+const DIRECTION: Option<&str> = Some("closePosition must reduce the position side");
+const CLOSE: Option<&str> = Some("closePosition conflicts with quantity/reduceOnly");
+
+macro_rules! algo_orders {
+    ($name:ident, $product:ident, $requests:ident) => {
+        #[test]
+        fn $name() {
+            // Every type with just the fields that it needs.
+            let order = |kind: &str| {
+                let order = $product::$requests::NewAlgoOrder::new()
+                    .algo_type("CONDITIONAL")
+                    .symbol(symbol())
+                    .side("SELL")
+                    .type_value(kind)
+                    .quantity(Decimal::ONE)
+                    .client_algo_id(id());
+                if kind == TRAILING {
+                    order.callback_rate(Decimal::ONE)
+                } else {
+                    order.trigger_price(price())
+                }
+            };
+            for kind in STOPS {
+                let limit = || order(kind).price(price());
+                assert_eq!(refusal(limit().build()), None, "{kind}");
+                assert_eq!(
+                    refusal(order(kind).price_match("QUEUE").build()),
+                    None,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(limit().activate_price(price()).build()),
+                    TRAIL,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(limit().callback_rate(Decimal::ONE).build()),
+                    TRAIL,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(limit().price_protect("true").build()),
+                    PROTECT,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(limit().price_protect("false").build()),
+                    None,
+                    "{kind}"
+                );
+                // These types need a quantity, which a closing order cannot have.
+                assert_eq!(
+                    refusal(limit().close_position("true").build()),
+                    CLOSE,
+                    "{kind}"
+                );
+            }
+            for kind in MARKET_STOPS {
+                assert_eq!(refusal(order(kind).build()), None, "{kind}");
+                assert_eq!(
+                    refusal(order(kind).price_protect("true").build()),
+                    None,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(order(kind).price_match("QUEUE").build()),
+                    MATCHED,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(order(kind).activate_price(price()).build()),
+                    TRAIL,
+                    "{kind}"
+                );
+                assert_eq!(
+                    refusal(order(kind).callback_rate(Decimal::ONE).build()),
+                    TRAIL,
+                    "{kind}"
+                );
+            }
+            let trailing = || order(TRAILING);
+            assert_eq!(refusal(trailing().activate_price(price()).build()), None);
+            assert_eq!(refusal(trailing().price_match("QUEUE").build()), MATCHED);
+            assert_eq!(refusal(trailing().price_protect("true").build()), PROTECT);
+            assert_eq!(refusal(trailing().close_position("true").build()), CLOSE);
+        }
+    };
+}
+
+algo_orders!(
+    usdm_rest_algo_orders_state_the_fields_of_their_type,
+    usdm,
+    rest_requests
+);
+algo_orders!(
+    usdm_ws_algo_orders_state_the_fields_of_their_type,
+    usdm,
+    ws_requests
+);
+algo_orders!(
+    coinm_rest_algo_orders_state_the_fields_of_their_type,
+    coinm,
+    rest_requests
+);
+algo_orders!(
+    coinm_ws_algo_orders_state_the_fields_of_their_type,
+    coinm,
+    ws_requests
+);
+
+/// The pages say that in Hedge Mode `closePosition` cannot be used with a `BUY` on the `LONG`
+/// side or a `SELL` on the `SHORT` side.
+#[test]
+fn a_closing_order_trades_against_its_position_side() {
+    macro_rules! directions {
+        ($($product:ident :: $requests:ident),+) => {$(
+            for (side, position_side, expected) in [
+                ("SELL", "LONG", None),
+                ("BUY", "SHORT", None),
+                ("SELL", "BOTH", None),
+                ("BUY", "BOTH", None),
+                ("BUY", "LONG", DIRECTION),
+                ("SELL", "SHORT", DIRECTION),
+            ] {
+                let order = || $product::$requests::NewAlgoOrder::new()
+                    .algo_type("CONDITIONAL")
+                    .symbol(symbol())
+                    .side(side)
+                    .position_side(position_side)
+                    .type_value("STOP_MARKET")
+                    .trigger_price(price())
+                    .client_algo_id(id());
+                let case = format!("{} {side} {position_side}", stringify!($product::$requests));
+                assert_eq!(refusal(order().close_position("true").build()), expected, "{case}");
+                // An order that opens or adds states a quantity instead.
+                let sized = order().close_position("false").quantity(Decimal::ONE);
+                assert_eq!(refusal(sized.build()), None, "{case}");
+            }
+        )+};
+    }
+    directions!(
+        usdm::rest_requests,
+        usdm::ws_requests,
+        coinm::rest_requests,
+        coinm::ws_requests
+    );
+    let test = |side: &str| {
+        usdm::rest_requests::TestOrder::new()
+            .symbol(symbol())
+            .side(side)
+            .position_side("LONG")
+            .type_value("STOP_MARKET")
+            .stop_price(price())
+            .close_position("true")
+            .new_client_order_id(id())
+            .build()
+    };
+    assert_eq!(refusal(test("SELL")), None);
+    assert_eq!(refusal(test("BUY")), DIRECTION);
+}
+
+macro_rules! regular {
+    ($product:ident :: $requests:ident, $kind:expr) => {{
+        let order = $product::$requests::NewOrder::new()
+            .symbol(symbol())
+            .side("SELL")
+            .type_value($kind)
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id());
+        if $kind == "LIMIT" {
+            order.time_in_force("GTC")
+        } else {
+            order
+        }
+    }};
+}
+
+#[test]
+fn a_market_order_has_no_matched_price() {
+    macro_rules! matched {
+        ($($product:ident :: $requests:ident),+) => {$(
+            let order = |kind: &str| regular!($product::$requests, kind).price_match("QUEUE");
+            assert_eq!(refusal(order("LIMIT").build()), None);
+            assert_eq!(refusal(order("MARKET").build()), MATCHED);
+        )+};
+    }
+    matched!(
+        usdm::rest_requests,
+        usdm::ws_requests,
+        coinm::rest_requests,
+        coinm::ws_requests
+    );
+}
+
+/// The regular endpoint takes `LIMIT` and `MARKET` alone, so none of these has a type there.
+#[test]
+fn a_regular_coinm_order_has_no_conditional_fields() {
+    macro_rules! conditional {
+        ($($requests:ident),+) => {$(
+            for kind in ["LIMIT", "MARKET"] {
+                let order = || {
+                    let order = regular!(coinm::$requests, kind);
+                    if kind == "LIMIT" { order.price(price()) } else { order }
+                };
+                assert_eq!(refusal(order().build()), None, "{kind}");
+                assert_eq!(refusal(order().stop_price(price()).build()), TRIGGER, "{kind}");
+                assert_eq!(refusal(order().activation_price(price()).build()), TRAIL, "{kind}");
+                assert_eq!(refusal(order().callback_rate(Decimal::ONE).build()), TRAIL, "{kind}");
+                assert_eq!(refusal(order().price_protect("true").build()), PROTECT, "{kind}");
+                assert_eq!(refusal(order().price_protect("false").build()), None, "{kind}");
+                assert_eq!(refusal(order().close_position("true").build()), CLOSE, "{kind}");
+            }
+        )+};
+    }
+    conditional!(rest_requests, ws_requests);
+}
+
+#[test]
+fn a_batch_member_states_the_fields_of_its_type() {
+    let usdm = |matched: bool| {
+        let member = usdm::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
+            .symbol(symbol())
+            .side("SELL")
+            .type_value("MARKET")
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id());
+        let member = if matched {
+            member.price_match("QUEUE")
+        } else {
+            member
+        };
+        usdm::rest_requests::PlaceMultipleOrders::new()
+            .batch_orders(vec![member])
+            .build()
+    };
+    assert_eq!(refusal(usdm(false)), None);
+    assert_eq!(refusal(usdm(true)), MATCHED);
+    let coinm = |stop: bool| {
+        let member = coinm::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
+            .symbol(symbol())
+            .side("SELL")
+            .type_value("MARKET")
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id());
+        let member = if stop {
+            member.stop_price(price())
+        } else {
+            member
+        };
+        coinm::rest_requests::PlaceMultipleOrders::new()
+            .batch_orders(vec![member])
+            .build()
+    };
+    assert_eq!(refusal(coinm(false)), None);
+    assert_eq!(refusal(coinm(true)), TRIGGER);
+}
+
+#[test]
+fn a_usdm_test_order_states_the_fields_of_its_type() {
+    let order = |kind: &str| {
+        let order = usdm::rest_requests::TestOrder::new()
+            .symbol(symbol())
+            .side("SELL")
+            .type_value(kind)
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id());
+        match kind {
+            "LIMIT" => order.time_in_force("GTC"),
+            "MARKET" => order,
+            TRAILING => order.callback_rate(Decimal::ONE),
+            _ => order.stop_price(price()),
+        }
+    };
+    for kind in ["LIMIT", "STOP", "TAKE_PROFIT"] {
+        assert_eq!(
+            refusal(order(kind).price_match("QUEUE").build()),
+            None,
+            "{kind}"
+        );
+    }
+    for kind in ["MARKET", "STOP_MARKET", "TAKE_PROFIT_MARKET", TRAILING] {
+        assert_eq!(refusal(order(kind).build()), None, "{kind}");
+        assert_eq!(
+            refusal(order(kind).price_match("QUEUE").build()),
+            MATCHED,
+            "{kind}"
+        );
+    }
+    for kind in ["LIMIT", "STOP", "TAKE_PROFIT"] {
+        let order = || order(kind).price(price());
+        assert_eq!(
+            refusal(order().activation_price(price()).build()),
+            TRAIL,
+            "{kind}"
+        );
+        assert_eq!(
+            refusal(order().callback_rate(Decimal::ONE).build()),
+            TRAIL,
+            "{kind}"
+        );
+    }
+    assert_eq!(
+        refusal(order("LIMIT").price(price()).stop_price(price()).build()),
+        TRIGGER
+    );
+    for kind in ["MARKET", TRAILING] {
+        assert_eq!(
+            refusal(order(kind).stop_price(price()).build()),
+            TRIGGER,
+            "{kind}"
+        );
+        // The page names no type for the protection of a test order.
+        assert_eq!(
+            refusal(order(kind).price_protect("true").build()),
+            None,
+            "{kind}"
+        );
+    }
+}

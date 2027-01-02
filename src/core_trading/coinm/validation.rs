@@ -6,11 +6,15 @@ use crate::{
     core::{
         ParameterView,
         interval::{DAY, HOUR, Interval, YEAR, id_excludes_times},
+        selection::{at_least_one, at_most_one},
     },
 };
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth, validate_cancel_batch};
+use crate::core_trading::futures::validation::{
+    required, str_field, truth, validate_cancel_batch, validate_close_position,
+    validate_price_protection, validate_type_fields,
+};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -24,10 +28,14 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             "Futures recvWindow must be integer milliseconds",
         ));
     }
-    validate_order_enums(op, p)?;
+    validate_order_enums(p)?;
     validate_batch(op, p)?;
+    validate_symbol_or_pair(op, p)?;
     if op == "newOrder" {
         validate_standard_order(p)?;
+        validate_type_fields(p)?;
+        // The page gives it to the stop and take-profit types, which use the algo endpoint.
+        validate_price_protection(p, &[])?;
     }
     if op == "newAlgoOrder" {
         required(p, &["algoType", "symbol", "side", "type", "clientAlgoId"])?;
@@ -50,6 +58,8 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             Some("TRAILING_STOP_MARKET") => required(p, &["quantity", "callbackRate"])?,
             _ => return Err(Error::Validation("algo order type")),
         }
+        validate_type_fields(p)?;
+        validate_price_protection(p, &["STOP_MARKET", "TAKE_PROFIT_MARKET"])?;
     }
     if op == "modifyOrder" {
         // Native pinned REST/WS catalogs and the migrated COIN-M contract
@@ -59,7 +69,11 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     }
     if matches!(
         op,
-        "cancelOrder" | "queryOrder" | "queryCurrentOpenOrder" | "modifyOrder"
+        "cancelOrder"
+            | "queryOrder"
+            | "queryCurrentOpenOrder"
+            | "modifyOrder"
+            | "getOrderModifyHistory"
     ) && !p.contains_key("orderId")
         && !p.contains_key("origClientOrderId")
     {
@@ -77,11 +91,7 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if str_field(p, "positionSide").is_some_and(|s| s != "BOTH") && p.contains_key("reduceOnly") {
         return Err(Error::Validation("reduceOnly is forbidden in hedge mode"));
     }
-    if truth(p, "closePosition") && (p.contains_key("quantity") || p.contains_key("reduceOnly")) {
-        return Err(Error::Validation(
-            "closePosition conflicts with quantity/reduceOnly",
-        ));
-    }
+    validate_close_position(p)?;
     if op == "cancelMultipleOrders" {
         validate_cancel_batch(p)?;
     }
@@ -91,6 +101,33 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list
     if op == "accountTradeList" {
         id_excludes_times(p, &["fromId"])?;
+    }
+    Ok(())
+}
+
+/// Which reads take a `symbol` or a `pair`, and what a `pair` leaves out. The English note of
+/// `allOrders` says that either must be sent, and the Chinese one adds that both cannot be:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-price-ticker>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders>
+fn validate_symbol_or_pair(op: &str, p: &impl ParameterView) -> Result<(), Error> {
+    const SYMBOL_OR_PAIR: [&str; 2] = ["symbol", "pair"];
+    if matches!(
+        op,
+        "ticker24hrPriceChangeStatistics"
+            | "symbolPriceTicker"
+            | "symbolOrderBookTicker"
+            | "accountTradeList"
+            | "allOrders"
+    ) {
+        at_most_one(p, &SYMBOL_OR_PAIR, "symbol conflicts with pair")?;
+    }
+    if matches!(op, "accountTradeList" | "allOrders") {
+        at_least_one(p, &SYMBOL_OR_PAIR, "symbol or pair required")?;
+        at_most_one(p, &["pair", "orderId"], "pair conflicts with orderId")?;
+    }
+    if op == "accountTradeList" {
+        at_most_one(p, &["pair", "fromId"], "pair conflicts with fromId")?;
     }
     Ok(())
 }
@@ -146,7 +183,7 @@ fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
+fn validate_order_enums(p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(
         p,
         &[],
@@ -174,13 +211,12 @@ fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
         ],
         &[],
     )?;
-    // An algo order trails by 0.1 to 20 percent and a regular order by 0.1 to 10:
+    // Only an algo order can trail, by 0.1 to 20 percent:
     // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order
     if let Some(value) = p.get("callbackRate") {
         let value =
             super::wire::parse_decimal(value).map_err(|_| Error::Validation("callbackRate"))?;
-        let maximum = if op == "newAlgoOrder" { 20 } else { 10 };
-        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::from(maximum) {
+        if value < crate::Decimal::new(1, 1) || value > crate::Decimal::from(20) {
             return Err(Error::Validation(
                 "callbackRate outside its documented range",
             ));

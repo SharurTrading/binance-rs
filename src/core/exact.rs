@@ -4,14 +4,24 @@
 //! Decoding JSON into a model without losing what the model does not name.
 //!
 //! serde reads the fields that no model names, and the whole of an untagged type, into a
-//! buffer. An integer that needs more than 64 and at most 128 bits comes out of a
-//! [`serde_json::Value`] as a 128-bit integer, which the buffer refuses, and with it the event
-//! or reply around the field. A number that no native type holds exactly, such as a wider
-//! integer, comes as its digits instead, and the buffer keeps those. [`Exact`] makes an
-//! integer of more than 64 bits come as its digits too.
+//! buffer. Two kinds of number in a [`serde_json::Value`] do not survive that:
+//!
+//! - An integer that needs more than 64 and at most 128 bits comes as a 128-bit integer. The
+//!   buffer refuses it, and with it the event or reply around the field.
+//! - A number that no native type holds exactly, such as a wider integer or `1.10`, comes as
+//!   its digits in an object with one member. The buffer keeps those, but a model without
+//!   required members reads them as an object that states none of its members.
+//!
+//! [`Exact`] makes both come as digits that no model takes for an object.
 
+use serde::Deserialize;
+use serde::de::value::{BorrowedStrDeserializer, StringDeserializer};
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
-use std::fmt;
+use std::{borrow::Cow, fmt};
+
+/// The name of the one member of an object in which `serde_json` hands over digits. It is
+/// private there, and the tests below fail if it changes.
+const DIGITS: &str = "$serde_json::private::Number";
 
 /// JSON that a model can keep whole.
 ///
@@ -20,15 +30,13 @@ use std::fmt;
 pub(crate) struct Exact<T>(pub(crate) T);
 
 impl<T> Exact<T> {
-    /// Hand over an integer as its digits.
+    /// Hand over a number as its digits.
     ///
-    /// They come as an optional value: `serde_json` notes digits as a map, which a model that
-    /// reads the buffer would take for an object without any of its fields.
-    fn digits<'de, E: Error>(self, integer: &impl ToString) -> Result<T::Value, E>
+    /// They come as an optional value, which a JSON value accepts and an object does not.
+    fn digits<'de, E: Error>(self, digits: &str) -> Result<T::Value, E>
     where
         T: Visitor<'de>,
     {
-        let digits = integer.to_string();
         // With the `arbitrary_precision` feature, which this crate enables, the parser of JSON
         // text hands over an integer of more than 64 bits in that notation.
         self.0
@@ -108,10 +116,10 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Exact<V> {
     }
 
     fn visit_i128<E: Error>(self, value: i128) -> Result<V::Value, E> {
-        self.digits(&value)
+        self.digits(&value.to_string())
     }
     fn visit_u128<E: Error>(self, value: u128) -> Result<V::Value, E> {
-        self.digits(&value)
+        self.digits(&value.to_string())
     }
 
     forward_visit! {
@@ -146,8 +154,14 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Exact<V> {
     fn visit_seq<A: SeqAccess<'de>>(self, entries: A) -> Result<V::Value, A::Error> {
         self.0.visit_seq(Exact(entries))
     }
-    fn visit_map<A: MapAccess<'de>>(self, fields: A) -> Result<V::Value, A::Error> {
-        self.0.visit_map(Exact(fields))
+    fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<V::Value, A::Error> {
+        let first = fields.next_key()?;
+        if let Some(Name(name)) = &first
+            && name == DIGITS
+        {
+            return self.digits(&fields.next_value::<String>()?);
+        }
+        self.0.visit_map(Fields { first, fields })
     }
 }
 
@@ -173,23 +187,48 @@ impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for Exact<A> {
     }
 }
 
-impl<'de, A: MapAccess<'de>> MapAccess<'de> for Exact<A> {
+/// The name of a member, borrowed from the value where that is borrowed.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Name<'a>(#[serde(borrow)] Cow<'a, str>);
+
+/// The members of an object whose first name has been read.
+struct Fields<'de, A> {
+    first: Option<Name<'de>>,
+    fields: A,
+}
+
+impl<'de, A: MapAccess<'de>> MapAccess<'de> for Fields<'de, A> {
     type Error = A::Error;
 
     fn next_key_seed<S: DeserializeSeed<'de>>(
         &mut self,
         seed: S,
     ) -> Result<Option<S::Value>, A::Error> {
-        // A key is text.
-        self.0.next_key_seed(seed)
+        match self.first.take() {
+            Some(Name(Cow::Borrowed(name))) => seed.deserialize(BorrowedStrDeserializer::new(name)),
+            Some(Name(Cow::Owned(name))) => seed.deserialize(StringDeserializer::new(name)),
+            // A name is text, which needs no adaptor.
+            None => return self.fields.next_key_seed(seed),
+        }
+        .map(Some)
     }
     fn next_value_seed<S: DeserializeSeed<'de>>(&mut self, seed: S) -> Result<S::Value, A::Error> {
-        self.0.next_value_seed(Exact(seed))
+        self.fields.next_value_seed(Exact(seed))
     }
     fn size_hint(&self) -> Option<usize> {
-        self.0.size_hint()
+        let rest = self.fields.size_hint()?;
+        rest.checked_add(usize::from(self.first.is_some()))
     }
 }
+
+#[cfg(test)]
+#[path = "exact_reply_tests.rs"]
+#[allow(
+    clippy::unwrap_used,
+    reason = "the documented replies must decode for assertions"
+)]
+mod replies;
 
 #[cfg(test)]
 #[allow(
@@ -242,6 +281,8 @@ mod tests {
             "-170141183460469231731687303715884105729",
             "0.1234567890123456789012345678901234567890",
             "1.10",
+            "1e-7",
+            "1e+400",
         ] {
             let number = number(digits);
             let nested = json!({"rows": [[number], {"id": number}]});
@@ -270,8 +311,43 @@ mod tests {
     }
 
     #[test]
-    fn a_wide_integer_is_never_taken_for_an_object_without_its_fields() {
-        for digits in ["18446744073709551616", "-9223372036854775809"] {
+    fn a_number_is_kept_in_a_model_inside_any_container() {
+        #[derive(Deserialize)]
+        struct Newtype(Fields);
+        #[derive(Deserialize)]
+        struct Row(Fields, Fields);
+        #[derive(Deserialize)]
+        struct Plain {
+            newtype: Newtype,
+            row: Row,
+            pair: (Fields, Fields),
+        }
+
+        let number = number("18446744073709551616");
+        let sent = json!({"other": number});
+        let Plain {
+            newtype: Newtype(first),
+            row: Row(second, third),
+            pair: (fourth, fifth),
+        } = Plain::deserialize(Exact(&json!({
+            "newtype": sent, "row": [sent, sent], "pair": [sent, sent],
+        })))
+        .unwrap();
+        for fields in [first, second, third, fourth, fifth] {
+            assert_eq!(fields.extra["other"], number);
+        }
+    }
+
+    #[test]
+    fn a_number_is_never_taken_for_an_object_without_its_fields() {
+        for digits in [
+            "7",
+            "0.5",
+            "1.10",
+            "18446744073709551616",
+            "-9223372036854775809",
+            "340282366920938463463374607431768211456",
+        ] {
             let number = number(digits);
             assert!(Fields::deserialize(Exact(&number)).is_err());
             assert_eq!(

@@ -289,10 +289,47 @@ fn a_part_that_is_decoded_by_itself_keeps_wide_numbers() {
     assert_eq!(placed.extra.as_value(), &future());
 }
 
-/// A number is no object, so no model may read one as an object without members.
+/// A refused member of a batch is known not to have been placed. Kept as unknown evidence, it
+/// would have to be resolved by a read.
+#[test]
+fn a_refused_batch_member_with_wide_numbers_stays_a_refusal() {
+    // A member is a refusal when its code is negative, and also when it is no order.
+    for code in [-2011, 400] {
+        let member = with_future(json!({"code": code, "msg": "synthetic"}));
+        let usdm::wire::BatchResult::<usdm::rest_models::NewOrderResponse>::Failure(refused) =
+            serde_json::from_value(member.clone()).unwrap()
+        else {
+            panic!("a refusal required for {code}");
+        };
+        assert_eq!((refused.code, json!(refused.extra)), (code, future()));
+        let options::wire::BatchResult::<options::rest_models::NewOrderResponse>::Failure(refused) =
+            serde_json::from_value(member.clone()).unwrap()
+        else {
+            panic!("a refusal required for {code}");
+        };
+        assert_eq!((refused.code, json!(refused.extra)), (code, future()));
+        let spot::wire::BatchResult::<spot::rest_models::DeleteOpenOrdersResponseItem>::Failure(
+            refused,
+        ) = serde_json::from_value(member).unwrap()
+        else {
+            panic!("a refusal required for {code}");
+        };
+        assert_eq!((refused.code, json!(refused.extra)), (code, future()));
+    }
+}
+
+/// A number is no object, so no reply is read from one as an object that states none of its
+/// members.
 #[tokio::test]
-async fn a_wide_number_in_the_place_of_an_object_is_refused() {
-    for body in ["18446744073709551616", "[-9223372036854775809]"] {
+async fn a_number_in_the_place_of_an_object_is_refused() {
+    for body in [
+        "7",
+        "18446744073709551616",
+        "[-9223372036854775809]",
+        "340282366920938463463374607431768211456",
+        "1.10",
+        "[1.10]",
+    ] {
         let (venue, client) = spot_venue(200, &serde_json::from_str(body).unwrap()).await;
         let error = client
             .ticker_price(&spot::rest_requests::TickerPrice::new(), deadline())

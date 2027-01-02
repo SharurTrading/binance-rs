@@ -21,7 +21,7 @@ establish the heterogeneous cancellation receipts required to fix both issues.
 to its native Rust response model, official source and independent fixture IDs.
 Its JSON method inventory contains **654 methods**: 562 REST, 82 catalog WebSocket
 methods, 9 manual session methods and Margin's manual listen-token subscription.
-There are **1108 JSON method cases**, **262 stream cases covering 140 routes/event
+There are **1108 JSON method cases**, **263 stream cases covering 140 routes/event
 kinds**, and **330 binary cases**. All fixtures are synthetic, derived from public
 documentation, or recorded: from the venue's Demo environments with listen keys,
 account identifiers and amounts replaced, or from its public production market streams with
@@ -81,11 +81,14 @@ its own there, such as a cancelled order, a cancelled order list or one symbol f
 message may count for two of them. `tests/ci/test_response_shapes.py` asks for a value of every
 field of the session replies and of the listen-token subscription, whose models have no facts.
 
-For the fields in this table, the page of the reply or event shows no value and no recording of it
-states one. Each has a value only in a fixture whose note says which of its values are synthetic. That
-value has the type that the page declares, unless the table says otherwise, so the model is tested
-against that type, but what Binance sends there has not been seen. `binary_shapes_contract` fails when
-the table leaves out such a field or names any other:
+For the fields in the next two tables, the page of the reply or event shows no value and no recording
+of it states one, so what Binance sends there has not been seen. A value that only the legacy page
+shows counts as one of the page. `binary_shapes_contract` fails when a table leaves out such a field
+or names any other.
+
+Each field in this table has a value only in a fixture whose note says which of its values are
+synthetic. That value has the type that the page declares, unless the table says otherwise, so the
+model is tested against that type:
 
 | Products | Fields | What the pages and recordings show |
 | --- | --- | --- |
@@ -98,17 +101,26 @@ the table leaves out such a field or names any other:
 | Portfolio Margin | `cmUnrealizedPNL` | An empty text in the account balance |
 | Portfolio Margin | `preventedMatchId`, `preventedQuantity` | A null in the three replies that query margin orders. The page declares both as text; the fixtures have the ID as the integer that the order event shows |
 | Margin, Portfolio Margin | `N` | A null, the commission asset of `executionReport` |
+| Margin, Portfolio Margin | `C` | An empty text, the original client order ID of `executionReport`. Only a cancellation has one, and the page shows a new order; the fixture has the ID that the page shows in `c` |
+| COIN-M | `ap` | The page of the mark price of all symbols of a pair does not list this moving average. The fixture has the mark price of its row, as the recorded stream of one symbol does |
 | USDⓈ-M, COIN-M | `exchangeFilters` | An empty list |
 | COIN-M | `underlyingSubType` | An empty list; the fixture has the value of the USDⓈ-M page |
 | Stocks | `delistingTime` | A null in the exchange information |
-| Stocks | `avgFilledPrice`, `filledTotal`, `notional` | A null in the open orders, and the last two also in the detail of an order. The example of the order history has all three |
+| Stocks | `avgFilledPrice`, `filledTotal`, `notional` | A null in the open orders, and the last two also in the detail of an order. The example on the [legacy page of the order history](https://developers.binance.com/legacy-docs/stocks/trade/Equity-Order-History) has all three; the current page shows the last two as null |
 | Stocks | `N` | A null, the notional of `orderReport` |
 
-Not in the table are fields whose fixture has the value of another page and no synthetic one:
-`annualizedBasisRate` of USDⓈ-M `basis`, an empty text on its own page, has the rate of the COIN-M
-page, and `message` and `messageDetail` of Alpha `fullDepth`, null on theirs, have the empty text of
-the other Alpha replies. Spot is not in the table either. Its SBE messages are synthesized from the
-schema, and many fields, such as the `orderCapacity` of a new order, have a value only there.
+Each field in this table has a value only in a fixture whose note says that it is the value of another
+page:
+
+| Products | Fields | What the own page shows, and where the value is from |
+| --- | --- | --- |
+| USDⓈ-M | `annualizedBasisRate` | An empty text in `basis`. The value is from the COIN-M page |
+| Alpha | `message`, `messageDetail` | A null in `fullDepth`. The value is the empty text on the pages of the other Alpha replies |
+| USDⓈ-M | `ps` | The page of `!contractInfo` does not list it. The value is from the COIN-M page, because both markets share this stream |
+| COIN-M | `ps` | The page of `!forceOrder@arr` and the recorded row have it only inside `o`. The value outside `o` is from the USDⓈ-M page, because both markets share this stream |
+
+Spot is in neither table. Its SBE messages are synthesized from the schema, and many fields, such as
+the `orderCapacity` of a new order, have a value only there.
 
 The Rust tests list their exceptions by name with the reason, and an entry that nothing needs fails
 too. One field has no value in any fixture: `updateTime` of COIN-M `fundingInfo` is null in the

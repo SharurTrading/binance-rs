@@ -8794,7 +8794,8 @@
         "cases": [
           "stream-0052",
           "stream-0069",
-          "stream-0102"
+          "stream-0102",
+          "stream-0263"
         ]
       },
       {
@@ -9673,7 +9674,7 @@
         ]
       }
     ],
-    "cases": 262
+    "cases": 263
   },
   "binary": {
     "fixture": "tests/fixtures/binary-shapes.json"

@@ -35392,7 +35392,7 @@
       "operation": "getCmFuturesOrderDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
       "variant": "official-schema.synthetic.0",
-      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35439,7 +35439,7 @@
       "operation": "getCmFuturesTradeDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
       "variant": "official-schema.synthetic.0",
-      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35486,7 +35486,7 @@
       "operation": "getCmFuturesTransactionDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
       "variant": "official-schema.synthetic.0",
-      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
+      "note": "The page shows only a link that is still being made. This is the completed one of another page, that of the same UM method.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -38284,7 +38284,7 @@
       "operation": "deleteOrder",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-order-trade",
       "variant": "official-websocket-example-with-conditional-fields",
-      "note": "The REST page shows no cancelled order list. This is the reply of the same request on the WebSocket API page.",
+      "note": "The REST page shows no cancelled order list. This is the reply of the same request on another page, that of the WebSocket API.",
       "response": {
         "symbol": "BTCUSDT",
         "origClientOrderId": "4d96324ff9d44481926157",
@@ -38810,7 +38810,7 @@
       "operation": "queryAllAlgoOrders",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
       "variant": "official-catalog.synthetic.trailing-stop-with-the-fields-of-an-open-order",
-      "note": "The page does not list `actualQty` or `isActivated`, which a recorded open order states, nor `activatePrice` or `callbackRate`, which the reply to a new order has. A trailing stop is the one order that has the last two. Their values and both identities are synthetic.",
+      "note": "The page does not list `actualQty` or `isActivated`, which a recorded open order states, nor `activatePrice` or `callbackRate`, which the reply to a new order has. A trailing stop is the one order that has the last two. The values of these two, the zero `triggerPrice` and `price`, and both identities are synthetic.",
       "response": [
         {
           "algoId": 42,
@@ -39069,7 +39069,7 @@
       "operation": "fullDepth",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#full-depth",
       "variant": "official-schema.synthetic.1",
-      "note": "The two messages as the text that the other methods of this API show.",
+      "note": "The two messages as the empty text of another page of this API, that of the token list.",
       "response": {
         "code": "000000",
         "message": "",
@@ -39135,7 +39135,7 @@
       "operation": "currentOpenOrders",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders",
       "variant": "official-example-of-a-market-buy",
-      "note": "The market buy in the example of Equity Order History, whose rows have the same fields, partly filled. Its filled quantity, filled total and fee are synthetic.",
+      "note": "The market buy in the example of the legacy page of the order history (https://developers.binance.com/legacy-docs/stocks/trade/Equity-Order-History), whose rows have the same fields, partly filled. Its filled quantity, filled total and fee are synthetic.",
       "response": [
         {
           "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
@@ -39164,7 +39164,7 @@
       "operation": "equityOrderDetail",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#equity-order-detail",
       "variant": "official-example-of-a-market-buy",
-      "note": "The market buy in the example of Equity Order History, whose rows have the same fields. The identity and the time of its trade are synthetic.",
+      "note": "The market buy in the example of the legacy page of the order history (https://developers.binance.com/legacy-docs/stocks/trade/Equity-Order-History), whose rows have the same fields. The identity and the time of its trade are synthetic.",
       "response": {
         "orderId": "4b8e7c03-8ff8-4f20-9e6a-0cc27a8e2e43",
         "clientOrderId": "web_2c9c92b74f1e4a7c8f3b9e1a2d3c4b5a",
@@ -39200,7 +39200,7 @@
       "operation": "newAlgoOrder",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order",
       "variant": "official-example-of-a-trailing-stop",
-      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic.",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
       "response": {
         "algoId": 2146760,
         "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
@@ -39236,7 +39236,7 @@
       "operation": "newAlgoOrder",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order",
       "variant": "official-example-of-a-trailing-stop",
-      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic.",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
       "response": {
         "algoId": 2146760,
         "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
@@ -39272,7 +39272,7 @@
       "operation": "newUmAlgoOrder",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order",
       "variant": "official-example-of-a-trailing-stop",
-      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic.",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
       "response": {
         "algoId": 2146760,
         "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
@@ -39307,7 +39307,7 @@
       "operation": "newCmAlgoOrder",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order",
       "variant": "official-example-of-a-trailing-stop",
-      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic.",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
       "response": {
         "algoId": 2146760,
         "clientAlgoId": "6B2I9XVcJpCjqPAJ4YoFX7",
@@ -39342,7 +39342,7 @@
       "operation": "openAlgoOrders",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#current-all-algo-open-orders",
       "variant": "official-example-of-a-trailing-stop",
-      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The values of both are synthetic. The page lists neither, but the reply to a new order does.",
+      "note": "The example of the page as a trailing stop, the one order that has an activation price and a callback rate. The page lists neither, but the reply to a new order does. The values of both are synthetic, and so are the zero `triggerPrice` and `price`.",
       "response": [
         {
           "algoId": 2148627,
@@ -39387,7 +39387,7 @@
       "operation": "basis",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#basis",
       "variant": "official-example-of-a-delivery-contract",
-      "note": "The example of the page with the contract type and the annualized rate of the COIN-M page, because a perpetual contract has no such rate.",
+      "note": "The example of the page with the contract type and the annualized rate of another page, that of COIN-M, because a perpetual contract has no such rate.",
       "response": [
         {
           "indexPrice": "34400.15945055",

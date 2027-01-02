@@ -252,8 +252,8 @@ fn unstated(
 /// Every message of each model in the three corpora, and the model of each operation.
 type Messages = (BTreeMap<String, Vec<Value>>, BTreeMap<[String; 3], String>);
 
-/// Without `synthetic`, a case whose note says that it holds a synthetic value gives no message.
-fn messages_of_each_model(synthetic: bool) -> Messages {
+/// A case whose note has one of the `left_out` words gives no message.
+fn messages_of_each_model(left_out: &[&str]) -> Messages {
     let replies = json(include_str!("fixtures/response-shapes.json"));
     let events = json(include_str!("fixtures/stream-shapes.json"));
     let binary = json(include_str!("fixtures/binary-shapes.json"));
@@ -262,7 +262,7 @@ fn messages_of_each_model(synthetic: bool) -> Messages {
     let reply = |case: &Value| ["product", "transport", "operation"].map(|key| text(&case[key]));
     let counts = |case: &Value| {
         let note = case["note"].as_str().unwrap_or_default();
-        synthetic || !note.contains("synthetic")
+        !left_out.iter().any(|words| note.contains(words))
     };
 
     let (mut messages, mut models) = (BTreeMap::<_, Vec<Value>>::new(), BTreeMap::new());
@@ -346,7 +346,7 @@ fn fields_without_a_value((messages, models): &Messages) -> (Vec<String>, usize)
 /// reply or an event.
 #[test]
 fn every_field_the_facts_name_is_read_from_a_message() {
-    let (mut missing, checked) = fields_without_a_value(&messages_of_each_model(true));
+    let (mut missing, checked) = fields_without_a_value(&messages_of_each_model(&[]));
     for (place, _) in WITHOUT_A_VALUE {
         match missing.iter().position(|missing| missing == place) {
             Some(listed) => drop(missing.swap_remove(listed)),
@@ -357,39 +357,57 @@ fn every_field_the_facts_name_is_read_from_a_message() {
     assert!(checked > 9000, "{checked}");
 }
 
-/// A synthetic value tests a type that Binance was not seen to send, so the audit page names each
-/// field that no other fixture states with a value, and no more fields. It leaves out Spot, whose
-/// SBE messages are all synthesized and give many fields their only value.
+/// The product and the name of each field in the table that `text` starts with.
+fn named_in(text: &str) -> BTreeSet<(String, String)> {
+    let mut named = BTreeSet::new();
+    for row in text.lines().skip(2).take_while(|row| row.starts_with('|')) {
+        let cells = Vec::from_iter(row.split('|'));
+        for product in cells[1].split(',') {
+            let product = match product.trim() {
+                "USDⓈ-M" => "usdm".to_owned(),
+                "COIN-M" => "coinm".to_owned(),
+                product => product.to_lowercase().replace(' ', "-"),
+            };
+            // Each name is between two backticks.
+            let fields = cells[2].split('`').skip(1).step_by(2);
+            named.extend(fields.map(|field| (product.clone(), field.to_owned())));
+        }
+    }
+    named
+}
+
+/// A synthetic value, or one of another page, tests a type that Binance was not seen to send there.
+/// So the audit page has a table of the fields that have only a synthetic value, and one of the
+/// fields that have only a value of another page. The tables leave out Spot, whose SBE messages are
+/// all synthesized and give many fields their only value.
 #[test]
-fn the_audit_page_names_every_field_that_has_only_a_synthetic_value() {
-    let (missing, _) = fields_without_a_value(&messages_of_each_model(false));
-    let left_out = |place: &str| {
-        place.starts_with("spot-") || WITHOUT_A_VALUE.iter().any(|(listed, _)| *listed == place)
+fn the_audit_page_names_every_field_without_a_value_of_its_own_page() {
+    let missing_without = |words: &[&str]| {
+        let (mut missing, _) = fields_without_a_value(&messages_of_each_model(words));
+        missing.retain(|place| {
+            let listed = WITHOUT_A_VALUE.iter().any(|(listed, _)| listed == place);
+            !listed && !place.starts_with("spot-")
+        });
+        BTreeSet::from_iter(missing)
     };
-    let synthetic = missing.iter().filter(|place| !left_out(place));
-    let synthetic = synthetic.map(|place| {
-        let (facts, _) = place.split_once(' ').unwrap();
-        let (_, field) = place.rsplit_once('.').unwrap();
-        (facts.rsplit_once('-').unwrap().0.to_owned(), field)
-    });
+    let synthetic = missing_without(&["synthetic"]);
+    let of_another_page = &missing_without(&["synthetic", "another page"]) - &synthetic;
 
     let page = include_str!("../docs/response-shape-audit.md");
-    let (_, table) = page.split_once("| Products | Fields |").unwrap();
-    let rows = table.lines().skip(2).take_while(|row| row.starts_with('|'));
-    let named = rows.flat_map(|row| {
-        let cells = Vec::from_iter(row.split('|'));
-        let products = cells[1].split(',').map(|product| match product.trim() {
-            "USDⓈ-M" => "usdm".to_owned(),
-            "COIN-M" => "coinm".to_owned(),
-            product => product.to_lowercase().replace(' ', "-"),
+    let mut tables = page.split("| Products | Fields |").skip(1).map(named_in);
+    for places in [synthetic, of_another_page] {
+        let fields = places.iter().map(|place| {
+            let (facts, _) = place.split_once(' ').unwrap();
+            let (product, _) = facts.rsplit_once('-').unwrap();
+            let (_, field) = place.rsplit_once('.').unwrap();
+            (product.to_owned(), field.to_owned())
         });
-        // Each name is between two backticks.
-        let fields = Vec::from_iter(cells[2].split('`').skip(1).step_by(2));
-        let pairs = products.flat_map(|product| {
-            let pair = |field: &&'static str| (product.clone(), *field);
-            Vec::from_iter(fields.iter().map(pair))
-        });
-        Vec::from_iter(pairs)
-    });
-    assert_eq!(BTreeSet::from_iter(named), BTreeSet::from_iter(synthetic));
+        let (fields, named) = (BTreeSet::from_iter(fields), tables.next().unwrap());
+        let wrong = Vec::from_iter(named.symmetric_difference(&fields));
+        assert!(
+            wrong.is_empty(),
+            "only on the page or only in the corpora: {wrong:?}"
+        );
+    }
+    assert_eq!(tables.next(), None);
 }

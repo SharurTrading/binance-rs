@@ -405,7 +405,9 @@ fn only_a_stop_loss_or_take_profit_type_has_a_trigger() {
 }
 
 /// An iceberg shows a part of its quantity on the book, and an order that executes at market
-/// never rests there. Saying `GTC` does not change that.
+/// never rests there. Saying `GTC` does not change that, although the tables of the order lists
+/// leave the type open: "Where the pages leave the iceberg type open" in
+/// `docs/spot-coinm-coverage.md`.
 #[test]
 fn only_a_limit_type_is_an_iceberg() {
     const REFUSAL: &str = "an order that executes at market cannot be an iceberg";

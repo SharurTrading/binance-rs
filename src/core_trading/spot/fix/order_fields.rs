@@ -34,6 +34,8 @@ pub(super) fn validate(fields: &Fields) -> Result<(), Error> {
     if fields.get("MaxFloor").is_none() {
         return Ok(());
     }
+    // The FIX page leaves the type open for `MaxFloor (111)`. The order page names the limit
+    // types: docs/spot-coinm-coverage.md#where-the-pages-leave-the-iceberg-type-open
     if at_market {
         return Err(Error::Validation(MARKET_ICEBERG));
     }

@@ -26,10 +26,13 @@ pub(super) fn validate(p: &impl ParameterView) -> Result<(), Error> {
     }
 }
 
-// The order page gives `icebergQty` to the four limit types, and asks an iceberg to be GTC. A
-// LIMIT_MAKER is that without naming a time in force. The pages disagree on whether it has to
-// name one beside `icebergQty`, so the client does not ask for it;
-// docs/spot-coinm-coverage.md#spot-iceberg-orders compares them:
+// The order page gives `icebergQty` to the four limit types. The tables of the order lists ask
+// for GTC and leave the type open, but a leg is an order of its type, and at market it never
+// rests: docs/spot-coinm-coverage.md#where-the-pages-leave-the-iceberg-type-open
+//
+// An iceberg has to be GTC. A LIMIT_MAKER is that without naming a time in force. The pages
+// disagree on whether it has to name one beside `icebergQty`, so the client does not ask for
+// it; docs/spot-coinm-coverage.md#spot-iceberg-orders compares them:
 // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#new-order
 // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco
 // https://developers.binance.com/en/docs/products/spot/errors

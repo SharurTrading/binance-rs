@@ -31,6 +31,7 @@ fn refusal<T>(built: Result<T, Error>) -> Option<&'static str> {
 }
 
 const MATCHED: Option<&str> = Some("priceMatch needs a LIMIT, STOP or TAKE_PROFIT order");
+const PRICED: Option<&str> = Some("a MARKET order has no price");
 const TRAIL: Option<&str> = Some("an activation price or callback rate needs TRAILING_STOP_MARKET");
 const TRIGGER: Option<&str> = Some("a stop price needs a stop or take-profit order");
 const PROTECT: Option<&str> = Some("the order type has no price protection");
@@ -113,8 +114,12 @@ macro_rules! algo_orders {
                     TRAIL,
                     "{kind}"
                 );
+                // It executes at market, but no page says that it cannot have a price.
+                assert_eq!(refusal(order(kind).price(price()).build()), None, "{kind}");
             }
             let trailing = || order(TRAILING);
+            assert_eq!(refusal(trailing().price(price()).build()), None);
+            assert_eq!(refusal(trailing().trigger_price(price()).build()), None);
             assert_eq!(refusal(trailing().activate_price(price()).build()), None);
             assert_eq!(refusal(trailing().price_match("QUEUE").build()), MATCHED);
             assert_eq!(refusal(trailing().price_protect("true").build()), PROTECT);
@@ -211,16 +216,21 @@ macro_rules! regular {
     }};
 }
 
+/// "Since `MARKET` orders have no price". A time in force is no price, and is sent.
 #[test]
-fn a_market_order_has_no_matched_price() {
-    macro_rules! matched {
+fn a_market_order_has_no_price() {
+    macro_rules! priced {
         ($($product:ident :: $requests:ident),+) => {$(
-            let order = |kind: &str| regular!($product::$requests, kind).price_match("QUEUE");
-            assert_eq!(refusal(order("LIMIT").build()), None);
-            assert_eq!(refusal(order("MARKET").build()), MATCHED);
+            let order = |kind: &str| regular!($product::$requests, kind);
+            assert_eq!(refusal(order("LIMIT").price(price()).build()), None);
+            assert_eq!(refusal(order("LIMIT").price_match("QUEUE").build()), None);
+            assert_eq!(refusal(order("MARKET").build()), None);
+            assert_eq!(refusal(order("MARKET").price(price()).build()), PRICED);
+            assert_eq!(refusal(order("MARKET").price_match("QUEUE").build()), MATCHED);
+            assert_eq!(refusal(order("MARKET").time_in_force("GTC").build()), None);
         )+};
     }
-    matched!(
+    priced!(
         usdm::rest_requests,
         usdm::ws_requests,
         coinm::rest_requests,
@@ -253,42 +263,31 @@ fn a_regular_coinm_order_has_no_conditional_fields() {
 
 #[test]
 fn a_batch_member_states_the_fields_of_its_type() {
-    let usdm = |matched: bool| {
-        let member = usdm::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
-            .symbol(symbol())
-            .side("SELL")
-            .type_value("MARKET")
-            .quantity(Decimal::ONE)
-            .new_client_order_id(id());
-        let member = if matched {
-            member.price_match("QUEUE")
-        } else {
-            member
+    macro_rules! batch {
+        ($product:ident, $member:expr) => {
+            refusal(
+                $product::rest_requests::PlaceMultipleOrders::new()
+                    .batch_orders(vec![$member])
+                    .build(),
+            )
         };
-        usdm::rest_requests::PlaceMultipleOrders::new()
-            .batch_orders(vec![member])
-            .build()
-    };
-    assert_eq!(refusal(usdm(false)), None);
-    assert_eq!(refusal(usdm(true)), MATCHED);
-    let coinm = |stop: bool| {
-        let member = coinm::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
-            .symbol(symbol())
-            .side("SELL")
-            .type_value("MARKET")
-            .quantity(Decimal::ONE)
-            .new_client_order_id(id());
-        let member = if stop {
-            member.stop_price(price())
-        } else {
-            member
+    }
+    macro_rules! market {
+        ($product:ident) => {
+            $product::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
+                .symbol(symbol())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .new_client_order_id(id())
         };
-        coinm::rest_requests::PlaceMultipleOrders::new()
-            .batch_orders(vec![member])
-            .build()
-    };
-    assert_eq!(refusal(coinm(false)), None);
-    assert_eq!(refusal(coinm(true)), TRIGGER);
+    }
+    assert_eq!(batch!(usdm, market!(usdm)), None);
+    assert_eq!(batch!(usdm, market!(usdm).price(price())), PRICED);
+    assert_eq!(batch!(usdm, market!(usdm).price_match("QUEUE")), MATCHED);
+    assert_eq!(batch!(coinm, market!(coinm)), None);
+    assert_eq!(batch!(coinm, market!(coinm).price(price())), PRICED);
+    assert_eq!(batch!(coinm, market!(coinm).stop_price(price())), TRIGGER);
 }
 
 #[test]
@@ -319,6 +318,12 @@ fn a_usdm_test_order_states_the_fields_of_its_type() {
         assert_eq!(
             refusal(order(kind).price_match("QUEUE").build()),
             MATCHED,
+            "{kind}"
+        );
+        let expected = if kind == "MARKET" { PRICED } else { None };
+        assert_eq!(
+            refusal(order(kind).price(price()).build()),
+            expected,
             "{kind}"
         );
     }

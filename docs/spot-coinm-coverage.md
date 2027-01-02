@@ -273,7 +273,7 @@ rules out is under [Spot order types](#spot-order-types).
 | [`executionRules`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/general#execution-rules) | Two of `symbol`, `symbols` and `symbolStatus` | "No combination of multiple parameters is allowed" |
 | [`myPreventedMatches`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-prevented-matches) | `orderId` with `preventedMatchId`, neither of them, or `fromPreventedMatchId` without `orderId` | It lists the supported combinations, and these are not there |
 | [`allOrderList`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#all-order-list), REST only | `fromId` with `startTime` or `endTime` | With `fromId`, "neither startTime or endTime can be provided" |
-| `order` and `orderList` reads, cancels and replacements | Neither the venue's id nor the client's | One of them must be sent. Both are sent, because the pages say how Binance checks them |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#get-order), cancel, [cancel-replace](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-cancel-replace) and [amend](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-amend-keep-priority) an order; [query](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#get-order-list) and [cancel](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#delete-order-list) an order list | Neither the venue's id nor the client's | One of them must be sent. [Both are sent](#spot-requests-with-both-ids) |
 
 These are sent, and Binance answers:
 
@@ -285,6 +285,17 @@ These are sent, and Binance answers:
   one for the times alone.
 - `myPreventedMatches` with a `limit` and no `fromPreventedMatchId`. The list of combinations names
   `limit` only with that id, but the parameter table gives it a default without a condition.
+
+### Spot requests with both ids
+
+A request that states the venue's id and the client's is sent. What Binance does with the two
+depends on the request, so a reply does not always prove that they name the same thing:
+
+| Request | What its page says of both |
+| --- | --- |
+| Query or cancel an order, cancel-replace, and cancel an order list | The venue's id is searched first, and the client's is then checked against the result. The request is rejected if they do not match |
+| [`orderList.status`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#order-list-status) on the WebSocket API | "Only `origClientOrderId` is used and `orderListId` is ignored" |
+| [`GET /api/v3/orderList`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#get-order-list) over REST, and amend an order on both transports | Nothing |
 
 ## Spot changelog 2026-12-23
 
@@ -686,15 +697,22 @@ before sending:
 | [`ticker/24hr`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#ticker24hr-price-change-statistics), [`ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-price-ticker) and [`ticker/bookTicker`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-order-book-ticker) | `symbol` with `pair` | "Symbol and pair cannot be sent together" |
 | [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list) | `symbol` with `pair`, or neither; `pair` with `fromId` or `orderId` | One of them must be sent, not both. `pair` and `fromId` "cannot be sent together", and `orderId` "can only be sent together with symbol" |
 | [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders) | `symbol` with `pair`, or neither; `pair` with `orderId` | One of them must be sent, and `pair` "can't be sent with `orderId`". Only the Chinese note adds that `symbol` and `pair` cannot be sent together |
+| [Position information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information), and the same read on the WebSocket API | `marginAsset` with `pair` | Only the Chinese note of the REST page says not to provide both. The WebSocket API page says nothing of it; its example states both, but fills in every parameter |
 
 The identities that a request needs and the fields that an order's type rules out are those of
 [USDⓈ-M](coverage.md#parameter-combinations), on both transports. A regular order takes `LIMIT` and
-`MARKET` alone, so it has no `stopPrice`, activation price, `callbackRate`, or `priceProtect`
-`true`.
+`MARKET` alone, so it has no `stopPrice`, activation price, `callbackRate`, or `priceProtect` or
+`closePosition` `true`: [its page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order) gives each to the conditional types, which
+use the algo endpoint. The COIN-M definitions do not say that a `MARKET` order has no `price`. The
+client refuses one because the
+[Portfolio Margin definitions](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition)
+say it of both Futures markets.
 
-[Position information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information) with both `marginAsset` and `pair` is sent.
-The sources conflict: the Chinese note of the REST page asks not to provide both, its English note
-says nothing of it, and the example request on the WebSocket API page has both.
+What the USDⓈ-M page lists as sent is sent here too, where COIN-M has the parameter. That includes
+[`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list)
+with `fromId` and a time, which its page advises against because both "might cause response
+timeout". `workingType` on a regular order is sent as well: it names the price that triggers a
+`stopPrice`, and the page names no types for it.
 
 ## COIN-M user events 2026-11-27
 

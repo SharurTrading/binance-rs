@@ -105,11 +105,14 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     Ok(())
 }
 
-/// Which reads take a `symbol` or a `pair`, and what a `pair` leaves out. The English note of
-/// `allOrders` says that either must be sent, and the Chinese one adds that both cannot be:
+/// Which reads take a `symbol` or a `pair`, and what a `pair` leaves out. Two of the rules are
+/// in the Chinese notes alone: `allOrders` does not take both, and position information does not
+/// take `marginAsset` with `pair`. The WebSocket API page of that read has no such note, and the
+/// rule is held there too, because it is the same read:
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-price-ticker>
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list>
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information>
 fn validate_symbol_or_pair(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     const SYMBOL_OR_PAIR: [&str; 2] = ["symbol", "pair"];
     if matches!(
@@ -128,6 +131,13 @@ fn validate_symbol_or_pair(op: &str, p: &impl ParameterView) -> Result<(), Error
     }
     if op == "accountTradeList" {
         at_most_one(p, &["pair", "fromId"], "pair conflicts with fromId")?;
+    }
+    if op == "positionInformation" {
+        at_most_one(
+            p,
+            &["marginAsset", "pair"],
+            "marginAsset conflicts with pair",
+        )?;
     }
     Ok(())
 }

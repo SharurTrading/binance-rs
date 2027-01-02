@@ -126,6 +126,8 @@ its page allows, or ends before it starts:
 | The six [download jobs](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-download-id-for-um-futures-order-history) | One year, taken as 366 days |
 
 The two `userTrades` reads also refuse a `fromId` beside either time, as their pages say.
+[`cm/positionRisk`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information) refuses `marginAsset` with
+`pair`, which only its Chinese note rules out.
 
 Binance applies the limits that depend on its clock or on prices. The English and Chinese notes
 of a page do not always agree:

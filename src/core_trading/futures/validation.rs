@@ -38,8 +38,17 @@ pub(crate) fn validate_cancel_batch(p: &impl ParameterView) -> Result<(), Error>
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order>
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order>
 /// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order>
+///
+/// A `MARKET` order has no `price` either. The definitions say so of USDⓈ-M, and those of
+/// Portfolio Margin of both markets, while the COIN-M ones are silent:
+/// <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition>
+/// <https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition>
 pub(crate) fn validate_type_fields(p: &impl ParameterView) -> Result<(), Error> {
     let kind = str_field(p, "type");
+    // Were the venue to ignore it, an order meant to keep to a price would trade at any.
+    if kind == Some("MARKET") && p.contains_key("price") {
+        return Err(Error::Validation("a MARKET order has no price"));
+    }
     if p.contains_key("priceMatch") && !matches!(kind, Some("LIMIT" | "STOP" | "TAKE_PROFIT")) {
         return Err(Error::Validation(
             "priceMatch needs a LIMIT, STOP or TAKE_PROFIT order",

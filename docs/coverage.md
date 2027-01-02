@@ -243,10 +243,11 @@ before sending, over REST and the WebSocket API. COIN-M has the same rules for i
 | Request | Refused | What its page says |
 | --- | --- | --- |
 | [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-order), cancel and modify an order, query an open order, [amendment history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-order-modify-history) | Neither `orderId` nor `origClientOrderId` | One of them must be sent. With both, `orderId` prevails where the page says what happens, so both are sent |
-| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order) and cancel an algo order | Neither `algoId` nor `clientAlgoId` | One of them must be sent |
-| [Conversion status](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status) | Neither `orderId` nor `quoteId` | "Either orderId or quoteId is required" |
+| [Query](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-algo-order) and cancel an algo order | Neither `algoId` nor `clientAlgoId` | One of them must be sent. The pages do not say what happens with both, which are sent |
+| [Conversion status](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status) | Neither `orderId` nor `quoteId` | "Either orderId or quoteId is required". The page does not say what happens with both, which are sent |
 | [Conversion quote](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#send-quote-request) | Both amounts, or none | "Either fromAmount or toAmount should be sent" |
 | [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | Both lists, or none | [See above](#batch-cancels) |
+| `MARKET` order, alone, in a batch or as a test | `price` | The [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition): "`MARKET` orders have no price". Were it ignored, an order meant to keep to a price would trade at any |
 | Every order | `priceMatch` with `price`, or on a type other than `LIMIT`, `STOP` and `TAKE_PROFIT` | "only available for" these types, and not "together with `price`" |
 | [Algo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) and [test](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order) orders | An activation price or `callbackRate` on a type other than `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET` orders" |
 | Test order | `stopPrice` on a `LIMIT`, `MARKET` or `TRAILING_STOP_MARKET` | "Used with" the four stop and take-profit types |
@@ -263,6 +264,12 @@ sent, and Binance answers:
   one, and then says that without them "only partial token pairs will be returned".
 - `positionSide`, which must be sent in Hedge Mode, on an order that leaves it out. The mode is a
   state of the account.
+- A `price` on a `STOP_MARKET`, `TAKE_PROFIT_MARKET` or `TRAILING_STOP_MARKET`. They execute at
+  market, but no page says that they cannot have one.
+- `triggerPrice` on a `TRAILING_STOP_MARKET` algo order. The page names no types for it.
+- A time in force on a type that does not require one, such as `MARKET`. The
+  [error page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/error-code) refuses one "when not
+  required" (`-1114`) without naming a type.
 - `selfTradePreventionMode` with a time in force that gives it no effect.
 - `goodTillDate` with another time in force than `GTD`. The pages do not say that the others cannot
   have one.

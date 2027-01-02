@@ -5,7 +5,9 @@
 //! other. A request that its page rules out is refused before it is sent. One that no page
 //! rules out is sent.
 
-use binance_client::{Asset, ClientOrderId, Error, Symbol, coinm, spot, usdm};
+use binance_client::{
+    Asset, ClientOrderId, Error, Symbol, advanced_trading::portfolio_margin, coinm, spot, usdm,
+};
 
 fn symbol() -> Symbol {
     Symbol::new("BTCUSD_PERP").expect("a valid symbol")
@@ -82,6 +84,27 @@ fn a_coinm_order_history_reads_a_symbol_or_a_pair() {
         orders().order_id(1),
         orders().symbol(symbol()).pair(pair()),
         orders().pair(pair()).order_id(1),
+    );
+}
+
+/// The Chinese notes of both pages ask not to provide the two together.
+#[test]
+fn a_coinm_position_read_takes_a_margin_asset_or_a_pair() {
+    macro_rules! asset_or_pair {
+        ($($positions:expr),+ $(,)?) => {$(
+            let asset = || Asset::new("BTC").expect("a valid asset");
+            sent!(
+                $positions,
+                $positions.margin_asset(asset()),
+                $positions.pair(pair()),
+            );
+            refused!($positions.margin_asset(asset()).pair(pair()));
+        )+};
+    }
+    asset_or_pair!(
+        coinm::rest_requests::PositionInformation::new(),
+        coinm::ws_requests::PositionInformation::new(),
+        portfolio_margin::rest_requests::QueryCmPositionInformation::new(),
     );
 }
 
@@ -208,14 +231,14 @@ fn a_selection_that_its_page_allows_is_sent() {
             .symbol(symbol())
             .from_id(1)
             .start_time(1),
-        // The Chinese note of the REST page asks not to name both. The English one does not, and
-        // the example on the WebSocket API page names both.
-        coinm::rest_requests::PositionInformation::new()
-            .margin_asset(Asset::new("BTC").expect("a valid asset"))
-            .pair(pair()),
-        coinm::ws_requests::PositionInformation::new()
-            .margin_asset(Asset::new("BTC").expect("a valid asset"))
-            .pair(pair()),
+        // "Only `origClientOrderId` is used and `orderListId` is ignored."
+        spot::ws_requests::OrderListStatus::new()
+            .order_list_id(1)
+            .orig_client_order_id(spot::ClientOrderId::new("list-1").expect("a valid list ID")),
+        // The pages ask for one of the two and do not say what happens with both.
+        spot::rest_requests::GetOrderList::new()
+            .order_list_id(1)
+            .orig_client_order_id(spot::ClientOrderId::new("list-1").expect("a valid list ID")),
         // "If `startTime` and/or `endTime` are specified, `orderId` is ignored."
         spot::ws_requests::AllOrders::new()
             .symbol(symbol())

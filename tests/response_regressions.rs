@@ -156,7 +156,7 @@ fn futures_book_levels_are_typed_and_invalid_prices_fail() {
         Decimal::from_str_exact("1.00000001").unwrap()
     );
     assert_eq!(book.bids[0].quantity(), Decimal::new(25, 1));
-    assert!(!book.extra.contains_key("bids"));
+    assert!(book.extra.as_value().get("bids").is_none());
     wire["bids"][0][0] = json!("1e-29");
     assert!(serde_json::from_value::<usdm::ws_models::OrderBookResponse>(wire).is_err());
 }

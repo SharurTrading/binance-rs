@@ -164,10 +164,9 @@ immediately before send; nullable fill
 commission/commissionAsset fields retain explicit unavailable evidence. Current
 October 10 availability is not claimed from catalog bindings or synthetic CI.
 API keys, secret keys, listen keys and tokens are redacted and kept in zeroizing
-storage. Sending or receiving one still leaves copies that are not cleared, and
-[SECURITY.md](../SECURITY.md#listen-keys-in-memory) lists those of a listen key or token.
-An API key has more, some of them in this library. Unknown payload diagnostics are
-redacted. No signed URL or raw body is logged.
+storage. Sending or receiving one still leaves copies in the libraries underneath, which
+[SECURITY.md](../SECURITY.md#api-keys-listen-keys-and-signatures-in-memory) lists. Unknown
+payload diagnostics are redacted. No signed URL or raw body is logged.
 
 ## Order types
 
@@ -406,7 +405,7 @@ None of these is borrowed from Futures, Spot or the v1 key:
 ### Key and connection lifecycle
 
 1. `start_user_data_stream_v2` issues a `UserDataListenKey`, redacted, and zeroized on
-   drop except for [the copies its libraries make](../SECURITY.md#listen-keys-in-memory).
+   drop except for [the copies its libraries make](../SECURITY.md#api-keys-listen-keys-and-signatures-in-memory).
 2. `UserDataStream::connect` returns a handle, the events and a driver. The caller
    runs and joins the driver; no task is started.
 3. `keepalive_user_data_stream_v2` returns a `ListenKeyRenewal`, valid for one hour

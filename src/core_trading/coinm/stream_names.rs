@@ -97,15 +97,24 @@ impl Stream {
 
     /// [diffBookDepthStreams](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#diff-book-depth-streams).
     ///
+    /// `update_speed` may be `100ms` or `500ms`.
+    /// `None` subscribes at the default of 250ms, which the name does not state.
+    ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
-    pub fn diff_book_depth_streams(symbol: &Symbol, update_speed: &str) -> Result<Self, Error> {
-        let mut name = "{symbol}@depth@{updateSpeed}".to_owned();
-        if !["100ms", "500ms"].contains(&update_speed) {
-            return Err(Error::Validation("stream parameter"));
-        }
+    pub fn diff_book_depth_streams(
+        symbol: &Symbol,
+        update_speed: Option<&str>,
+    ) -> Result<Self, Error> {
+        let mut name = "{symbol}@depth".to_owned();
         name = name.replace("{symbol}", symbol.as_str().to_lowercase().as_str());
-        name = name.replace("{updateSpeed}", update_speed);
+        if let Some(update_speed) = update_speed {
+            if !["100ms", "500ms"].contains(&update_speed) {
+                return Err(Error::Validation("stream parameter"));
+            }
+            name.push('@');
+            name.push_str(update_speed);
+        }
         Self::new(name, Route::Market, "diffBookDepthStreams")
     }
 
@@ -132,13 +141,9 @@ impl Stream {
     ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
-    pub fn index_price_stream(pair: &Symbol, update_speed: &str) -> Result<Self, Error> {
-        let mut name = "{pair}@indexPrice@{updateSpeed}".to_owned();
-        if !["1s"].contains(&update_speed) {
-            return Err(Error::Validation("stream parameter"));
-        }
+    pub fn index_price_stream(pair: &Symbol) -> Result<Self, Error> {
+        let mut name = "{pair}@indexPrice".to_owned();
         name = name.replace("{pair}", pair.as_str().to_lowercase().as_str());
-        name = name.replace("{updateSpeed}", update_speed);
         Self::new(name, Route::Market, "indexPriceStream")
     }
 
@@ -225,54 +230,72 @@ impl Stream {
 
     /// [markPriceOfAllSymbolsOfAPair](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair).
     ///
+    /// `update_speed` may be `1s`.
+    /// `None` subscribes at the default of 3000ms, which the name does not state.
+    ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
     pub fn mark_price_of_all_symbols_of_a_pair(
         pair: &Symbol,
-        update_speed: &str,
+        update_speed: Option<&str>,
     ) -> Result<Self, Error> {
-        let mut name = "{pair}@markPrice@{updateSpeed}".to_owned();
-        if !["1s"].contains(&update_speed) {
-            return Err(Error::Validation("stream parameter"));
-        }
+        let mut name = "{pair}@markPrice".to_owned();
         name = name.replace("{pair}", pair.as_str().to_lowercase().as_str());
-        name = name.replace("{updateSpeed}", update_speed);
+        if let Some(update_speed) = update_speed {
+            if !["1s"].contains(&update_speed) {
+                return Err(Error::Validation("stream parameter"));
+            }
+            name.push('@');
+            name.push_str(update_speed);
+        }
         Self::new(name, Route::Market, "markPriceOfAllSymbolsOfAPair")
     }
 
     /// [markPriceStream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream).
     ///
+    /// `update_speed` may be `1s`.
+    /// `None` subscribes at the default of 3000ms, which the name does not state.
+    ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
-    pub fn mark_price_stream(symbol: &Symbol, update_speed: &str) -> Result<Self, Error> {
-        let mut name = "{symbol}@markPrice@{updateSpeed}".to_owned();
-        if !["1s"].contains(&update_speed) {
-            return Err(Error::Validation("stream parameter"));
-        }
+    pub fn mark_price_stream(symbol: &Symbol, update_speed: Option<&str>) -> Result<Self, Error> {
+        let mut name = "{symbol}@markPrice".to_owned();
         name = name.replace("{symbol}", symbol.as_str().to_lowercase().as_str());
-        name = name.replace("{updateSpeed}", update_speed);
+        if let Some(update_speed) = update_speed {
+            if !["1s"].contains(&update_speed) {
+                return Err(Error::Validation("stream parameter"));
+            }
+            name.push('@');
+            name.push_str(update_speed);
+        }
         Self::new(name, Route::Market, "markPriceStream")
     }
 
     /// [partialBookDepthStreams](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#partial-book-depth-streams).
+    ///
+    /// `update_speed` may be `100ms` or `500ms`.
+    /// `None` subscribes at the default of 250ms, which the name does not state.
     ///
     /// # Errors
     /// Refuses an invalid documented stream parameter.
     pub fn partial_book_depth_streams(
         symbol: &Symbol,
         levels: &str,
-        update_speed: &str,
+        update_speed: Option<&str>,
     ) -> Result<Self, Error> {
-        let mut name = "{symbol}@depth{levels}@{updateSpeed}".to_owned();
-        if !["100ms", "500ms"].contains(&update_speed) {
-            return Err(Error::Validation("stream parameter"));
-        }
+        let mut name = "{symbol}@depth{levels}".to_owned();
         if !["5", "10", "20"].contains(&levels) {
             return Err(Error::Validation("stream parameter"));
         }
         name = name.replace("{symbol}", symbol.as_str().to_lowercase().as_str());
         name = name.replace("{levels}", levels);
-        name = name.replace("{updateSpeed}", update_speed);
+        if let Some(update_speed) = update_speed {
+            if !["100ms", "500ms"].contains(&update_speed) {
+                return Err(Error::Validation("stream parameter"));
+            }
+            name.push('@');
+            name.push_str(update_speed);
+        }
         Self::new(name, Route::Market, "partialBookDepthStreams")
     }
 }

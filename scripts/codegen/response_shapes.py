@@ -10,7 +10,7 @@ import re
 # Types with nothing inside that could be unknown evidence: values, validated
 # identities, and future fields a model keeps on purpose.
 LEAVES = {'String', 'bool', 'i64', 'u64', 'Value', 'Decimal', 'WideDecimal', 'Symbol', 'SensitiveString', 'Asset',
-          'UnknownMessage', 'PriceLevel', 'Kline', 'MarginAsset', 'AssetInventory', 'Subscription',
+          'UnknownMessage', 'PriceLevel', 'Kline', 'PriceKline', 'MarginAsset', 'AssetInventory', 'Subscription',
           'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId', 'RecordId',
           'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
           'Network', 'BlockTradeSettlementKey', 'AccountEmail'}
@@ -152,12 +152,9 @@ def stream_dispatch(g):
     models = sorted({case['model'] for case in corpus['cases']})
     evidence = EvidenceChecks(g)
     code = '''//! Generated native event checks, independent stream corpus.
+use super::known;
 use serde_json::Value;
-fn known<T>(decoded:&T,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
-    if unknown(decoded) { return Err("documented event became unknown".into()); }
-    Ok(())
-}
-fn typed<T:serde::de::DeserializeOwned>(value:Value,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
+fn typed<T:serde::de::DeserializeOwned+std::fmt::Debug>(value:Value,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
     known(&serde_json::from_value::<T>(value).map_err(|e|e.to_string())?,unknown)
 }
 pub(super) fn check(model:&str,value:Value)->Result<(),String>{check_0(model,value)}

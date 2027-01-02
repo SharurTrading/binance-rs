@@ -3,8 +3,8 @@
 
 //! The USDⓈ-M and COIN-M `ALGO_UPDATE` CHASE fields (`spt`, `spv`, `splv`)
 //! decode to typed fields with the meanings each official ws-streams schema
-//! documents, and stay out of unknown fields. No numeric unit is documented, so
-//! the venue strings are retained exactly. The schema's own examples of every
+//! documents, and stay out of unknown fields. The price value and its limit are
+//! exact decimals in the terms that `spt` names. The schema's own examples of every
 //! USDⓈ-M field also arrive typed over the user stream. See issues #179 and #215:
 //! <https://github.com/SharurTrading/binance-rs/issues/179>
 //! <https://github.com/SharurTrading/binance-rs/issues/215>
@@ -15,7 +15,7 @@
     reason = "synthetic contract assertions"
 )]
 
-use binance_client::{SensitiveString, WeightPools, coinm, usdm};
+use binance_client::{Decimal, SensitiveString, WeightPools, coinm, usdm};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -56,20 +56,20 @@ fn algo_update() -> Value {
 }
 
 #[test]
-fn chase_fields_decode_to_typed_strings_and_leave_unknown_fields() {
+fn chase_fields_decode_exactly_and_leave_unknown_fields() {
     let mut value = algo_update();
     value["o"]["spt"] = json!("ChaseRatio");
     value["o"]["spv"] = json!("0.01");
     value["o"]["splv"] = json!("65000.00");
     let decoded: usdm::stream_models::AlgoUpdateEvent = serde_json::from_value(value).unwrap();
     assert_eq!(decoded.o.spt.as_deref(), Some("ChaseRatio"));
-    assert_eq!(decoded.o.spv.as_deref(), Some("0.01"));
-    assert_eq!(decoded.o.splv.as_deref(), Some("65000.00"));
-    assert!(decoded.o.extra.is_empty(), "{:?}", decoded.o.extra);
+    assert_eq!(decoded.o.spv, Some(Decimal::new(1, 2)));
+    assert_eq!(decoded.o.splv, Some(Decimal::new(6_500_000, 2)));
+    assert_eq!(decoded.o.extra.as_value(), &json!({}));
 }
 
 #[test]
-fn coinm_chase_fields_decode_to_typed_strings_and_leave_unknown_fields() {
+fn coinm_chase_fields_decode_exactly_and_leave_unknown_fields() {
     let mut value = algo_update();
     value["o"]["s"] = json!("BTCUSD_PERP");
     value["o"]["spt"] = json!("ChaseRatio");
@@ -77,9 +77,22 @@ fn coinm_chase_fields_decode_to_typed_strings_and_leave_unknown_fields() {
     value["o"]["splv"] = json!("65000.00");
     let decoded: coinm::stream_models::AlgoUpdateEvent = serde_json::from_value(value).unwrap();
     assert_eq!(decoded.o.spt.as_deref(), Some("ChaseRatio"));
-    assert_eq!(decoded.o.spv.as_deref(), Some("0.01"));
-    assert_eq!(decoded.o.splv.as_deref(), Some("65000.00"));
+    assert_eq!(decoded.o.spv, Some(Decimal::new(1, 2)));
+    assert_eq!(decoded.o.splv, Some(Decimal::new(6_500_000, 2)));
     assert_eq!(decoded.o.extra.as_value(), &json!({}));
+}
+
+#[test]
+fn a_malformed_chase_price_is_refused() {
+    for field in ["spv", "splv"] {
+        let mut value = algo_update();
+        value["o"][field] = json!("0.01x");
+        assert!(
+            serde_json::from_value::<usdm::stream_models::AlgoUpdateEvent>(value.clone()).is_err()
+        );
+        value["o"]["s"] = json!("BTCUSD_PERP");
+        assert!(serde_json::from_value::<coinm::stream_models::AlgoUpdateEvent>(value).is_err());
+    }
 }
 
 #[test]
@@ -130,10 +143,10 @@ async fn documented_algo_update_arrives_on_the_user_stream_with_no_field_left_un
         panic!("typed algo update required, got {event:?}");
     };
     assert_eq!(update.o.spt.as_deref(), Some("ChaseRatio"));
-    assert_eq!(update.o.spv.as_deref(), Some("0.01"));
-    assert_eq!(update.o.splv.as_deref(), Some("0.01"));
-    assert!(update.o.extra.is_empty(), "{:?}", update.o.extra);
-    assert!(update.extra.is_empty(), "{:?}", update.extra);
+    assert_eq!(update.o.spv, Some(Decimal::new(1, 2)));
+    assert_eq!(update.o.splv, Some(Decimal::new(1, 2)));
+    assert_eq!(update.o.extra.as_value(), &json!({}));
+    assert_eq!(update.extra.as_value(), &json!({}));
     streams.close().await.unwrap();
     while !matches!(streams.recv().await, Some(usdm::StreamEvent::Retired(_))) {}
     driver.await.unwrap().unwrap();

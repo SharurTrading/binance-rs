@@ -8,6 +8,14 @@ mod dispatch;
 #[path = "support/documented_numbers.rs"]
 mod documented_numbers;
 
+/// What the dispatch checks of each documented event and its model.
+fn known<T>(decoded: &T, unknown: impl FnOnce(&T) -> bool) -> Result<(), String> {
+    if unknown(decoded) {
+        return Err("documented event became unknown".into());
+    }
+    Ok(())
+}
+
 /// Event fields that are text on purpose although an example shows a number.
 const TEXT: &[documented_numbers::Text] = &[
     (&["allTokens24hTickerStream"], &["hc"], "a count of holders"),
@@ -34,11 +42,6 @@ const TEXT: &[documented_numbers::Text] = &[
         &["algoUpdate", "algoOrderUpdate"],
         &["act"],
         "an order type",
-    ),
-    (
-        &["algoUpdate"],
-        &["spv", "splv"],
-        "a CHASE value without a documented unit (#179)",
     ),
     (&["orderTradeUpdate"], &["er"], "an expiry reason"),
     (&["orderTradeUpdate"], &["M"], "an identity"),

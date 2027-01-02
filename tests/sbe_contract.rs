@@ -961,9 +961,8 @@ async fn an_order_answered_in_json_on_an_sbe_connection_keeps_its_evidence() {
     }
 }
 
-/// The times of a JSON event are milliseconds, and this connection says that its events are in
-/// microseconds. An event or a notice in JSON is therefore delivered as the venue wrote it and is
-/// not read, and the generation ends.
+/// Binance documents no JSON frame on a connection that negotiated SBE. An event or a notice in
+/// JSON is therefore delivered as the venue wrote it and is not read, and the generation ends.
 #[tokio::test]
 async fn an_event_in_json_on_an_sbe_connection_is_not_read() {
     use binance_client::{Error, spot};

@@ -343,24 +343,24 @@ impl Budgets {
         Ok(token)
     }
 
-    /// A failed receipt clock may leave a known relative delay without an anchor.
-    /// First attempt admission normally. When blocked by such evidence, sample the
-    /// caller's clock after identifying it, without holding a lock.
+    /// Run an admission check at `now`, which was read before this call.
+    ///
+    /// A failed receipt clock may leave a known relative delay without an anchor. Every
+    /// admission of its owner starts such a delay, also one that does not wait for it: a cancel
+    /// passes the order limit of its account, and the wait would otherwise last until the next
+    /// order, however late that comes. The caller's clock is read again after the delays are
+    /// identified, without holding a lock, because `now` may be older than they are.
     pub(crate) fn with_receipt_retry<T>(
         &self,
         clock: &dyn Clock,
         now: u64,
         check: impl Fn(u64) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let blocked = match check(now) {
-            Err(error @ (Error::CooldownTimingUnknown | Error::ReceiptClockHold)) => error,
-            other => return other,
-        };
         let Some(undated) = self.undated_waits()? else {
-            return Err(blocked);
+            return check(now);
         };
         let Ok(fresh) = clock.now_millis() else {
-            return Err(blocked);
+            return check(now);
         };
         self.date_waits(&undated, fresh)?;
         check(fresh)

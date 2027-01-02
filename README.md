@@ -483,8 +483,9 @@ not mention it.
 If USDⓈ-M, COIN-M, Options or Portfolio Margin sends it, the same rule applies, because each page
 says that the limit is counted for each account. It also applies to a Spot cancel-replace whose
 [`429`](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
-says that the cancel failed and the new order was not attempted. Binance documents that pair of
-results with a `429` only over the order limit, and no code in the reply states the limit.
+says that the cancel failed and the new order was not attempted. The page has that pair of
+results with a `429` only over the order limit. It shows no such reply, so the client goes by the
+pair and the status, and the reply does not have to state `-1015`.
 
 A `Retry-After` makes the whole pool wait in every other case: another code, a `418`, a
 code or a body that cannot be read, or a request that places no order. A REST reply states its
@@ -966,7 +967,10 @@ reports the number of venue episodes since the last non-ban answer observed
 with neither hold active.
 
 A known relative `Retry-After` received with an unreadable clock starts its
-wait at a fresh clock sample during admission. If the venue gave an absolute
+wait at the fresh clock reading of the next request that reaches admission, whether
+or not it is then refused. That is a request of any client of the pool, or, for an
+[order limit](#order-limits), any request of the same account, a cancel or a read included. Time
+before that request does not count towards the wait. If the venue gave an absolute
 WebSocket deadline after request admission, that deadline remains the
 earliest valid time to send again. The exact receipt instant remains unknown.
 Neither explicit nor conditional release clears these venue cooldowns. One that refused an

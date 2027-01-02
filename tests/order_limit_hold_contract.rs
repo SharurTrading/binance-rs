@@ -19,8 +19,8 @@
 mod support;
 
 use binance_client::{
-    AccountKey, Clock, Credentials, Decimal, Error, Outcome, RequestId, Symbol, WeightPools,
-    advanced_trading::portfolio_margin, coinm, margin, options, spot, usdm,
+    AccountKey, Clock, Credentials, Decimal, Error, Outcome, RequestId, Symbol, TimeUnit,
+    WeightPools, advanced_trading::portfolio_margin, coinm, margin, options, spot, usdm,
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -480,17 +480,20 @@ fn not_attempted(cancel_code: i64) -> Value {
 }
 
 /// With `STOP_ON_FAILURE` and `CANCEL_ONLY`, an order that is already filled fails the cancel, and
-/// the new order is not attempted. Over the order limit the status is `429`, and no leg states
-/// `-1015`. Without that pair of results the reply does not show which limit it is for.
+/// the new order is not attempted. The
+/// [table of results](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade)
+/// has that pair with `429` over the order limit and with `400` within it. The page shows a body
+/// only for the `400`. This test uses the same body for the `429`, where no code states a limit.
+/// Without the pair or its `429`, the reply does not show which limit it is for.
 #[tokio::test]
 async fn a_cancel_replace_whose_cancel_failed_over_the_order_limit_holds_only_the_orders() {
-    let replaced = async |body: &Value| {
-        let spot = Spot::new([reply(429, &body.to_string())]).await;
+    let replaced = async |status: u16, body: &Value| {
+        let spot = Spot::new([reply(status, &body.to_string())]).await;
         let answer = Spot::replace(&spot.own, "STOP_ON_FAILURE", "CANCEL_ONLY").await;
-        refused(answer, 429, -2022, "not attempted");
+        refused(answer, status, -2022, "not attempted");
         spot
     };
-    let documented = replaced(&not_attempted(-2011)).await;
+    let documented = replaced(429, &not_attempted(-2011)).await;
     documented.only_own_orders_wait("not attempted").await;
 
     let mut attempted = not_attempted(-2011);
@@ -501,15 +504,16 @@ async fn a_cancel_replace_whose_cancel_failed_over_the_order_limit_holds_only_th
     answered["data"]["newOrderResponse"] = json!({"code": -2010, "msg": "denied"});
     let mut without_legs = not_attempted(-2011);
     without_legs["data"] = Value::Null;
-    for body in [
-        not_attempted(-1003),
-        attempted,
-        cancelled,
-        answered,
-        without_legs,
+    for (status, body) in [
+        (400, not_attempted(-2011)),
+        (429, not_attempted(-1003)),
+        (429, attempted),
+        (429, cancelled),
+        (429, answered),
+        (429, without_legs),
     ] {
-        let spot = replaced(&body).await;
-        spot.everyone_waits(&body.to_string()).await;
+        let spot = replaced(status, &body).await;
+        spot.everyone_waits(&format!("{status} {body}")).await;
     }
 }
 
@@ -574,6 +578,43 @@ async fn a_refusal_without_a_readable_clock_holds_the_same_requests_once_it_is_r
         } else {
             spot.everyone_waits(&case).await;
         }
+    }
+}
+
+/// The wait of an order limit starts with the next request of the account, also when that request
+/// is one that does not wait for it. A request of another account does not start it.
+#[tokio::test]
+async fn an_order_limit_without_a_receipt_time_starts_with_the_next_request_of_its_account() {
+    for first in ["cancel", "read", "CANCEL_ONLY"] {
+        let spot = Spot::new([]).await;
+        spot.venue.then(Reply {
+            breaks: Some(spot.clock.clone()),
+            ..reply(429, ORDER_LIMIT)
+        });
+        refused(Spot::place(&spot.own).await, 429, -1015, first);
+        spot.clock.broken.store(false, Ordering::SeqCst);
+        spot.own.hold_control().release_all().unwrap();
+        Spot::cancel(&spot.other).await.unwrap();
+        spot.clock.now.fetch_add(60_000, Ordering::SeqCst);
+        let sent = spot.venue.received();
+        let passed = match first {
+            "cancel" => Spot::cancel(&spot.own).await,
+            "read" => Spot::read(&spot.own).await,
+            mode => Spot::replace(&spot.own, "ALLOW_FAILURE", mode).await,
+        };
+        assert!(
+            !matches!(passed, Err(Error::Admission { .. })),
+            "{passed:?}"
+        );
+        assert_eq!(spot.venue.received(), sent + 1, "{first}");
+        spot.clock.now.fetch_add(6999, Ordering::SeqCst);
+        let last = Spot::place(&spot.own).await;
+        assert!(
+            matches!(last, Err(Error::Admission { retry_after }) if retry_after == Duration::from_millis(1)),
+            "{first}: {last:?}"
+        );
+        spot.clock.now.fetch_add(1, Ordering::SeqCst);
+        Spot::place(&spot.own).await.unwrap_or_else(sends(first));
     }
 }
 
@@ -910,11 +951,22 @@ fn sbe_refusal(id: &str, refusal: Refusal, retry_after: u64) -> Message {
     Message::binary(reply)
 }
 
+/// How a socket negotiated its replies, and what the venue sends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Wire {
+    Json,
+    /// JSON on a connection that asked for microseconds.
+    JsonMicros,
+    Sbe,
+    /// JSON on a connection that negotiated SBE, which also asks for microseconds.
+    JsonOnSbe,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Refusal {
     status: u16,
     code: i16,
-    sbe: bool,
+    wire: Wire,
     damaged: bool,
     /// Whether the clock fails as the reply is sent.
     broken: bool,
@@ -932,7 +984,7 @@ async fn refuse_on_socket(spot: &Spot, refusal: Refusal) {
     let Refusal {
         status,
         code,
-        sbe,
+        wire,
         damaged,
         broken,
     } = refusal;
@@ -947,14 +999,15 @@ async fn refuse_on_socket(spot: &Spot, refusal: Refusal) {
         let request: Value = serde_json::from_slice(frame.as_payload()).unwrap();
         let id = request["id"].as_str().unwrap();
         let until = NOW + 7000;
-        let reply = if sbe {
+        let reply = if wire == Wire::Sbe {
             sbe_refusal(id, refusal, until)
         } else {
+            let unit = if wire == Wire::Json { 1 } else { 1000 };
             let mut error = json!({"code": code, "msg": "denied", "data": {}});
             if replace {
                 error = not_attempted(-2011);
             }
-            error["data"]["retryAfter"] = json!(until);
+            error["data"]["retryAfter"] = json!(until * unit);
             Message::text(json!({"id": id, "status": status, "error": error}).to_string())
         };
         clock.broken.store(broken, Ordering::SeqCst);
@@ -962,11 +1015,12 @@ async fn refuse_on_socket(spot: &Spot, refusal: Refusal) {
         while let Some(Ok(_)) = peer.next().await {}
     });
     let config = spot.own.clone().websocket_url(&url).unwrap();
-    let (client, mut events, driver) = if sbe {
-        spot::WsClient::connect_sbe(config).await.unwrap()
-    } else {
-        spot::WsClient::connect(config).await.unwrap()
+    let connected = match wire {
+        Wire::Json => spot::WsClient::connect(config).await,
+        Wire::JsonMicros => spot::WsClient::connect(config.time_unit(TimeUnit::Microseconds)).await,
+        Wire::Sbe | Wire::JsonOnSbe => spot::WsClient::connect_sbe(config).await,
     };
+    let (client, mut events, driver) = connected.unwrap();
     let driver = tokio::spawn(driver.run());
     let id = RequestId::new("order").unwrap();
     let answer = if replace {
@@ -1010,18 +1064,20 @@ async fn refuse_on_socket(spot: &Spot, refusal: Refusal) {
 
 #[tokio::test]
 async fn a_websocket_order_over_the_account_limit_holds_only_the_orders_of_that_account() {
-    for (sbe, broken) in [(false, false), (false, true), (true, false), (true, true)] {
-        for code in [-1015, -2022] {
-            let refusal = Refusal {
-                status: 429,
-                code,
-                sbe,
-                damaged: false,
-                broken,
-            };
-            let spot = Spot::new([]).await;
-            refuse_on_socket(&spot, refusal).await;
-            spot.only_own_orders_wait(&format!("{refusal:?}")).await;
+    for wire in [Wire::Json, Wire::JsonMicros, Wire::Sbe, Wire::JsonOnSbe] {
+        for broken in [false, true] {
+            for code in [-1015, -2022] {
+                let refusal = Refusal {
+                    status: 429,
+                    code,
+                    wire,
+                    damaged: false,
+                    broken,
+                };
+                let spot = Spot::new([]).await;
+                refuse_on_socket(&spot, refusal).await;
+                spot.only_own_orders_wait(&format!("{refusal:?}")).await;
+            }
         }
     }
 }
@@ -1029,17 +1085,20 @@ async fn a_websocket_order_over_the_account_limit_holds_only_the_orders_of_that_
 #[tokio::test]
 async fn a_websocket_refusal_for_the_address_or_that_cannot_be_read_holds_every_client() {
     for broken in [false, true] {
-        for (sbe, status, code, damaged) in [
-            (false, 429, -1003, false),
-            (false, 418, -1015, false),
-            (true, 429, -1003, false),
-            (true, 418, -1015, false),
-            (true, 429, -1015, true),
+        for (wire, status, code, damaged) in [
+            (Wire::Json, 429, -1003, false),
+            (Wire::Json, 418, -1015, false),
+            (Wire::JsonMicros, 429, -1003, false),
+            (Wire::JsonMicros, 418, -1015, false),
+            (Wire::Sbe, 429, -1003, false),
+            (Wire::Sbe, 418, -1015, false),
+            (Wire::Sbe, 429, -1015, true),
+            (Wire::JsonOnSbe, 429, -1003, false),
         ] {
             let refusal = Refusal {
                 status,
                 code,
-                sbe,
+                wire,
                 damaged,
                 broken,
             };

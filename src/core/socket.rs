@@ -3,7 +3,7 @@
 
 use super::{
     Budgets, Clock, Cost, Credentials, Error, MalformedField, Operation, Outcome, RateEvidence,
-    ReceiptRetry, RequestId, ResponseMeta, Security, StreamControl, TransportFailure,
+    ReceiptRetry, RequestId, ResponseMeta, Security, StreamControl, TimeUnit, TransportFailure,
     decode::{REPLY, malformed_field},
     rate::RetryScope,
     zeroized::{Zeroized, json_text, zeroized, zeroized_bytes},
@@ -87,8 +87,8 @@ pub(crate) enum SocketEvent {
         generation: u64,
         payload: Box<dyn std::any::Any + Send>,
     },
-    /// A JSON frame on a connection that negotiated SBE. Its times can be in another unit than
-    /// those of the connection, so it has to be delivered without being decoded.
+    /// A JSON frame on a connection that negotiated SBE, where Binance documents none. It has to
+    /// be delivered without being decoded.
     WrongFormat {
         generation: u64,
         value: Zeroized<Value>,
@@ -284,9 +284,8 @@ pub(crate) struct SocketDriver {
     incoming: VecDeque<Instant>,
     next_control: u64,
     controls: BTreeMap<u64, PendingControl>,
-    time_unit: super::TimeUnit,
+    time_unit: TimeUnit,
     binary_decoder: Option<BinaryDecoder>,
-    binary_timestamps: bool,
     require_binary_success: bool,
     pending: BTreeMap<String, Pending>,
     // IDs are evidence until generation retirement, including completed and timed-out calls.
@@ -316,7 +315,7 @@ pub(crate) struct SocketPolicy {
     /// uncited limit cannot be hidden here. The ceiling's last slot is reserved
     /// for a pong, so a stream control is refused one charge early.
     pub incoming_limit: usize,
-    pub time_unit: super::TimeUnit,
+    pub time_unit: TimeUnit,
     pub binary_decoder: Option<BinaryDecoder>,
     pub api_key_header: bool,
     /// A maximum generation age only when documented by the product.
@@ -400,7 +399,6 @@ impl Socket {
             controls: BTreeMap::new(),
             time_unit: policy.time_unit,
             binary_decoder: policy.binary_decoder,
-            binary_timestamps: policy.binary_decoder.is_some(),
             require_binary_success: policy.binary_decoder.is_some() && !policy.api_key_header,
             pending: BTreeMap::new(),
             used_ids: BTreeSet::new(),
@@ -889,6 +887,12 @@ impl SocketDriver {
         })?;
         settled
     }
+    fn retry_format(&self) -> RetryFormat {
+        RetryFormat {
+            unit: self.time_unit,
+            null_is_absent: self.binary_decoder.is_some(),
+        }
+    }
     /// A rate refusal or an IP ban holds the pool even when its reply names no request.
     fn hold_for_unmatched(&self, value: &Value) -> Result<(), Error> {
         let Some(status @ (418 | 429)) = reply_status(value) else {
@@ -897,7 +901,7 @@ impl SocketDriver {
         let Ok(now) = self.clock.now_millis() else {
             return self.hold_without_receipt_time(Some(status), value, 0, RetryScope::Address);
         };
-        let rates = ws_rates(value, Some(now), self.binary_timestamps);
+        let rates = ws_rates(value, Some(now), self.retry_format());
         self.budgets.observe_ban(status, &rates)?;
         self.budgets.observe(&rates, now, true)
     }
@@ -909,13 +913,11 @@ impl SocketDriver {
         admitted_at: u64,
         scope: RetryScope,
     ) -> Result<(), Error> {
-        let deadline = ws_retry_deadline(value, self.binary_timestamps).map(|deadline| {
-            deadline.map(|deadline| {
-                if self.binary_timestamps {
-                    deadline.div_ceil(1000)
-                } else {
-                    deadline
-                }
+        let format = self.retry_format();
+        let deadline = ws_retry_deadline(value, format).map(|deadline| {
+            deadline.map(|deadline| match format.unit {
+                TimeUnit::Milliseconds => deadline,
+                TimeUnit::Microseconds => deadline.div_ceil(1000),
             })
         });
         let retry = match deadline {
@@ -957,7 +959,7 @@ impl SocketDriver {
         read: bool,
     ) -> (ResponseMeta, Result<(), Error>) {
         let now = self.clock.now_millis().ok();
-        let mut rates = ws_rates(value, now, self.binary_timestamps);
+        let mut rates = ws_rates(value, now, self.retry_format());
         let adopted = self.adopt_limits(p, status, value, read, &mut rates);
         let scope = match value.get("error") {
             Some(error) if read => RetryScope::of_error(p.places_orders, status, error),
@@ -1085,7 +1087,7 @@ impl SocketDriver {
     fn receive_without_status(&self, p: &Pending, value: &Value) -> Result<(), Error> {
         match self.clock.now_millis() {
             Ok(now) => {
-                let rates = ws_rates(value, Some(now), self.binary_timestamps);
+                let rates = ws_rates(value, Some(now), self.retry_format());
                 self.budgets
                     .hold_unknown_ban(None, &rates)
                     .and_then(|_| self.budgets.observe(&rates, now, true))
@@ -1106,8 +1108,8 @@ impl SocketDriver {
         applied.and(Err(Error::Gap("WebSocket response status")))
     }
     /// Receive a JSON frame that does not refuse a request on a connection that negotiated SBE.
-    /// Neither a result nor an account event is read from it, because JSON and SBE can state the
-    /// same time in different units:
+    /// Neither a result nor an account event is read from it, because Binance says that every
+    /// reply on such a connection is in SBE, and documents nothing about one that is not:
     /// <https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq>.
     ///
     /// If the frame answers a request, its caller learns that the venue answered, with the status
@@ -1412,8 +1414,22 @@ pub(crate) fn order_query_rates(value: &Value, evidence: &mut RateEvidence) -> R
     Ok(())
 }
 
+/// How the replies of one connection state when a refused request can be sent again.
+///
+/// JSON states times in the unit that the connection asked for with
+/// [`timeUnit`](https://developers.binance.com/en/docs/products/spot/web-socket-api#general-api-information).
+/// SBE states them in microseconds
+/// [whatever that unit is](https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-12-17),
+/// and the WebSocket API connection for SBE asks for microseconds too, so one unit covers both.
+#[derive(Clone, Copy)]
+struct RetryFormat {
+    unit: TimeUnit,
+    /// The null sentinel of the SBE `ErrorResponse` schema means that no time was stated.
+    null_is_absent: bool,
+}
+
 /// The rate evidence of a reply received at `now`, or at a time that could not be read.
-fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidence {
+fn ws_rates(v: &Value, now: Option<u64>, format: RetryFormat) -> RateEvidence {
     let mut e = RateEvidence::default();
     if let Some(limits) = v.get("rateLimits").and_then(Value::as_array) {
         for limit in limits {
@@ -1457,7 +1473,7 @@ fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidenc
             }
         }
     }
-    let Ok(deadline) = ws_retry_deadline(v, binary_timestamps) else {
+    let Ok(deadline) = ws_retry_deadline(v, format) else {
         e.retry_after_unusable = true;
         return e;
     };
@@ -1466,29 +1482,27 @@ fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidenc
         // to wait. Zero would silently read as "no cooldown", so the timing is reported
         // unusable instead: the refusal stands and no expiry is invented.
         let remaining = now
-            .and_then(|now| now.checked_mul(if binary_timestamps { 1000 } else { 1 }))
-            .and_then(|now| deadline.checked_sub(now));
-        match remaining {
-            Some(micros) if binary_timestamps && micros > 0 => {
-                e.retry_after = Some(Duration::from_micros(micros));
-            }
-            Some(millis) if !binary_timestamps && millis > 0 => {
-                e.retry_after = Some(Duration::from_millis(millis));
-            }
-            _ => e.retry_after_unusable = true,
-        }
+            .and_then(|now| match format.unit {
+                TimeUnit::Milliseconds => deadline.checked_sub(now).map(Duration::from_millis),
+                TimeUnit::Microseconds => deadline
+                    .checked_sub(now.checked_mul(1000)?)
+                    .map(Duration::from_micros),
+            })
+            .filter(|remaining| !remaining.is_zero());
+        e.retry_after = remaining;
+        e.retry_after_unusable = remaining.is_none();
     }
     e
 }
 
-fn ws_retry_deadline(v: &Value, binary_timestamps: bool) -> Result<Option<u64>, ()> {
+/// The stated deadline, in the unit of the connection.
+fn ws_retry_deadline(v: &Value, format: RetryFormat) -> Result<Option<u64>, ()> {
     let deadline = v.get("error").and_then(|e| {
         e.get("retryAfter")
             .or_else(|| e.get("data").and_then(|d| d.get("retryAfter")))
     });
-    // The SBE ErrorResponse schema's null sentinel means absent timing.
     deadline
-        .filter(|deadline| !(binary_timestamps && deadline.is_null()))
+        .filter(|deadline| !(format.null_is_absent && deadline.is_null()))
         .map(|deadline| deadline.as_u64().filter(|deadline| *deadline > 0).ok_or(()))
         .transpose()
 }
@@ -1510,9 +1524,18 @@ mod tests {
     #[test]
     fn optional_sbe_retry_timing_is_absent_while_malformed_json_is_unusable() {
         let error = serde_json::json!({"error":{"code":-1100,"retryAfter":null}});
-        let binary = ws_rates(&error, Some(1_700_000_000_000), true);
+        let rates = |unit, null_is_absent| {
+            let format = RetryFormat {
+                unit,
+                null_is_absent,
+            };
+            ws_rates(&error, Some(1_700_000_000_000), format)
+        };
+        let binary = rates(TimeUnit::Microseconds, true);
         assert_eq!(binary.retry_after, None);
         assert!(!binary.retry_after_unusable);
-        assert!(ws_rates(&error, Some(1_700_000_000_000), false).retry_after_unusable);
+        for unit in [TimeUnit::Milliseconds, TimeUnit::Microseconds] {
+            assert!(rates(unit, false).retry_after_unusable);
+        }
     }
 }

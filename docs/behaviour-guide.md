@@ -359,8 +359,10 @@ If the client cannot read its clock when a REST reply arrives, the call still re
 reply says: an accepted order, a refusal with its code, or both legs of a cancel-replace. A body
 that is lost or cannot be decoded fails as it does with a readable clock. The IP pool is held
 before the body is read. The counters are in the answer and are not charged to a window, a
-successful request keeps its whole weight, and a `Retry-After` starts at the next reading of the
-clock.
+successful request keeps its whole weight. A `Retry-After` starts when the client next reads its
+clock for a request on the pool, or for a request of the same account if it came with an
+[order limit](../README.md#order-limits). That request can be a cancel or a read, and it starts
+the wait even if it is refused.
 
 If the client cannot read its clock when a WebSocket API reply to a pending request arrives,
 the request still gets what the reply says, on time or late, in JSON and in SBE:

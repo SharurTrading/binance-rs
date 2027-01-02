@@ -43,8 +43,9 @@ impl RetryScope {
     /// [two legs](https://developers.binance.com/en/docs/products/spot/rest-api#cancel-an-existing-order-and-send-a-new-order-trade).
     /// If the cancel succeeded, the leg of the new order states the order limit, with status `429`
     /// for `STOP_ON_FAILURE` and `409` for `ALLOW_FAILURE`. If the cancel failed, `STOP_ON_FAILURE`
-    /// does not attempt the new order, so no leg states the limit. The page has that pair of
-    /// results with status `429` only for an account that is over its order limit.
+    /// does not attempt the new order. The page has that pair of results with status `429` only
+    /// for an account that is over its order limit, but shows no such reply. The pair is therefore
+    /// enough, whether or not a code states the limit.
     ///
     /// A `418` is a ban of the address whatever its code.
     pub(crate) fn of_error(places_orders: bool, status: u16, error: &Value) -> Self {
@@ -79,7 +80,8 @@ pub(crate) struct RetryToken(Arc<()>);
 #[derive(Clone, Copy)]
 pub(super) enum Wait {
     Until(u64),
-    /// Measured from a receipt time that could not be read. It starts at the next reading.
+    /// Measured from a receipt time that could not be read. It starts at the clock reading of its
+    /// owner's next admission.
     After(Duration),
 }
 

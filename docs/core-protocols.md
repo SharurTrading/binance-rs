@@ -314,6 +314,23 @@ probe; only an unanswered probe deadline establishes heartbeat failure. Binary
 headers omit component IDs, so standalone decoding retains that omission. Session
 events attribute the authenticated local component separately.
 
+The text decoder checks every repeating group, nested ones included, against the count it
+states. It refuses an entry beyond the count, a count above the entries present, and a group
+field whose count is missing. The [dictionaries](#sources-and-pinned-facts) decide which
+fields those are: a field that a message lists only in a group is refused outside that group.
+A field that the dictionary does not know is kept, and one behind the fields of an entry is
+kept with that entry. Outside the groups, a known field that the message lists nowhere is
+kept too.
+
+The sources describe the orders of `ListStatus <N>` differently. The
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#liststatus) lists
+`OrdRejReason (103)`, `ErrorCode (25016)` and `Text (58)` for the message itself; the
+dictionary and the binary schema list them for each order in `NoOrders (73)`. The decoder
+takes them in both places, and reads one directly behind an order's fields as that order's,
+so look for a rejection in both. The page also starts each order with `Symbol (55)`, where
+the dictionary starts it with `ClOrdID (11)`. An entry may therefore open with any field that
+the dictionary requires of it, and every further entry of the group must open with the same.
+
 Application builders expose native single/list placement, cancellation,
 cancel/replace, cancel-all, quantity reduction, limits, instruments and market-data
 requests. Callers own every client/list/leg ID and contingent instruction. Required
@@ -394,7 +411,9 @@ with the current pin. No live SBE order reply, WebSocket API reply or market-str
 has been, which [#263](https://github.com/SharurTrading/binance-rs/issues/263) tracks. `tests/fix_contract.rs` exercises framing,
 required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
-servicing and joined teardown. `tests/fix_account_key_contract.rs` shows a keyed
+servicing and joined teardown. `tests/fix_group_count_contract.rs` gives every group of both
+dictionaries a wrong count, and shows each session role reporting the lost message.
+`tests/fix_account_key_contract.rs` shows a keyed
 scope sharing order counts, `LimitResponse` order windows and connection limits
 with its key, and IP state with its pool. Private controlled-time tests reproduce queued
 expiration/cancellation, heartbeat probes, observed quota floors and delayed leases.

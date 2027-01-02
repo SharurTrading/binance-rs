@@ -215,8 +215,10 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
   previously surfaced as a configuration error classified `NotSent`. When the rate evidence
   of a WebSocket API reply cannot be applied, the request still gets the venue's answer and
-  the generation then ends with a `Gap`. Only the two Spot reads named above can fail with
-  `RateEvidenceFailed` instead.
+  the generation then ends. It ends with a `Gap` when the client cannot read its clock or
+  cannot use a limit that the reply states. When the client's own rate budget fails, there is
+  no `Gap` before `Retired`, and the driver's `run` returns the error. Only the two Spot
+  reads named above can fail with `RateEvidenceFailed` instead.
   The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
   A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
   the body is kept or classified, the connection is not reused with bytes unread, and a

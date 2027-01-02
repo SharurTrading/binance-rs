@@ -240,7 +240,9 @@ mutation's outcome is `Unknown`, because a refusal that was not read is not a re
 A reply that ends the generation as the table shows, or because the client cannot use a rate
 limit that it states, is also an `Unknown` event with the whole reply, between the answer and
 the `Gap`. Do not count it as a second answer. An SBE reply that does not fully decode is a
-`RecordLoss` instead.
+`RecordLoss` instead. If the client's own rate budget fails as it applies a reply, the request
+is still answered and the generation ends, but without a `Gap`: the driver's `run` returns the
+error.
 
 A malformed answer to a stream subscribe, unsubscribe or list message also ends the
 generation with a `Gap`, and so does a successful JSON reply on an SBE connection.
@@ -372,9 +374,12 @@ the request still gets what the reply says, on time or late, in JSON and in SBE:
   that it was charged when it was sent. With a readable clock the client gives that weight back,
   but never below the count that the reply states: these methods
   [cost no weight when they succeed](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27).
-  Binance says the same of other methods, such as `sor.order.place`, `order.cancelReplace` and
-  the `orderList` methods. The client never gives their weight back, with a readable clock or
-  without, so it can count more than Binance does.
+  Binance says the same of `sor.order.place`, `order.cancelReplace`, `orderList.cancel`, and
+  the methods that place an order list: `orderList.place` and its `.oco`, `.oto`, `.otoco`,
+  `.opo` and `.opoco` forms. It also says it of `order.amend.keepPriority`, but only
+  [when the amendment makes the order expire](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02).
+  The client never gives the weight of these methods back, with a readable clock or without,
+  so it can count more than Binance does.
 - After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
   `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead, which does not state
   a retry deadline.

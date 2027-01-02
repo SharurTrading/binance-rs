@@ -849,7 +849,8 @@ async fn an_account_limit_query_keeps_its_counts_without_a_readable_clock()
 }
 
 /// Whatever keeps the rate evidence from being applied, the request is still answered with
-/// what the reply states, and the failure ends the generation.
+/// what the reply states, and the failure ends the generation. A failing budget loses nothing
+/// of the stream, so `run` returns it and no gap is reported.
 #[tokio::test]
 async fn a_reply_answers_its_request_when_its_rate_evidence_cannot_be_applied()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -859,14 +860,16 @@ async fn a_reply_answers_its_request_when_its_rate_evidence_cannot_be_applied()
         json!({"id":"correlated","status":200}),
         json!({"id":"correlated","result":order}),
     ] {
-        let (mut driver, mut events, _peer) = fixture().await?;
+        let (mut driver, mut events, mut peer) = fixture().await?;
         let (pending, rx) = pending()?;
         driver.pending.insert("correlated".into(), pending);
         crate::core::rate::tests::poison_ip(&driver.budgets);
-        let settled = driver.response(zeroized(frame.clone()));
+        peer.send(Message::text(frame.to_string())).await?;
+        drop(peer);
+        let ended = driver.run().await;
         assert!(
-            matches!(settled, Err(Error::Configuration(_))),
-            "{frame}: {settled:?}"
+            matches!(ended, Err(Error::Configuration("IP budget poisoned"))),
+            "{frame}: {ended:?}"
         );
         let stated = frame["status"].as_u64();
         match rx.await? {
@@ -885,9 +888,15 @@ async fn a_reply_answers_its_request_when_its_rate_evidence_cannot_be_applied()
             }
             Err(error) => return Err(error.into()),
         }
+        assert!(matches!(
+            events.recv().await,
+            Some(SocketEvent::Established(_))
+        ));
         assert!(
             matches!(events.recv().await, Some(SocketEvent::Data { value, .. }) if **value == frame)
         );
+        assert!(matches!(events.recv().await, Some(SocketEvent::Retired(_))));
+        assert!(events.recv().await.is_none());
     }
     Ok(())
 }

@@ -30,7 +30,8 @@
   },
   "documentedTimes": {
     "1792059013310530": "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md",
-    "1796043146000": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2"
+    "1796043146000": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-isolated-margin-capital-flow-v2",
+    "1795593600000": "https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records"
   },
   "spellings": ["cross", "isolated"],
   "recording": {

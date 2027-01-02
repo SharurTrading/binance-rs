@@ -52,13 +52,14 @@ macro_rules! corporate_actions {
                 rest_models::$page as Page, rest_requests::$request as Read,
             };
 
-            /// The documented field examples, beside an older decrease of a kind not listed yet.
+            /// The documented field examples, beside a decrease of a kind not listed yet. Both changed at
+            /// the same time, so only the ID orders them.
             fn documented_page() -> Value {
                 json!({
                     "items": [
                         {"id": 123_457, "userId": 100_001, "assetCode": $asset,
                          "eventType": "FORWARD_SPLIT", "amount": "10.50000000",
-                         "dbModifyTime": 1_795_593_600_001_i64},
+                         "dbModifyTime": 1_795_593_600_000_i64},
                         {"id": 123_456, "userId": 100_001, "assetCode": $asset,
                          "eventType": "A_LATER_EVENT", "amount": "-0.123456789",
                          "dbModifyTime": 1_795_593_600_000_i64}

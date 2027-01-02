@@ -3132,7 +3132,8 @@
             }
           }
         }
-      }
+      },
+      "x-method-doc": "Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,\nthe English note says that the venue returns only symbols in `TRADING` status, so a position\non a contract that is delivering, settling or halted may be left out. The Chinese note says\nthat it returns every listed symbol and those being settled. That a scoped read lists the\nother contracts is inferred from the English note."
     },
     {
       "operationId": "queryMarginLoanRecord",

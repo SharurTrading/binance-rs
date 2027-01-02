@@ -389,11 +389,32 @@ an IP window every FIX scope of one Spot pool shares — the registry's scopes f
 its keys, and every owner of an explicit scope's `Budgets` IP owner — per role and
 per the same documented limits; an attempt over the IP window is refused unsent
 with its retry delay and consumes no account attempt. Closed connections retain
-their count for two
-heartbeat intervals; unclean closure also retains component exclusion. Native
-LimitResponse count/max/interval evidence constrains future sends, of this session
-and of every client sharing its Spot owner. Counter floors are held for a full
-observed interval instead of guessing its reset origin.
+their count for two heartbeat intervals; unclean closure also retains component exclusion.
+
+A `LimitResponse <XLR>` arrives whole as `Event::Message`. An order limit in it then
+holds later orders of every client sharing the Spot owner, and a message limit holds
+later messages of the session. Counter floors are held for a full observed interval
+instead of guessing its reset origin. Limits are kept per interval, and a send must fit
+every one. The role's documented message limit is in force from the start. What each entry
+of `NoLimitIndicators (25003)` does:
+
+| Entry | Effect |
+| --- | --- |
+| `LimitType (25004)` `1` or `2` with a positive interval and a listed unit | Sets the order or message budget for that interval, in place of an earlier one for the same interval and beside those for others |
+| `LimitType` `1` or `2` without `LimitResetInterval (25007)` or `LimitResetIntervalResolution (25008)`, or with an unlisted unit, unless the interval is negative | None. Both fields are optional, and no interval is assumed. The budgets in force stay |
+| `LimitType` `3`, a subscription limit | None. By its name it is neither an order nor a message limit, and Binance does not document what one unit of it is. The client counts the streams of a connection itself, as described below |
+| Any other `LimitType` | None. What it counts is unknown |
+| Any type with a negative `LimitCount (25005)` or `LimitMax (25006)` | `Event::Gap`, then `Event::Retired` |
+| `LimitType` `1` or `2` with a negative interval, whatever its unit | `Event::Gap`, then `Event::Retired` |
+| `LimitType` `1` or `2` with a listed unit and an interval that is zero, or whose length (for `1`, also its end on the clock) overflows 64-bit milliseconds | `Event::Gap`, then `Event::Retired` |
+
+The sources list different types. The
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#limitresponse) and the
+order-entry dictionary have `1`, an order limit, and `2`, a message limit. The
+[market dictionary](https://github.com/binance/binance-spot-api-docs/blob/master/fix/schemas/spot-fix-md.xml)
+has `2`, `MESSAGE_LIMIT`, and `3`, `SUBSCRIPTION_LIMIT`. Only the
+[binary schema](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot-fixsbe-1_2.xml)
+has all three, with `3` as `SubscriptionLimit`.
 
 FIX market subscriptions reserve the documented 1000-stream allowance. The venue
 contract defines no success acknowledgment for an unsubscribe - only a
@@ -431,8 +452,8 @@ required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_group_count_contract.rs` gives every group of both
 dictionaries a wrong count, and shows each session role reporting the lost message.
-`tests/fix_account_key_contract.rs` shows a keyed
-scope sharing order counts, `LimitResponse` order windows and connection limits
+`tests/fix_limit_evidence_contract.rs` sends each kind of limit entry in the table above to every session role.
+`tests/fix_account_key_contract.rs` shows a keyed scope sharing order counts, `LimitResponse` order windows and connection limits
 with its key, and IP state with its pool. Private controlled-time tests reproduce queued
 expiration/cancellation, heartbeat probes, observed quota floors and delayed leases.
 These tests establish their named invariants, not exhaustive venue conformance.

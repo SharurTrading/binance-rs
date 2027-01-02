@@ -166,6 +166,33 @@ fn list_orders_require_every_caller_owned_leg_id() {
             .is_err()
     );
 }
+/// "Less than 24 hours between startTime and endTime": the whole day is refused.
+#[test]
+fn margin_orders_and_trades_span_less_than_a_day() {
+    const DAY: i64 = 86_400_000;
+    const START: i64 = 1_700_000_000_000;
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    let orders = |span| {
+        margin::rest_requests::QueryMarginAccountsAllOrders::new()
+            .symbol(symbol())
+            .start_time(START)
+            .end_time(START + span)
+            .build()
+            .is_ok()
+    };
+    let trades = |span| {
+        margin::rest_requests::QueryMarginAccountsTradeList::new()
+            .symbol(symbol())
+            .start_time(START)
+            .end_time(START + span)
+            .build()
+            .is_ok()
+    };
+    for (span, accepted) in [(-1, false), (0, true), (DAY - 1, true), (DAY, false)] {
+        assert_eq!(orders(span), accepted, "orders over {span} ms");
+        assert_eq!(trades(span), accepted, "trades over {span} ms");
+    }
+}
 #[test]
 fn history_ranges_and_exchanged_assets_stay_within_their_documented_limits() {
     const DAY: i64 = 86_400_000;

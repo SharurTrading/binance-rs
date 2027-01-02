@@ -15,128 +15,21 @@ use binance_client::{
         Session, Value, WireId, decode,
     },
 };
-use serde_json::Value as Json;
-use std::{collections::BTreeMap, fmt::Write as _, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
 };
 
-const ROLES: [Role; 3] = [Role::OrderEntry, Role::DropCopy, Role::MarketData];
-/// Entries that [`render`] writes into every group.
-const ENTRIES: usize = 2;
+#[path = "support/fix_messages.rs"]
+mod fix_messages;
+use fix_messages::{Body, ENTRIES, Node, ROLES, frame, header, layouts, message, offset, render};
+
 const ORDER_LIST: &str = "N";
 /// `Text`, `OrdRejReason` and `ErrorCode`: the FIX page lists them for `ListStatus`
 /// itself, the dictionary and the binary schema for its orders.
 const LISTED_IN_BOTH_PLACES: [u32; 3] = [58, 103, 25016];
 
-/// One field of a message in the official dictionary, with its own fields if it is a group.
-struct Node {
-    tag: u32,
-    value: String,
-    required: bool,
-    group: Option<Vec<Node>>,
-}
-/// A message kind and everything its dictionary entry lists, components resolved.
-type Layout = (String, Vec<Node>);
-
-fn layouts(role: Role) -> Vec<Layout> {
-    let raw = match role {
-        Role::MarketData => include_str!("../schema/spot/fix-md.json"),
-        _ => include_str!("../schema/spot/fix-oe.json"),
-    };
-    let root: Json = serde_json::from_str(raw).unwrap();
-    let section = |kind: &str| {
-        let sections = root["schema"]["children"].as_array().unwrap();
-        children(sections.iter().find(|s| s["kind"] == kind).unwrap())
-    };
-    let named = |kind| -> BTreeMap<&str, &Json> {
-        let nodes = section(kind).iter();
-        nodes.map(|n| (n["name"].as_str().unwrap(), n)).collect()
-    };
-    let (fields, components) = (named("fields"), named("components"));
-    section("messages")
-        .iter()
-        .map(|message| {
-            (
-                message["msgtype"].as_str().unwrap().to_owned(),
-                nodes(children(message), &fields, &components),
-            )
-        })
-        .collect()
-}
-fn children(node: &Json) -> &[Json] {
-    node["children"].as_array().map_or(&[], Vec::as_slice)
-}
-fn nodes(
-    listed: &[Json],
-    fields: &BTreeMap<&str, &Json>,
-    components: &BTreeMap<&str, &Json>,
-) -> Vec<Node> {
-    let mut output = Vec::new();
-    for node in listed {
-        let name = node["name"].as_str().unwrap();
-        if node["kind"] == "component" {
-            output.extend(nodes(children(components[name]), fields, components));
-            continue;
-        }
-        let field = fields[name];
-        output.push(Node {
-            tag: field["number"].as_str().unwrap().parse().unwrap(),
-            value: example(field),
-            required: node["required"] == "Y",
-            group: (node["kind"] == "group").then(|| nodes(children(node), fields, components)),
-        });
-    }
-    output
-}
-fn example(field: &Json) -> String {
-    if let Some(value) = children(field).first() {
-        return value["enum"].as_str().unwrap().into();
-    }
-    match (
-        field["name"].as_str().unwrap(),
-        field["type"].as_str().unwrap(),
-    ) {
-        ("Symbol" | "CounterSymbol", _) => "BTCUSDT",
-        ("MiscFeeCurr", _) | (_, "CURRENCY") => "BNB",
-        (_, "BOOLEAN") => "Y",
-        (_, "UTCTIMESTAMP") => "20270101-01:02:03.000001",
-        _ => "1",
-    }
-    .into()
-}
-
-/// The fields of a message as written, and where each group and its entries start.
-#[derive(Default)]
-struct Body {
-    fields: Vec<(u32, String)>,
-    groups: Vec<Written>,
-}
-struct Written {
-    /// Index of the field that states the count.
-    count: usize,
-    /// Index of the first field of each entry.
-    entries: Vec<usize>,
-}
-/// Write the listed fields in dictionary order, each group with [`ENTRIES`] entries.
-/// Without `optional`, only groups and required fields are written.
-fn render(listed: &[Node], optional: bool, body: &mut Body) {
-    for node in listed {
-        if let Some(group) = &node.group {
-            let count = body.fields.len();
-            body.fields.push((node.tag, ENTRIES.to_string()));
-            let mut entries = Vec::new();
-            for _ in 0..ENTRIES {
-                entries.push(body.fields.len());
-                render(group, optional, body);
-            }
-            body.groups.push(Written { count, entries });
-        } else if optional || node.required {
-            body.fields.push((node.tag, node.value.clone()));
-        }
-    }
-}
 /// Move the groups nested in an entry directly behind the field that opens it, so that the
 /// entry's other required fields follow them.
 fn nested_groups_first(listed: &mut [Node]) {
@@ -144,31 +37,6 @@ fn nested_groups_first(listed: &mut [Node]) {
         group[1..].sort_by_key(|node| node.group.is_none());
         nested_groups_first(group);
     }
-}
-fn header(kind: &str, sequence: u32) -> String {
-    format!("35={kind}|34={sequence}|49=SPOT|56=CLIENT|52=20270101-01:02:03.000001|")
-}
-fn frame(body: &str) -> Vec<u8> {
-    let body = body.replace('|', "\x01");
-    let mut message = format!("8=FIX.4.4\x019={}\x01{body}", body.len()).into_bytes();
-    let sum = message.iter().fold(0_u8, |sum, b| sum.wrapping_add(*b));
-    message.extend_from_slice(format!("10={sum:03}\x01").as_bytes());
-    message
-}
-fn message(kind: &str, fields: &[(u32, String)]) -> Vec<u8> {
-    let mut body = header(kind, 2);
-    for (tag, value) in fields {
-        write!(body, "{tag}={value}|").unwrap();
-    }
-    frame(&body)
-}
-/// Byte offset of one field, counted from the start of the frame.
-fn offset(frame: &[u8], fields: &[(u32, String)], index: usize) -> usize {
-    let tail: usize = fields[index..]
-        .iter()
-        .map(|(tag, value)| tag.to_string().len() + value.len() + 2)
-        .sum();
-    frame.len() - "10=000|".len() - tail
 }
 /// The refusal names the field at fault and where it stands.
 fn assert_refused(role: Role, kind: &str, fields: &[(u32, String)], at: usize, case: &str) {
@@ -201,7 +69,7 @@ fn every_group_of_every_message_is_refused_when_its_count_is_wrong() {
                     // Too low: the first entry beyond the count is at fault.
                     for stated in 0..ENTRIES {
                         fields[group.count].1 = stated.to_string();
-                        let at = group.entries[stated];
+                        let at = group.entries[stated].start;
                         assert_refused(role, &kind, &fields, at, "count too low");
                     }
                     // Too high: the count is at fault.
@@ -534,6 +402,7 @@ async fn a_session_reports_the_record_it_lost_to_a_wrong_count_and_retires() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("tcp://{}", listener.local_addr().unwrap());
         let fields = ["2", "1"].map(|count| body.replace("COUNT", count));
+        let record = frame(&(header(kind, 3) + &fields[1]));
         let venue = tokio::spawn(miscounting_venue(listener, role, kind, fields));
         let config = Config::new(
             role,
@@ -575,11 +444,15 @@ async fn a_session_reports_the_record_it_lost_to_a_wrong_count_and_retires() {
             panic!("{role:?} {kind}: the lost record");
         };
         assert_eq!(generation, session.generation());
+        // The offset counts from the start of the lost record, not of what the venue wrote.
+        let field = format!("\x01{spilled}=").into_bytes();
+        let last = record.windows(field.len()).rposition(|at| at == field);
+        let expected = last.map(|separator| separator + 1);
         assert!(
             matches!(
                 error,
                 Error::FixDecode { tag, offset, reason: "FIX group field outside its group" }
-                    if tag == Some(spilled) && offset > 0
+                    if tag == Some(spilled) && Some(offset) == expected
             ),
             "{role:?} {kind}: {error:?}"
         );

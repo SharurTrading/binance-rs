@@ -525,11 +525,11 @@ impl Budgets {
         now: u64,
     ) -> Result<(), Error> {
         if window == 0 {
-            return Err(Error::Gap("FIX order limit interval missing"));
+            return Err(Error::Gap("FIX order limit interval is zero"));
         }
         let until = now
             .checked_add(window)
-            .ok_or(Error::Configuration("FIX order limit overflow"))?;
+            .ok_or(Error::Gap("FIX order limit interval overflow"))?;
         let mut account = self
             .account
             .lock()

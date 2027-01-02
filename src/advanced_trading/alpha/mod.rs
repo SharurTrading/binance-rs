@@ -6,6 +6,7 @@
 
 mod client;
 pub mod event_payloads;
+mod identity;
 mod rate;
 pub mod rest_models;
 pub mod rest_requests;
@@ -17,3 +18,4 @@ mod wire;
 /// Exact native depth levels and Alpha's twelve-column klines.
 pub use super::wire::{Kline, PriceLevel};
 pub use client::{Config, Protocol, RestClient, Stream, Streams};
+pub use identity::TokenContract;

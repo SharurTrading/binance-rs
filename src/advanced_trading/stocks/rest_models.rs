@@ -153,7 +153,7 @@ pub struct TokenizedAssetsResponseItem {
     /// Exact `assetCode` wire field.
     /// Wire key: `assetCode`; optional.
     #[serde(rename = "assetCode", skip_serializing_if = "Option::is_none")]
-    pub asset_code: Option<String>,
+    pub asset_code: Option<crate::Asset>,
     /// Exact `assetName` wire field.
     /// Wire key: `assetName`; optional.
     #[serde(rename = "assetName", skip_serializing_if = "Option::is_none")]

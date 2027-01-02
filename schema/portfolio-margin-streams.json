@@ -66,7 +66,9 @@
             "type": "integer"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar and shows empty for UM."
           },
           "a": {
             "type": "object",
@@ -747,7 +749,9 @@
             "type": "integer"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar and shows empty for UM."
           },
           "o": {
             "type": "object",

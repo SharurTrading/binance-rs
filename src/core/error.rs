@@ -236,12 +236,30 @@ pub struct MalformedField {
 #[non_exhaustive]
 pub enum Error {
     /// Malformed FIX evidence, excluding raw sensitive fields.
-    #[error("FIX decode failure: {reason} at byte {offset}")]
+    #[error("FIX decode failure: {reason} at byte {offset}{}", .tag.map_or_else(String::new, |tag| format!(" (tag {tag})")))]
     FixDecode {
-        /// Native tag when known.
+        /// Native tag of the field that is malformed or missing. `None` when the bytes at
+        /// `offset` state no readable tag, when the header is cut short, and for the framing
+        /// header of a FIX SBE message, whose fields have no tag.
         tag: Option<u32>,
-        /// Source byte offset.
+        /// Where the fault is, counted from the first byte of the refused message with its
+        /// framing. A malformed field is given by its first byte, which is that of its tag in
+        /// FIX text. A missing field is given by the end of the message or group entry that
+        /// lacks it, one of the first three header fields by the place it has to have, and a
+        /// cut header by the end of the input. A group entry that lacks the field that opens
+        /// it is given by its first field: the first one that the entry before it already has.
+        /// The missing count of a group is given by the first field of its entries.
         offset: usize,
+        /// Static safe diagnostic.
+        reason: &'static str,
+    },
+    /// A caller's FIX field is malformed, or one its request needs is missing. Refused before
+    /// sending. No message was read, so there is no byte offset to report. A request that
+    /// lacks every one of several fields, of which any would do, is an [`Error::Validation`].
+    #[error("invalid FIX field {tag}: {reason}")]
+    FixField {
+        /// Native tag of the malformed or missing field.
+        tag: u32,
         /// Static safe diagnostic.
         reason: &'static str,
     },
@@ -254,7 +272,8 @@ pub enum Error {
         version: Option<u16>,
         /// Native template ID if its header could be read.
         template_id: Option<u16>,
-        /// Byte offset reached in the refused message, which a reply can embed.
+        /// Byte offset reached in the refused message, which a reply can embed. A FIX SBE
+        /// message starts behind its six-byte framing header, which is not counted.
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,
@@ -398,6 +417,7 @@ impl Error {
             | Self::Task
             | Self::Closed => None,
             Self::Validation(_)
+            | Self::FixField { .. }
             | Self::Configuration(_)
             | Self::Signing
             | Self::CredentialsRequired

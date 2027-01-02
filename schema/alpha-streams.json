@@ -810,7 +810,9 @@
                       "type": "object",
                       "properties": {
                         "ca": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<super::TokenContract>",
+                          "description": "The token's contract address and the chain it is on."
                         },
                         "cnt24": {
                           "type": "integer"
@@ -886,7 +888,9 @@
                           "type": "object",
                           "properties": {
                             "ca": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::StatedIdentity<super::TokenContract>",
+                              "description": "The token's contract address and the chain it is on."
                             },
                             "cnt24": {
                               "type": "integer"
@@ -1977,7 +1981,9 @@
                 "type": "object",
                 "properties": {
                   "ca": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "super::TokenContract",
+                    "description": "The token's contract address and the chain it is on."
                   },
                   "e": {
                     "type": "string"
@@ -2045,7 +2051,9 @@
                     "type": "object",
                     "properties": {
                       "ca": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "super::TokenContract",
+                        "description": "The token's contract address and the chain it is on."
                       },
                       "e": {
                         "type": "string"

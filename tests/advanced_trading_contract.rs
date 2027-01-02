@@ -559,8 +559,24 @@ fn native_conditional_bounds_and_price_match_amendments_are_usable() {
 
     use binance_client::ClientOrderId;
     use portfolio_margin::rest_requests::{
-        ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
+        ModifyCmOrder, ModifyUmOrder, NewCmConditionalOrder, NewUmAlgoOrder, NewUmOrder,
     };
+    // The page requires a price and the change log does not, so the venue decides.
+    let amendment = ModifyCmOrder::new()
+        .symbol(Symbol::new("BTCUSD_PERP").unwrap())
+        .side("BUY")
+        .quantity(Decimal::ONE)
+        .orig_client_order_id(ClientOrderId::new("original").unwrap());
+    assert!(amendment.clone().build().is_err());
+    assert!(amendment.clone().price(Decimal::ONE).build().is_ok());
+    assert!(amendment.clone().price_match("QUEUE").build().is_ok());
+    assert!(
+        amendment
+            .price_match("QUEUE")
+            .price(Decimal::ONE)
+            .build()
+            .is_err()
+    );
     let amendment = ModifyUmOrder::new()
         .symbol(Symbol::new("BTCUSDT").unwrap())
         .side("BUY")

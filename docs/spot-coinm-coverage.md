@@ -161,8 +161,9 @@ and [COIN-M order modes](https://developers.binance.com/en/docs/catalog/core-tra
 Spot timestamps default to milliseconds. `Config::time_unit(TimeUnit::Microseconds)`
 sets the REST header, WebSocket URL, signing clock, and response/event provenance
 explicitly. The selected mode overrides conflicting socket endpoint query values.
-Input timestamp fields remain caller-supplied provider units; a custom
-clock may override `now_micros` for finer resolution. Spot `recvWindow` permits exactly
+Input timestamp fields remain caller-supplied provider units: a request may state
+[milliseconds or microseconds](https://developers.binance.com/en/docs/products/spot/rest-api#general-api-information)
+in either mode. A custom clock may override `now_micros` for finer resolution. Spot `recvWindow` permits exactly
 up to three fractional decimal places. Futures receive windows remain integer
 milliseconds. REST percent-encodes before signing; WebSocket signing uses sorted
 unencoded parameters. Spot 5xx failures remain ambiguous and cannot borrow the
@@ -233,7 +234,9 @@ bindings. The comparison found limits that the client did not hold:
 
 - [`allOrders`, `allOrderList`, `myTrades` and `myAllocations`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account), and
   their WebSocket API twins, cover at most 24 hours a request. A longer range, or one that
-  ends before it starts, is refused before sending.
+  ends before it starts, is refused before sending. The range is measured in the unit of its
+  two bounds: a value of 100,000,000,000,000 or more counts as microseconds. Binance does not say
+  how it tells the units apart, so a range with one bound in each is sent unchecked.
 - [`ticker`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market#ticker), `ticker/24hr` and `ticker/tradingDay` take at most
   100 symbols on REST, and [`ticker`](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market#ticker) at most 200 on the WebSocket
   API. A longer list is refused before sending. The other reads that take a list state no
@@ -771,7 +774,8 @@ conditional-order and funding replies that `tests/product_contract.rs` reads fro
 recorded on Demo on 2026-10-03 ([#11](https://github.com/SharurTrading/binance-rs/issues/11)).
 
 Advanced Spot lists, SOR, amend/keep-priority, cancel/replace, and ancillary
-queries now have catalog bindings. List and leg IDs are caller-owned; list
+queries now have catalog bindings. List and leg IDs are caller-owned, and a
+cancel needs no ID of its own ([which IDs](behaviour-guide.md#order-types-and-modes)). List
 admission reserves every order slot. Non-success cancel/replace responses retain
 both leg outcomes, venue codes, order IDs, caller IDs, HTTP status, and quota
 headers. Errors expose safe reconciliation evidence rather than sensitive leg

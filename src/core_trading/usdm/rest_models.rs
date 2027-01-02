@@ -5308,25 +5308,25 @@ impl ModifyMultipleOrdersBatchOrdersInputItem {
         self.orig_client_order_id = Some(value);
         self
     }
-    /// Set `symbol` (optional).
+    /// Set `symbol` (required).
     #[must_use]
     pub fn symbol(mut self, value: Symbol) -> Self {
         self.symbol = Some(value);
         self
     }
-    /// Set `side` (optional).
+    /// Set `side` (required).
     #[must_use]
     pub fn side(mut self, value: impl Into<String>) -> Self {
         self.side = Some(value.into());
         self
     }
-    /// Set `quantity` (optional).
+    /// Set `quantity` (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
         self
     }
-    /// Set `price` (optional).
+    /// Set `price` (required).
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
@@ -5541,13 +5541,13 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set `symbol` (optional).
+    /// Set `symbol` (required).
     #[must_use]
     pub fn symbol(mut self, value: Symbol) -> Self {
         self.symbol = Some(value);
         self
     }
-    /// Set `side` (optional).
+    /// Set `side` (required).
     #[must_use]
     pub fn side(mut self, value: impl Into<String>) -> Self {
         self.side = Some(value.into());
@@ -5559,7 +5559,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.position_side = Some(value.into());
         self
     }
-    /// Set `type` (optional).
+    /// Set `type` (required).
     #[must_use]
     pub fn type_value(mut self, value: impl Into<String>) -> Self {
         self.type_value = Some(value.into());
@@ -5571,7 +5571,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set `quantity` (optional).
+    /// Set `quantity` (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -5589,7 +5589,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.price = Some(value);
         self
     }
-    /// Set `newClientOrderId` (optional).
+    /// Set `newClientOrderId` (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);

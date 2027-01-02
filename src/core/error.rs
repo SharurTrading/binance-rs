@@ -206,9 +206,10 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// Client order identity returned by the venue, always whole. Absent when the venue sent
     /// none, or when `client_order_id_omitted`. The ID the caller sent is in
-    /// [`VenueFailure::client_order_ids`].
+    /// [`VenueFailure::client_order_ids`]. For a cancel sent without an ID of its own, this is
+    /// the one the venue generated, and that map holds none for the cancel.
     pub client_order_id: Option<String>,
     /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
     /// because a cut ID would name another order. An acknowledgment left without its ID has

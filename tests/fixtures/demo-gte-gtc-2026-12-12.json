@@ -3,12 +3,13 @@
   "observedAt": "2026-12-12",
   "credentialed": true,
   "authorization": "operator-supplied testnet credentials; owned positions opened and fully closed by the probe",
+  "scrub": "Account identifiers and amounts are stand-ins. The COIN-M event lacks the account-alias field that Binance sends. Everything else is as Binance sent it.",
   "usdm": {
     "endpoint": "https://demo-fapi.binance.com",
     "streamEndpoint": "wss://demo-fstream.binance.com/private/ws/<listenKey>",
     "algoPlaceResponse": {
-      "algoId": 1000000324575939,
-      "clientAlgoId": "probe209gte1",
+      "algoId": 1000000000000001,
+      "clientAlgoId": "id0000000001",
       "algoType": "CONDITIONAL",
       "orderType": "STOP_MARKET",
       "symbol": "BTCUSDT",
@@ -36,8 +37,8 @@
       "T": 1797024201956,
       "E": 1797024201958,
       "o": {
-        "caid": "probe209gte1",
-        "aid": 1000000324575939,
+        "caid": "id0000000001",
+        "aid": 1000000000000001,
         "at": "CONDITIONAL",
         "o": "STOP_MARKET",
         "s": "BTCUSDT",
@@ -61,8 +62,8 @@
       }
     },
     "algoQueryResponse": {
-      "algoId": 1000000324575939,
-      "clientAlgoId": "probe209gte1",
+      "algoId": 1000000000000001,
+      "clientAlgoId": "id0000000001",
       "algoType": "CONDITIONAL",
       "orderType": "STOP_MARKET",
       "symbol": "BTCUSDT",
@@ -97,8 +98,8 @@
     "endpoint": "https://demo-dapi.binance.com",
     "streamEndpoint": "wss://demo-dstream.binance.com/ws/<listenKey>",
     "algoPlaceResponse": {
-      "algoId": 1000000324576928,
-      "clientAlgoId": "probe209cmgte1",
+      "algoId": 1000000000000002,
+      "clientAlgoId": "id000000000001",
       "algoType": "CONDITIONAL",
       "orderType": "STOP_MARKET",
       "symbol": "BTCUSD_PERP",
@@ -126,8 +127,8 @@
       "T": 1797024279633,
       "E": 1797024279633,
       "o": {
-        "caid": "probe209cmgte1",
-        "aid": 1000000324576928,
+        "caid": "id000000000001",
+        "aid": 1000000000000002,
         "at": "CONDITIONAL",
         "o": "STOP_MARKET",
         "s": "BTCUSD_PERP",
@@ -151,8 +152,8 @@
       }
     },
     "algoQueryResponse": {
-      "algoId": 1000000324576928,
-      "clientAlgoId": "probe209cmgte1",
+      "algoId": 1000000000000002,
+      "clientAlgoId": "id000000000001",
       "algoType": "CONDITIONAL",
       "orderType": "STOP_MARKET",
       "symbol": "BTCUSD_PERP",

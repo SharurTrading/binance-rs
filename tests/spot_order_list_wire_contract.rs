@@ -505,22 +505,21 @@ async fn a_ruled_out_list_is_never_written_to_an_open_websocket() {
     assert_eq!(server.await.unwrap()["id"], "allowed");
 }
 
-/// The report of an exit whose size its entry's fill still had to give, as Spot Demo sent
-/// it on 2026-12-23. The ids are stand-ins, and an absent commission asset is left out.
-fn waiting_exit() -> Value {
-    json!({"e":"executionReport","E":1_798_046_244_572_i64,"s":"BTCUSDT",
-        "c":"00000000-0000-7000-8000-000000000002","S":"SELL","o":"STOP_LOSS","f":"GTC",
-        "p":"0.00000000","P":"45977.36000000","F":"0.00000000","g":1004,"C":"","x":"NEW",
-        "X":"PENDING_NEW","r":"NONE","i":1002,"l":"0.00000000","z":"0.00000000",
-        "L":"0.00000000","n":"0","T":1_798_046_244_571_i64,"t":-1,"I":1006,"w":false,"m":false,
-        "M":false,"O":1_798_046_244_571_i64,"Z":"0.00000000","Y":"0.00000000",
-        "Q":"0.00000000","V":"EXPIRE_MAKER"})
+/// An execution report that Spot Demo sent, without the envelope around it and with stand-ins for
+/// its account data.
+fn recorded_report(index: usize) -> Value {
+    let recording: Value = serde_json::from_str(include_str!(
+        "fixtures/demo-spot-execution-reports-2026-12-26.json"
+    ))
+    .unwrap();
+    serde_json::from_str(recording["events"][index]["raw"].as_str().unwrap()).unwrap()
 }
 
+/// The report of an exit whose size its entry's fill still had to give.
 #[test]
 fn a_waiting_exit_without_a_quantity_is_read_and_states_none() {
     use spot::stream_models::ExecutionReportEvent;
-    let mut row = waiting_exit();
+    let mut row = recorded_report(0);
     let report: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
     assert_eq!(report.q, None);
     assert_eq!(serde_json::to_value(&report).unwrap().get("q"), None);
@@ -530,31 +529,21 @@ fn a_waiting_exit_without_a_quantity_is_read_and_states_none() {
     assert_eq!(sized.q, Some(decimal("0.00013000")));
 }
 
-/// The report of a pair's stop that the venue ended because the target had filled, as Spot
-/// Demo sent it on 2026-12-26. The ids are stand-ins.
+/// The report of a pair's stop that the venue ended because the target had filled.
 #[test]
 fn the_side_of_a_pair_the_venue_ends_names_no_client_id_of_its_own() {
     use spot::stream_models::ExecutionReportEvent;
-    let mut row = json!({"e":"executionReport","E":1_798_276_993_013_i64,"s":"BTCUSDT",
-        "c":null,"S":"SELL","o":"STOP_LOSS","f":"GTC","q":"0.00014000","p":"0.00000000",
-        "P":"48152.20000000","F":"0.00000000","g":1019,
-        "C":"00000000-0000-7000-8000-000000000008","x":"EXPIRED","X":"EXPIRED","r":"NONE",
-        "i":1017,"l":"0.00000000","z":"0.00000000","L":"0.00000000","n":"0","N":null,
-        "T":1_798_276_993_012_i64,"t":-1,"I":1023,"w":false,"m":false,"M":false,
-        "O":1_798_276_796_479_i64,"Z":"0.00000000","Y":"0.00000000","Q":"0.00000000",
-        "V":"EXPIRE_MAKER","eR":"OCO_TRIGGER"});
+    let mut row = recorded_report(1);
+    let own = row["C"].as_str().unwrap().to_owned();
     let report: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
     assert_eq!(report.c, None);
-    assert_eq!(
-        report.upper_c.as_deref(),
-        Some("00000000-0000-7000-8000-000000000008")
-    );
-    assert_eq!(report.i, 1017);
+    assert_eq!(report.upper_c.as_deref(), Some(own.as_str()));
+    assert_eq!(Some(report.i), row["i"].as_i64());
     assert_eq!(report.e_r.as_deref(), Some("OCO_TRIGGER"));
 
-    row["c"] = json!("00000000-0000-7000-8000-000000000008");
+    row["c"] = json!(own);
     let named: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
-    assert_eq!(named.c, Some(id("00000000-0000-7000-8000-000000000008")));
+    assert_eq!(named.c, Some(id(&own)));
 
     row["c"] = json!("");
     assert!(serde_json::from_value::<ExecutionReportEvent>(row).is_err());

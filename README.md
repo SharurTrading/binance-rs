@@ -944,9 +944,12 @@ documentation. The rest were recorded from the venue:
 - Public data: exchange listings from production and Demo, and COIN-M funding
   information from Demo.
 - Order replies, an order refusal and user-data events from credentialed Demo sessions.
-  They hold no credentials, real listen keys or account alias. The Futures recordings
-  keep their Demo order IDs, prices and balances. The Spot execution reports use
-  stand-in IDs.
+  Their account identifiers and amounts are stand-ins.
+
+Synthetic fixtures, public recordings, and scrubbed recordings of Demo sessions the
+operator authorized may be committed once an offline check passes. Recordings from a
+production account never are. [CONTRIBUTING.md](CONTRIBUTING.md#recordings) says how to
+record, scrub, check and compare.
 
 Tests that contact Binance are ignored by default and run only when explicitly
 invoked. The credential-free Futures Demo probes verify public metadata, depth and
@@ -959,14 +962,15 @@ cargo test --test demo_read_only -- --ignored
 The credentialed tests use Demo only and need the operator's authorization.
 `demo_credentialed` sends a validation-only test order, two tests in
 `advanced_live_read_only` read accounts, and `demo_cross_margin_capture` and
-`demo_order_echo_capture` place Demo orders, then cancel or close them. The
-three `demo_` files read `TEST_KEY` and `TEST_SECRET`. A test in the last two also
-refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+`demo_order_echo_capture` place Demo orders, then cancel or close them. These three `demo_`
+files write scrubbed recordings and read `TEST_KEY` and `TEST_SECRET`. A test in the last
+two also refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
 
-Two other ignored tests read public data from production without credentials:
-`alpha_public_exchange_information_read_only` in `advanced_live_read_only`, and
-`record_exchange_information_enum_evidence` in `enumeration_contract`, which also reads
-Demo.
+Three other ignored tests read public data without credentials:
+`alpha_public_exchange_information_read_only` in `advanced_live_read_only` reads
+production, and in `enumeration_contract` `record_exchange_information_enum_evidence`
+records listings from production and Demo, and `record_coinm_demo_funding_information`
+records funding information from Demo.
 
 None of this evidence proves that authenticated execution, account modes or every
 long-tail endpoint works on Demo or production. Human review and separately authorized

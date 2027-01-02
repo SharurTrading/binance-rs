@@ -62,8 +62,11 @@ jobs:
       - name: Generated bindings are current
         run: python3 scripts/codegen/generate.py --check
 
-      - name: Changelog monitor offline tests
+      - name: Offline tests of the CI scripts
         run: python3 -m unittest discover -s tests/ci -p 'test_*.py'
+
+      - name: Recordings hold no credentials or account data
+        run: python3 scripts/ci/check_recordings.py
 
       - name: Formatting
         run: cargo fmt --all -- --check

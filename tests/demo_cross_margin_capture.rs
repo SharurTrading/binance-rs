@@ -9,131 +9,167 @@
 //! fully closes one minimal demo market position on its market, and refuses
 //! to start unless `TEST_PLACES_DEMO_ORDERS` is `1`. Credentials
 //! are read from the environment (`TEST_KEY`, `TEST_SECRET`); they, the listen
-//! key, signed URLs and authentication payloads are never logged. An
-//! account-alias field, when present on the wire, is removed and the frame
-//! re-serialized before anything is retained; no API key, secret, signed URL
-//! or listen key is ever recorded.
+//! key, signed URLs and authentication payloads are never logged. Every order
+//! reply and user event is kept as it arrived, in memory only; what is written to
+//! `tests/fixtures`, dated by its run, holds stand-ins for the account's
+//! identifiers and amounts.
 //!
 //! Cleanup is owned on every exit path, not only the happy one (BN-ORDER-01:
 //! a timeout or failed read does not cancel the open order): after the open
 //! order is accepted, the round trip returns a typed result — malformed
 //! frames and unconfirmed fills are errors, never panics or unbounded waits —
 //! and an unconditional cleanup routine reads the venue, flattens any held
-//! position reduce-only, cancels stray orders, closes the listen key and the
-//! socket, and prints the final held state. The cleanup outcome is then
+//! position reduce-only, cancels stray orders, closes the listen key,
+//! and prints the final held state. The cleanup outcome is then
 //! verified: the probe fails rather than passing while holding venue state.
+//! The replies and events are written before it fails, so a failed run still shows
+//! what came.
 
 #[cfg(test)]
 #[path = "support/order_probe.rs"]
 mod order_probe;
 
 #[cfg(test)]
+#[allow(dead_code, reason = "shared recorder; this probe reads its own stream")]
+#[path = "support/recording.rs"]
+mod recording;
+
+#[cfg(test)]
+#[path = "support/recording_folder.rs"]
+mod recording_folder;
+
+#[cfg(test)]
+#[allow(dead_code, reason = "shared fixtures; only the HTTP one is used here")]
+mod support;
+
+#[cfg(test)]
 mod tests {
     use super::order_probe::credentials;
-    use binance_client::{ClientOrderId, Decimal, Symbol};
-    use futures_util::{SinkExt, StreamExt};
-    use serde_json::Value;
-    use std::sync::Arc;
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
-    use tokio::net::TcpStream;
-    use tokio_websockets::{
-        ClientBuilder, Connector, Limits, MaybeTlsStream, Message, WebSocketStream,
-    };
+    use super::recording::{INCOMPLETE_NOTE, Recorder, Relay, SCRUB_NOTE, Target, connect, told};
+    use super::recording_folder::Folder;
+    use super::support::HttpFixture;
+    use binance_client::{ClientOrderId, Credentials, Decimal, Symbol};
+    use futures_util::{SinkExt, Stream, StreamExt};
+    use serde_json::{Value, json};
+    use std::time::Duration;
+    use tokio_websockets::Message;
 
     fn deadline() -> tokio::time::Instant {
         tokio::time::Instant::now() + Duration::from_secs(15)
     }
 
-    fn tls_config() -> rustls::ClientConfig {
-        let roots = webpki_roots::TLS_SERVER_ROOTS
-            .iter()
-            .cloned()
-            .collect::<rustls::RootCertStore>();
-        rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::aws_lc_rs::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .expect("TLS versions")
-        .with_root_certificates(roots)
-        .with_no_client_auth()
+    /// How long a leg waits for its next frame.
+    const ARRIVAL: Duration = Duration::from_secs(30);
+    /// How long the stream stays silent once the round trip is complete.
+    const SETTLED: Duration = Duration::from_secs(5);
+
+    /// What a recording says about the market of its round trip.
+    struct Market {
+        name: &'static str,
+        symbol: &'static str,
+        rest: &'static str,
+        streams: &'static str,
+        stream_path: &'static str,
+        quantity: &'static str,
     }
 
-    type DemoStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
+    const USDM: Market = Market {
+        name: "usdm",
+        symbol: "BTCUSDT",
+        rest: "https://demo-fapi.binance.com",
+        streams: "wss://demo-fstream.binance.com",
+        stream_path: "/private/ws/<listenKey>",
+        quantity: "0.001",
+    };
+    const COINM: Market = Market {
+        name: "coinm",
+        symbol: "BTCUSD_PERP",
+        rest: "https://demo-dapi.binance.com",
+        streams: "wss://demo-dstream.binance.com",
+        stream_path: "/ws/<listenKey>",
+        quantity: "1",
+    };
 
-    async fn connect_private_stream(url: &str) -> DemoStream {
-        let connector = Connector::Rustls(tokio_rustls::TlsConnector::from(Arc::new(tls_config())));
-        let (stream, _) = ClientBuilder::new()
-            .uri(url)
-            .expect("demo private stream URI")
-            .connector(&connector)
-            .limits(Limits::unlimited())
-            .connect()
-            .await
-            .expect("demo private stream connect");
-        stream
+    impl Market {
+        /// Ends a round trip that is already cleaned up. Writes its order replies and user
+        /// events whatever the outcome, and only then passes the outcome on.
+        async fn end_run(
+            &self,
+            target: Target,
+            recorder: &Recorder,
+            relay: Relay,
+            dual: bool,
+            outcome: Result<String, String>,
+        ) -> Result<String, String> {
+            relay.finish().await;
+            let recording = json!({
+                "run": format!("issue-69-{}-cross-margin-account-update", self.name),
+                "observedAtUnixSeconds": jiff::Timestamp::now().as_second(),
+                "credentialed": true,
+                "scrub": SCRUB_NOTE,
+                "phaseAttribution": "phase labels capture-session attribution; a delayed venue push is attributed to the leg that observed it.",
+                "environment": {
+                    "rest": self.rest,
+                    "streams": self.streams,
+                    "streamPath": self.stream_path
+                },
+                "market": self.name,
+                "symbol": self.symbol,
+                "positionMode": if dual { "hedge" } else { "one-way" },
+                "restMarginType": outcome.as_deref().ok(),
+                "tradedQuantity": self.quantity,
+                "events": recorder.events()
+            });
+            target.save_with(recording, outcome)
+        }
     }
 
-    /// One recorded wire frame with the probe phase that observed it.
-    struct CapturedFrame {
-        phase: &'static str,
-        raw: String,
-    }
-
-    /// Read frames until `stop` accepts the accumulated evidence, a frame
-    /// timeout passes with no traffic, or a safety cap is reached. Every
-    /// `ACCOUNT_UPDATE` and `MARGIN_CALL` frame is recorded with the venue's
-    /// account-alias field `i` removed and the frame re-serialized; every
-    /// other member keeps its captured value. A frame that is not valid JSON
-    /// is a typed error, never a panic, so the caller's cleanup still runs.
+    /// Record every frame, as it arrived, and add what it says to `frames`, until `stop`
+    /// accepts those of this phase or `quiet` passes without traffic. A frame that is not
+    /// valid JSON, a stream that ends and an endless one are typed errors, never
+    /// panics, so the caller's cleanup still runs.
     ///
     /// A `phase` label is capture-session attribution: a delayed venue push is
     /// attributed to the leg that observed it, not to venue causality.
-    async fn capture_frames(
-        stream: &mut DemoStream,
+    async fn capture_frames<S>(
+        stream: &mut S,
+        recorder: &Recorder,
+        frames: &mut Vec<Value>,
         phase: &'static str,
-        mut stop: impl FnMut(&[CapturedFrame]) -> bool,
-    ) -> Result<Vec<CapturedFrame>, String> {
-        let mut frames = Vec::new();
-        for _ in 0..100 {
-            if stop(&frames) {
-                return Ok(frames);
+        quiet: Duration,
+        mut stop: impl FnMut(&[Value]) -> bool,
+    ) -> Result<(), String>
+    where
+        S: Stream<Item = Result<Message, tokio_websockets::Error>> + Unpin,
+    {
+        let first = frames.len();
+        for _ in 0..1000 {
+            if stop(&frames[first..]) {
+                return Ok(());
             }
-            let Ok(Some(Ok(message))) =
-                tokio::time::timeout(Duration::from_secs(30), stream.next()).await
-            else {
-                break;
+            let Ok(next) = tokio::time::timeout(quiet, stream.next()).await else {
+                return Ok(());
+            };
+            let Some(Ok(message)) = next else {
+                return Err("the user stream ended during the run".to_owned());
             };
             let Some(text) = message.as_text() else {
                 continue;
             };
-            let mut value: Value = serde_json::from_str(text)
+            recorder.push(json!({"phase": phase, "raw": text}));
+            let value: Value = serde_json::from_str(text)
                 .map_err(|error| format!("malformed venue frame: {error}"))?;
-            match value.get("e").and_then(Value::as_str) {
-                Some("ACCOUNT_UPDATE" | "MARGIN_CALL") => {
-                    if value
-                        .as_object_mut()
-                        .is_some_and(|object| object.remove("i").is_some())
-                    {
-                        println!("{phase}: redacted account-alias field");
-                    }
-                    println!(
-                        "{phase}: recorded {}",
-                        value["e"].as_str().unwrap_or("event")
-                    );
-                    frames.push(CapturedFrame {
-                        phase,
-                        raw: value.to_string(),
-                    });
-                }
-                _ => println!("{phase}: unrecorded frame kind"),
-            }
+            println!(
+                "{phase}: recorded {}",
+                value["e"].as_str().unwrap_or("a frame")
+            );
+            frames.push(value);
         }
-        Ok(frames)
+        Err("the user stream did not fall silent".to_owned())
     }
 
-    fn position_entries(frame: &CapturedFrame, symbol: &str) -> Vec<Value> {
-        let value: Value = serde_json::from_str(&frame.raw).expect("captured frame is JSON");
-        value["a"]["P"].as_array().map_or_default(|items| {
+    fn position_entries(frame: &Value, symbol: &str) -> Vec<Value> {
+        frame["a"]["P"].as_array().map_or_default(|items| {
             items
                 .iter()
                 .filter(|item| item["s"].as_str() == Some(symbol))
@@ -142,21 +178,54 @@ mod tests {
         })
     }
 
-    fn write_fixture(market: &str, body: &Value) {
-        for event in body["events"].as_array().expect("capture events") {
-            let raw: Value = serde_json::from_str(event["raw"].as_str().unwrap()).unwrap();
-            assert!(
-                raw.get("i").is_none(),
-                "the account-alias field must be redacted before recording"
-            );
-        }
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
-            .join(format!(
-                "{market}-cross-margin-account-update-2026-10-11.json"
-            ));
-        std::fs::write(&path, serde_json::to_string_pretty(body).unwrap()).expect("fixture write");
-        println!("fixture recorded: {}", path.display());
+    /// The order ID became text, so the client cannot read the reply to the opening order.
+    #[tokio::test]
+    async fn an_order_reply_the_client_cannot_read_is_recorded_with_the_events() {
+        use binance_client::usdm::{Config, Environment, RestClient, rest_requests::NewOrder};
+        let body = r#"{"orderId":"1000000000000000001","status":"NEW"}"#;
+        let fixture = HttpFixture::new(200, "", body, None, false).await;
+        let folder = Folder::new("cross-margin", "usdm-cross-margin-account-update");
+        let (target, recorder) = (folder.target(), Recorder::default());
+        let relay = recorder.rest(&fixture.url).await;
+        let client = RestClient::new(
+            Config::new(Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
+                .unwrap()
+                .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap()),
+        )
+        .unwrap();
+        let order = NewOrder::new()
+            .symbol(Symbol::new(USDM.symbol).unwrap())
+            .side("BUY")
+            .type_value("MARKET")
+            .quantity(Decimal::new(1, 3))
+            .new_client_order_id(ClientOrderId::new("issue69/offline").unwrap())
+            .build()
+            .unwrap();
+        let opened = told(client.new_order(&order, deadline()).await);
+        let event = r#"{"e":"ACCOUNT_UPDATE","a":{"m":"ORDER"}}"#;
+        let mut stream = futures_util::stream::iter([Ok(Message::text(event))]);
+        let mut frames = Vec::new();
+        let heard = capture_frames(&mut stream, &recorder, &mut frames, "open", ARRIVAL, |_| {
+            false
+        })
+        .await;
+        assert_eq!(frames.len(), 1);
+
+        let outcome = opened.and(heard).map(|()| "cross".to_owned());
+        let ended = USDM.end_run(target, &recorder, relay, false, outcome).await;
+        assert!(ended.unwrap_err().contains("ResponseDecodeFailed"));
+        let written = folder.written();
+        assert_eq!(written["note"], INCOMPLETE_NOTE);
+        assert_eq!(
+            written["events"],
+            json!([
+                {"reply":"POST order","httpStatus":200,"raw":body},
+                {"phase":"open","raw":event}
+            ])
+        );
+        fixture.finish().await;
     }
 
     /// USD-M: one minimal `BTCUSDT` cross-margin round trip on the demo
@@ -177,9 +246,14 @@ mod tests {
                 PositionInformationV2, StartUserDataStream,
             },
         };
+        let target = Target::today("usdm-cross-margin-account-update").unwrap();
+        let recorder = Recorder::default();
+        let relay = recorder.rest(USDM.rest).await;
         let symbol = Symbol::new("BTCUSDT").unwrap();
         let client = RestClient::new(
             Config::new(Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
                 .unwrap()
                 .credentials(credentials()),
         )
@@ -241,7 +315,7 @@ mod tests {
             .data
             .listen_key
             .expect("listen key");
-        let mut stream = connect_private_stream(&format!(
+        let mut stream = connect(&format!(
             "wss://demo-fstream.binance.com/private/ws/{}",
             listen_key.as_str()
         ))
@@ -249,7 +323,8 @@ mod tests {
 
         // From the open order on, failures return typed errors so the
         // unconditional cleanup below still owns the venue state.
-        let capture: Result<(Vec<CapturedFrame>, String), String> = async {
+        let mut frames = Vec::new();
+        let capture: Result<String, String> = async {
             let mut order = NewOrder::new()
                 .symbol(symbol.clone())
                 .side("BUY")
@@ -263,13 +338,20 @@ mod tests {
                 .new_order(&order.build().unwrap(), deadline())
                 .await
                 .map_err(|error| format!("open order: {error}"))?;
-            let mut frames = capture_frames(&mut stream, "open", |frames| {
-                frames.iter().any(|frame| {
-                    position_entries(frame, "BTCUSDT")
-                        .iter()
-                        .any(|entry| entry["pa"].as_str().is_some_and(|pa| pa != "0"))
-                })
-            })
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "open",
+                ARRIVAL,
+                |frames| {
+                    frames.iter().any(|frame| {
+                        position_entries(frame, "BTCUSDT")
+                            .iter()
+                            .any(|entry| entry["pa"].as_str().is_some_and(|pa| pa != "0"))
+                    })
+                },
+            )
             .await
             .map_err(|error| format!("open leg: {error}"))?;
             if !frames.iter().any(|frame| {
@@ -334,94 +416,108 @@ mod tests {
                 .new_order(&close.build().unwrap(), deadline())
                 .await
                 .map_err(|error| format!("close order: {error}"))?;
-            let close_frames = capture_frames(&mut stream, "close", |frames| {
-                frames.iter().any(|frame| {
-                    position_entries(frame, "BTCUSDT")
-                        .iter()
-                        .any(|entry| entry["pa"].as_str() == Some("0"))
-                })
-            })
+            let opened = frames.len();
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "close",
+                ARRIVAL,
+                |frames| {
+                    frames.iter().any(|frame| {
+                        position_entries(frame, "BTCUSDT")
+                            .iter()
+                            .any(|entry| entry["pa"].as_str() == Some("0"))
+                    })
+                },
+            )
             .await
             .map_err(|error| format!("close leg: {error}"))?;
-            if !close_frames.iter().any(|frame| {
+            if !frames[opened..].iter().any(|frame| {
                 position_entries(frame, "BTCUSDT")
                     .iter()
                     .any(|entry| entry["pa"].as_str() == Some("0"))
             }) {
                 return Err("no close-leg ACCOUNT_UPDATE observed".to_owned());
             }
-            frames.extend(close_frames);
-            Ok((frames, margin_type))
+            // The order's own events may follow the one that shows it closed.
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "close",
+                SETTLED,
+                |_| false,
+            )
+            .await?;
+            Ok(margin_type)
         }
         .await;
 
         // Owned cleanup runs on every exit, success or failure, and its
         // outcome is verified: the probe fails rather than passing while
         // holding venue state.
-        usdm_owned_cleanup(&client, &symbol, dual, &mut stream).await;
-        let after = client
-            .position_information_v2(
-                &PositionInformationV2::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
+        usdm_owned_cleanup(&client, &symbol, dual).await;
+        if capture.is_err() {
+            // What the failed run left unread, and the events of the cleanup itself.
+            let _ = capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "cleanup",
+                SETTLED,
+                |_| false,
             )
-            .await
-            .unwrap()
+            .await;
+        }
+        let _ = stream.send(Message::close(None, "")).await;
+        let verified = async {
+            let after = told(
+                client
+                    .position_information_v2(
+                        &PositionInformationV2::new()
+                            .symbol(symbol.clone())
+                            .build()
+                            .unwrap(),
+                        deadline(),
+                    )
+                    .await,
+            )?
             .data;
-        assert!(
-            after
+            if !after
                 .iter()
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO),
-            "demo position not flat after owned cleanup"
-        );
-        let open = client
-            .current_all_open_orders(
-                &CurrentAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-            .unwrap()
+                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO)
+            {
+                return Err("demo position not flat after owned cleanup".to_owned());
+            }
+            let open = told(
+                client
+                    .current_all_open_orders(
+                        &CurrentAllOpenOrders::new()
+                            .symbol(symbol.clone())
+                            .build()
+                            .unwrap(),
+                        deadline(),
+                    )
+                    .await,
+            )?
             .data;
-        assert!(
-            open.is_empty(),
-            "demo orders remain open after owned cleanup"
-        );
-        let (frames, margin_type) = capture.expect("demo capture round trip");
+            if !open.is_empty() {
+                return Err("demo orders remain open after owned cleanup".to_owned());
+            }
+            Ok(())
+        }
+        .await;
+        let outcome = verified.and(capture);
 
-        write_fixture(
-            "usdm",
-            &serde_json::json!({
-                "run": "issue-69-usdm-cross-margin-account-update",
-                "observedAtUnixSeconds": SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
-                "credentialed": true,
-                "scrub": "No API key, secret, signed URL or listen key is recorded. An account-alias field, when present on the wire, is removed and the frame re-serialized; every other member keeps its captured value.",
-                "phaseAttribution": "phase labels capture-session attribution; a delayed venue push is attributed to the leg that observed it.",
-                "environment": {
-                    "rest": "https://demo-fapi.binance.com",
-                    "streams": "wss://demo-fstream.binance.com",
-                    "streamPath": "/private/ws/<listenKey>"
-                },
-                "market": "usdm",
-                "symbol": "BTCUSDT",
-                "positionMode": if dual { "hedge" } else { "one-way" },
-                "restMarginType": margin_type,
-                "tradedQuantity": "0.001",
-                "events": frames.iter().map(|frame| serde_json::json!({
-                    "phase": frame.phase,
-                    "raw": frame.raw
-                })).collect::<Vec<_>>()
-            }),
-        );
+        USDM.end_run(target, &recorder, relay, dual, outcome)
+            .await
+            .unwrap();
     }
 
     /// Best-effort, failure-tolerant flatten-and-close: reads the venue,
     /// closes any held position reduce-only, cancels stray orders, closes the
-    /// listen key and the socket, and always prints the final held state.
+    /// listen key, and always prints the final held state.
     #[allow(
         clippy::too_many_lines,
         reason = "failure-tolerant cleanup must stay one sequential routine"
@@ -430,7 +526,6 @@ mod tests {
         client: &binance_client::usdm::RestClient,
         symbol: &Symbol,
         dual: bool,
-        stream: &mut DemoStream,
     ) {
         use binance_client::usdm::rest_requests::{
             CancelAllOpenOrders, CloseUserDataStream, CurrentAllOpenOrders, PositionInformationV2,
@@ -528,7 +623,6 @@ mod tests {
             Ok(_) => println!("cleanup: listen key closed"),
             Err(error) => println!("cleanup: listen-key close failed: {error}"),
         }
-        let _ = stream.send(Message::close(None, "")).await;
     }
 
     /// COIN-M: one minimal `BTCUSD_PERP` cross-margin round trip on the demo
@@ -548,9 +642,14 @@ mod tests {
                 PositionInformation, StartUserDataStream,
             },
         };
+        let target = Target::today("coinm-cross-margin-account-update").unwrap();
+        let recorder = Recorder::default();
+        let relay = recorder.rest(COINM.rest).await;
         let symbol = Symbol::new("BTCUSD_PERP").unwrap();
         let client = RestClient::new(
             Config::new(Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
                 .unwrap()
                 .credentials(credentials()),
         )
@@ -611,13 +710,14 @@ mod tests {
             .data
             .listen_key
             .expect("listen key");
-        let mut stream = connect_private_stream(&format!(
+        let mut stream = connect(&format!(
             "wss://demo-dstream.binance.com/ws/{}",
             listen_key.as_str()
         ))
         .await;
 
-        let capture: Result<(Vec<CapturedFrame>, String), String> = async {
+        let mut frames = Vec::new();
+        let capture: Result<String, String> = async {
             let mut order = NewOrder::new()
                 .symbol(symbol.clone())
                 .side("BUY")
@@ -631,13 +731,20 @@ mod tests {
                 .new_order(&order.build().unwrap(), deadline())
                 .await
                 .map_err(|error| format!("open order: {error}"))?;
-            let mut frames = capture_frames(&mut stream, "open", |frames| {
-                frames.iter().any(|frame| {
-                    position_entries(frame, "BTCUSD_PERP")
-                        .iter()
-                        .any(|entry| entry["pa"].as_str().is_some_and(|pa| pa != "0"))
-                })
-            })
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "open",
+                ARRIVAL,
+                |frames| {
+                    frames.iter().any(|frame| {
+                        position_entries(frame, "BTCUSD_PERP")
+                            .iter()
+                            .any(|entry| entry["pa"].as_str().is_some_and(|pa| pa != "0"))
+                    })
+                },
+            )
             .await
             .map_err(|error| format!("open leg: {error}"))?;
             if !frames.iter().any(|frame| {
@@ -708,94 +815,109 @@ mod tests {
                 .new_order(&close.build().unwrap(), deadline())
                 .await
                 .map_err(|error| format!("close order: {error}"))?;
-            let close_frames = capture_frames(&mut stream, "close", |frames| {
-                frames.iter().any(|frame| {
-                    position_entries(frame, "BTCUSD_PERP")
-                        .iter()
-                        .any(|entry| entry["pa"].as_str() == Some("0"))
-                })
-            })
+            let opened = frames.len();
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "close",
+                ARRIVAL,
+                |frames| {
+                    frames.iter().any(|frame| {
+                        position_entries(frame, "BTCUSD_PERP")
+                            .iter()
+                            .any(|entry| entry["pa"].as_str() == Some("0"))
+                    })
+                },
+            )
             .await
             .map_err(|error| format!("close leg: {error}"))?;
-            if !close_frames.iter().any(|frame| {
+            if !frames[opened..].iter().any(|frame| {
                 position_entries(frame, "BTCUSD_PERP")
                     .iter()
                     .any(|entry| entry["pa"].as_str() == Some("0"))
             }) {
                 return Err("no close-leg ACCOUNT_UPDATE observed".to_owned());
             }
-            frames.extend(close_frames);
-            Ok((frames, margin_type))
+            // The order's own events may follow the one that shows it closed.
+            capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "close",
+                SETTLED,
+                |_| false,
+            )
+            .await?;
+            Ok(margin_type)
         }
         .await;
 
         // Owned cleanup runs on every exit, success or failure, and its
         // outcome is verified: the probe fails rather than passing while
         // holding venue state.
-        coinm_owned_cleanup(&client, &symbol, dual, &mut stream).await;
-        let after = client
-            .position_information(
-                &PositionInformation::new()
-                    .pair(Symbol::new("BTCUSD").unwrap())
-                    .build()
-                    .unwrap(),
-                deadline(),
+        coinm_owned_cleanup(&client, &symbol, dual).await;
+        if capture.is_err() {
+            // What the failed run left unread, and the events of the cleanup itself.
+            let _ = capture_frames(
+                &mut stream,
+                &recorder,
+                &mut frames,
+                "cleanup",
+                SETTLED,
+                |_| false,
             )
-            .await
-            .unwrap()
+            .await;
+        }
+        let _ = stream.send(Message::close(None, "")).await;
+        let verified = async {
+            let after = told(
+                client
+                    .position_information(
+                        &PositionInformation::new()
+                            .pair(Symbol::new("BTCUSD").unwrap())
+                            .build()
+                            .unwrap(),
+                        deadline(),
+                    )
+                    .await,
+            )?
             .data;
-        assert!(
-            after
+            if !after
                 .iter()
                 .filter(|item| {
                     item.symbol
                         .as_ref()
                         .is_some_and(|s| s.as_str() == "BTCUSD_PERP")
                 })
-                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO),
-            "demo position not flat after owned cleanup"
-        );
-        let open = client
-            .current_all_open_orders(
-                &CurrentAllOpenOrders::new()
-                    .symbol(symbol.clone())
-                    .build()
-                    .unwrap(),
-                deadline(),
-            )
-            .await
-            .unwrap()
+                .all(|item| item.position_amt.unwrap_or(Decimal::ZERO) == Decimal::ZERO)
+            {
+                return Err("demo position not flat after owned cleanup".to_owned());
+            }
+            let open = told(
+                client
+                    .current_all_open_orders(
+                        &CurrentAllOpenOrders::new()
+                            .symbol(symbol.clone())
+                            .build()
+                            .unwrap(),
+                        deadline(),
+                    )
+                    .await,
+            )?
             .data;
-        assert!(
-            open.is_empty(),
-            "demo orders remain open after owned cleanup"
-        );
-        let (frames, margin_type) = capture.expect("demo capture round trip");
+            if !open.is_empty() {
+                return Err("demo orders remain open after owned cleanup".to_owned());
+            }
+            Ok(())
+        }
+        .await;
+        let outcome = verified.and(capture);
 
-        write_fixture(
-            "coinm",
-            &serde_json::json!({
-                "run": "issue-69-coinm-cross-margin-account-update",
-                "observedAtUnixSeconds": SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
-                "credentialed": true,
-                "scrub": "No API key, secret, signed URL or listen key is recorded. An account-alias field, when present on the wire, is removed and the frame re-serialized; every other member keeps its captured value.",
-                "phaseAttribution": "phase labels capture-session attribution; a delayed venue push is attributed to the leg that observed it.",
-                "environment": {
-                    "rest": "https://demo-dapi.binance.com",
-                    "streams": "wss://demo-dstream.binance.com",
-                    "streamPath": "/ws/<listenKey>"
-                },
-                "market": "coinm",
-                "symbol": "BTCUSD_PERP",
-                "positionMode": if dual { "hedge" } else { "one-way" },
-                "restMarginType": margin_type,
-                "tradedQuantity": "1",
-                "events": frames.iter().map(|frame| serde_json::json!({
-                    "phase": frame.phase,
-                    "raw": frame.raw
-                })).collect::<Vec<_>>()
-            }),
-        );
+        COINM
+            .end_run(target, &recorder, relay, dual, outcome)
+            .await
+            .unwrap();
     }
 
     /// COIN-M counterpart of the unconditional flatten-and-close routine.
@@ -807,7 +929,6 @@ mod tests {
         client: &binance_client::coinm::RestClient,
         symbol: &Symbol,
         dual: bool,
-        stream: &mut DemoStream,
     ) {
         use binance_client::coinm::rest_requests::{
             CancelAllOpenOrders, CloseUserDataStream, CurrentAllOpenOrders, PositionInformation,
@@ -910,6 +1031,5 @@ mod tests {
             Ok(_) => println!("cleanup: listen key closed"),
             Err(error) => println!("cleanup: listen-key close failed: {error}"),
         }
-        let _ = stream.send(Message::close(None, "")).await;
     }
 }

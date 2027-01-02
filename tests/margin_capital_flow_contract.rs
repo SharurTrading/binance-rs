@@ -133,7 +133,7 @@ async fn v2_keeps_the_symbol_and_note_only_where_the_venue_states_them() {
         {"id": 2, "tranId": 20, "timestamp": 1_796_043_146_000_i64, "asset": "USDT",
          "symbol": "BTCUSDT", "type": "TRANSFER", "amount": "-5.50",
          "note": "INSTITUTIONAL_LOAN_TRANSFER"},
-        {"id": 1, "tranId": 10, "timestamp": 1_796_043_145_000_i64, "asset": "USDT",
+        {"id": 1, "tranId": 10, "timestamp": 1_596_043_145_000_i64, "asset": "USDT",
          "type": "A_LATER_TYPE", "amount": "101"}
     ]});
     let (page, _) = read(&body, &QueryCrossIsolatedMarginCapitalFlowV2::new()).await;
@@ -241,7 +241,7 @@ async fn v1_reads_a_record_that_carries_no_note_and_no_symbol() {
     let body = json!([
         {"id": 3, "tranId": 30, "timestamp": 1_796_043_146_000_i64, "asset": "USDT",
          "type": "BORROW", "amount": "101"},
-        {"id": 4, "tranId": 31, "timestamp": 1_796_043_147_000_i64, "asset": "USDT",
+        {"id": 4, "tranId": 31, "timestamp": 1_596_043_147_000_i64, "asset": "USDT",
          "symbol": "BTCUSDT", "type": "TRANSFER", "amount": "-5.50",
          "note": "INSTITUTIONAL_LOAN_TRANSFER"}
     ]);

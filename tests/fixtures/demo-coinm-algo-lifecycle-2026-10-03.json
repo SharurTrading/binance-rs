@@ -1,0 +1,21 @@
+{
+  "run": "demo-coinm-algo-lifecycle",
+  "observedAt": "2026-10-03",
+  "credentialed": true,
+  "endpoint": "https://demo-dapi.binance.com",
+  "scrub": "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.",
+  "events": [
+    {
+      "reply": "POST algoOrder",
+      "raw": "{\"algoId\":1000000000000001,\"clientAlgoId\":\"id000001\",\"algoType\":\"CONDITIONAL\",\"orderType\":\"STOP_MARKET\",\"symbol\":\"BTCUSD_PERP\",\"side\":\"SELL\",\"positionSide\":\"BOTH\",\"timeInForce\":\"GTC\",\"quantity\":\"1\",\"algoStatus\":\"NEW\",\"triggerPrice\":\"10000.0\",\"price\":\"0.0\",\"icebergQuantity\":null,\"selfTradePreventionMode\":\"EXPIRE_MAKER\",\"workingType\":\"CONTRACT_PRICE\",\"priceMatch\":\"NONE\",\"closePosition\":false,\"priceProtect\":false,\"reduceOnly\":false,\"createTime\":1790996069407,\"updateTime\":1790996069407,\"triggerTime\":0,\"goodTillDate\":0}"
+    },
+    {
+      "reply": "GET openAlgoOrders",
+      "raw": "[{\"algoId\":1000000000000001,\"clientAlgoId\":\"id000001\",\"algoType\":\"CONDITIONAL\",\"orderType\":\"STOP_MARKET\",\"symbol\":\"BTCUSD_PERP\",\"side\":\"SELL\",\"positionSide\":\"BOTH\",\"timeInForce\":\"GTC\",\"quantity\":\"1.0\",\"algoStatus\":\"NEW\",\"actualOrderId\":\"\",\"actualQty\":\"0.0\",\"triggerPrice\":\"10000.0\",\"price\":\"0.0\",\"icebergQuantity\":null,\"selfTradePreventionMode\":\"EXPIRE_MAKER\",\"workingType\":\"CONTRACT_PRICE\",\"priceMatch\":\"NONE\",\"closePosition\":false,\"priceProtect\":false,\"reduceOnly\":false,\"createTime\":1790996069407,\"updateTime\":1790996069407,\"triggerTime\":0,\"goodTillDate\":0,\"isActivated\":false}]"
+    },
+    {
+      "reply": "DELETE algoOrder",
+      "raw": "{\"algoId\":1000000000000001,\"clientAlgoId\":\"id000001\",\"code\":\"200\",\"msg\":\"success\"}"
+    }
+  ]
+}

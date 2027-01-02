@@ -122,8 +122,8 @@ async fn recorded_algo_update_arrives_typed_with_no_field_left_unknown() {
     assert_eq!(update.upper_t, 1_797_024_279_633);
     assert_eq!(update.upper_e, 1_797_024_279_633);
     let order = update.o;
-    assert_eq!(order.caid.as_str(), "probe209cmgte1");
-    assert_eq!(order.aid, 1_000_000_324_576_928);
+    assert_eq!(order.caid.as_str(), "id000000000001");
+    assert_eq!(order.aid, 1_000_000_000_000_002);
     assert_eq!(order.s.as_str(), "BTCUSD_PERP");
     assert_eq!(order.upper_s, OrderSide::Sell);
     assert_eq!(order.ps, PositionSide::Both);

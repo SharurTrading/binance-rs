@@ -184,7 +184,7 @@ async fn buy_order_sends_its_exact_limit_and_reads_back_the_expiry_it_caused() {
         "orderId": 1,
         "orderListId": -1,
         "clientOrderId": "notional",
-        "transactTime": 1_792_059_013_310_530_i64,
+        "transactTime": 1_700_000_000_000_000_i64,
         "price": "0.0000",
         "origQty": "1.0000",
         "executedQty": "0.6000",
@@ -196,7 +196,7 @@ async fn buy_order_sends_its_exact_limit_and_reads_back_the_expiry_it_caused() {
         "timeInForce": "GTC",
         "type": "MARKET",
         "side": "BUY",
-        "workingTime": 1_792_059_013_310_530_i64,
+        "workingTime": 1_700_000_000_000_000_i64,
         "fills": [{"price": "100000.0000", "qty": "0.6000", "commission": "0.0000", "commissionAsset": "BTC", "tradeId": 0}],
         "selfTradePreventionMode": "NONE"
     });

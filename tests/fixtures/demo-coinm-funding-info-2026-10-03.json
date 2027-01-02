@@ -1,0 +1,13 @@
+{
+  "run": "demo-coinm-funding-info",
+  "observedAt": "2026-10-03",
+  "credentialed": false,
+  "endpoint": "https://demo-dapi.binance.com",
+  "note": "One row of the reply.",
+  "events": [
+    {
+      "reply": "GET fundingInfo",
+      "raw": "[{\"symbol\":\"SUSHIUSDT\",\"adjustedFundingRateCap\":\"0.0075\",\"adjustedFundingRateFloor\":\"-0.0075\",\"fundingIntervalHours\":8,\"disclaimer\":true,\"updateTime\":null}]"
+    }
+  ]
+}

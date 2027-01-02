@@ -195,8 +195,8 @@ fn spot_reference_price_preserves_explicit_null_and_exact_value() {
 #[test]
 fn spot_kline_close_prices_are_exact_decimal_evidence() {
     // A shortened Spot kline with stand-in prices and volume, issue #105.
-    let wire = json!({"e":"kline","s":"BTCUSDT","E":1_791_417_540_001_i64,"k":{
-        "t":1_791_417_480_000_i64,"T":1_791_417_539_999_i64,"s":"BTCUSDT","i":"1m",
+    let wire = json!({"e":"kline","s":"BTCUSDT","E":1_700_000_040_001_i64,"k":{
+        "t":1_699_999_980_000_i64,"T":1_700_000_039_999_i64,"s":"BTCUSDT","i":"1m",
         "o":"100.1","h":"102.3","l":"99.9","c":"101.23456789","v":"12","x":true}});
     let event: spot::stream_models::KlineEvent = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(event.k.c, Some(Decimal::new(10_123_456_789, 8)));

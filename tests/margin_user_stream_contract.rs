@@ -579,7 +579,7 @@ mod stream {
         fixture.close().await;
     }
 
-    // Recorded on Spot Demo on 2026-12-26; Margin documents the same report.
+    // Spot Demo sends such a report, and Margin documents the same one.
     #[tokio::test]
     async fn an_execution_report_without_a_client_order_id_is_delivered() {
         let mut fixture = connect().await;
@@ -684,11 +684,11 @@ mod stream {
 
     #[tokio::test]
     async fn the_documented_termination_ends_the_generation_after_its_accepted_events() {
-        let message = json!({"e":"eventStreamTerminated","E":1_793_646_860_552_i64});
+        let message = json!({"e":"eventStreamTerminated","E":1_700_000_000_552_i64});
         assert_eq!(
             ended_by(message.clone()).await,
             KeyEnd::Terminated {
-                event_time: Some(1_793_646_860_552),
+                event_time: Some(1_700_000_000_552),
                 payload: message.into(),
             }
         );

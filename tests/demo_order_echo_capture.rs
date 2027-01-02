@@ -15,6 +15,9 @@
 //! `tests/fixtures/demo-gte-gtc-2026-12-12.json` and
 //! `tests/fixtures/demo-coinm-ws-order-echo-2026-12-12.json`; the
 //! deterministic replay lives in `tests/demo_order_echo_contract.rs`.
+//! Each probe writes a scrubbed recording of its order replies and user events
+//! beside them, dated by its run. It does so after the cleanup and before any check, so a
+//! reply that this crate cannot read is recorded too.
 
 #[cfg(test)]
 #[allow(
@@ -28,20 +31,26 @@ mod support;
 mod order_probe;
 
 #[cfg(test)]
+#[path = "support/recording.rs"]
+mod recording;
+
+#[cfg(test)]
 mod tests {
     use super::order_probe::credentials;
+    use super::recording::{Listener, QUIET, Recorder, Target, told};
     use super::support::{FixedClock, HttpFixture};
     use binance_client::coinm::rest_requests::{
         CancelAlgoOrder as CoinmCancelAlgoOrder, CancelOrder as CoinmCancelOrder,
-        CurrentAllOpenOrders as CoinmOpenOrders, IndexPriceAndMarkPrice,
-        NewAlgoOrder as CoinmNewAlgoOrder, NewOrder as CoinmNewOrder, OpenAlgoOrders,
-        PositionInformation, QueryAlgoOrder as CoinmQueryAlgoOrder,
+        CloseUserDataStream as CoinmCloseUserDataStream, CurrentAllOpenOrders as CoinmOpenOrders,
+        IndexPriceAndMarkPrice, NewAlgoOrder as CoinmNewAlgoOrder, NewOrder as CoinmNewOrder,
+        OpenAlgoOrders, PositionInformation, QueryAlgoOrder as CoinmQueryAlgoOrder,
+        StartUserDataStream as CoinmStartUserDataStream,
     };
     use binance_client::coinm::ws_requests::{CancelOrder, ModifyOrder, NewOrder as WsNewOrder};
     use binance_client::usdm::rest_requests::{
-        CancelAlgoOrder, CurrentAllAlgoOpenOrders, CurrentAllOpenOrders, GetCurrentPositionMode,
-        MarkPrice, NewAlgoOrder as UsdmNewAlgoOrder, NewOrder as UsdmNewOrder,
-        PositionInformationV3, QueryAlgoOrder,
+        CancelAlgoOrder, CloseUserDataStream, CurrentAllAlgoOpenOrders, CurrentAllOpenOrders,
+        GetCurrentPositionMode, MarkPrice, NewAlgoOrder as UsdmNewAlgoOrder,
+        NewOrder as UsdmNewOrder, PositionInformationV3, QueryAlgoOrder, StartUserDataStream,
     };
     use binance_client::{
         ClientOrderId, Credentials, Decimal, Error, RequestId, Symbol, WeightPools, coinm, usdm,
@@ -243,8 +252,13 @@ mod tests {
     #[ignore = "authorized credentialed probe that opens and closes a Demo BTCUSDT position and places one algo order; never runs in normal CI"]
     async fn usdm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
         let _venue = VENUE.lock().await;
+        let target = Target::today("demo-gte-gtc-usdm").unwrap();
+        let recorder = Recorder::default();
+        let relay = recorder.rest("https://demo-fapi.binance.com").await;
         let client = usdm::RestClient::new(
             usdm::Config::new(usdm::Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
                 .unwrap()
                 .credentials(credentials()),
         )
@@ -252,6 +266,19 @@ mod tests {
         let symbol = Symbol::new("BTCUSDT").unwrap();
         let before = usdm_holdings(&client, &symbol).await.unwrap();
         assert!(before.nothing(), "not ours to close: {before:?}");
+        let key = client
+            .start_user_data_stream(&StartUserDataStream::new(), deadline())
+            .await
+            .unwrap()
+            .data
+            .listen_key
+            .unwrap();
+        let listener = recorder
+            .listen(
+                &format!("wss://demo-fstream.binance.com/private/ws/{}", key.as_str()),
+                QUIET,
+            )
+            .await;
         let flow = usdm_algo_flow(&client, &symbol).await;
         // Owned cleanup on every path: cancel the algo, flatten, verify.
         let _ = client
@@ -260,7 +287,7 @@ mod tests {
                 deadline(),
             )
             .await;
-        close_out(
+        let closed = close_out(
             async || usdm_holdings(&client, &symbol).await,
             async |amount| {
                 client
@@ -278,9 +305,22 @@ mod tests {
                     .map(drop)
             },
         )
-        .await
-        .unwrap();
-        let (placed, queried) = flow.unwrap();
+        .await;
+        let heard = listener.finish().await;
+        let _ = client
+            .close_user_data_stream(&CloseUserDataStream::new(), deadline())
+            .await;
+        let outcome = closed.and(heard).and(told(flow));
+        let (placed, queried) = target
+            .end_run(
+                &recorder,
+                [relay],
+                "usdm",
+                "https://demo-fapi.binance.com",
+                outcome,
+            )
+            .await
+            .unwrap();
         assert_eq!(placed, Some(usdm::enums::TimeInForce::GteGtc));
         assert_eq!(queried, Some(usdm::enums::TimeInForce::GteGtc));
     }
@@ -343,8 +383,13 @@ mod tests {
     #[ignore = "authorized credentialed probe that opens and closes a Demo BTCUSD_PERP position and places one algo order; never runs in normal CI"]
     async fn coinm_close_position_algo_echoes_gte_gtc_and_cleans_up() {
         let _venue = VENUE.lock().await;
+        let target = Target::today("demo-gte-gtc-coinm").unwrap();
+        let recorder = Recorder::default();
+        let relay = recorder.rest("https://demo-dapi.binance.com").await;
         let client = coinm::RestClient::new(
             coinm::Config::new(coinm::Environment::Demo)
+                .unwrap()
+                .rest_url(&relay.url)
                 .unwrap()
                 .credentials(credentials()),
         )
@@ -353,6 +398,7 @@ mod tests {
         let before = coinm_holdings(&client, &symbol).await.unwrap();
         assert!(before.nothing(), "not ours to close: {before:?}");
         let mark = coinm_mark_price(&client, &symbol).await;
+        let listener = coinm_listener(&client, &recorder).await;
         let flow = coinm_algo_flow(&client, &symbol, mark).await;
         // Owned cleanup on every path: cancel the algo, flatten, verify.
         let _ = client
@@ -361,15 +407,42 @@ mod tests {
                 deadline(),
             )
             .await;
-        close_out(
+        let closed = close_out(
             async || coinm_holdings(&client, &symbol).await,
             async |amount| coinm_close(&client, &symbol, amount, "echo181/cm-close").await,
         )
-        .await
-        .unwrap();
-        let (placed, queried) = flow.unwrap();
+        .await;
+        let heard = listener.finish().await;
+        let _ = client
+            .close_user_data_stream(&CoinmCloseUserDataStream::new(), deadline())
+            .await;
+        let outcome = closed.and(heard).and(told(flow));
+        let (placed, queried) = target
+            .end_run(
+                &recorder,
+                [relay],
+                "coinm",
+                "https://demo-dapi.binance.com",
+                outcome,
+            )
+            .await
+            .unwrap();
         assert_eq!(placed, Some(coinm::enums::TimeInForce::GteGtc));
         assert_eq!(queried, Some(coinm::enums::TimeInForce::GteGtc));
+    }
+
+    /// Records the COIN-M user events from now on. Called before anything is placed, so a
+    /// stream that cannot be opened may panic.
+    async fn coinm_listener(client: &coinm::RestClient, recorder: &Recorder) -> Listener {
+        let key = client
+            .start_user_data_stream(&CoinmStartUserDataStream::new(), deadline())
+            .await
+            .unwrap()
+            .data
+            .listen_key
+            .unwrap();
+        let url = format!("wss://demo-dstream.binance.com/ws/{}", key.as_str());
+        recorder.listen(&url, QUIET).await
     }
 
     /// The COIN-M counterpart of [`usdm_algo_flow`], with the same rule: nothing
@@ -422,7 +495,16 @@ mod tests {
     #[ignore = "authorized credentialed probe that places, modifies and cancels a Demo BTCUSD_PERP order; never runs in normal CI"]
     async fn coinm_websocket_order_echoes_carry_typed_fields_and_clean_up() {
         let _venue = VENUE.lock().await;
+        let target = Target::today("demo-coinm-ws-order-echo").unwrap();
+        let recorder = Recorder::default();
+        let venue = "wss://testnet.binancefuture.com/ws-dapi/v1";
+        let rest_relay = recorder.rest("https://demo-dapi.binance.com").await;
+        let relay = recorder.websocket_api(venue).await;
         let config = coinm::Config::new(coinm::Environment::Demo)
+            .unwrap()
+            .rest_url(&rest_relay.url)
+            .unwrap()
+            .websocket_url(&relay.url)
             .unwrap()
             .credentials(credentials());
         let rest = coinm::RestClient::new(config.clone()).unwrap();
@@ -430,6 +512,7 @@ mod tests {
         let before = coinm_holdings(&rest, &symbol).await.unwrap();
         assert!(before.nothing(), "not ours to close: {before:?}");
         let price = resting_buy_price(coinm_mark_price(&rest, &symbol).await);
+        let listener = coinm_listener(&rest, &recorder).await;
         let (client, mut events, driver) = coinm::WsClient::connect(config).await.unwrap();
         let driver = tokio::spawn(driver.run());
         let _ = events.recv().await;
@@ -458,17 +541,27 @@ mod tests {
                 .await;
         }
         // The order is meant to rest, but a market that fell to its price filled it.
-        close_out(
+        let closed = close_out(
             async || coinm_holdings(&rest, &symbol).await,
             async |amount| coinm_close(&rest, &symbol, amount, "echo181wsclose").await,
         )
-        .await
-        .unwrap();
-        client.close().await.unwrap();
+        .await;
+        let heard = listener.finish().await;
+        let _ = rest
+            .close_user_data_stream(&CoinmCloseUserDataStream::new(), deadline())
+            .await;
+        let left = told(client.close().await);
         while events.recv().await.is_some() {}
-        driver.await.unwrap().unwrap();
-        let (placed, modified) = flow.unwrap();
-        let cancelled = cancelled.unwrap().data;
+        let stopped = told(driver.await).and_then(told);
+        let outcome = closed
+            .and(heard)
+            .and(told(flow))
+            .and_then(|(placed, modified)| Ok((placed, modified, told(cancelled)?.data)))
+            .and_then(|orders| left.and(stopped).map(|()| orders));
+        let (placed, modified, cancelled) = target
+            .end_run(&recorder, [relay, rest_relay], "coinm", venue, outcome)
+            .await
+            .unwrap();
         let echoed = (
             Some(coinm::enums::PriceMatch::None),
             Some(coinm::enums::SelfTradePreventionMode::ExpireMaker),

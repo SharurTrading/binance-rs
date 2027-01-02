@@ -20,6 +20,9 @@ small number of USDⓈ-M, COIN-M and Spot Demo sessions recorded in October and
 December 2026. Where something was seen only on Demo, or only a few times, the text
 says so. Nothing here is a promise about production behaviour.
 
+Prices, fees and profits quoted from a Demo session are stand-ins. They keep what the
+text is about, such as the number of decimal places or a difference in the last one.
+
 | Word | Meaning here |
 | --- | --- |
 | Spot, USDⓈ-M, COIN-M | The three products this guide covers; Convert and Wallet get brief notes, and Margin and Options are not covered |
@@ -541,16 +544,16 @@ by exactly the stated `rp` minus the fee on every fill. Use the venue's figures 
 and compute derived values from exact inputs, not from rounded statement fields.
 
 `rp` is stated to eight places after the venue's own arithmetic, so it need not equal
-the exact figure from the fills: a USDⓈ-M SHORT 0.0007 closed from 81482.4 at 81487
-(exactly -0.00322) was stated `-0.00321999`, a partial close of 0.0001 (exactly -0.00072)
-`-0.00071999`, and a COIN-M inverse close of one 100 USD contract from 81384 at 81361.9
-(about -0.000000333758 BTC) `-0.00000033`. In these three recorded closes the stated
-figure was within one unit of its eighth place of the figure computed from the fills;
-an exact comparison reported all three as differences.
+the exact figure from the fills. In stand-in figures, a USDⓈ-M SHORT 0.0007 closed from
+80000 at 80003.3 (exactly -0.00231) was stated `-0.00230999`, a partial close of 0.0001
+(exactly -0.00054) `-0.00053999`, and a COIN-M inverse close of one 100 USD contract from
+79972.5 at 79950.5 (about -0.000000344081 BTC) `-0.00000034`. In the three recorded closes
+the stated figure was within one unit of its eighth place of the figure computed from the
+fills; an exact comparison reported all three as differences.
 
 Seen once on USDⓈ-M Demo (`BTCUSDT`, long 0.0007, cross margin, 2026-10-17): the 16:00
 UTC funding fee arrived as one `ACCOUNT_UPDATE` with `m` `FUNDING_FEE`, a single `USDT`
-balance row whose `bc` was the fee (`-0.00569254`), `a.S` naming the symbol, and an empty
+balance row whose `bc` was the fee (stated to eight places, like `-0.00123456`), `a.S` naming the symbol, and an empty
 `P`: no position was restated. Its `T` was 511 ms after the funding time and its `E`
 205 ms after that. Binance's [USDⓈ-M balance and position update documentation](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-balance-and-position-update)
 says an isolated position's funding update also carries that position's row; that was
@@ -560,21 +563,21 @@ not recorded.
 
 Seen on USDⓈ-M Demo (`BTCUSDT`, 2026-10-13 to 2026-10-16): Binance stated a position's
 average entry price at different precisions on different endpoints, and did not keep
-one spelling for one number. After three market entries of 0.0007 on 2026-10-14, the
-same long 0.0021 was stated twice:
+one spelling for one number. After three market entries on 2026-10-14, the same long was
+stated twice. The values here and below are stand-ins with the recorded number of places:
 
 | Source | Field | Value | Decimals |
 | --- | --- | --- | --- |
-| Private stream `ACCOUNT_UPDATE` after the third entry (`pa` 0.0021) | `ep` | `81648.27142857` | 8 |
-| REST Position Information V3, read at 2026-10-14T16:18:04Z | `entryPrice` | `81648.27142857143` | 11 |
+| Private stream `ACCOUNT_UPDATE` after the third entry | `ep` | `80000.14285714` | 8 |
+| REST Position Information V3, read after it | `entryPrice` | `80000.14285714286` | 11 |
 
-The statement after the second entry's second partial fill (`pa` 0.0014) states
-`81652.55714286`, also eight places. The stream's break-even price `bep` was stated at
-eleven places on 2026-10-13 (`83455.76896000002`), at ten on 2026-10-14
-(`81685.2181657143`) and at eleven on 2026-10-16 (`81399.88901333335`), so one row does
+The statement after the second entry's second partial fill states
+`80001.28571429`, also eight places. The stream's break-even price `bep` was stated at
+eleven places on 2026-10-13 (`80010.12345000002`), at ten on 2026-10-14
+(`80020.1234567143`) and at eleven on 2026-10-16 (`80030.12345333335`), so one row does
 not hold one precision either. Trailing zeros were not kept consistently: on 2026-10-14
-the stream stated `83387` where both REST reads of the same position stated `83387.0`,
-and on 2026-10-16 stream and REST both stated `81351.1`, as the SDK decoded them.
+the stream stated `80040` where both REST reads of the same position stated `80040.0`,
+and on 2026-10-16 stream and REST both stated `80050.1`, as the SDK decoded them.
 
 So a consumer can neither assume one precision nor read it from the digits sent.
 Compare a stated average with one derived from the fills within a tolerance, never for

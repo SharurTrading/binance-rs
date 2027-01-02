@@ -81,17 +81,34 @@ its own there, such as a cancelled order, a cancelled order list or one symbol f
 message may count for two of them. `tests/ci/test_response_shapes.py` asks for a value of every
 field of the session replies and of the listen-token subscription, whose models have no facts.
 
-These fields have no value on any page or recording. Fixtures whose notes say so state a synthetic
-value of the type that the page declares, so that the model is tested against that type. Whether
-Binance sends it is not known:
+For the fields in this table, the page of the reply or event shows no value and no recording of it
+states one. Each has a value only in a fixture whose note says which of its values are synthetic. That
+value has the type that the page declares, unless the table says otherwise, so the model is tested
+against that type, but what Binance sends there has not been seen. `binary_shapes_contract` fails when
+the table leaves out such a field or names any other:
 
-| Field | What the pages and recordings show |
-| --- | --- |
-| `icebergQuantity` of the algo orders of USDⓈ-M and COIN-M, and of the UM algo orders of Portfolio Margin | A null. The USDⓈ-M and COIN-M pages call it a reserved field to ignore; the Portfolio Margin pages declare no type, so theirs is the one of USDⓈ-M |
-| `isExpired` of every download link of USDⓈ-M, COIN-M and Portfolio Margin, and `s3Link` of those of Portfolio Margin | A null, also for a completed download |
-| `totalAvailableBalance` and `totalMarginOpenLoss` of the Portfolio Margin account | An empty text |
-| `exchangeFilters` of USDⓈ-M and COIN-M | An empty list |
-| `underlyingSubType` of COIN-M | An empty list; its fixture has the value of the USDⓈ-M page |
+| Products | Fields | What the pages and recordings show |
+| --- | --- | --- |
+| USDⓈ-M, COIN-M, Portfolio Margin | `icebergQuantity` | A null in the algo orders, of Portfolio Margin in the UM ones. The USDⓈ-M and COIN-M pages call it a reserved field to ignore; the Portfolio Margin pages declare no type, so theirs is the one of USDⓈ-M |
+| USDⓈ-M, COIN-M, Portfolio Margin | `activatePrice`, `callbackRate` | An empty text in the REST reply to a new algo order. The COIN-M pages of the open algo orders and of all algo orders do not list them, so their type there is the one of a new order |
+| COIN-M | `actualQty`, `isActivated` | The page of all algo orders does not list them; the fixture has the values of a recorded open order |
+| USDⓈ-M, COIN-M, Portfolio Margin | `isExpired` | A null in every download link, also in the examples of a completed download |
+| Portfolio Margin | `s3Link` | The same as `isExpired` |
+| Portfolio Margin | `totalAvailableBalance`, `totalMarginOpenLoss` | An empty text in the account information |
+| Portfolio Margin | `cmUnrealizedPNL` | An empty text in the account balance |
+| Portfolio Margin | `preventedMatchId`, `preventedQuantity` | A null in the three replies that query margin orders. The page declares both as text; the fixtures have the ID as the integer that the order event shows |
+| Margin, Portfolio Margin | `N` | A null, the commission asset of `executionReport` |
+| USDⓈ-M, COIN-M | `exchangeFilters` | An empty list |
+| COIN-M | `underlyingSubType` | An empty list; the fixture has the value of the USDⓈ-M page |
+| Stocks | `delistingTime` | A null in the exchange information |
+| Stocks | `avgFilledPrice`, `filledTotal`, `notional` | A null in the open orders, and the last two also in the detail of an order. The example of the order history has all three |
+| Stocks | `N` | A null, the notional of `orderReport` |
+
+Not in the table are fields whose fixture has the value of another page and no synthetic one:
+`annualizedBasisRate` of USDⓈ-M `basis`, an empty text on its own page, has the rate of the COIN-M
+page, and `message` and `messageDetail` of Alpha `fullDepth`, null on theirs, have the empty text of
+the other Alpha replies. Spot is not in the table either. Its SBE messages are synthesized from the
+schema, and many fields, such as the `orderCapacity` of a new order, have a value only there.
 
 The Rust tests list their exceptions by name with the reason, and an entry that nothing needs fails
 too. One field has no value in any fixture: `updateTime` of COIN-M `fundingInfo` is null in the
@@ -239,8 +256,8 @@ financial validation.
 Three COIN-M algo methods (`newAlgoOrder`, `cancelAlgoOrder` and `openAlgoOrders`) were
 first modelled from the integration notice. The catalog of 2027-01-01 has a
 [page for each](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order),
-and every reply field it states was compared with the models. Each method has one fixture
-built from its page's examples beside the earlier one. The open-order page does not list
+and every reply field it states was compared with the models. Each method has at
+least one fixture built from its page's examples beside the earlier one. The open-order page does not list
 `activatePrice`, `callbackRate`, `actualQty` or `isActivated`, and neither does the page of
 `queryAllAlgoOrders`. Demo sent the last two on an open order, and the first two are in the reply to
 a new order. Both models keep the four as optional fields.

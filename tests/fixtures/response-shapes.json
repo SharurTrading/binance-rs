@@ -35392,6 +35392,7 @@
       "operation": "getCmFuturesOrderDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-order-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35438,6 +35439,7 @@
       "operation": "getCmFuturesTradeDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-trade-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -35484,6 +35486,7 @@
       "operation": "getCmFuturesTransactionDownloadLinkById",
       "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-cm-futures-transaction-download-link-by-id",
       "variant": "official-schema.synthetic.0",
+      "note": "The page shows only a link that is still being made. This is the completed one that the page of the same UM method shows.",
       "response": {
         "downloadId": "545923594199212032",
         "status": "completed",
@@ -36208,6 +36211,7 @@
       "operation": "sorOrderPlace",
       "source": "https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml",
       "variant": "official-example-with-the-fields-of-sbe-template-302",
+      "note": "The order in the example of the page, with each field that SBE template 302 has. The values that the page does not show are synthetic.",
       "response": [
         {
           "symbol": "BTCUSDT",
@@ -38806,7 +38810,7 @@
       "operation": "queryAllAlgoOrders",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
       "variant": "official-catalog.synthetic.trailing-stop-with-the-fields-of-an-open-order",
-      "note": "The page does not list activatePrice, callbackRate, actualQty or isActivated, which the reply for open orders states. A trailing stop is the one order that has the first two. Their values are synthetic.",
+      "note": "The page does not list `actualQty` or `isActivated`, which a recorded open order states, nor `activatePrice` or `callbackRate`, which the reply to a new order has. A trailing stop is the one order that has the last two. Their values and both identities are synthetic.",
       "response": [
         {
           "algoId": 42,
@@ -40165,11 +40169,11 @@
       "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
       "response": {
         "downloadId": "545923594199212032",
-        "status": "completed",
-        "url": "www.binance.com",
+        "status": "processing",
+        "url": "",
         "s3Link": "synthetic",
-        "notified": true,
-        "expirationTimestamp": 1645009771000,
+        "notified": false,
+        "expirationTimestamp": -1,
         "isExpired": "synthetic"
       },
       "id": "json-1103"
@@ -40183,11 +40187,11 @@
       "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
       "response": {
         "downloadId": "545923594199212032",
-        "status": "completed",
-        "url": "www.binance.com",
+        "status": "processing",
+        "url": "",
         "s3Link": "synthetic",
-        "notified": true,
-        "expirationTimestamp": 1645009771000,
+        "notified": false,
+        "expirationTimestamp": -1,
         "isExpired": "synthetic"
       },
       "id": "json-1104"
@@ -40201,11 +40205,11 @@
       "note": "The example of the page with a synthetic text for `s3Link` and for `isExpired`, which the page shows as null.",
       "response": {
         "downloadId": "545923594199212032",
-        "status": "completed",
-        "url": "www.binance.com",
+        "status": "processing",
+        "url": "",
         "s3Link": "synthetic",
-        "notified": true,
-        "expirationTimestamp": 1645009771000,
+        "notified": false,
+        "expirationTimestamp": -1,
         "isExpired": "synthetic"
       },
       "id": "json-1105"

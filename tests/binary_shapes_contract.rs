@@ -252,13 +252,18 @@ fn unstated(
 /// Every message of each model in the three corpora, and the model of each operation.
 type Messages = (BTreeMap<String, Vec<Value>>, BTreeMap<[String; 3], String>);
 
-fn messages_of_each_model() -> Messages {
+/// Without `synthetic`, a case whose note says that it holds a synthetic value gives no message.
+fn messages_of_each_model(synthetic: bool) -> Messages {
     let replies = json(include_str!("fixtures/response-shapes.json"));
     let events = json(include_str!("fixtures/stream-shapes.json"));
     let binary = json(include_str!("fixtures/binary-shapes.json"));
     let text = |value: &Value| value.as_str().unwrap().to_owned();
     let named = |model: &Value| text(model).replace("::core_trading::", "::");
     let reply = |case: &Value| ["product", "transport", "operation"].map(|key| text(&case[key]));
+    let counts = |case: &Value| {
+        let note = case["note"].as_str().unwrap_or_default();
+        synthetic || !note.contains("synthetic")
+    };
 
     let (mut messages, mut models) = (BTreeMap::<_, Vec<Value>>::new(), BTreeMap::new());
     for operation in replies["operations"].as_array().unwrap() {
@@ -266,14 +271,14 @@ fn messages_of_each_model() -> Messages {
     }
     for case in replies["cases"].as_array().unwrap() {
         let stated = messages.entry(models[&reply(case)].clone()).or_default();
-        stated.push(case["response"].clone());
+        stated.extend(counts(case).then(|| case["response"].clone()));
     }
     for case in events["cases"].as_array().unwrap() {
         let model = named(&case["model"]);
         let message = case["unwrap"].as_str();
         let message = message.map_or(&case["response"], |field| &case["response"][field]);
         let stated = messages.entry(model.clone()).or_default();
-        stated.push(message.clone());
+        stated.extend(counts(case).then(|| message.clone()));
         let event = [
             text(&case["product"]),
             "streams".into(),
@@ -294,12 +299,9 @@ fn messages_of_each_model() -> Messages {
     (messages, models)
 }
 
-/// A misspelled field of a model, or one of a wrong type, fails a test only where a message states
-/// that field with a value, so this asks for a message of every field that the facts name in a
-/// reply or an event.
-#[test]
-fn every_field_the_facts_name_is_read_from_a_message() {
-    let (messages, models) = messages_of_each_model();
+/// Every field that the facts name in a reply or an event and that no message states with a value,
+/// such as `usdm-rest newAlgoOrder .icebergQuantity`, and how many fields the facts name.
+fn fields_without_a_value((messages, models): &Messages) -> (Vec<String>, usize) {
     let (mut missing, mut checked) = (Vec::new(), 0);
     for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/schema")).unwrap() {
         let path = file.unwrap().path();
@@ -336,6 +338,15 @@ fn every_field_the_facts_name_is_read_from_a_message() {
             missing.extend(places.iter().map(|place| format!("{name} {id} {place}")));
         }
     }
+    (missing, checked)
+}
+
+/// A misspelled field of a model, or one of a wrong type, fails a test only where a message states
+/// that field with a value, so this asks for a message of every field that the facts name in a
+/// reply or an event.
+#[test]
+fn every_field_the_facts_name_is_read_from_a_message() {
+    let (mut missing, checked) = fields_without_a_value(&messages_of_each_model(true));
     for (place, _) in WITHOUT_A_VALUE {
         match missing.iter().position(|missing| missing == place) {
             Some(listed) => drop(missing.swap_remove(listed)),
@@ -344,4 +355,41 @@ fn every_field_the_facts_name_is_read_from_a_message() {
     }
     assert!(missing.is_empty(), "{missing:#?}");
     assert!(checked > 9000, "{checked}");
+}
+
+/// A synthetic value tests a type that Binance was not seen to send, so the audit page names each
+/// field that no other fixture states with a value, and no more fields. It leaves out Spot, whose
+/// SBE messages are all synthesized and give many fields their only value.
+#[test]
+fn the_audit_page_names_every_field_that_has_only_a_synthetic_value() {
+    let (missing, _) = fields_without_a_value(&messages_of_each_model(false));
+    let left_out = |place: &str| {
+        place.starts_with("spot-") || WITHOUT_A_VALUE.iter().any(|(listed, _)| *listed == place)
+    };
+    let synthetic = missing.iter().filter(|place| !left_out(place));
+    let synthetic = synthetic.map(|place| {
+        let (facts, _) = place.split_once(' ').unwrap();
+        let (_, field) = place.rsplit_once('.').unwrap();
+        (facts.rsplit_once('-').unwrap().0.to_owned(), field)
+    });
+
+    let page = include_str!("../docs/response-shape-audit.md");
+    let (_, table) = page.split_once("| Products | Fields |").unwrap();
+    let rows = table.lines().skip(2).take_while(|row| row.starts_with('|'));
+    let named = rows.flat_map(|row| {
+        let cells = Vec::from_iter(row.split('|'));
+        let products = cells[1].split(',').map(|product| match product.trim() {
+            "USDⓈ-M" => "usdm".to_owned(),
+            "COIN-M" => "coinm".to_owned(),
+            product => product.to_lowercase().replace(' ', "-"),
+        });
+        // Each name is between two backticks.
+        let fields = Vec::from_iter(cells[2].split('`').skip(1).step_by(2));
+        let pairs = products.flat_map(|product| {
+            let pair = |field: &&'static str| (product.clone(), *field);
+            Vec::from_iter(fields.iter().map(pair))
+        });
+        Vec::from_iter(pairs)
+    });
+    assert_eq!(BTreeSet::from_iter(named), BTreeSet::from_iter(synthetic));
 }

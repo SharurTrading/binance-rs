@@ -21,7 +21,7 @@ use binance_client::{
     advanced_trading::portfolio_margin, coinm, margin, options, spot, usdm,
 };
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 use support::{FixedClock, HttpFixture, deadline};
 
 fn symbol(text: &str) -> Symbol {
@@ -40,6 +40,20 @@ fn ids(count: usize) -> Vec<ClientOrderId> {
     (1..=count)
         .map(|n| ClientOrderId::new(format!("batch/{n}")).unwrap())
         .collect()
+}
+/// The identities a mutation keeps when its answer is lost.
+fn lost(error: Error) -> BTreeMap<String, String> {
+    assert_eq!(error.outcome(), Some(Outcome::Unknown));
+    let Error::Transport {
+        client_order_ids,
+        meta: Some(meta),
+        ..
+    } = error
+    else {
+        panic!("ambiguous transport loss required, got {error:?}");
+    };
+    assert_eq!(meta.client_order_ids, client_order_ids);
+    client_order_ids
 }
 /// One parameter as the built request encodes it.
 fn sent(request: &impl serde::Serialize, key: &str) -> Value {
@@ -100,14 +114,36 @@ async fn a_spot_symbol_list_is_one_encoded_array_on_the_wire() {
     f.finish().await;
 }
 
+/// The identities one request names, by parameter path.
+fn identities(named: &[(&str, &str)]) -> BTreeMap<String, String> {
+    named
+        .iter()
+        .map(|&(path, id)| (path.to_owned(), id.to_owned()))
+        .collect()
+}
+
 macro_rules! batch_cancels {
     ($wire:ident, $bounds:ident, $market:ident, $symbol:literal) => {
         #[tokio::test]
         async fn $wire() {
-            const LIST: &str = "origClientOrderIdList=%5B%22batch%2F1%22%2C%22batch%2F2%22%5D";
-            let request = $market::rest_requests::CancelMultipleOrders::new()
-                .symbol(symbol($symbol))
-                .orig_client_order_id_list(ids(2));
+            let request =
+                || $market::rest_requests::CancelMultipleOrders::new().symbol(symbol($symbol));
+            let by_client = (
+                request().orig_client_order_id_list(ids(2)),
+                "&origClientOrderIdList=%5B%22batch%2F1%22%2C%22batch%2F2%22%5D&",
+                identities(&[
+                    ("origClientOrderIdList[0]", "batch/1"),
+                    ("origClientOrderIdList[1]", "batch/2"),
+                ]),
+            );
+            let by_order = (
+                request().order_id_list(vec![11, i64::MAX]),
+                "&orderIdList=%5B11%2C9223372036854775807%5D&",
+                identities(&[
+                    ("orderIdList[0]", "11"),
+                    ("orderIdList[1]", "9223372036854775807"),
+                ]),
+            );
             let client = |f: &HttpFixture| {
                 let config =
                     $market::Config::with_pools($market::Environment::Demo, &WeightPools::new())
@@ -118,38 +154,30 @@ macro_rules! batch_cancels {
                         .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
                 $market::RestClient::new(config).unwrap()
             };
-            let owned = |ids: &std::collections::BTreeMap<String, String>| {
-                assert_eq!(ids.len(), 2);
-                assert_eq!(ids["origClientOrderIdList[0]"], "batch/1");
-                assert_eq!(ids["origClientOrderIdList[1]"], "batch/2");
-            };
+            for (request, list, named) in [by_client, by_order] {
+                let accepted = r#"[{"code":-2011,"msg":"Unknown order sent."},{"code":-2011,"msg":"Unknown order sent."}]"#;
+                let mut f = HttpFixture::new(200, "", accepted, None, false).await;
+                let reply = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap();
+                assert_eq!(reply.meta.client_order_ids, named);
+                assert_eq!(reply.data.len(), 2);
+                let wire = f.requests.recv().await.unwrap();
+                assert!(parameters(&wire).contains(list), "{wire}");
+                f.finish().await;
 
-            let accepted = r#"[{"code":-2011,"msg":"Unknown order sent."},{"code":-2011,"msg":"Unknown order sent."}]"#;
-            let mut f = HttpFixture::new(200, "", accepted, None, false).await;
-            let reply = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap();
-            owned(&reply.meta.client_order_ids);
-            assert_eq!(reply.data.len(), 2);
-            let wire = f.requests.recv().await.unwrap();
-            assert!(parameters(&wire).contains(LIST), "{wire}");
-            f.finish().await;
+                let refusal = r#"{"code":-1102,"msg":"Mandatory parameter was not sent."}"#;
+                let f = HttpFixture::new(400, "", refusal, None, false).await;
+                let error = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap_err();
+                let Error::Venue(failure) = error else {
+                    panic!("venue refusal required, got {error:?}");
+                };
+                assert_eq!(failure.client_order_ids, named);
+                f.finish().await;
 
-            let refusal = r#"{"code":-1102,"msg":"Mandatory parameter was not sent."}"#;
-            let f = HttpFixture::new(400, "", refusal, None, false).await;
-            let error = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap_err();
-            let Error::Venue(failure) = error else {
-                panic!("venue refusal required, got {error:?}");
-            };
-            owned(&failure.client_order_ids);
-            f.finish().await;
-
-            let f = HttpFixture::new(200, "", "[", Some(100), false).await;
-            let error = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap_err();
-            assert_eq!(error.outcome(), Some(Outcome::Unknown));
-            let Error::Transport { client_order_ids, .. } = error else {
-                panic!("ambiguous transport loss required, got {error:?}");
-            };
-            owned(&client_order_ids);
-            f.finish().await;
+                let f = HttpFixture::new(200, "", "[", Some(100), false).await;
+                let error = client(&f).cancel_multiple_orders(&request, deadline()).await.unwrap_err();
+                assert_eq!(lost(error), named);
+                f.finish().await;
+            }
         }
 
         /// The catalog takes one list, never both, of at most ten orders.
@@ -184,6 +212,80 @@ batch_cancels!(
     coinm,
     "BTCUSD_PERP"
 );
+
+/// A cancel can name its order or its order list by the venue's own number alone. Each catalog
+/// takes either `orderListId` or the list's client order ID:
+/// [Spot](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#delete-order-list),
+/// [Margin](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-cancel-oco) and
+/// [Portfolio Margin](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cancel-margin-account-oco-orders).
+#[tokio::test]
+async fn a_lost_cancel_by_the_venues_own_number_still_names_what_it_cancels() {
+    macro_rules! lost_cancel {
+        ($client:path, $config:expr, $method:ident, $request:expr, $named:expr) => {{
+            let f = HttpFixture::new(200, "", "{", Some(100), false).await;
+            let config = $config
+                .rest_url(&f.url)
+                .unwrap()
+                .clock(Arc::new(FixedClock(1_700_000_001_000)))
+                .credentials(Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap());
+            let client = <$client>::new(config).unwrap();
+            let error = client.$method(&$request, deadline()).await.unwrap_err();
+            assert_eq!(lost(error), identities(&$named), stringify!($method));
+            f.finish().await;
+        }};
+    }
+    let pools = WeightPools::new();
+    let list = [("orderListId", "27"), ("newClientOrderId", "cancel")];
+    lost_cancel!(
+        spot::RestClient,
+        spot::Config::with_pools(spot::Environment::Demo, &pools).unwrap(),
+        delete_order_list,
+        spot::rest_requests::DeleteOrderList::new()
+            .symbol(symbol("BTCUSDT"))
+            .order_list_id(27)
+            .new_client_order_id(spot::ClientOrderId::new("cancel").unwrap()),
+        list
+    );
+    lost_cancel!(
+        spot::RestClient,
+        spot::Config::with_pools(spot::Environment::Demo, &pools).unwrap(),
+        order_cancel_replace,
+        spot::rest_requests::OrderCancelReplace::new()
+            .symbol(symbol("BTCUSDT"))
+            .side("BUY")
+            .type_value("MARKET")
+            .quantity(Decimal::ONE)
+            .cancel_replace_mode("STOP_ON_FAILURE")
+            .cancel_order_id(9)
+            .cancel_new_client_order_id(spot::ClientOrderId::new("cancel").unwrap())
+            .new_client_order_id(spot::ClientOrderId::new("new").unwrap()),
+        [
+            ("cancelOrderId", "9"),
+            ("cancelNewClientOrderId", "cancel"),
+            ("newClientOrderId", "new"),
+        ]
+    );
+    lost_cancel!(
+        margin::RestClient,
+        margin::Config::with_pools(&pools).unwrap(),
+        margin_account_cancel_oco,
+        margin::rest_requests::MarginAccountCancelOco::new()
+            .symbol(symbol("BTCUSDT"))
+            .order_list_id(serde_json::from_value(json!(27)).unwrap())
+            .new_client_order_id(margin::ClientOrderId::new("cancel").unwrap()),
+        list
+    );
+    lost_cancel!(
+        portfolio_margin::RestClient,
+        portfolio_margin::Config::with_pools(&pools).unwrap(),
+        cancel_margin_account_oco_orders,
+        portfolio_margin::rest_requests::CancelMarginAccountOcoOrders::new()
+            .symbol(symbol("BTCUSDT"))
+            .order_list_id(27)
+            .new_client_order_id(ClientOrderId::new("cancel").unwrap()),
+        list
+    );
+}
 
 #[test]
 fn comma_separated_parameters_take_lists_and_join_them() {

@@ -137,3 +137,29 @@ fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
         assert!(checked > 30, "{product}: {checked}");
     }
 }
+
+/// The identities that Futures market events state under a key other than `s` and `ps`: the
+/// component assets of a composite index and the name of a COIN-M index.
+#[test]
+fn an_empty_component_asset_or_index_name_is_refused() {
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
+    for (product, operation, pointer) in [
+        ("usdm", "compositeIndexSymbolInformationStreams", "/c/0/b"),
+        ("usdm", "compositeIndexSymbolInformationStreams", "/c/0/q"),
+        ("coinm", "indexPriceStream", "/i"),
+    ] {
+        let case = corpus["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["product"] == product && case["operation"] == operation)
+            .unwrap();
+        let mut event = case["response"].clone();
+        *event.pointer_mut(pointer).unwrap() = "".into();
+        assert!(
+            dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
+            "{product}/{operation} reads an empty {pointer}"
+        );
+    }
+}

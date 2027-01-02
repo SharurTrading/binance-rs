@@ -196,8 +196,11 @@ pub(crate) fn order_ids(p: &BTreeMap<String, Value>) -> BTreeMap<String, String>
             }
             Value::Number(id)
                 if path.rsplit('.').next().is_some_and(|field| {
-                    matches!(field, "orderId" | "algoId" | "strategyId")
-                        || field.starts_with("orderIds[")
+                    matches!(
+                        field,
+                        "orderId" | "cancelOrderId" | "orderListId" | "algoId" | "strategyId"
+                    ) || field.starts_with("orderIds[")
+                        || field.starts_with("orderIdList[")
                 }) =>
             {
                 ids.insert(path.to_owned(), id.to_string());

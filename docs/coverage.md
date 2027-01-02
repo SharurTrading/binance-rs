@@ -79,8 +79,9 @@ and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivat
 The English note in both catalogs only says that one of the two lists must be sent; the
 Chinese note adds that both must not be sent together. The client refuses both lists, an
 empty list and an eleventh member before sending. Client order ids are `ClientOrderId`
-values. Each one is in the reply's metadata, and in the error when the venue refuses the
-request or its answer is lost, as `origClientOrderIdList[0]` and so on.
+values. Every id of either list is in the reply's metadata, and in the error when the venue
+refuses the request or its answer is lost, as `orderIdList[0]` or `origClientOrderIdList[0]`
+and so on.
 
 ## Verification boundary
 

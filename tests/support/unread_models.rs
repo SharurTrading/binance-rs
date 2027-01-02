@@ -39,13 +39,13 @@ structures! {
     binance_client::advanced_trading::alpha::rest_models::TickerResponse {data "data"}
     binance_client::advanced_trading::alpha::rest_models::TickerResponseData {}
     binance_client::advanced_trading::alpha::rest_models::TokenListResponse {data "data"}
-    binance_client::advanced_trading::alpha::rest_models::TokenListResponseDataItem {}
+    binance_client::advanced_trading::alpha::rest_models::TokenListResponseDataItem {contract_address "contractAddress" symbol "symbol"}
     binance_client::advanced_trading::alpha::stream_models::AggregateTradeStreamEvent {}
     binance_client::advanced_trading::alpha::stream_models::AllBookTickerStreamEvent {}
     binance_client::advanced_trading::alpha::stream_models::AllMiniTickerStreamEvent {}
     binance_client::advanced_trading::alpha::stream_models::AllTickerStreamEvent {}
     binance_client::advanced_trading::alpha::stream_models::AllTokens24hTickerStreamEvent {d "d"}
-    binance_client::advanced_trading::alpha::stream_models::AllTokens24hTickerStreamEventDItem {s "s"}
+    binance_client::advanced_trading::alpha::stream_models::AllTokens24hTickerStreamEventDItem {ca "ca" s "s"}
     binance_client::advanced_trading::alpha::stream_models::BookTickerStreamEvent {}
     binance_client::advanced_trading::alpha::stream_models::ContractKlineStreamEvent {k "k"}
     binance_client::advanced_trading::alpha::stream_models::ContractKlineStreamEventK {}
@@ -211,7 +211,7 @@ structures! {
     binance_client::advanced_trading::portfolio_margin::rest_models::UmPositionAdlQuantileEstimationResponseItemAdlQuantile {}
     binance_client::advanced_trading::portfolio_margin::stream_models::AccountConfigUpdateEvent {ac "ac"}
     binance_client::advanced_trading::portfolio_margin::stream_models::AccountConfigUpdateEventAc {}
-    binance_client::advanced_trading::portfolio_margin::stream_models::AccountUpdateEvent {a "a"}
+    binance_client::advanced_trading::portfolio_margin::stream_models::AccountUpdateEvent {i "i" a "a"}
     binance_client::advanced_trading::portfolio_margin::stream_models::AccountUpdateEventA {upper_b "B" upper_p "P" upper_s "S"}
     binance_client::advanced_trading::portfolio_margin::stream_models::AccountUpdateEventAUpperBItem {a "a"}
     binance_client::advanced_trading::portfolio_margin::stream_models::AccountUpdateEventAUpperPItem {s "s"}
@@ -224,7 +224,7 @@ structures! {
     binance_client::advanced_trading::portfolio_margin::stream_models::LiabilityChangeEvent {a "a"}
     binance_client::advanced_trading::portfolio_margin::stream_models::ListenKeyExpiredEvent {}
     binance_client::advanced_trading::portfolio_margin::stream_models::OpenOrderLossEvent {}
-    binance_client::advanced_trading::portfolio_margin::stream_models::OrderTradeUpdateEvent {o "o"}
+    binance_client::advanced_trading::portfolio_margin::stream_models::OrderTradeUpdateEvent {i "i" o "o"}
     binance_client::advanced_trading::portfolio_margin::stream_models::OrderTradeUpdateEventO {s "s" c "c" upper_n "N"}
     binance_client::advanced_trading::portfolio_margin::stream_models::OutboundAccountPositionEvent {upper_b "B"}
     binance_client::advanced_trading::portfolio_margin::stream_models::OutboundAccountPositionEventUpperBItem {a "a"}
@@ -319,7 +319,7 @@ structures! {
     binance_client::core_trading::coinm::rest_models::ExchangeInformationResponseSymbolsItem {filters "filters"}
     binance_client::core_trading::coinm::rest_models::ExchangeInformationResponseSymbolsItemFiltersItem {}
     binance_client::core_trading::coinm::rest_models::FundingInfoResponseItem {}
-    binance_client::core_trading::coinm::rest_models::FuturesAccountBalanceResponseItem {}
+    binance_client::core_trading::coinm::rest_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::coinm::rest_models::GetCurrentPositionModeResponse {}
     binance_client::core_trading::coinm::rest_models::GetDownloadIdForFuturesOrderHistoryResponse {}
     binance_client::core_trading::coinm::rest_models::GetDownloadIdForFuturesTradeHistoryResponse {}
@@ -374,7 +374,7 @@ structures! {
     binance_client::core_trading::coinm::rest_models::UsersForceOrdersResponseItem {}
     binance_client::core_trading::coinm::stream_models::AccountConfigUpdateEvent {ac "ac"}
     binance_client::core_trading::coinm::stream_models::AccountConfigUpdateEventAc {}
-    binance_client::core_trading::coinm::stream_models::AccountUpdateEvent {a "a"}
+    binance_client::core_trading::coinm::stream_models::AccountUpdateEvent {i "i" a "a"}
     binance_client::core_trading::coinm::stream_models::AccountUpdateEventA {balances "B" positions "P" upper_s "S"}
     binance_client::core_trading::coinm::stream_models::AccountUpdateEventAUpperBItem {a "a"}
     binance_client::core_trading::coinm::stream_models::AccountUpdateEventAUpperPItem {s "s" ma "ma"}
@@ -405,7 +405,7 @@ structures! {
     binance_client::core_trading::coinm::stream_models::KlineCandlestickStreamsEvent {k "k"}
     binance_client::core_trading::coinm::stream_models::KlineCandlestickStreamsEventK {}
     binance_client::core_trading::coinm::stream_models::ListenKeyExpiredEvent {}
-    binance_client::core_trading::coinm::stream_models::MarginCallEvent {p "p"}
+    binance_client::core_trading::coinm::stream_models::MarginCallEvent {i "i" p "p"}
     binance_client::core_trading::coinm::stream_models::MarginCallEventPItem {s "s"}
     binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEvent {k "k"}
     binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEventK {}
@@ -413,7 +413,7 @@ structures! {
     binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent {}
     binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent {o "o"}
     binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEventO {s "s" ps "ps"}
-    binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent {o "o"}
+    binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent {i "i" o "o"}
     binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEventO {s "s" c "c" ma "ma" upper_n "N"}
     binance_client::core_trading::coinm::stream_models::PartialBookDepthStreamsEvent {}
     binance_client::core_trading::coinm::stream_models::StrategyUpdateEvent {su "su"}
@@ -424,7 +424,7 @@ structures! {
     binance_client::core_trading::coinm::ws_models::CancelAlgoOrderResponse {}
     binance_client::core_trading::coinm::ws_models::CancelOrderResponse {}
     binance_client::core_trading::coinm::ws_models::CloseUserDataStreamResponse {}
-    binance_client::core_trading::coinm::ws_models::FuturesAccountBalanceResponseItem {}
+    binance_client::core_trading::coinm::ws_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::coinm::ws_models::KeepaliveUserDataStreamResponse {}
     binance_client::core_trading::coinm::ws_models::ModifyOrderResponse {}
     binance_client::core_trading::coinm::ws_models::NewAlgoOrderResponse {}
@@ -1035,8 +1035,8 @@ structures! {
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseRateLimitsItem {}
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseSymbolsItem {filters "filters"}
     binance_client::core_trading::usdm::rest_models::ExchangeInformationResponseSymbolsItemFiltersItem {}
-    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV2ResponseItem {}
-    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV3ResponseItem {}
+    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV2ResponseItem {account_alias "accountAlias"}
+    binance_client::core_trading::usdm::rest_models::FuturesAccountBalanceV3ResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::usdm::rest_models::FuturesAccountConfigurationResponse {}
     binance_client::core_trading::usdm::rest_models::FuturesTradfiPerpsContractResponse {}
     binance_client::core_trading::usdm::rest_models::FuturesTradingQuantitativeRulesIndicatorsResponse {indicators "indicators"}
@@ -1188,8 +1188,8 @@ structures! {
     binance_client::core_trading::usdm::ws_models::CancelAlgoOrderResponse {}
     binance_client::core_trading::usdm::ws_models::CancelOrderResponse {}
     binance_client::core_trading::usdm::ws_models::CloseUserDataStreamResponse {}
-    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceResponseItem {}
-    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceV2ResponseItem {}
+    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceResponseItem {account_alias "accountAlias"}
+    binance_client::core_trading::usdm::ws_models::FuturesAccountBalanceV2ResponseItem {account_alias "accountAlias"}
     binance_client::core_trading::usdm::ws_models::KeepaliveUserDataStreamResponse {}
     binance_client::core_trading::usdm::ws_models::ModifyOrderResponse {}
     binance_client::core_trading::usdm::ws_models::NewAlgoOrderResponse {}
@@ -1209,7 +1209,7 @@ structures! {
     binance_client::core_trading::wallet::rest_models::AccountInfoResponse {}
     binance_client::core_trading::wallet::rest_models::AccountStatusResponse {}
     binance_client::core_trading::wallet::rest_models::AllCoinsInformationResponseItem {network_list "networkList"}
-    binance_client::core_trading::wallet::rest_models::AllCoinsInformationResponseItemNetworkListItem {}
+    binance_client::core_trading::wallet::rest_models::AllCoinsInformationResponseItemNetworkListItem {contract_address "contractAddress"}
     binance_client::core_trading::wallet::rest_models::AssetDetailResponseValue {}
     binance_client::core_trading::wallet::rest_models::AssetDividendRecordResponse {rows "rows"}
     binance_client::core_trading::wallet::rest_models::AssetDividendRecordResponseRowsItem {}

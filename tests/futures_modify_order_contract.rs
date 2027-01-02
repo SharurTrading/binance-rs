@@ -88,3 +88,30 @@ fn linear_batch_modification_requires_the_documented_explicit_price() -> Result<
     );
     Ok(())
 }
+
+/// The COIN-M batch page asks each member for both, and lists no `priceMatch`.
+#[test]
+fn inverse_batch_modification_requires_quantity_and_price() -> Result<(), Error> {
+    let member = || -> Result<_, Error> {
+        Ok(
+            coinm::rest_models::ModifyMultipleOrdersBatchOrdersInputItem::new()
+                .symbol(Symbol::new("BTCUSD_PERP")?)
+                .side("BUY")
+                .order_id(17),
+        )
+    };
+    let batch = |member| {
+        coinm::rest_requests::ModifyMultipleOrders::new()
+            .batch_orders(vec![member])
+            .build()
+    };
+    let price = Decimal::from(100);
+    assert!(batch(member()?.quantity(Decimal::ONE).price(price)).is_ok());
+    for incomplete in [member()?.quantity(Decimal::ONE), member()?.price(price)] {
+        assert!(matches!(
+            batch(incomplete),
+            Err(Error::Validation("conditional required parameter"))
+        ));
+    }
+    Ok(())
+}

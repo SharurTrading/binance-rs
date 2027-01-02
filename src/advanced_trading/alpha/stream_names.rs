@@ -142,11 +142,11 @@ impl crate::advanced_trading::streams::Stream<super::Protocol> {
         if contract_address.is_empty() || contract_address.contains(['/', '?', '&', '#']) {
             return Err(crate::Error::Validation("native stream parameter"));
         }
-        name = name.replace("{contractAddress}", contract_address);
+        name = name.replace("{contractAddress}", &contract_address.to_lowercase());
         if chain_id.is_empty() || chain_id.contains(['/', '?', '&', '#']) {
             return Err(crate::Error::Validation("native stream parameter"));
         }
-        name = name.replace("{chainId}", chain_id);
+        name = name.replace("{chainId}", &chain_id.to_lowercase());
         if interval.is_empty() || interval.contains(['/', '?', '&', '#']) {
             return Err(crate::Error::Validation("native stream parameter"));
         }

@@ -59,11 +59,13 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         either(p, "algoId", "clientAlgoId")?;
     }
-    if matches!(
-        op,
-        "cancelMarginAccountOcoOrders" | "queryMarginAccountsOco"
-    ) {
+    if op == "cancelMarginAccountOcoOrders" {
         either(p, "orderListId", "listClientOrderId")?;
+    }
+    // Its page describes the second as `listClientOrderId`, but names it `origClientOrderId`:
+    // https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-margin-accounts-oco
+    if op == "queryMarginAccountsOco" {
+        either(p, "orderListId", "origClientOrderId")?;
     }
     if matches!(op, "queryMarginLoanRecord" | "queryMarginRepayRecord") {
         either(p, "txId", "startTime")?;
@@ -105,6 +107,11 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
                 "Portfolio Margin symbol conflicts with pair",
             ));
         }
+    }
+    // Only the Chinese note says so:
+    // https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information
+    if op == "queryCmPositionInformation" && p.contains_key("marginAsset") {
+        forbidden(p, &["pair"])?;
     }
     if op == "cmAccountTradeList" {
         if p.contains_key("pair") {

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 /// that can be read.
 pub(crate) fn decode(bytes: &[u8]) -> Result<BinaryPayload, Error> {
     let schema = api_schema()?;
-    match decode_value(bytes, schema, false) {
+    match decode_value(bytes, schema) {
         Ok(mut value) => Ok(BinaryPayload::Json(value.take())),
         Err(error @ Error::BinaryDecode { .. }) => match envelope(bytes, schema) {
             Some(envelope) => Ok(BinaryPayload::Unread { envelope, error }),

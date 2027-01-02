@@ -5071,7 +5071,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "a": {
             "type": "object",
@@ -5519,7 +5521,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "cw": {
             "type": "string",
@@ -5587,7 +5591,9 @@
             "format": "int64"
           },
           "i": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::StatedIdentity<String>",
+            "description": "Account alias, which Binance documents as text without a grammar."
           },
           "o": {
             "type": "object",

@@ -12,7 +12,7 @@ import re
 LEAVES = {'String', 'bool', 'i64', 'u64', 'Decimal', 'WideDecimal', 'Symbol', 'SensitiveString', 'Asset',
           'PriceLevel', 'Kline', 'PriceKline', 'AssetInventory', 'ClientOrderId', 'ClientAlgoId', 'OrderId', 'OrderListId', 'TradeId',
           'RecordId', 'TransactionId', 'PreventedMatchId', 'QuoteId', 'AcceptanceOrderId', 'WithdrawalId',
-          'Network', 'BlockTradeSettlementKey', 'AccountEmail'}
+          'Network', 'BlockTradeSettlementKey', 'AccountEmail', 'TokenContract'}
 # Types that tests/support/unread.rs checks by hand.
 CHECKED = {'UnknownMessage', 'StatedIdentity', 'MarginAsset', 'BatchResult', 'Subscription',
            'UnreadableIsolatedAccount'}

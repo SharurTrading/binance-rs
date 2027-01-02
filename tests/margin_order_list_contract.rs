@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Margin orders, order lists and icebergs are refused before sending where a Margin page rules
-//! them out, and only there. "Order types", "Order lists" and "Iceberg orders" in
-//! `docs/margin-coverage.md` name the pages.
+//! A Margin order whose fields do not fit its type, and a list whose orders do not fit together,
+//! are refused before sending where a Margin page rules them out, and only there. "Order types",
+//! "Order lists" and "Iceberg orders" in `docs/margin-coverage.md` name the pages.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,

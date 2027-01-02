@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Portfolio Margin orders are refused before sending where a Portfolio Margin page rules them
-//! out, and only there. "Portfolio Margin orders" in `docs/advanced-trading-coverage.md` names
-//! the pages.
+//! Portfolio Margin orders are refused before sending for a field that a Portfolio Margin page
+//! rules out for their type, and for a quantity or spend that is not positive. "Portfolio Margin
+//! orders" in `docs/advanced-trading-coverage.md` names the pages and what is left to the venue.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -189,6 +189,75 @@ fn only_the_types_its_page_names_can_be_a_margin_iceberg() {
         }
         let order = single(kind).iceberg_qty(Decimal::new(1, 1));
         assert_eq!(refusal(order.build()), refused, "{kind}");
+    }
+}
+
+#[test]
+fn a_quantity_is_positive_on_every_portfolio_margin_market() {
+    let refused = Some("positive financial magnitude");
+    for (amount, expected) in [
+        (Decimal::ONE, None),
+        (Decimal::ZERO, refused),
+        (Decimal::NEGATIVE_ONE, refused),
+    ] {
+        for (market, answer) in [
+            ("margin", refusal(single("MARKET").quantity(amount).build())),
+            ("UM", refusal(um("MARKET").quantity(amount).build())),
+            ("CM", refusal(cm("MARKET").quantity(amount).build())),
+            (
+                "OCO",
+                refusal(oco("SELL", 120, 90).quantity(amount).build()),
+            ),
+            ("UM algo", refusal(um_algo("STOP").quantity(amount).build())),
+            ("CM algo", refusal(cm_algo("STOP").quantity(amount).build())),
+            (
+                "strategy",
+                refusal(strategy("STOP").quantity(amount).build()),
+            ),
+        ] {
+            assert_eq!(answer, expected, "{market} {amount}");
+        }
+    }
+}
+
+/// The error page refuses a price (-4001) and a stop price (-4006) below zero. The client does
+/// not check the sign of a price, so the refusal is the venue's.
+#[test]
+fn the_sign_of_a_price_is_left_to_the_venue() {
+    let below = -hundred();
+    for (order, answer) in [
+        (
+            "margin",
+            refusal(
+                single("STOP_LOSS_LIMIT")
+                    .price(below)
+                    .stop_price(below)
+                    .build(),
+            ),
+        ),
+        (
+            "UM",
+            refusal(um("LIMIT").price(below).time_in_force("GTC").build()),
+        ),
+        (
+            "CM",
+            refusal(cm("LIMIT").price(below).time_in_force("GTC").build()),
+        ),
+        ("OCO", refusal(oco("SELL", -90, -120).build())),
+        (
+            "strategy",
+            refusal(strategy("STOP").price(below).stop_price(below).build()),
+        ),
+        (
+            "UM algo",
+            refusal(um_algo("STOP").price(below).trigger_price(below).build()),
+        ),
+        (
+            "CM algo",
+            refusal(cm_algo("STOP").price(below).trigger_price(below).build()),
+        ),
+    ] {
+        assert_eq!(answer, None, "{order}");
     }
 }
 

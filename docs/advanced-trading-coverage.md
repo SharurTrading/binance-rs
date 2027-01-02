@@ -154,8 +154,8 @@ renewal and reconnect; neither creates a continuity claim.
 
 #### Portfolio Margin orders
 
-Checked **2027-01-02**. An order is refused before sending when a Portfolio Margin page rules it
-out. Nothing is taken from the rules of Margin, Spot or Futures.
+Checked **2027-01-02**. The client refuses the orders of this table before sending, because a
+Portfolio Margin page rules them out. Nothing is taken from the rules of Margin, Spot or Futures.
 
 | Order | Refused | What its page says |
 | --- | --- | --- |
@@ -168,13 +168,21 @@ out. Nothing is taken from the rules of Margin, Spot or Futures.
 | [UM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order), [CM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order) and [CM conditional](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order) | An activation price or `callbackRate` on any type but `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET`" |
 | CM conditional | `stopPrice`, or `priceProtect` `true`, on a `TRAILING_STOP_MARKET` | Both are "Used with" the four other types. `priceProtect` `false` is the default and is sent |
 
-The client also refuses an amount that is zero or negative: `quantity`, `quoteOrderQty` and the
-three iceberg quantities. No page states that; it catches a sign error before sending.
+To catch a sign error before sending, the client also refuses a `quantity`, `quoteOrderQty` or
+iceberg quantity that is zero or negative. That is wider than the
+[error page](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/error-code),
+which refuses a quantity "less than zero" (`-4003`) and, without naming a parameter, an amount
+that is not positive (`-4055`).
 
-Were the venue to ignore a field of the table instead, an order meant to wait would trade at once, or an
-order meant to keep to a price would trade at any. A `LIMIT_MAKER` iceberg is refused here and
-sent on [Margin](margin-coverage.md#iceberg-orders), because only the Margin pages also give an
-iceberg quantity to that type.
+The client does not check the sign of a price of these orders. The same page refuses a price
+(`-4001`) and a stop price (`-4006`) below zero, so such an order is sent and its refusal is the
+venue's. The page names no such error for a trigger price. Of an activation price it only says
+"Invalid activation price" (`-4135`).
+
+Were the venue to ignore a field of the table instead, an order meant to wait would trade at
+once, or an order meant to keep to a price would trade at any. A `LIMIT_MAKER` iceberg is refused
+here and sent on [Margin](margin-coverage.md#iceberg-orders), because only the Margin pages also
+give an iceberg quantity to that type.
 
 The pages leave the following open. The client sends it, and the venue answers:
 

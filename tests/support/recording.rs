@@ -49,7 +49,10 @@ impl Target {
 
     pub fn new(path: PathBuf) -> Result<Self, String> {
         if path.exists() {
-            return Err(format!("{} exists already", path.display()));
+            return Err(format!(
+                "{} exists already; move it away to run this probe again today",
+                path.display()
+            ));
         }
         let target = Self { path };
         let empty = |credentialed: bool| json!({"credentialed": credentialed, "scrub": SCRUB_NOTE, "endpoint": "https://demo-fapi.binance.com"});
@@ -169,6 +172,12 @@ impl Recorder {
     /// them. Every other call is left out: a listen key is a secret, and the number of position
     /// and open-order reads that a cleanup needs differs from run to run.
     pub async fn rest(&self, upstream: &str) -> Relay {
+        self.rest_with(upstream, &[]).await
+    }
+
+    /// As [`Self::rest`], and records the replies to these calls too. A probe sends only the
+    /// requests of its run through this relay, and the reads of its cleanup through another.
+    pub async fn rest_with(&self, upstream: &str, also: &'static [&'static str]) -> Relay {
         let (recorder, upstream) = (self.clone(), upstream.to_owned());
         let client = reqwest::Client::builder()
             .tls_backend_preconfigured(tls_config())
@@ -184,8 +193,8 @@ impl Recorder {
                 // A request that was not answered closes the connection, so the caller sees an
                 // ambiguous outcome and nothing is sent twice.
                 while let Some((head, body)) = read_request(&mut stream).await {
-                    let Some(reply) = forward(&client, &upstream, &head, body, &recorder).await
-                    else {
+                    let reply = forward(&client, &upstream, &head, body, &recorder, also).await;
+                    let Some(reply) = reply else {
                         return;
                     };
                     if stream.write_all(&reply).await.is_err() {
@@ -198,7 +207,10 @@ impl Recorder {
     }
 
     /// A loopback WebSocket API endpoint that passes frames between the client and
-    /// `upstream`, and records each reply under the method it answers.
+    /// `upstream`, and records each reply under the method it answers. A frame without an `id`
+    /// answers nothing: on Spot it is a user event, and is recorded as one. Once either side is
+    /// gone, so is the other, because a client that only waits for events sends nothing that
+    /// could tell it.
     pub async fn websocket_api(&self, upstream: &str) -> Relay {
         let (recorder, upstream) = (self.clone(), upstream.to_owned());
         Relay::start("ws", move |stream| {
@@ -213,7 +225,8 @@ impl Recorder {
                 let mut methods = HashMap::new();
                 loop {
                     tokio::select! {
-                        Some(Ok(message)) = client.next() => {
+                        message = client.next() => {
+                            let Some(Ok(message)) = message else { return };
                             if let Some(request) = message.as_text().and_then(parsed) {
                                 methods.insert(request["id"].to_string(), request["method"].clone());
                             }
@@ -221,17 +234,23 @@ impl Recorder {
                             let closing = message.is_close();
                             if venue.send(message).await.is_err() || closing { return; }
                         }
-                        Some(Ok(message)) = venue.next() => {
+                        message = venue.next() => {
+                            let Some(Ok(message)) = message else { return };
                             if let Some(text) = message.as_text() {
-                                let id = parsed(text).map(|reply| reply["id"].to_string());
-                                let method = id.and_then(|id| methods.get(&id)).cloned();
-                                recorder.push(json!({"reply": method.unwrap_or_else(|| "unasked".into()), "raw": text}));
+                                let frame = parsed(text).unwrap_or_default();
+                                recorder.push(match frame.get("id") {
+                                    None if frame.is_object() => json!({"raw": text}),
+                                    id => {
+                                        let method = id.and_then(|id| methods.get(&id.to_string()));
+                                        let method = method.cloned().unwrap_or_else(|| "unasked".into());
+                                        json!({"reply": method, "raw": text})
+                                    }
+                                });
                             }
                             if is_control(&message) { continue; }
                             let closing = message.is_close();
                             if client.send(message).await.is_err() || closing { return; }
                         }
-                        else => return,
                     }
                 }
             }
@@ -415,6 +434,7 @@ async fn forward(
     head: &str,
     body: Vec<u8>,
     recorder: &Recorder,
+    also: &[&str],
 ) -> Option<Vec<u8>> {
     let mut line = head.lines().next()?.split(' ');
     let (method, target) = (line.next()?, line.next()?);
@@ -440,10 +460,14 @@ async fn forward(
     let body = reply.bytes().await.ok()?;
     // The path without its query, which carries the signature: `/fapi/v1/algoOrder` is `algoOrder`.
     let call = target.split('?').next()?.splitn(4, '/').nth(3)?;
-    if matches!(
-        call,
-        "order" | "order/test" | "algoOrder" | "fundingInfo" | "exchangeInfo"
-    ) {
+    let always = [
+        "order",
+        "order/test",
+        "algoOrder",
+        "fundingInfo",
+        "exchangeInfo",
+    ];
+    if always.contains(&call) || also.contains(&call) {
         recorder.push(json!({
             "reply": format!("{method} {call}"),
             "httpStatus": status.as_u16(),

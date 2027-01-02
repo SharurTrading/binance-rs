@@ -69,6 +69,9 @@ production account never are. CI stays offline and credential-free.
   exchange listings, and the events of the user stream it opens. It records them before it
   reads them, so one that this crate cannot read is kept. It leaves out every other call,
   such as the reads of positions and open orders, so a change in those replies never shows.
+  There are two exceptions. The run of `demo-coinm-algo-lifecycle` includes one listing of the
+  open algo orders, which it keeps. The Spot probe keeps all that its WebSocket API connection
+  brings, and no REST reply.
 
   Of an exchange listing, a recording keeps only each row's symbol, contract type and status.
   COIN-M's `contractStatus` is written as `status`. No comparison shows what Binance changes
@@ -83,10 +86,13 @@ production account never are. CI stays offline and credential-free.
   is not JSON, the probe writes nothing and names the place. Classify a new field, then run the
   probe again.
 
-  No probe repeats `demo-spot-execution-reports`, `demo-coinm-algo-lifecycle` or
-  `demo-coinm-post-only-refusal` yet. Scrub a newer one of these with `--scrub`.
-  Keep each Spot frame whole: the WebSocket API puts every user event in an envelope,
-  `{"subscriptionId":0,"event":{…}}`.
+  `demo_coinm_order_capture` repeats `demo-coinm-post-only-refusal` and
+  `demo-coinm-algo-lifecycle`, and `demo_spot_report_capture` repeats
+  `demo-spot-execution-reports`.
+  [Live checks](docs/live-checks.md#checks-that-need-the-operator) has the commands.
+
+  If you scrub Spot frames by hand, keep each one whole: the WebSocket API puts every user
+  event in an envelope, `{"subscriptionId":0,"event":{…}}`.
 
 - **Scrub** happens before the file is written. Each account identifier and amount becomes
   a stand-in with the same JSON type, length, sign and zeros, and one real value has one
@@ -146,11 +152,12 @@ production account never are. CI stays offline and credential-free.
     it. It holds only the algo order's placement, its first `ALGO_UPDATE` and its query, so
     every other reply and event of the newer run counts as added. Its COIN-M event lacks the
     account alias, so the field `i` counts as added too.
-  - `demo-coinm-ws-order-echo` of 2026-12-12 holds no user events.
+  - `demo-coinm-ws-order-echo` of 2026-12-12 and `demo-coinm-algo-lifecycle` of 2026-10-03
+    hold no user events.
   - `demo-spot-execution-reports` of 2026-12-26 holds one report each from two sessions, so
-    every other event of a newer run counts as added. Its events lack their envelope, so the
-    fields `envelope`, `envelope.event` and `envelope.subscriptionId` count as added too, and
-    its first report lacks the commission asset `N`.
+    both replies and every other event of a newer run count as added. Its events lack their
+    envelope, so the fields `envelope`, `envelope.event` and `envelope.subscriptionId` count as
+    added too, and its first report lacks the commission asset `N`.
   - The cross-margin files of 2026-10-11 hold sorted fields and only account updates, no order
     replies. The COIN-M one lacks the account alias `i` too.
   - `demo-coinm-funding-info` of 2026-10-03 holds one row of the reply.

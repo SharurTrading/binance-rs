@@ -238,6 +238,56 @@ class StandInTests(unittest.TestCase):
                 found = problems(recording([json.dumps({"subscriptionId": 0, "event": event})]))
                 self.assertEqual([one for one in found if "classified" in one or "look like" in one], [])
 
+    def test_every_documented_field_of_a_spot_order_list_reply_is_classified(self):
+        shapes = json.loads((checker.ROOT / "tests/fixtures/response-shapes.json").read_text(encoding="utf-8"))
+        replies = [case["response"] for case in shapes["cases"] if case["product"] == "spot"
+                   and case["operation"] in ("orderListPlaceOpoco", "userDataStreamSubscribeSignature")]
+        fields = {name for reply in replies for report in reply.get("orderReports", []) for name in report}
+        self.assertLessEqual({"peggedPrice", "expiryReason", "cummulativeQuoteQty"}, fields)
+        for reply in replies:
+            found = problems(recording([json.dumps({"id": "id01", "status": 200, "result": reply})]))
+            self.assertEqual([one for one in found if "classified" in one or "look like" in one], [])
+
+    def test_every_documented_field_of_an_algo_order_reply_is_classified(self):
+        shapes = json.loads((checker.ROOT / "tests/fixtures/response-shapes.json").read_text(encoding="utf-8"))
+        names = ("newAlgoOrder", "queryAlgoOrder", "openAlgoOrders", "currentAllAlgoOpenOrders", "cancelAlgoOrder")
+        cases = [case for case in shapes["cases"] if case["product"] in ("coinm", "usdm") and case["operation"] in names]
+        self.assertIn(("coinm", "openAlgoOrders"), {(case["product"], case["operation"]) for case in cases})
+        for case in cases:
+            found = problems(recording([json.dumps(case["response"])]))
+            self.assertEqual([one for one in found if "not classified" in one], [], case["operation"])
+
+    def test_every_account_value_of_a_reply_is_replaced(self):
+        # Named here and not read from recording_fields.json, so that a field moved to another class fails.
+        values = {
+            "id": "probe-7Kq2", "orderId": 8389765519, "clientOrderId": "web_K7pQ2mXv9", "modifyId": 4420917,
+            "algoId": 1234567890123, "clientAlgoId": "algo_Zt81xYw", "actualOrderId": "8389765523",
+            "orderListId": 730912, "listClientOrderId": "list_Qm4v7Rb", "preventedMatchId": 90517, "strategyId": 48213,
+            "avgPrice": "63402.7", "actualPrice": "63417.2", "cumQuote": "18273.64", "cumBase": "0.02881734",
+            "cummulativeQuoteQty": "5.98127361", "preventedQuantity": "0.00417", "peggedPrice": "49377.81",
+        }
+        code, text, messages = scrub(recording([json.dumps({"id": 1, "result": {"orderReports": [values]}})]))
+        self.assertEqual((code, messages), (0, ""))
+        written = json.loads(json.loads(text)["events"][0]["raw"])["result"]["orderReports"][0]
+        self.assertEqual(list(written), list(values))
+        for name, value in values.items():
+            self.assertIs(type(written[name]), type(value), name)
+            self.assertNotIn(str(value), text, name)
+
+    def test_what_an_order_list_spent_is_scrubbed_and_what_it_asked_for_is_not(self):
+        report = {"orderId": int(ORDER), "price": "49500.00000000", "cummulativeQuoteQty": WALLET}
+        code, text, messages = scrub(recording([json.dumps({"id": 1, "result": {"orderReports": [report]}})]))
+        self.assertEqual((code, messages), (0, ""))
+        written = json.loads(json.loads(text)["events"][0]["raw"])["result"]["orderReports"][0]
+        self.assertEqual(written["price"], report["price"])
+        self.assertNotIn(WALLET, text)
+        # The price of a fill would stand in a field of the same name as the price asked for, so
+        # a reply that lists its fills is refused.
+        report["fills"] = [{"price": ENTRY}]
+        code, text, messages = scrub(recording([json.dumps({"id": 1, "result": {"orderReports": [report]}})]))
+        self.assertEqual((code, text), (1, ""))
+        self.assertIn("orderReports[0].fills is not classified", messages)
+
     def test_running_out_of_stand_ins_is_an_error_not_a_repeat(self):
         for kind, values in (("identifier", "123456789"), ("amount", "123456789")):
             stand_ins = recordings.StandIns()

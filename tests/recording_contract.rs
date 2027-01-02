@@ -287,6 +287,29 @@ async fn the_rest_relay_records_orders_funding_and_listings_but_no_other_call() 
     );
 }
 
+/// A cleanup lists the open algo orders as often as it needs to, so only the relay of the run
+/// itself may keep that reply.
+#[tokio::test]
+async fn a_rest_relay_records_another_call_only_where_the_probe_names_it() {
+    let fixture = HttpFixture::new(200, "", "[]", None, false).await;
+    let recorder = Recorder::default();
+    let run = recorder.rest_with(&fixture.url, &["openAlgoOrders"]).await;
+    let cleanup = recorder.rest(&fixture.url).await;
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    for relay in [&cleanup, &run, &cleanup] {
+        let url = format!("{}/dapi/v1/openAlgoOrders?symbol=BTCUSD_PERP", relay.url);
+        assert_eq!(client.get(url).send().await.unwrap().status(), 200);
+    }
+    for relay in [run, cleanup] {
+        relay.finish().await;
+    }
+    fixture.finish().await;
+    assert_eq!(
+        recorder.events(),
+        json!([{"reply":"GET openAlgoOrders","httpStatus":200,"raw":"[]"}])
+    );
+}
+
 #[test]
 fn a_target_is_refused_before_the_probe_runs_when_its_name_is_not_declared() {
     let folder = Folder::new("undeclared", RUN);
@@ -299,6 +322,9 @@ fn every_probe_writes_under_a_declared_name() {
         "demo-gte-gtc-usdm",
         "demo-gte-gtc-coinm",
         "demo-coinm-ws-order-echo",
+        "demo-coinm-algo-lifecycle",
+        "demo-coinm-post-only-refusal",
+        "demo-spot-execution-reports",
         "usdm-cross-margin-account-update",
         "coinm-cross-margin-account-update",
         "demo-usdm-test-order",
@@ -414,4 +440,52 @@ async fn the_websocket_relay_records_each_reply_under_the_method_it_answers() {
         json!([{"reply":"order.status","raw":reply}])
     );
     assert_passes_the_check("websocket", &recorder).await;
+}
+
+/// Accepts one WebSocket API session, sends these frames and then drops the connection, without
+/// a closing handshake.
+async fn api_that_drops(frames: Vec<String>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (_, mut socket) = ServerBuilder::new().accept(stream).await.unwrap();
+        for frame in frames {
+            socket.send(Message::text(frame)).await.unwrap();
+        }
+    });
+    url
+}
+
+/// Spot sends the events of an account over the same connection as the replies. An event names
+/// no request; only an error can come with an `id` of `null`.
+#[tokio::test]
+async fn the_websocket_relay_tells_a_spot_event_from_a_reply() {
+    let event = r#"{"subscriptionId":0,"event":{"e":"executionReport","c":null}}"#;
+    let refusal = r#"{"id":null,"status":400,"error":{"code":-1000,"msg":"unreadable"}}"#;
+    let venue = api_that_drops(vec![event.to_owned(), refusal.to_owned()]).await;
+    let recorder = Recorder::default();
+    let relay = recorder.websocket_api(&venue).await;
+    let mut client = recording::connect(&relay.url).await;
+    for sent in [event, refusal] {
+        let passed = client.next().await.unwrap().unwrap();
+        assert_eq!(passed.as_text(), Some(sent));
+    }
+    relay.finish().await;
+    assert_eq!(
+        recorder.events(),
+        json!([{"raw":event},{"reply":"unasked","raw":refusal}])
+    );
+}
+
+/// A probe that waits for an event sends nothing meanwhile, so nothing else tells it.
+#[tokio::test]
+async fn a_client_of_the_websocket_relay_learns_that_binance_hung_up() {
+    let venue = api_that_drops(Vec::new()).await;
+    let relay = Recorder::default().websocket_api(&venue).await;
+    let mut client = recording::connect(&relay.url).await;
+    let end = tokio::time::timeout_at(deadline(), client.next()).await;
+    let end = end.expect("the relay hides that the connection to Binance has ended");
+    assert!(!matches!(end, Some(Ok(_))), "{end:?}");
+    relay.finish().await;
 }

@@ -58,17 +58,27 @@
       "origQty", "executedQty", "cumQty", "quantity", "actualQty", "icebergQuantity",
       "reduceOnly", "closePosition", "priceProtect", "isActivated", "goodTillDate",
       "createTime", "updateTime", "triggerTime", "disclaimer", "fundingIntervalHours",
-      "adjustedFundingRateCap", "adjustedFundingRateFloor", "lastFundingRate", "nextFundingTime"
+      "adjustedFundingRateCap", "adjustedFundingRateFloor", "lastFundingRate", "nextFundingTime",
+      "orders", "orderReports", "origQuoteOrderQty", "icebergQty", "quoteNotionalLimit", "strategyType",
+      "trailingDelta", "trailingTime", "transactTime", "transactionTime", "workingTime", "usedSor",
+      "pegOffsetValue", "tpTriggerPrice", "tpPrice", "slTriggerPrice", "slPrice"
     ],
     "symbol": ["symbol", "pair"],
     "text": ["msg"],
     "enumeration": [
       "status", "contractType", "rateLimitType", "interval", "side", "positionSide", "timeInForce",
       "type", "origType", "orderType", "algoType", "algoStatus", "actualType", "tpOrderType",
-      "workingType", "priceMatch", "selfTradePreventionMode"
+      "workingType", "priceMatch", "selfTradePreventionMode", "contingencyType", "listStatusType",
+      "listOrderStatus", "workingFloor", "pegPriceType", "pegOffsetType", "expiryReason"
     ],
-    "identifier": ["id", "orderId", "clientOrderId", "modifyId", "algoId", "clientAlgoId", "actualOrderId"],
-    "amount": ["avgPrice", "actualPrice", "cumQuote", "cumBase"],
+    "identifier": [
+      "id", "orderId", "clientOrderId", "modifyId", "algoId", "clientAlgoId", "actualOrderId",
+      "orderListId", "listClientOrderId", "preventedMatchId", "strategyId"
+    ],
+    "amount": [
+      "avgPrice", "actualPrice", "cumQuote", "cumBase", "cummulativeQuoteQty", "preventedQuantity",
+      "peggedPrice"
+    ],
     "secret": ["listenKey"]
   },
   "events": {

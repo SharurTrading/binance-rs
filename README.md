@@ -1025,10 +1025,11 @@ cargo test --test demo_read_only -- --ignored
 The credentialed tests need the operator's authorization. All but the two signed reads in
 `live_keyed_read` use Demo only. `demo_credentialed` sends a validation-only test order, two
 tests in `advanced_live_read_only` read accounts, and `demo_cross_margin_capture`,
-`demo_order_echo_capture` and `demo_spot_orders` place Demo orders, then cancel or close them,
-and fail unless Binance then shows nothing left. Those three refuse to start unless
-`TEST_PLACES_DEMO_ORDERS` is `1`. `demo_credentialed`, `demo_cross_margin_capture` and
-`demo_order_echo_capture` write scrubbed recordings. They read `TEST_KEY` and `TEST_SECRET`.
+`demo_order_echo_capture`, `demo_coinm_order_capture`, `demo_spot_report_capture` and
+`demo_spot_orders` place Demo orders, then cancel or close them, and fail unless Binance then
+shows nothing left. Those five refuse to start unless `TEST_PLACES_DEMO_ORDERS` is `1`.
+`demo_credentialed` and the four whose names end in `_capture` write scrubbed recordings. They
+read `TEST_KEY` and `TEST_SECRET`.
 
 The other ignored tests read public data without credentials:
 `alpha_public_exchange_information_read_only` in `advanced_live_read_only` reads

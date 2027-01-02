@@ -1978,9 +1978,9 @@ impl Request for AcceptTheOfferedQuote {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ListAllConvertPairs {
     #[serde(rename = "fromAsset", skip_serializing_if = "Option::is_none")]
-    from_asset: Option<String>,
+    from_asset: Option<crate::Asset>,
     #[serde(rename = "toAsset", skip_serializing_if = "Option::is_none")]
-    to_asset: Option<String>,
+    to_asset: Option<crate::Asset>,
 }
 impl ListAllConvertPairs {
     /// Start a request builder. Required inputs are checked by `build` and by dispatch.
@@ -1990,14 +1990,14 @@ impl ListAllConvertPairs {
     }
     /// Set the provider `fromAsset` parameter (optional).
     #[must_use]
-    pub fn from_asset(mut self, value: impl Into<String>) -> Self {
-        self.from_asset = Some(value.into());
+    pub fn from_asset(mut self, value: crate::Asset) -> Self {
+        self.from_asset = Some(value);
         self
     }
     /// Set the provider `toAsset` parameter (optional).
     #[must_use]
-    pub fn to_asset(mut self, value: impl Into<String>) -> Self {
-        self.to_asset = Some(value.into());
+    pub fn to_asset(mut self, value: crate::Asset) -> Self {
+        self.to_asset = Some(value);
         self
     }
     /// Validate this request before dispatch.
@@ -2130,9 +2130,9 @@ impl Request for OrderStatus {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SendQuoteRequest {
     #[serde(rename = "fromAsset", skip_serializing_if = "Option::is_none")]
-    from_asset: Option<String>,
+    from_asset: Option<crate::Asset>,
     #[serde(rename = "toAsset", skip_serializing_if = "Option::is_none")]
-    to_asset: Option<String>,
+    to_asset: Option<crate::Asset>,
     #[serde(rename = "fromAmount", skip_serializing_if = "Option::is_none")]
     from_amount: Option<Decimal>,
     #[serde(rename = "toAmount", skip_serializing_if = "Option::is_none")]
@@ -2150,14 +2150,14 @@ impl SendQuoteRequest {
     }
     /// Set the provider `fromAsset` parameter (required).
     #[must_use]
-    pub fn from_asset(mut self, value: impl Into<String>) -> Self {
-        self.from_asset = Some(value.into());
+    pub fn from_asset(mut self, value: crate::Asset) -> Self {
+        self.from_asset = Some(value);
         self
     }
     /// Set the provider `toAsset` parameter (required).
     #[must_use]
-    pub fn to_asset(mut self, value: impl Into<String>) -> Self {
-        self.to_asset = Some(value.into());
+    pub fn to_asset(mut self, value: crate::Asset) -> Self {
+        self.to_asset = Some(value);
         self
     }
     /// Set the provider `fromAmount` parameter (optional).
@@ -5114,7 +5114,7 @@ impl Request for TradingSchedule {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ClassicPortfolioMarginAccountInformation {
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    asset: Option<String>,
+    asset: Option<crate::Asset>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -5126,8 +5126,8 @@ impl ClassicPortfolioMarginAccountInformation {
     }
     /// Set the provider `asset` parameter (required).
     #[must_use]
-    pub fn asset(mut self, value: impl Into<String>) -> Self {
-        self.asset = Some(value.into());
+    pub fn asset(mut self, value: crate::Asset) -> Self {
+        self.asset = Some(value);
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -6140,7 +6140,7 @@ pub struct CancelMultipleOrders {
         rename = "origClientOrderIdList",
         skip_serializing_if = "Option::is_none"
     )]
-    orig_client_order_id_list: Option<Vec<String>>,
+    orig_client_order_id_list: Option<Vec<crate::ClientOrderId>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -6164,7 +6164,7 @@ impl CancelMultipleOrders {
     }
     /// Set the provider `origClientOrderIdList` parameter (optional).
     #[must_use]
-    pub fn orig_client_order_id_list(mut self, value: Vec<String>) -> Self {
+    pub fn orig_client_order_id_list(mut self, value: Vec<crate::ClientOrderId>) -> Self {
         self.orig_client_order_id_list = Some(value);
         self
     }

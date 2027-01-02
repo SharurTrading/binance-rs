@@ -5019,7 +5019,8 @@
             "type": "array",
             "maxItems": 10,
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::ClientOrderId"
             }
           }
         },
@@ -7272,7 +7273,8 @@
           "in": "query",
           "required": false,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         },
         {

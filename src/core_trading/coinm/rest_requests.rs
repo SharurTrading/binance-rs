@@ -4180,7 +4180,7 @@ pub struct CancelMultipleOrders {
         rename = "origClientOrderIdList",
         skip_serializing_if = "Option::is_none"
     )]
-    orig_client_order_id_list: Option<Vec<String>>,
+    orig_client_order_id_list: Option<Vec<crate::ClientOrderId>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -4204,7 +4204,7 @@ impl CancelMultipleOrders {
     }
     /// Set the provider `origClientOrderIdList` parameter (optional).
     #[must_use]
-    pub fn orig_client_order_id_list(mut self, value: Vec<String>) -> Self {
+    pub fn orig_client_order_id_list(mut self, value: Vec<crate::ClientOrderId>) -> Self {
         self.orig_client_order_id_list = Some(value);
         self
     }
@@ -5728,7 +5728,7 @@ impl Request for PositionAdlQuantileEstimation {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PositionInformation {
     #[serde(rename = "marginAsset", skip_serializing_if = "Option::is_none")]
-    margin_asset: Option<String>,
+    margin_asset: Option<crate::Asset>,
     #[serde(rename = "pair", skip_serializing_if = "Option::is_none")]
     pair: Option<Symbol>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
@@ -5742,8 +5742,8 @@ impl PositionInformation {
     }
     /// Set the provider `marginAsset` parameter (optional).
     #[must_use]
-    pub fn margin_asset(mut self, value: impl Into<String>) -> Self {
-        self.margin_asset = Some(value.into());
+    pub fn margin_asset(mut self, value: crate::Asset) -> Self {
+        self.margin_asset = Some(value);
         self
     }
     /// Set the provider `pair` parameter (optional).

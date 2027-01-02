@@ -4,7 +4,7 @@
 use crate::{Error, core::ParameterView};
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth};
+use crate::core_trading::futures::validation::{required, str_field, truth, validate_cancel_batch};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -85,11 +85,8 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if op == "sendQuoteRequest" && p.contains_key("fromAmount") == p.contains_key("toAmount") {
         return Err(Error::Validation("exactly one conversion amount"));
     }
-    if op == "cancelMultipleOrders"
-        && !p.contains_key("orderIdList")
-        && !p.contains_key("origClientOrderIdList")
-    {
-        return Err(Error::Validation("batch cancellation identities"));
+    if op == "cancelMultipleOrders" {
+        validate_cancel_batch(p)?;
     }
     Ok(())
 }

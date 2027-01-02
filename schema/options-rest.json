@@ -2444,7 +2444,8 @@
               ],
               "properties": {
                 "underlyings": {
-                  "type": "string"
+                  "type": "string",
+                  "x-comma-separated": "crate::Symbol"
                 },
                 "recvWindow": {
                   "type": "integer",

@@ -160,8 +160,11 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     Ok(())
 }
 
-fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
-    if (text(p, "isIsolated") == Some("TRUE") || p.get("isIsolated") == Some(&Value::Bool(true)))
+fn validate_scope_and_lists(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
+    // The hourly rate is read for assets; its `isIsolated` comes with no symbol parameter.
+    if op != "getFutureHourlyInterestRate"
+        && (text(p, "isIsolated") == Some("TRUE")
+            || p.get("isIsolated") == Some(&Value::Bool(true)))
         && !p.contains_key("symbol")
     {
         return Err(Error::Validation("isolated Margin symbol required"));
@@ -178,13 +181,8 @@ fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
                 return Err(Error::Validation("Margin list limit"));
             }
             for v in members {
-                if v.is_empty() || v.trim() != v || !seen.insert(v) {
+                if v.trim() != v || !seen.insert(v) {
                     return Err(Error::Validation("Margin identity list"));
-                }
-                if key == "symbols" {
-                    crate::Symbol::new(v)?;
-                } else {
-                    crate::Asset::new(v)?;
                 }
             }
         }
@@ -195,7 +193,7 @@ fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
 pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
     validate_magnitudes(p)?;
     validate_range(op, p)?;
-    validate_scope_and_lists(p)?;
+    validate_scope_and_lists(op, p)?;
     match op {
         "marginAccountNewOrder" => order(p, "", "quantity", true)?,
         "marginAccountNewOco" => super::order_lists::validate_oco(p)?,

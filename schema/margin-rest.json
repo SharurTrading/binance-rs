@@ -249,7 +249,8 @@
           "schema": {
             "type": "string",
             "description": "Max 5 symbols can be sent; separated by \",\".",
-            "maximum": 5
+            "maximum": 5,
+            "x-comma-separated": "crate::Symbol"
           }
         },
         {
@@ -1624,7 +1625,8 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "List of assets, separated by commas, up to 20"
+            "description": "List of assets, separated by commas, up to 20",
+            "x-comma-separated": "crate::Asset"
           }
         },
         {
@@ -4266,7 +4268,8 @@
               "properties": {
                 "assetNames": {
                   "type": "string",
-                  "description": "The assets list of small liability exchange"
+                  "description": "The assets list of small liability exchange",
+                  "x-comma-separated": "crate::Asset"
                 },
                 "recvWindow": {
                   "type": "integer",

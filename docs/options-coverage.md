@@ -55,6 +55,8 @@ Batch cancellation accepts exactly one nonempty identity list. The official
 [downloadable REST schema](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/1.0.0/schema.yaml)
 explicitly forbids sending both lists in its Chinese parameter note; its English
 note only states that at least one is required. Both notes remain in the snapshot.
+`autoCancelAllOpenOrders` takes its `underlyings` as a list of `Symbol` and sends them as the
+documented comma-separated value. An empty list and a member that holds a comma are refused.
 
 Every mutation is attempted once. Timeouts, HTTP 408, truncated responses, undocumented
 error codes, and the codes `schema/options-error-codes.json` lists as `never_definitive`

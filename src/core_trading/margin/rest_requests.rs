@@ -215,7 +215,7 @@ impl Request for EnableIsolatedMarginAccount {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct QueryIsolatedMarginAccountInfo {
     #[serde(rename = "symbols", skip_serializing_if = "Option::is_none")]
-    symbols: Option<String>,
+    symbols: Option<crate::core::CommaSeparated<crate::Symbol>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -225,9 +225,10 @@ impl QueryIsolatedMarginAccountInfo {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `symbols` parameter (optional).
+    /// Set the provider `symbols` parameter (optional), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn symbols(mut self, value: impl Into<String>) -> Self {
+    pub fn symbols(mut self, value: Vec<crate::Symbol>) -> Self {
         self.symbols = Some(value.into());
         self
     }
@@ -266,6 +267,9 @@ impl Request for QueryIsolatedMarginAccountInfo {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.symbols {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &[],
@@ -985,7 +989,7 @@ impl Request for QueryIsolatedMarginFeeData {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct GetFutureHourlyInterestRate {
     #[serde(rename = "assets", skip_serializing_if = "Option::is_none")]
-    assets: Option<String>,
+    assets: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "isIsolated", skip_serializing_if = "Option::is_none")]
     is_isolated: Option<String>,
 }
@@ -995,9 +999,10 @@ impl GetFutureHourlyInterestRate {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `assets` parameter (required).
+    /// Set the provider `assets` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn assets(mut self, value: impl Into<String>) -> Self {
+    pub fn assets(mut self, value: Vec<crate::Asset>) -> Self {
         self.assets = Some(value.into());
         self
     }
@@ -1036,6 +1041,9 @@ impl Request for GetFutureHourlyInterestRate {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.assets {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &["assets", "isIsolated"],
@@ -3184,7 +3192,7 @@ impl Request for GetSmallLiabilityExchangeCoinList {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SmallLiabilityExchange {
     #[serde(rename = "assetNames", skip_serializing_if = "Option::is_none")]
-    asset_names: Option<String>,
+    asset_names: Option<crate::core::CommaSeparated<crate::Asset>>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -3194,9 +3202,10 @@ impl SmallLiabilityExchange {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `assetNames` parameter (required).
+    /// Set the provider `assetNames` parameter (required), sent as one comma-separated value.
+    /// `build` and dispatch refuse an empty list and an identity that holds a comma.
     #[must_use]
-    pub fn asset_names(mut self, value: impl Into<String>) -> Self {
+    pub fn asset_names(mut self, value: Vec<crate::Asset>) -> Self {
         self.asset_names = Some(value.into());
         self
     }
@@ -3236,6 +3245,9 @@ impl Request for SmallLiabilityExchange {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
+        if let Some(list) = &self.asset_names {
+            list.validate()?;
+        }
         validate_parameters(
             p,
             &["assetNames"],

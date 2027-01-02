@@ -204,6 +204,8 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   payload.
 - A field that no model names is kept with its event, or with the reply that holds it.
   A number in such a field keeps every digit, whatever its size.
+- A Futures order event is not lost when only its symbol, client order ID or commission
+  asset is unreadable. It arrives with that [identity as sent](#identities-on-futures-events).
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -468,7 +470,7 @@ last millisecond. Drop the newest millisecond from a full page and ask again fro
 | GTD | USDⓈ-M only: no COIN-M order page lists it, so the client refuses it there. Expiry must be more than 600 seconds after venue time; the client rechecks just before sending |
 | GTC lifetime | Futures GTC orders live one calendar year ([2024-04-09 change log](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/change-log#2024-04-09)) |
 | `RPI` | A USDⓈ-M time in force open only to approved accounts |
-| Futures batches | At most five orders. Each member succeeds, fails or stays unknown on its own; never replay the whole batch |
+| Futures batches | At most five orders to place or modify, and ten to cancel. A cancel names either order ids or client order ids, [not both](coverage.md#batch-cancels). Each member succeeds, fails or stays unknown on its own; never replay the whole batch |
 | Spot amend | Only reduces quantity ([keep priority](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/order_amend_keep_priority.md)) |
 | Self-trade prevention | Futures modes and defaults are per product; Spot reads them per symbol from exchange information. A missing reported mode is unknown, not `NONE` |
 
@@ -555,6 +557,28 @@ Spot has no positions. Seen once on Spot Demo (`BTCUSDT`, a market buy and sell,
 BNB at zero, which had not changed, but not the rest of the wallet: it never replaces your
 whole balance list.
 
+### Identities on Futures events
+
+Both Futures markets type the identities on their stream events the same way:
+
+| Event | Type | An identity the type refuses |
+| --- | --- | --- |
+| `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `TRADE_LITE` (`s`, `c`; USDⓈ-M only), `ALGO_UPDATE` (`s`, `caid`), `CONDITIONAL_ORDER_TRIGGER_REJECT` (`s`) | `StatedIdentity<Symbol>`, `StatedIdentity<ClientOrderId>`, `StatedIdentity<Asset>` | The event arrives. The identity is `Unreadable` and holds the value as sent |
+| Position and order rows (`ma`) | `MarginAsset`, which is `StatedIdentity<Asset>` | As above |
+| Every other user event and every market event | `Symbol`, `Asset` | The event is a `RecordLoss` that names the field |
+
+`Symbol` and `Asset` refuse an empty value and control characters. `ClientOrderId` takes the
+1 to 36 characters that a request may carry: `A-Z a-z 0-9 . - _ : /`. That is a rule for
+requests. An order event can carry an id that the venue made, such as `adl_autoclose`
+([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams),
+[COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams)),
+or one that another client chose, and the event can be the only push that reports a fill.
+
+`named()` returns the validated identity, or `None` for an `Unreadable` one. Treat `None` as
+an order you cannot match by that field, not as an order without one: book the fill by its
+order id `i` and trade id `t`. An order event that leaves out a required identity is still a
+`RecordLoss`.
+
 ### Fees, PnL and balances
 
 | Field | Meaning |
@@ -577,10 +601,9 @@ contract's margin asset. These USDⓈ-M payloads state that asset, and we record
 The client's Account V3 position row has no margin asset field. A fill that arrives
 with none of these at hand needs the listing before its money can be booked.
 
-Both clients type `ma` as a retained `MarginAsset`: readable asset text is
-validated, and any other statement (a number, an empty string) is kept exactly
-as `Unreadable`, so one row's unreadable margin asset never loses the whole
-partial statement. Binance's documentation lists no `ma` on a position row
+Both clients type `ma` as a `MarginAsset`, which is a
+[`StatedIdentity`](#identities-on-futures-events), so one row's unreadable margin asset
+never loses the whole partial statement. Binance's documentation lists no `ma` on a position row
 ([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-balance-and-position-update),
 [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-balance-and-position-update)),
 so the field is optional: `None` means the row stated no margin asset. Our COIN-M `ACCOUNT_UPDATE` captures of

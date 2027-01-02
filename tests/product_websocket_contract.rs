@@ -713,6 +713,7 @@ async fn spot_late_cancel_replace_preserves_both_legs_and_microsecond_generation
         panic!("missing caller ID")
     };
     assert_eq!(client_order_ids["newClientOrderId"], "caller &/订单");
+    assert_eq!(client_order_ids["cancelOrderId"], "9");
     tokio::time::resume();
     release_tx.send(()).unwrap();
     match events.recv().await.unwrap() {
@@ -731,6 +732,7 @@ async fn spot_late_cancel_replace_preserves_both_legs_and_microsecond_generation
                 response.client_order_ids["newClientOrderId"],
                 "caller &/订单"
             );
+            assert_eq!(response.client_order_ids["cancelOrderId"], "9");
         }
         other => panic!("unexpected event {other:?}"),
     }

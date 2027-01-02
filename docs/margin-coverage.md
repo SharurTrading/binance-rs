@@ -34,6 +34,10 @@ order-list `-1` sentinel remains explicit individual-order evidence. Unknown
 negative membership sentinels return `OrderListKindError` carrying the unchanged
 identity; they never fabricate a normal list. Caller IDs
 preserve caller-selected spelling; the Margin catalog defines no Futures grammar.
+The comma-separated parameters take lists of `Symbol` or `Asset`: `symbols` of
+`queryIsolatedMarginAccountInfo` (at most 5), `assets` of `getFutureHourlyInterestRate` (at
+most 20) and `assetNames` of `smallLiabilityExchange`. An empty list, a repeated member and
+a member that holds a comma are refused before sending.
 [Order lists](#order-lists) and [iceberg orders](#iceberg-orders) have sections of their own.
 Pending OTO/OTOCO trailing deltas retain native `Decimal` values, including
 fractional inputs, as specified by the [OTO table](https://developers.binance.com/legacy-docs/margin_trading/trade/Margin-Account-New-OTO)

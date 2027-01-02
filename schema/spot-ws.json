@@ -1547,7 +1547,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "permissions": {
@@ -1640,7 +1641,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -2493,7 +2495,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "type": {
@@ -2877,7 +2880,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "type": {
@@ -3215,7 +3219,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -3418,7 +3423,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "symbolStatus": {
@@ -3597,7 +3603,8 @@
                     "symbols": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       }
                     },
                     "timeZone": {

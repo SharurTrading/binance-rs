@@ -2316,7 +2316,8 @@
           "in": "query",
           "required": false,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         },
         {
@@ -2324,7 +2325,8 @@
           "in": "query",
           "required": false,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         }
       ],
@@ -2488,10 +2490,12 @@
             "schema": {
               "properties": {
                 "fromAsset": {
-                  "type": "string"
+                  "type": "string",
+                  "x-rust-type": "crate::Asset"
                 },
                 "toAsset": {
-                  "type": "string"
+                  "type": "string",
+                  "x-rust-type": "crate::Asset"
                 },
                 "fromAmount": {
                   "type": "number",
@@ -6274,7 +6278,8 @@
           "in": "query",
           "required": true,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "x-rust-type": "crate::Asset"
           }
         },
         {
@@ -7503,7 +7508,8 @@
             "type": "array",
             "maxLength": 10,
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::ClientOrderId"
             }
           }
         },

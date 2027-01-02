@@ -4,7 +4,7 @@
 use crate::{Error, core::ParameterView};
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth};
+use crate::core_trading::futures::validation::{required, str_field, truth, validate_cancel_batch};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -76,11 +76,8 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
             "closePosition conflicts with quantity/reduceOnly",
         ));
     }
-    if op == "cancelMultipleOrders"
-        && !p.contains_key("orderIdList")
-        && !p.contains_key("origClientOrderIdList")
-    {
-        return Err(Error::Validation("batch cancellation identities"));
+    if op == "cancelMultipleOrders" {
+        validate_cancel_batch(p)?;
     }
     Ok(())
 }

@@ -100,8 +100,8 @@ pub struct RateEvidence {
 pub struct ResponseMeta {
     /// Units selected for the provider timestamps in this response.
     pub time_unit: super::TimeUnit,
-    /// Caller-supplied reconciliation identities keyed by parameter paths, including
-    /// client, native order, quote and withdrawal IDs; numbers retain exact decimal text.
+    /// Caller-supplied reconciliation identities keyed by parameter paths, including client,
+    /// native order, order list, quote and withdrawal IDs; numbers retain exact decimal text.
     pub client_order_ids: BTreeMap<String, String>,
     /// HTTP-equivalent status.
     pub status: u16,

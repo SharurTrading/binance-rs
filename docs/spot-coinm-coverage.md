@@ -590,11 +590,10 @@ and leaves every other field optional: the recorded placement carries no `ap`, `
 or `rm`. `spt`, `spv` and `splv` belong to `CHASE` orders, have no documented unit and stay
 the venue's strings.
 
-Both events carry the symbol as a `Symbol`, and `caid` is a `ClientOrderId`, as `c` is on
-`ORDER_TRADE_UPDATE` and `clientAlgoId` is on the REST replies. An event whose symbol is
-empty, or whose `caid` is empty or outside the documented Futures grammar (1 to 36 of
-`A-Z a-z 0-9 . - _ : /`), is therefore a `RecordLoss` that names the field. That includes an
-algo order placed outside this client under such an id.
+Both events carry the symbol, and `ALGO_UPDATE` the client order ID `caid`, as
+`ORDER_TRADE_UPDATE` carries its own: validated when readable, and otherwise
+[kept as sent](behaviour-guide.md#identities-on-futures-events). An algo order placed outside
+this client under an id that no request may carry still reports its updates.
 
 The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog
 now lists it for COIN-M. The [2026-11-27 entry](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/change-log#2026-11-27)

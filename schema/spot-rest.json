@@ -2848,7 +2848,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -3532,7 +3533,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -4387,7 +4389,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -4689,7 +4692,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -4940,7 +4944,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -5051,7 +5056,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },
@@ -5138,7 +5144,8 @@
           "schema": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-rust-type": "crate::Symbol"
             }
           }
         },

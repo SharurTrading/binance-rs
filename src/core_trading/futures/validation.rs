@@ -17,3 +17,22 @@ pub(crate) fn required(p: &impl ParameterView, names: &[&str]) -> Result<(), Err
     }
     Ok(())
 }
+/// One list names one to ten orders, as both catalogs state for the
+/// [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders)
+/// and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders)
+/// batch cancels. Their Chinese note alone adds that both lists must not be sent together.
+pub(crate) fn validate_cancel_batch(p: &impl ParameterView) -> Result<(), Error> {
+    let lists = (p.get("orderIdList"), p.get("origClientOrderIdList"));
+    let ((Some(list), None) | (None, Some(list))) = lists else {
+        return Err(Error::Validation("one batch cancellation identity list"));
+    };
+    if !list
+        .as_array()
+        .is_some_and(|members| (1..=10).contains(&members.len()))
+    {
+        return Err(Error::Validation(
+            "documented ten-order batch cancellation limit",
+        ));
+    }
+    Ok(())
+}

@@ -556,9 +556,26 @@ fn quote_notional_limit_is_a_quote_amount_for_buy_orders_that_may_take() {
             .unwrap()
             .field("SOR", Value::Boolean(true))
             .unwrap()
-            .field("QuoteNotionalLimit", notional)
+            .field("QuoteNotionalLimit", notional.clone())
             .unwrap()
             .build(),
+        Err(Error::Validation("FIX quote notional limit combination"))
+    ));
+    let spend = [
+        ("ClOrdID", Value::ClientId(ClientId::new("spend").unwrap())),
+        ("Symbol", Value::Symbol(Symbol::new("BTCUSDT").unwrap())),
+        ("Side", Value::Code("1".into())),
+        ("OrdType", Value::Code("1".into())),
+        ("CashOrderQty", Value::Amount("250".parse().unwrap())),
+    ]
+    .into_iter()
+    .fold(
+        Request::builder(Role::OrderEntry, RequestKind::NewOrderSingle),
+        |order, (name, value)| order.field(name, value).unwrap(),
+    );
+    spend.clone().build().unwrap();
+    assert!(matches!(
+        spend.field("QuoteNotionalLimit", notional).unwrap().build(),
         Err(Error::Validation("FIX quote notional limit combination"))
     ));
 }

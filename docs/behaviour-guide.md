@@ -310,9 +310,11 @@ An SBE message that does not follow its schema reports `Error::BinaryDecode` ins
 names the field by its path and does not count the six bytes of the framing header.
 A request with a malformed or missing field is refused before sending with
 `Error::FixField`, which has the tag and no offset, because no message was read. Where any
-of several fields would do, such as `OrderQty (38)` or `CashOrderQty (152)`, no single one is
-missing. That refusal is `Error::Validation`, as is a value out of range or a combination of
-fields that the venue does not document.
+of several fields would do, such as `OrderQty (38)` or `CashOrderQty (152)` on a market order,
+no single one is missing. That refusal is `Error::Validation`, as is a value out of range or a
+combination of fields that the venue does not document. Every other type of order needs
+`OrderQty`, so its refusal has tag 38, also when `CashOrderQty` stands in its place. Only the
+pending orders of an OPO or OPOCO list state no quantity.
 
 A new event kind the client does not model is not a gap: it arrives as
 `UserPayload::Unknown` and the socket keeps going. Do the same in your layer. We once

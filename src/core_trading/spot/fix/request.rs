@@ -165,9 +165,11 @@ impl RequestBuilder {
     /// When the message, the type of the order or another of its fields needs a field that is
     /// missing, the refusal is an [`Error::FixField`] with the tag of that field. Where any of
     /// several fields would do, none of them is the missing one, and the refusal stays an
-    /// [`Error::Validation`]: `OrderQty (38)` or `CashOrderQty (152)`, `TriggerPrice (1102)`
-    /// or `TriggerTrailingDeltaBips (25009)`, and the IDs that name the order or list to
-    /// cancel, replace or amend.
+    /// [`Error::Validation`]: `OrderQty (38)` or `CashOrderQty (152)` of a market order,
+    /// `TriggerPrice (1102)` or `TriggerTrailingDeltaBips (25009)`, and the IDs that name the
+    /// order or list to cancel, replace or amend. Every other type of order needs `OrderQty`,
+    /// which is the missing field also when `CashOrderQty` stands in its place. Only the
+    /// pending orders of an OPO or OPOCO state no quantity.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -267,6 +269,12 @@ fn require_for(fields: &Fields, names: &[&str], reason: &'static str) -> Result<
     }
 }
 pub(super) fn order(fields: &Fields) -> Result<(), Error> {
+    // "Required fields based on Binance OrderType" asks `OrderQty (38)` of every type, and
+    // lets only `MARKET` state `CashOrderQty (152)` in its place:
+    // https://developers.binance.com/en/docs/products/spot/fix-api
+    if code(fields, "OrdType") != Some("1") {
+        require_for(fields, &["OrderQty"], "FIX order type needs OrderQty")?;
+    }
     let quote = fields.get("CashOrderQty").is_some();
     if fields.get("OrderQty").is_some() == quote {
         return Err(Error::Validation(
@@ -278,7 +286,6 @@ pub(super) fn order(fields: &Fields) -> Result<(), Error> {
 }
 /// Everything an order has to satisfy besides stating its quantity.
 pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
-    let quote = fields.get("CashOrderQty").is_some();
     if fields.get("MaxFloor").is_some() {
         positive(fields, "MaxFloor")?;
     }
@@ -287,7 +294,7 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     if fields.get("QuoteNotionalLimit").is_some() {
         positive(fields, "QuoteNotionalLimit")?;
         if code(fields, "Side") != Some("1")
-            || quote
+            || fields.get("CashOrderQty").is_some()
             || code(fields, "ExecInst") == Some("6")
             || matches!(fields.get("SOR"), Some(Value::Boolean(true)))
         {
@@ -298,27 +305,18 @@ pub(super) fn order_terms(fields: &Fields) -> Result<(), Error> {
     match code(fields, "OrdType") {
         Some("1") => (),
         Some("2") => {
-            if quote {
-                return Err(Error::Validation("FIX limit quantity uses base asset"));
-            }
             require(fields, &["Price"])?;
             if !limit_maker(fields) {
                 require(fields, &["TimeInForce"])?;
             }
         }
         Some("3" | "4") => {
-            if quote {
-                return Err(Error::Validation("FIX contingent quantity uses base asset"));
-            }
             trigger(fields)?;
             if code(fields, "OrdType") == Some("4") {
                 require(fields, &["Price", "TimeInForce"])?;
             }
         }
         Some("P") => {
-            if quote {
-                return Err(Error::Validation("FIX pegged quantity uses base asset"));
-            }
             require(fields, &["PegPriceType", "PegMoveType"])?;
             // The peg replaces only the price. The FIX page requires the rest of a limit
             // order, or of a stop-limit order, which only its trigger fields tell apart:

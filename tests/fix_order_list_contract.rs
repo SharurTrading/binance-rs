@@ -160,6 +160,7 @@ fn without(order: &Fields, missing: &str) -> Fields {
 }
 
 /// The refusal of an order without a field that its type needs, with the tag of that field.
+const NO_QUANTITY: &str = "FIX order type needs OrderQty 38";
 const NO_PRICE: &str = "missing conditional FIX field 44";
 const NO_TIME_IN_FORCE: &str = "missing conditional FIX field 59";
 
@@ -375,7 +376,7 @@ fn only_the_pending_orders_of_an_opo_leave_out_their_quantity() {
         (
             true,
             [unsized_order(BUY, LIMIT), unsized_order(SELL, MARKET)],
-            UNSIZED,
+            NO_QUANTITY,
         ),
         (
             false,
@@ -417,7 +418,7 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
         assert!(complete.is_ok(), "{name}: {complete:?}");
         for (position, order) in orders.iter().enumerate() {
             for (field, reason) in [
-                ("OrderQty", "FIX base quantity xor quote spend required"),
+                ("OrderQty", NO_QUANTITY),
                 ("Price", NO_PRICE),
                 ("TimeInForce", NO_TIME_IN_FORCE),
                 (

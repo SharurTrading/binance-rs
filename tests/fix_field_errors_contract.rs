@@ -295,6 +295,13 @@ fn a_level_of_a_snapshot_names_what_it_lacks_or_repeats() {
             "271=9",
             TWICE,
         ),
+        // That future field does not hide the type of the second level either.
+        (
+            "268=2|269=0|270=1|271=1|271=9|99999=new|269=1|270=2|271=2|",
+            271,
+            "271=9",
+            TWICE,
+        ),
         // The first level is not whole yet, so the second price belongs to it.
         ("268=2|269=0|270=1|270=9|271=1|", 270, "270=9", TWICE),
     ] {
@@ -311,6 +318,29 @@ fn a_level_of_a_snapshot_names_what_it_lacks_or_repeats() {
         assert_eq!((found, why), (Some(tag), reason), "{levels}");
         assert!(bytes[offset..].starts_with(at.as_bytes()), "{levels}");
     }
+}
+
+/// The fields of the trigger behind the second order do not hide the symbol of the third, so
+/// every order has its symbol and the first has two numbers.
+#[test]
+fn a_field_that_stands_twice_before_a_nested_group_is_named_itself() {
+    let orders = "73=3|55=BTCUSDT|11=a|37=1|37=9|55=BTCUSDT|37=2|11=b|25010=1|25011=3|25012=0|\
+                  25013=1|55=BTCUSDT|37=3|11=c|429=4|431=3|";
+    let bytes = frame(&(header("N", 2) + orders));
+    let (tag, offset) = place(decode(Role::OrderEntry, &bytes), orders);
+    assert_eq!(tag, Some(37));
+    assert!(bytes[offset..].starts_with(b"37=9\x01"), "{offset}");
+}
+
+/// An order that opens with the trigger fields lacks the count of its triggers, which is
+/// optional, so the first of them stands outside its group. The count of the orders is right.
+#[test]
+fn an_entry_that_opens_with_a_field_of_a_nested_group_names_that_field() {
+    let orders = "73=1|25011=3|25012=0|25013=1|55=BTCUSDT|37=1|11=a|429=4|431=3|";
+    let bytes = frame(&(header("N", 2) + orders));
+    let (tag, offset) = place(decode(Role::OrderEntry, &bytes), orders);
+    assert_eq!(tag, Some(25011));
+    assert!(bytes[offset..].starts_with(b"25011=3\x01"), "{offset}");
 }
 
 /// `Price (44)` is no field of a `ListStatus` order, so the order ends at it and the
@@ -811,6 +841,9 @@ fn lacking(whole: &Fields, role: Role, kind: RequestKind, missing: u32) -> Resul
     build(role, kind, &kept)
 }
 
+/// Why an order of any type but `MARKET` is refused without `OrderQty (38)`.
+const NO_QUANTITY: &str = "FIX order type needs OrderQty";
+
 /// The dictionary marks none of these fields as required. They follow from the type of the
 /// order, the kind of the query or the other fields, on the
 /// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) and the
@@ -819,6 +852,7 @@ fn lacking(whole: &Fields, role: Role, kind: RequestKind, missing: u32) -> Resul
 fn a_request_names_the_conditional_field_it_lacks() {
     const MISSING: &str = "missing conditional FIX field";
     const PAIR: &str = "FIX peg offset pair";
+    const QUANTITY: (u32, &str) = (38, NO_QUANTITY);
     let order = "11=new|38=1|54=1|55=BTCUSDT|";
     let trigger = "1100=4|1101=1|1102=40|1107=2|1109=U|";
     let peg = "1094=5|835=1|211=3|836=3|";
@@ -828,7 +862,7 @@ fn a_request_names_the_conditional_field_it_lacks() {
             RequestKind::NewOrderSingle,
             "D",
             format!("{order}40=2|44=50|59=1|"),
-            &[(44, MISSING), (59, MISSING)][..],
+            &[QUANTITY, (44, MISSING), (59, MISSING)][..],
         ),
         (
             Role::OrderEntry,
@@ -836,6 +870,7 @@ fn a_request_names_the_conditional_field_it_lacks() {
             "D",
             format!("{order}40=3|{trigger}"),
             &[
+                QUANTITY,
                 (1100, MISSING),
                 (1101, MISSING),
                 (1107, MISSING),
@@ -849,6 +884,7 @@ fn a_request_names_the_conditional_field_it_lacks() {
             format!("{order}25033=1|25034=cancel|41=old|40=4|44=50|59=1|{trigger}"),
             &[
                 (25034, MISSING),
+                QUANTITY,
                 (44, MISSING),
                 (59, MISSING),
                 (1100, MISSING),
@@ -863,6 +899,7 @@ fn a_request_names_the_conditional_field_it_lacks() {
             "D",
             format!("{order}40=P|59=1|{peg}"),
             &[
+                QUANTITY,
                 (835, MISSING),
                 (59, MISSING),
                 (211, PAIR),
@@ -908,6 +945,43 @@ fn a_request_names_the_conditional_field_it_lacks() {
     )
     .unwrap();
     build(Role::MarketData, RequestKind::Instruments, &all.body).unwrap();
+}
+
+/// The [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) lists the
+/// required fields of each order type. Only a market order may state `CashOrderQty (152)` in
+/// place of `OrderQty (38)`.
+#[test]
+fn only_a_market_order_may_state_a_quote_spend_in_place_of_its_quantity() {
+    let trigger = "1100=4|1101=1|1102=40|1107=2|1109=U|";
+    let answer = |terms: &str, quantity: &str| {
+        let text = format!("11=new|54=1|55=BTCUSDT|{quantity}{terms}");
+        let order = decode(Role::OrderEntry, &frame(&(header("D", 2) + &text))).unwrap();
+        build(Role::OrderEntry, RequestKind::NewOrderSingle, &order.body)
+    };
+    for terms in [
+        "40=2|44=50|59=1|",
+        "40=2|18=6|44=50|",
+        &format!("40=3|{trigger}"),
+        &format!("40=4|44=50|59=1|{trigger}"),
+        "40=P|59=1|1094=5|835=1|",
+        "40=P|18=6|1094=5|835=1|",
+        &format!("40=P|59=1|1094=5|835=1|{trigger}"),
+    ] {
+        answer(terms, "38=1|").unwrap();
+        for quantity in ["", "152=10|"] {
+            let found = refusal(answer(terms, quantity), terms);
+            assert_eq!(found, (38, NO_QUANTITY), "{terms} {quantity}");
+        }
+        let both = answer(terms, "38=1|152=10|");
+        assert!(matches!(both, Err(Error::Validation(_))), "{both:?}");
+    }
+    for quantity in ["38=1|", "152=10|"] {
+        answer("40=1|", quantity).unwrap();
+    }
+    for quantity in ["", "38=1|152=10|"] {
+        let refused = answer("40=1|", quantity);
+        assert!(matches!(refused, Err(Error::Validation(_))), "{refused:?}");
+    }
 }
 
 /// None of the fields is the missing one, so the refusal names all of them in words.

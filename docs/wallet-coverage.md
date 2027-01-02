@@ -125,9 +125,11 @@ Checked 2027-01-02:
   and [JavaScript](https://github.com/binance/binance-connector-js/blob/master/clients/wallet/CHANGELOG.md)
   clients, released 2026-12-17, still have the method.
 
-So Binance is not known to refuse it. The binding is kept and marked deprecated. Use its
-replacement, which is bound as `dustTransfer`. It is not equivalent: it converts to BNB
-only and takes neither `targetAsset` nor `clientId`, so the choice of target asset is lost.
+So Binance is not known to refuse it, and the binding is kept. The documentation of
+`dust_convert` states the announced removal, but the compiler does not warn about a call.
+Use the replacement, which is bound as `dustTransfer`. It is not equivalent: it converts
+to BNB only and takes neither `targetAsset` nor `clientId`, so the choice of target asset
+is lost.
 
 ## Travel Rule V2 withdrawal history weight
 

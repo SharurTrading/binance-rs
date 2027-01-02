@@ -3132,7 +3132,8 @@
             }
           }
         }
-      }
+      },
+      "x-method-doc": "Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,\nthe English note says that the venue returns only symbols in `TRADING` status, so a position\non a contract that is delivering, settling or halted may be left out. The Chinese note says\nthat it returns every listed symbol and those being settled. That a scoped read lists the\nother contracts is inferred from the English note."
     },
     {
       "operationId": "queryMarginLoanRecord",
@@ -6293,7 +6294,14 @@
                     "type": "string"
                   },
                   "preventedMatchId": {
-                    "type": "string"
+                    "type": "integer",
+                    "format": "int64",
+                    "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                    "x-evidence": {
+                      "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                      "checked": "2027-01-02",
+                      "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                    }
                   },
                   "preventedQuantity": {
                     "type": "string",
@@ -8715,7 +8723,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",
@@ -9585,7 +9600,14 @@
                       "type": "string"
                     },
                     "preventedMatchId": {
-                      "type": "string"
+                      "type": "integer",
+                      "format": "int64",
+                      "x-deserialize-with": "crate::core::wire::integer_option_null_string",
+                      "x-evidence": {
+                        "source": "https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams/~schemas#executionreport",
+                        "checked": "2027-01-02",
+                        "reason": "The page of this reply declares text, and its one example is \"null\", where the earlier page shows a null: both are read as no id, as for preventedQuantity. The order event of this product states the same id (v) as an integer, as the Spot and Margin replies do. Text with an integer is accepted as tolerance."
+                      }
                     },
                     "preventedQuantity": {
                       "type": "string",

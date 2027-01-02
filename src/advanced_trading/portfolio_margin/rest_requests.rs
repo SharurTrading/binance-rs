@@ -10862,6 +10862,12 @@ impl super::RestClient {
 
     /// [queryCmPositionInformation](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information).
     ///
+    /// Send `marginAsset` or `pair`, not both, to learn whether a contract is held. Without either,
+    /// the English note says that the venue returns only symbols in `TRADING` status, so a position
+    /// on a contract that is delivering, settling or halted may be left out. The Chinese note says
+    /// that it returns every listed symbol and those being settled. That a scoped read lists the
+    /// other contracts is inferred from the English note.
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn query_cm_position_information(

@@ -289,6 +289,11 @@ pub(crate) fn part_tag<'v, E: de::Error>(
         .ok_or_else(|| refused_part(&malformed_field(tag, "a string")))
 }
 
+/// Refuse a member of a part that was read whole, by its name and what was expected there.
+pub(crate) fn refused_member<E: de::Error>(member: &'static str, expected: &'static str) -> E {
+    refused_part(&malformed_field(member, expected))
+}
+
 fn refused_part<E: de::Error>(MalformedField { field, expected }: &MalformedField) -> E {
     E::custom(format_args!("{IN_PART}{field}{PART_EXPECTED}{expected}"))
 }

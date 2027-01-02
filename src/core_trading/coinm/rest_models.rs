@@ -294,10 +294,10 @@ pub struct AccountInformationResponsePositionsItem {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FuturesAccountBalanceResponseItem {
-    /// Exact `accountAlias` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `accountAlias`; optional.
     #[serde(rename = "accountAlias", skip_serializing_if = "Option::is_none")]
-    pub account_alias: Option<String>,
+    pub account_alias: Option<crate::StatedIdentity<String>>,
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
@@ -1278,19 +1278,6 @@ pub struct FundingInfoResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub adjusted_funding_rate_floor: Option<Decimal>,
-    /// Exact `lastFundingRate` wire field.
-    /// Wire key: `lastFundingRate`; optional.
-    #[serde(
-        rename = "lastFundingRate",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub last_funding_rate: Option<Decimal>,
-    /// Exact `nextFundingTime` wire field.
-    /// Wire key: `nextFundingTime`; optional.
-    #[serde(rename = "nextFundingTime", skip_serializing_if = "Option::is_none")]
-    pub next_funding_time: Option<i64>,
     /// Exact `fundingIntervalHours` wire field.
     /// Wire key: `fundingIntervalHours`; optional.
     #[serde(

@@ -17,6 +17,7 @@ pub(crate) mod request;
 mod response_rates;
 pub(crate) mod sapi;
 pub(crate) mod sapi_error_codes;
+pub(crate) mod selection;
 pub(crate) mod socket;
 mod socket_handshake;
 mod socket_uri;

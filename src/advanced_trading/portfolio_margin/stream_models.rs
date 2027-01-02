@@ -74,10 +74,10 @@ pub struct AccountUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar and shows empty for UM.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
@@ -847,10 +847,10 @@ pub struct OrderTradeUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar and shows empty for UM.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `o` wire field.
     /// Wire key: `o`; required.
     #[serde(rename = "o")]

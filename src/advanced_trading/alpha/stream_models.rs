@@ -250,10 +250,10 @@ pub struct AllTokens24hTickerStreamEvent {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct AllTokens24hTickerStreamEventDItem {
-    /// Exact `ca` wire field.
+    /// The token's contract address and the chain it is on.
     /// Wire key: `ca`; required.
     #[serde(rename = "ca")]
-    pub ca: String,
+    pub ca: crate::StatedIdentity<super::TokenContract>,
     /// Exact `cnt24` wire field.
     /// Wire key: `cnt24`; optional.
     #[serde(rename = "cnt24", skip_serializing_if = "Option::is_none")]
@@ -570,10 +570,10 @@ pub struct KlineStreamEventK {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct ContractKlineStreamEvent {
-    /// Exact `ca` wire field.
+    /// The token's contract address and the chain it is on.
     /// Wire key: `ca`; optional.
     #[serde(rename = "ca", skip_serializing_if = "Option::is_none")]
-    pub ca: Option<String>,
+    pub ca: Option<super::TokenContract>,
     /// Exact `e` wire field.
     /// Wire key: `e`; required.
     #[serde(rename = "e")]

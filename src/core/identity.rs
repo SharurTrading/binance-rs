@@ -73,13 +73,17 @@ identity!(
     |s: &str| !s.is_empty() && !s.chars().any(char::is_control)
 );
 
-/// An identity as an event states it, kept even when the venue sends a form its type refuses.
+/// An identity as the venue states it, kept even in a form that its type refuses.
 ///
-/// An order event can be the only push that reports a fill, and one balance or position row
-/// must not cost a whole account statement. A readable statement is validated as `T`. Any
-/// other JSON, such as a number, an empty string or a client order ID outside the documented
-/// grammar, stays in `Unreadable` exactly as sent, and the rest of the event is delivered with
-/// it. The consumer decides what such a statement means for that order or row alone.
+/// An order event can be the only push that reports a fill, one balance or position row must
+/// not cost a whole account statement, and one token not a whole list. A readable statement is
+/// validated as `T`. Any other JSON, such as a number, an empty string or a client order ID
+/// outside the documented grammar, stays in `Unreadable` exactly as sent, and the rest of the
+/// message is delivered with it. The consumer decides what such a statement means for that
+/// order or row alone.
+///
+/// An identity that Binance documents as text without a grammar, such as an account alias, is a
+/// `StatedIdentity<String>`: any text is `Named`, even an empty one, and other JSON `Unreadable`.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum StatedIdentity<T> {

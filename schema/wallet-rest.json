@@ -3159,7 +3159,9 @@
                             "type": "string"
                           },
                           "contractAddress": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::StatedIdentity<String>",
+                            "description": "Contract address, which Binance documents as text without a grammar."
                           },
                           "denomination": {
                             "type": "integer",

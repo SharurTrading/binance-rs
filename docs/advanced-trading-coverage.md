@@ -127,6 +127,29 @@ its page allows, or ends before it starts:
 
 The two `userTrades` reads also refuse a `fromId` beside either time, as their pages say.
 
+Checked **2027-01-02** against the English and Chinese notes of every read, the client also refuses:
+
+| Read under `/papi/v1/` | Refused | What its page says |
+| --- | --- | --- |
+| [`cm/userTrades`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#cm-account-trade-list) | `symbol` with `pair`, or neither; `pair` with `fromId` | One of them must be sent, not both, and `pair` and `fromId` "cannot be sent together" |
+| [`cm/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-cm-orders) | `symbol` with `pair`, or neither | One of them must be sent. Only the Chinese note adds that both cannot be |
+| Reads of one order, its amendments or one order list | Neither the venue's id nor the client's | One of them must be sent. Both are sent: where a page says what happens then, `orderId` prevails |
+| [`margin/marginLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-loan-record), [`margin/repayLoan`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-margin-repay-record) | Neither `txId` nor `startTime` | One of them must be sent. Both are sent: `txId` takes precedence |
+
+The client sends these and leaves the decision to Binance:
+
+- [`cm/positionRisk`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information) with both `marginAsset` and
+  `pair`. The sources conflict: its Chinese note asks not to provide both, its English note says
+  nothing of it, and the example request of the
+  [same COIN-M read](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-api/trade#position-information)
+  on the WebSocket API has both.
+- [`um/allOrders`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-all-um-orders) without an `orderId`. Its Chinese note asks for
+  an `orderId` or an `origClientOrderId`, but the read has no second parameter, and the English
+  note says that it then returns the most recent orders.
+
+The page of [`margin/orderList`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#query-margin-accounts-oco) describes the client's id as
+`listClientOrderId` but names the parameter `origClientOrderId`, so the client sends that one.
+
 Binance applies the limits that depend on its clock or on prices. The English and Chinese notes
 of a page do not always agree:
 
@@ -231,7 +254,9 @@ define public unsigned BAPI data on `www.binance.com` and the native
 from token display names. Token metadata, all 13 native streams, full-depth
 `lastUpdateId`/`U`/`u`/`pu`, and twelve-column klines are retained exactly.
 UI-only partial depth and full depth remain distinct kinds; no local book is
-built, synchronized or substituted for the other kind.
+built, synchronized or substituted for the other kind. A
+[contract kline stream](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams/~#contract-kline-stream)
+is subscribed with its address and chain ID in lowercase, as the page names it.
 
 Alpha's current pages specify no numeric weight or message ceiling. The Alpha
 pool therefore imposes no invented venue ceiling, retains venue cooldowns, and
@@ -336,8 +361,9 @@ resubscription, renewal, mutation replay or background runtime is hidden.
 Known malformed financial evidence fails, except for some
 [identities that their type refuses](behaviour-guide.md#identities-on-stream-events). These
 stay on the event as sent: every symbol, asset and client order ID of an order, fill,
-balance, liability or position event, each token's name in Alpha's `tickerList`, and the
-reference-only asset code of the Stocks `price`, `tradability` and `tradingStatus` events.
+balance, liability or position event, the account alias, each token's name and contract in
+Alpha's `tickerList`, and the reference-only asset code of the Stocks `price`, `tradability`
+and `tradingStatus` events.
 Future events/fields remain redacted native evidence. Raw frames carry no fabricated
 combined-stream identity. A `RecordLoss` names the redacted combined-stream name its
 envelope carried, and none for a raw or execution frame. For a known event it also names

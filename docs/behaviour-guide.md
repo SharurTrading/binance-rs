@@ -205,10 +205,10 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
 - A field that no model names is kept with its event, or with the reply that holds it.
   A number in such a field keeps every digit, whatever its size.
 - An event that reports an order, a fill, a balance, a liability, a position or a liquidation
-  is not lost when only a symbol, an asset or a client order ID in it is unreadable. It
-  arrives with that [identity as sent](#identities-on-stream-events). So do Alpha's list of
-  all tokens with an unreadable token name, and three Stocks market events with an unreadable
-  asset code.
+  is not lost when only a symbol, an asset, a client order ID or the account alias in it is
+  unreadable. It arrives with that [identity as sent](#identities-on-stream-events). So do
+  Alpha's list of all tokens with an unreadable token name or contract, and three Stocks market
+  events with an unreadable asset code.
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -576,16 +576,30 @@ Stocks and Alpha market events that are kept for the reason given there.
 | [Spot](https://developers.binance.com/en/docs/products/spot/user-data-stream) | `executionReport` (`s`, `c`, `C`, `N`, `Cs`), `listStatus` (`s`, `C`, and each order's `s` and `c`), `outboundAccountPosition`, `balanceUpdate`, `externalLockUpdate` (`a`) |
 | Margin ([trades](https://developers.binance.com/en/docs/products/margin-trading/trade-data-stream), [risk](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)) | `executionReport` and `listStatus` as on Spot, `outboundAccountPosition`, `balanceUpdate`, `USER_LIABILITY_CHANGE`, `liabilityChange` (`a`) |
 | [Stocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream) | `orderReport` (`ai`, `b`, `q`), and the internal asset code, which Binance marks as [reference only](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams), of `price` (each rate's `ac`), `tradability` and `tradingStatus` (`assetCode`) |
-| [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams) | `tickerList` (each token's `s`): one push lists every token, and a token's name is not Binance's choice |
+| [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams) | `tickerList` (each token's `s` and `ca`): one push lists every token, and a token's name and contract are not Binance's choice |
 
 Every other symbol and asset on an event, such as the symbol of a price, a depth update or a
 leverage change, is a `Symbol` or an `Asset`, and one that the type refuses makes the event a
 `RecordLoss` that names the field. Portfolio Margin Pro's events carry none of these
 identities: their `s` is a risk level. On a Stocks `orderReport`, `s` is the order's status.
 
-Order ids, the account alias `i` of COIN-M and Portfolio Margin events, and the contract
-address `ca` of an Alpha token are not of these three kinds. They are plain numbers or text,
-and one of the wrong JSON type makes its event a `RecordLoss`.
+The account alias `i` of COIN-M's `ACCOUNT_UPDATE`, `MARGIN_CALL` and `ORDER_TRADE_UPDATE`, and
+of Portfolio Margin's `ACCOUNT_UPDATE` and `ORDER_TRADE_UPDATE`, is kept as sent too. Binance
+[documents it](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams)
+as text without a grammar, and Portfolio Margin
+[shows it empty](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/ws-streams)
+for UM, so any text is `Named` and only other JSON is `Unreadable`.
+
+An Alpha stream states a token's contract `ca` as `address@chain`, which is a `TokenContract`. On
+a contract's candle it is refused like the symbol of any other price. The
+[token list](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#token-list)
+read over REST also keeps each token's `symbol` as sent. It states a `contractAddress` without a
+chain, as Wallet's
+[coin list](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#all-coins-information)
+does. Neither page gives an address a grammar, so any text is `Named` there as well.
+
+Order ids are plain numbers, or plain text on Stocks, and one of the wrong JSON type makes its
+event a `RecordLoss`.
 
 `Symbol` and `Asset` refuse an empty value and control characters, and so do the client
 order IDs of Spot and Margin. Options symbols and client order IDs also refuse spaces. On

@@ -6,8 +6,8 @@
 //!
 //! An event that reports an order, a fill, a balance, a liability or a position can be the only
 //! push that does, so a symbol, asset or client order ID its type refuses stays on the event
-//! exactly as the venue sent it. So do a token's name in Alpha's list of all tokens and the
-//! reference-only asset codes of Stocks market events. Any other refused identity is a loss
+//! exactly as the venue sent it. So do a token's name and contract in Alpha's list of all tokens
+//! and the reference-only asset codes of Stocks market events. Any other refused identity is a loss
 //! that names the field.
 
 #![allow(
@@ -214,14 +214,16 @@ events_keep_a_refused_identity!(
 );
 
 events_keep_a_refused_identity!(
-    /// One push lists every token, and a token's name on its chain is not Binance's choice:
+    /// One push lists every token, and neither a token's name nor its contract address is
+    /// Binance's choice:
     /// <https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams>
-    an_alpha_token_list_arrives_with_a_token_name_the_type_refuses,
+    an_alpha_token_list_arrives_with_a_token_identity_the_type_refuses,
     alpha::event_payloads::Payload,
     |frame| alpha::event_payloads::decode(Some("allTokens24hTickerStream"), frame),
     "alpha",
     [
         AllTokens24hTickerStream, "allTokens24hTickerStream", "/d/0/s", event => Some(&event.d[0].s);
+        AllTokens24hTickerStream, "allTokens24hTickerStream", "/d/0/ca", event => Some(&event.d[0].ca);
     ]
 );
 
@@ -382,6 +384,7 @@ fn any_other_event_names_the_identity_the_type_refuses() {
         ("tradeStream", "/s", "s"),
         ("klineStream", "/s", "s"),
         ("klineStream", "/k/s", "k.s"),
+        ("contractKlineStream", "/ca", "ca"),
         ("bookTickerStream", "/s", "s"),
         ("allBookTickerStream", "/s", "s"),
         ("miniTickerStream", "/s", "s"),

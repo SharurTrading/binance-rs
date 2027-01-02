@@ -827,7 +827,7 @@ pub struct IndexKlineCandlestickStreamsEventK {
 }
 
 /// Provider alternatives for `IndexPriceStreamEvent`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum IndexPriceStreamEvent {
@@ -835,6 +835,22 @@ pub enum IndexPriceStreamEvent {
     IndexName(Box<IndexPriceStreamEventIndexName>),
     /// Wire alternative 2.
     SymbolName(Box<IndexPriceStreamEventSymbolName>),
+}
+impl<'de> Deserialize<'de> for IndexPriceStreamEvent {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = crate::core::decode::whole_part(d)?;
+        if crate::core::decode::part_tag(&value, "e")? != "indexPriceUpdate" {
+            return Err(crate::core::decode::refused_member(
+                "e",
+                "the event name indexPriceUpdate",
+            ));
+        }
+        if value.get("i").is_none_or(serde_json::Value::is_null) && value.get("s").is_some() {
+            crate::core::decode::decode_part(&value).map(|v| Self::SymbolName(Box::new(v)))
+        } else {
+            crate::core::decode::decode_part(&value).map(|v| Self::IndexName(Box::new(v)))
+        }
+    }
 }
 
 /// Provider-native `IndexPriceStreamEventIndexName` payload.
@@ -1698,10 +1714,10 @@ pub struct AccountUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
@@ -2178,10 +2194,10 @@ pub struct MarginCallEvent {
     /// Wire key: `E`; required.
     #[serde(rename = "E")]
     pub upper_e: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `cw` wire field.
     /// Wire key: `cw`; optional.
     #[serde(
@@ -2282,10 +2298,10 @@ pub struct OrderTradeUpdateEvent {
     /// Wire key: `T`; required.
     #[serde(rename = "T")]
     pub upper_t: i64,
-    /// Exact `i` wire field.
+    /// Account alias, which Binance documents as text without a grammar.
     /// Wire key: `i`; optional.
     #[serde(rename = "i", skip_serializing_if = "Option::is_none")]
-    pub i: Option<String>,
+    pub i: Option<crate::StatedIdentity<String>>,
     /// Exact `o` wire field.
     /// Wire key: `o`; required.
     #[serde(rename = "o")]

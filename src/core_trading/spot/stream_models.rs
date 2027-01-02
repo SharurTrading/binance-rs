@@ -1018,7 +1018,7 @@ pub struct ExecutionReportEvent {
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
     pub s: crate::StatedIdentity<crate::Symbol>,
-    /// Client order ID. The venue states null when it ends one side of an OCO because the other side filled.
+    /// Client order ID. `None` when the venue states null, as it does when it ends one side of an OCO because the other side filled, or leaves the field out.
     /// Wire key: `c`; optional.
     #[serde(rename = "c", skip_serializing_if = "Option::is_none")]
     pub c: Option<crate::StatedIdentity<crate::spot::ClientOrderId>>,
@@ -1071,7 +1071,7 @@ pub struct ExecutionReportEvent {
     pub g: Option<i64>,
     /// Exact `C` wire field.
     /// Wire key: `C`; optional.
-    /// `None` when the report cancels no order, which the official example shows as an empty value.
+    /// `None` when the report states no ID here: the value is empty, as in the official example, or the field is absent.
     #[serde(
         rename = "C",
         default,

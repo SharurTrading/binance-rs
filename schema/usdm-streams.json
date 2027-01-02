@@ -5007,7 +5007,8 @@
                 ]
               },
               "S": {
-                "type": "string"
+                "type": "string",
+                "x-rust-type": "crate::StatedIdentity<crate::Symbol>"
               }
             },
             "type": "object",

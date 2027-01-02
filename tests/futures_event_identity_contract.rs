@@ -150,6 +150,7 @@ events_keep_a_refused_identity!(usdm_events_arrive_with_an_identity_the_type_ref
     ConditionalOrderTriggerReject, "conditionalOrderTriggerReject", "/or/s", reject => reject.or.s;
     AccountUpdate, "accountUpdate", "/a/B/0/a", update => update.a.balances.as_ref().unwrap()[0].a;
     AccountUpdate, "accountUpdate", "/a/P/0/s", update => update.a.positions.as_ref().unwrap()[0].s;
+    AccountUpdate, "accountUpdate", "/a/S", update => update.a.upper_s.as_ref().unwrap();
     MarginCall, "marginCall", "/p/0/s", call => call.p[0].s;
 ]);
 events_keep_a_refused_identity!(coinm_events_arrive_with_an_identity_the_type_refuses, coinm, "coinm", [
@@ -161,6 +162,7 @@ events_keep_a_refused_identity!(coinm_events_arrive_with_an_identity_the_type_re
     ConditionalOrderTriggerReject, "conditionalOrderTriggerReject", "/or/s", reject => reject.or.s;
     AccountUpdate, "accountUpdate", "/a/B/0/a", update => update.a.balances.as_ref().unwrap()[0].a;
     AccountUpdate, "accountUpdate", "/a/P/0/s", update => update.a.positions.as_ref().unwrap()[0].s;
+    AccountUpdate, "accountUpdate", "/a/S", update => update.a.upper_s.as_ref().unwrap();
     MarginCall, "marginCall", "/p/0/s", call => call.p.as_ref().unwrap()[0].s.as_ref().unwrap();
 ]);
 

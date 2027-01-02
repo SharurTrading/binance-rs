@@ -158,7 +158,7 @@
           },
           "c": {
             "type": "string",
-            "description": "Client order ID. The venue states null when it ends one side of an OCO because the other side filled.",
+            "description": "Client order ID. `None` when the venue states null, as it does when it ends one side of an OCO because the other side filled, or leaves the field out.",
             "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>",
             "nullable": true,
             "x-rust-optional": true
@@ -207,7 +207,7 @@
             "x-rust-type": "crate::StatedIdentity<crate::margin::ClientOrderId>",
             "x-rust-optional": true,
             "x-deserialize-with": "crate::core::wire::stated_option_empty",
-            "x-empty-string-meaning": "`None` when the report cancels no order, which the official example shows as an empty value."
+            "x-empty-string-meaning": "`None` when the report states no ID here: the value is empty, as in the official example, or the field is absent."
           },
           "x": {
             "type": "string",

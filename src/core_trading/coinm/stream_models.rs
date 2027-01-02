@@ -1726,7 +1726,7 @@ pub struct AccountUpdateEventA {
     /// Exact `S` wire field.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
-    pub upper_s: Option<String>,
+    pub upper_s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,

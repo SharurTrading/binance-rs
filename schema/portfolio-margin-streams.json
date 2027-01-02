@@ -456,7 +456,7 @@
           "c": {
             "type": "string",
             "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>",
-            "description": "Client order ID. `None` when the venue states null, as Spot does for the side of an OCO that it ends itself.",
+            "description": "Client order ID. `None` when the venue states null, as Spot does for the side of an OCO that it ends itself, or leaves the field out.",
             "nullable": true,
             "x-rust-optional": true
           },
@@ -496,7 +496,7 @@
             "x-rust-type": "crate::StatedIdentity<crate::ClientOrderId>",
             "x-rust-optional": true,
             "x-deserialize-with": "crate::core::wire::stated_option_empty",
-            "x-empty-string-meaning": "`None` when the report cancels no order, which the official example shows as an empty value."
+            "x-empty-string-meaning": "`None` when the report states no ID here: the value is empty, as in the official example, or the field is absent."
           },
           "x": {
             "type": "string"

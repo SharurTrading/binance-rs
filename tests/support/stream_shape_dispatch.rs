@@ -142,8 +142,7 @@ fn check_5(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::advanced_trading::stocks::stream_models::PriceStreamEvent" => {
             typed::<binance_client::advanced_trading::stocks::stream_models::PriceStreamEvent>(
-                value,
-                |_| false,
+                value, unknown_19,
             )
         }
         "binance_client::advanced_trading::stocks::stream_models::QuoteStreamEvent" => {
@@ -154,14 +153,12 @@ fn check_5(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::advanced_trading::stocks::stream_models::TradabilityStreamEvent" => {
             typed::<binance_client::advanced_trading::stocks::stream_models::TradabilityStreamEvent>(
-                value,
-                |_| false,
+                value, unknown_20,
             )
         }
         "binance_client::advanced_trading::stocks::stream_models::TradingStatusStreamEvent" => {
             typed::<binance_client::advanced_trading::stocks::stream_models::TradingStatusStreamEvent>(
-                value,
-                |_| false,
+                value, unknown_21,
             )
         }
         "binance_client::core_trading::coinm::stream_models::AccountConfigUpdateEvent" => {
@@ -175,12 +172,12 @@ fn check_5(model: &str, value: Value) -> Result<(), String> {
 }
 fn check_6(model: &str, value: Value) -> Result<(), String> {
     match model{
-        "binance_client::core_trading::coinm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AccountUpdateEvent>(value,unknown_21),
+        "binance_client::core_trading::coinm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AccountUpdateEvent>(value,unknown_25),
         "binance_client::core_trading::coinm::stream_models::AggregateTradeStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AggregateTradeStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent>(value,unknown_23),
+        "binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent>(value,unknown_27),
         "binance_client::core_trading::coinm::stream_models::AllBookTickersStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AllBookTickersStreamEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,unknown_25),
-        "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_27),
+        "binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,unknown_29),
+        "binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_31),
         "binance_client::core_trading::coinm::stream_models::ContinuousContractKlineCandlestickStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ContinuousContractKlineCandlestickStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::ContractInfoStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ContractInfoStreamEvent>(value,|_|false),
         _=>check_7(model,value),
@@ -202,11 +199,11 @@ fn check_7(model: &str, value: Value) -> Result<(), String> {
 fn check_8(model: &str, value: Value) -> Result<(), String> {
     match model{
         "binance_client::core_trading::coinm::stream_models::ListenKeyExpiredEvent"=>typed::<binance_client::core_trading::coinm::stream_models::ListenKeyExpiredEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::MarginCallEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarginCallEvent>(value,unknown_29),
+        "binance_client::core_trading::coinm::stream_models::MarginCallEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarginCallEvent>(value,unknown_33),
         "binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarkPriceKlineCandlestickStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent>(value,|_|false),
-        "binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent>(value,unknown_31),
-        "binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent>(value,unknown_33),
+        "binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent>(value,unknown_35),
+        "binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent>(value,unknown_37),
         "binance_client::core_trading::coinm::stream_models::PartialBookDepthStreamsEvent"=>typed::<binance_client::core_trading::coinm::stream_models::PartialBookDepthStreamsEvent>(value,|_|false),
         "binance_client::core_trading::coinm::stream_models::StrategyUpdateEvent"=>typed::<binance_client::core_trading::coinm::stream_models::StrategyUpdateEvent>(value,|_|false),
         _=>check_9(model,value),
@@ -215,13 +212,13 @@ fn check_8(model: &str, value: Value) -> Result<(), String> {
 fn check_9(model: &str, value: Value) -> Result<(), String> {
     match model{
         "binance_client::core_trading::usdm::stream_models::AccountConfigUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AccountConfigUpdateEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AccountUpdateEvent>(value,unknown_37),
+        "binance_client::core_trading::usdm::stream_models::AccountUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AccountUpdateEvent>(value,unknown_41),
         "binance_client::core_trading::usdm::stream_models::AggregateTradeStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AggregateTradeStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent>(value,unknown_39),
+        "binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent>(value,unknown_43),
         "binance_client::core_trading::usdm::stream_models::AllBookTickersStreamEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AllBookTickersStreamEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,unknown_41),
+        "binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent>(value,unknown_45),
         "binance_client::core_trading::usdm::stream_models::CompositeIndexSymbolInformationStreamsEvent"=>typed::<binance_client::core_trading::usdm::stream_models::CompositeIndexSymbolInformationStreamsEvent>(value,|_|false),
-        "binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_43),
+        "binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent"=>typed::<binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent>(value,unknown_47),
         _=>check_10(model,value),
     }
 }
@@ -242,7 +239,7 @@ fn check_11(model: &str, value: Value) -> Result<(), String> {
     match model {
         "binance_client::core_trading::usdm::stream_models::LiquidationOrderStreamsEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::LiquidationOrderStreamsEvent>(
-                value, unknown_45,
+                value, unknown_49,
             )
         }
         "binance_client::core_trading::usdm::stream_models::ListenKeyExpiredEvent" => {
@@ -253,7 +250,7 @@ fn check_11(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::core_trading::usdm::stream_models::MarginCallEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::MarginCallEvent>(
-                value, unknown_47,
+                value, unknown_51,
             )
         }
         "binance_client::core_trading::usdm::stream_models::MarkPriceStreamEvent" => {
@@ -264,7 +261,7 @@ fn check_11(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent>(
-                value, unknown_49,
+                value, unknown_53,
             )
         }
         "binance_client::core_trading::usdm::stream_models::PartialBookDepthStreamsEvent" => {
@@ -292,7 +289,7 @@ fn check_12(model: &str, value: Value) -> Result<(), String> {
     match model {
         "binance_client::core_trading::usdm::stream_models::TradeLiteEvent" => {
             typed::<binance_client::core_trading::usdm::stream_models::TradeLiteEvent>(
-                value, unknown_50,
+                value, unknown_54,
             )
         }
         "binance_client::core_trading::usdm::stream_models::TradingSessionStreamEvent" => {
@@ -304,19 +301,19 @@ fn check_12(model: &str, value: Value) -> Result<(), String> {
         "binance_client::margin::event_payloads::UserPayload" => known(
             &binance_client::margin::event_payloads::user_payload(value)
                 .map_err(|e| e.to_string())?,
-            unknown_60,
+            unknown_64,
         ),
         "binance_client::margin::stream_models::BalanceUpdateEvent" => {
-            typed::<binance_client::margin::stream_models::BalanceUpdateEvent>(value, unknown_54)
+            typed::<binance_client::margin::stream_models::BalanceUpdateEvent>(value, unknown_58)
         }
         "binance_client::margin::stream_models::ExecutionReportEvent" => {
-            typed::<binance_client::margin::stream_models::ExecutionReportEvent>(value, unknown_57)
+            typed::<binance_client::margin::stream_models::ExecutionReportEvent>(value, unknown_61)
         }
         "binance_client::margin::stream_models::LiabilityChangeEvent" => {
-            typed::<binance_client::margin::stream_models::LiabilityChangeEvent>(value, unknown_52)
+            typed::<binance_client::margin::stream_models::LiabilityChangeEvent>(value, unknown_56)
         }
         "binance_client::margin::stream_models::ListStatusEvent" => {
-            typed::<binance_client::margin::stream_models::ListStatusEvent>(value, unknown_59)
+            typed::<binance_client::margin::stream_models::ListStatusEvent>(value, unknown_63)
         }
         "binance_client::margin::stream_models::ListenKeyExpiredEvent" => {
             typed::<binance_client::margin::stream_models::ListenKeyExpiredEvent>(value, |_| false)
@@ -336,12 +333,12 @@ fn check_13(model: &str, value: Value) -> Result<(), String> {
         ),
         "binance_client::margin::stream_models::OutboundAccountPositionEvent" => {
             typed::<binance_client::margin::stream_models::OutboundAccountPositionEvent>(
-                value, unknown_56,
+                value, unknown_60,
             )
         }
         "binance_client::margin::stream_models::UserLiabilityChangeEvent" => {
             typed::<binance_client::margin::stream_models::UserLiabilityChangeEvent>(
-                value, unknown_53,
+                value, unknown_57,
             )
         }
         "binance_client::options::stream_models::AccountUpdateEvent" => {
@@ -349,7 +346,7 @@ fn check_13(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::options::stream_models::BalancePositionUpdateEvent" => {
             typed::<binance_client::options::stream_models::BalancePositionUpdateEvent>(
-                value, unknown_63,
+                value, unknown_67,
             )
         }
         "binance_client::options::stream_models::DiffBookDepthStreamsEvent" => typed::<
@@ -388,7 +385,7 @@ fn check_14(model: &str, value: Value) -> Result<(), String> {
         }
         "binance_client::options::stream_models::OrderTradeUpdateEvent" => {
             typed::<binance_client::options::stream_models::OrderTradeUpdateEvent>(
-                value, unknown_65,
+                value, unknown_69,
             )
         }
         "binance_client::options::stream_models::PartialBookDepthStreamsEvent" => {
@@ -415,7 +412,7 @@ fn check_15(model: &str, value: Value) -> Result<(), String> {
             typed::<binance_client::spot::stream_models::AvgPriceEvent>(value, |_| false)
         }
         "binance_client::spot::stream_models::BalanceUpdateEvent" => {
-            typed::<binance_client::spot::stream_models::BalanceUpdateEvent>(value, unknown_66)
+            typed::<binance_client::spot::stream_models::BalanceUpdateEvent>(value, unknown_70)
         }
         "binance_client::spot::stream_models::BlockTradeEvent" => {
             typed::<binance_client::spot::stream_models::BlockTradeEvent>(value, |_| false)
@@ -437,10 +434,10 @@ fn check_15(model: &str, value: Value) -> Result<(), String> {
 fn check_16(model: &str, value: Value) -> Result<(), String> {
     match model {
         "binance_client::spot::stream_models::ExecutionReportEvent" => {
-            typed::<binance_client::spot::stream_models::ExecutionReportEvent>(value, unknown_67)
+            typed::<binance_client::spot::stream_models::ExecutionReportEvent>(value, unknown_71)
         }
         "binance_client::spot::stream_models::ExternalLockUpdateEvent" => {
-            typed::<binance_client::spot::stream_models::ExternalLockUpdateEvent>(value, unknown_68)
+            typed::<binance_client::spot::stream_models::ExternalLockUpdateEvent>(value, unknown_72)
         }
         "binance_client::spot::stream_models::KlineEvent" => {
             typed::<binance_client::spot::stream_models::KlineEvent>(value, |_| false)
@@ -449,14 +446,14 @@ fn check_16(model: &str, value: Value) -> Result<(), String> {
             typed::<binance_client::spot::stream_models::KlineOffsetEvent>(value, |_| false)
         }
         "binance_client::spot::stream_models::ListStatusEvent" => {
-            typed::<binance_client::spot::stream_models::ListStatusEvent>(value, unknown_70)
+            typed::<binance_client::spot::stream_models::ListStatusEvent>(value, unknown_74)
         }
         "binance_client::spot::stream_models::MiniTickerEvent" => {
             typed::<binance_client::spot::stream_models::MiniTickerEvent>(value, |_| false)
         }
         "binance_client::spot::stream_models::OutboundAccountPositionEvent" => {
             typed::<binance_client::spot::stream_models::OutboundAccountPositionEvent>(
-                value, unknown_72,
+                value, unknown_76,
             )
         }
         "binance_client::spot::stream_models::PartialBookDepthEvent" => {
@@ -625,53 +622,94 @@ fn unknown_16(
 fn unknown_17(
     value: &binance_client::advanced_trading::stocks::stream_models::OrderReportStreamEvent,
 ) -> bool {
-    matches!(&value.b, binance_client::StatedIdentity::Unreadable(_))
+    value
+        .ai
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+        || matches!(&value.b, binance_client::StatedIdentity::Unreadable(_))
         || matches!(&value.q, binance_client::StatedIdentity::Unreadable(_))
 }
 
 fn unknown_18(
+    value: &binance_client::advanced_trading::stocks::stream_models::PriceStreamEventRatesItem,
+) -> bool {
+    value
+        .ac
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+}
+
+fn unknown_19(
+    value: &binance_client::advanced_trading::stocks::stream_models::PriceStreamEvent,
+) -> bool {
+    value.rates.iter().any(unknown_18)
+}
+
+fn unknown_20(
+    value: &binance_client::advanced_trading::stocks::stream_models::TradabilityStreamEvent,
+) -> bool {
+    value
+        .asset_code
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+}
+
+fn unknown_21(
+    value: &binance_client::advanced_trading::stocks::stream_models::TradingStatusStreamEvent,
+) -> bool {
+    value
+        .asset_code
+        .as_ref()
+        .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
+}
+
+fn unknown_22(
     value: &binance_client::core_trading::coinm::stream_models::AccountUpdateEventAUpperBItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_19(
+fn unknown_23(
     value: &binance_client::core_trading::coinm::stream_models::AccountUpdateEventAUpperPItem,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_20(
+fn unknown_24(
     value: &binance_client::core_trading::coinm::stream_models::AccountUpdateEventA,
 ) -> bool {
     value
         .balances
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_18))
+        .is_some_and(|item| item.iter().any(unknown_22))
         || value
             .positions
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_19))
+            .is_some_and(|item| item.iter().any(unknown_23))
+        || value
+            .upper_s
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_21(
+fn unknown_25(
     value: &binance_client::core_trading::coinm::stream_models::AccountUpdateEvent,
 ) -> bool {
-    unknown_20(&value.a)
+    unknown_24(&value.a)
 }
 
-fn unknown_22(
+fn unknown_26(
     value: &binance_client::core_trading::coinm::stream_models::AlgoUpdateEventO,
 ) -> bool {
     matches!(&value.caid, binance_client::StatedIdentity::Unreadable(_))
         || matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_23(value: &binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent) -> bool {
-    unknown_22(&value.o)
+fn unknown_27(value: &binance_client::core_trading::coinm::stream_models::AlgoUpdateEvent) -> bool {
+    unknown_26(&value.o)
 }
 
-fn unknown_24(
+fn unknown_28(
     value:&binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEventO,
 ) -> bool {
     value
@@ -684,25 +722,25 @@ fn unknown_24(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_25(
+fn unknown_29(
     value:&binance_client::core_trading::coinm::stream_models::AllMarketLiquidationOrderStreamsEvent,
 ) -> bool {
-    unknown_24(&value.o)
+    unknown_28(&value.o)
 }
 
-fn unknown_26(
+fn unknown_30(
     value:&binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEventOr,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_27(
+fn unknown_31(
     value: &binance_client::core_trading::coinm::stream_models::ConditionalOrderTriggerRejectEvent,
 ) -> bool {
-    unknown_26(&value.or)
+    unknown_30(&value.or)
 }
 
-fn unknown_28(
+fn unknown_32(
     value: &binance_client::core_trading::coinm::stream_models::MarginCallEventPItem,
 ) -> bool {
     value
@@ -711,14 +749,14 @@ fn unknown_28(
         .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_29(value: &binance_client::core_trading::coinm::stream_models::MarginCallEvent) -> bool {
+fn unknown_33(value: &binance_client::core_trading::coinm::stream_models::MarginCallEvent) -> bool {
     value
         .p
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_28))
+        .is_some_and(|item| item.iter().any(unknown_32))
 }
 
-fn unknown_30(
+fn unknown_34(
     value: &binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEventO,
 ) -> bool {
     value
@@ -731,13 +769,13 @@ fn unknown_30(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_31(
+fn unknown_35(
     value: &binance_client::core_trading::coinm::stream_models::MarketLiquidationOrderStreamsEvent,
 ) -> bool {
-    unknown_30(&value.o)
+    unknown_34(&value.o)
 }
 
-fn unknown_32(
+fn unknown_36(
     value: &binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEventO,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -748,53 +786,57 @@ fn unknown_32(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_33(
+fn unknown_37(
     value: &binance_client::core_trading::coinm::stream_models::OrderTradeUpdateEvent,
 ) -> bool {
-    unknown_32(&value.o)
+    unknown_36(&value.o)
 }
 
-fn unknown_34(
+fn unknown_38(
     value: &binance_client::core_trading::usdm::stream_models::AccountUpdateEventAUpperBItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_35(
+fn unknown_39(
     value: &binance_client::core_trading::usdm::stream_models::AccountUpdateEventAUpperPItem,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_36(
+fn unknown_40(
     value: &binance_client::core_trading::usdm::stream_models::AccountUpdateEventA,
 ) -> bool {
     value
         .balances
         .as_ref()
-        .is_some_and(|item| item.iter().any(unknown_34))
+        .is_some_and(|item| item.iter().any(unknown_38))
         || value
             .positions
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_35))
+            .is_some_and(|item| item.iter().any(unknown_39))
+        || value
+            .upper_s
+            .as_ref()
+            .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_37(
+fn unknown_41(
     value: &binance_client::core_trading::usdm::stream_models::AccountUpdateEvent,
 ) -> bool {
-    unknown_36(&value.a)
+    unknown_40(&value.a)
 }
 
-fn unknown_38(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEventO) -> bool {
+fn unknown_42(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEventO) -> bool {
     matches!(&value.caid, binance_client::StatedIdentity::Unreadable(_))
         || matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_39(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent) -> bool {
-    unknown_38(&value.o)
+fn unknown_43(value: &binance_client::core_trading::usdm::stream_models::AlgoUpdateEvent) -> bool {
+    unknown_42(&value.o)
 }
 
-fn unknown_40(
+fn unknown_44(
     value:&binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEventO,
 ) -> bool {
     value
@@ -807,29 +849,29 @@ fn unknown_40(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_41(
+fn unknown_45(
     value:&binance_client::core_trading::usdm::stream_models::AllMarketLiquidationOrderStreamsEvent,
 ) -> bool {
-    value.o.as_ref().is_some_and(unknown_40)
+    value.o.as_ref().is_some_and(unknown_44)
         || value
             .ps
             .as_ref()
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_42(
+fn unknown_46(
     value: &binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEventOr,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_43(
+fn unknown_47(
     value: &binance_client::core_trading::usdm::stream_models::ConditionalOrderTriggerRejectEvent,
 ) -> bool {
-    unknown_42(&value.or)
+    unknown_46(&value.or)
 }
 
-fn unknown_44(
+fn unknown_48(
     value: &binance_client::core_trading::usdm::stream_models::LiquidationOrderStreamsEventO,
 ) -> bool {
     value
@@ -838,23 +880,23 @@ fn unknown_44(
         .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_45(
+fn unknown_49(
     value: &binance_client::core_trading::usdm::stream_models::LiquidationOrderStreamsEvent,
 ) -> bool {
-    value.o.as_ref().is_some_and(unknown_44)
+    value.o.as_ref().is_some_and(unknown_48)
 }
 
-fn unknown_46(
+fn unknown_50(
     value: &binance_client::core_trading::usdm::stream_models::MarginCallEventPItem,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_47(value: &binance_client::core_trading::usdm::stream_models::MarginCallEvent) -> bool {
-    value.p.iter().any(unknown_46)
+fn unknown_51(value: &binance_client::core_trading::usdm::stream_models::MarginCallEvent) -> bool {
+    value.p.iter().any(unknown_50)
 }
 
-fn unknown_48(
+fn unknown_52(
     value: &binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEventO,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -865,54 +907,54 @@ fn unknown_48(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_49(
+fn unknown_53(
     value: &binance_client::core_trading::usdm::stream_models::OrderTradeUpdateEvent,
 ) -> bool {
-    unknown_48(&value.o)
+    unknown_52(&value.o)
 }
 
-fn unknown_50(value: &binance_client::core_trading::usdm::stream_models::TradeLiteEvent) -> bool {
+fn unknown_54(value: &binance_client::core_trading::usdm::stream_models::TradeLiteEvent) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
         || matches!(&value.c, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_51(
+fn unknown_55(
     value: &binance_client::core_trading::margin::stream_models::LiabilityChangeEventUpperLItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_52(
+fn unknown_56(
     value: &binance_client::core_trading::margin::stream_models::LiabilityChangeEvent,
 ) -> bool {
-    value.upper_l.iter().any(unknown_51)
+    value.upper_l.iter().any(unknown_55)
 }
 
-fn unknown_53(
+fn unknown_57(
     value: &binance_client::core_trading::margin::stream_models::UserLiabilityChangeEvent,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_54(
+fn unknown_58(
     value: &binance_client::core_trading::margin::stream_models::BalanceUpdateEvent,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_55(
+fn unknown_59(
     value:&binance_client::core_trading::margin::stream_models::OutboundAccountPositionEventUpperBItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_56(
+fn unknown_60(
     value: &binance_client::core_trading::margin::stream_models::OutboundAccountPositionEvent,
 ) -> bool {
-    value.upper_b.iter().any(unknown_55)
+    value.upper_b.iter().any(unknown_59)
 }
 
-fn unknown_57(
+fn unknown_61(
     value: &binance_client::core_trading::margin::stream_models::ExecutionReportEvent,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -934,14 +976,14 @@ fn unknown_57(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_58(
+fn unknown_62(
     value: &binance_client::core_trading::margin::stream_models::ListStatusEventUpperOItem,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
         || matches!(&value.c, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_59(
+fn unknown_63(
     value: &binance_client::core_trading::margin::stream_models::ListStatusEvent,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -949,32 +991,32 @@ fn unknown_59(
             &value.upper_c,
             binance_client::StatedIdentity::Unreadable(_)
         )
-        || value.upper_o.iter().any(unknown_58)
+        || value.upper_o.iter().any(unknown_62)
 }
 
-fn unknown_60(value: &binance_client::core_trading::margin::event_payloads::UserPayload) -> bool {
-    match value {binance_client::core_trading::margin::event_payloads::UserPayload::LiabilityChange(item)=>unknown_52(item), binance_client::core_trading::margin::event_payloads::UserPayload::UserLiabilityChange(item)=>unknown_53(item), binance_client::core_trading::margin::event_payloads::UserPayload::BalanceUpdate(item)=>unknown_54(item), binance_client::core_trading::margin::event_payloads::UserPayload::OutboundAccountPosition(item)=>unknown_56(item), binance_client::core_trading::margin::event_payloads::UserPayload::ExecutionReport(item)=>unknown_57(item), binance_client::core_trading::margin::event_payloads::UserPayload::ListStatus(item)=>unknown_59(item), binance_client::core_trading::margin::event_payloads::UserPayload::Unknown(_)=>true, _=>false }
+fn unknown_64(value: &binance_client::core_trading::margin::event_payloads::UserPayload) -> bool {
+    match value {binance_client::core_trading::margin::event_payloads::UserPayload::LiabilityChange(item)=>unknown_56(item), binance_client::core_trading::margin::event_payloads::UserPayload::UserLiabilityChange(item)=>unknown_57(item), binance_client::core_trading::margin::event_payloads::UserPayload::BalanceUpdate(item)=>unknown_58(item), binance_client::core_trading::margin::event_payloads::UserPayload::OutboundAccountPosition(item)=>unknown_60(item), binance_client::core_trading::margin::event_payloads::UserPayload::ExecutionReport(item)=>unknown_61(item), binance_client::core_trading::margin::event_payloads::UserPayload::ListStatus(item)=>unknown_63(item), binance_client::core_trading::margin::event_payloads::UserPayload::Unknown(_)=>true, _=>false }
 }
 
-fn unknown_61(
+fn unknown_65(
     value:&binance_client::core_trading::options::stream_models::BalancePositionUpdateEventUpperBItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_62(
+fn unknown_66(
     value:&binance_client::core_trading::options::stream_models::BalancePositionUpdateEventUpperPItem,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_63(
+fn unknown_67(
     value: &binance_client::core_trading::options::stream_models::BalancePositionUpdateEvent,
 ) -> bool {
-    value.upper_b.iter().any(unknown_61) || value.upper_p.iter().any(unknown_62)
+    value.upper_b.iter().any(unknown_65) || value.upper_p.iter().any(unknown_66)
 }
 
-fn unknown_64(
+fn unknown_68(
     value: &binance_client::core_trading::options::stream_models::OrderTradeUpdateEventO,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -985,19 +1027,19 @@ fn unknown_64(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_65(
+fn unknown_69(
     value: &binance_client::core_trading::options::stream_models::OrderTradeUpdateEvent,
 ) -> bool {
-    unknown_64(&value.o)
+    unknown_68(&value.o)
 }
 
-fn unknown_66(
+fn unknown_70(
     value: &binance_client::core_trading::spot::stream_models::BalanceUpdateEvent,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_67(
+fn unknown_71(
     value: &binance_client::core_trading::spot::stream_models::ExecutionReportEvent,
 ) -> bool {
     matches!(&value.s, binance_client::StatedIdentity::Unreadable(_))
@@ -1019,13 +1061,13 @@ fn unknown_67(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_68(
+fn unknown_72(
     value: &binance_client::core_trading::spot::stream_models::ExternalLockUpdateEvent,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_69(
+fn unknown_73(
     value: &binance_client::core_trading::spot::stream_models::ListStatusEventUpperOItem,
 ) -> bool {
     value
@@ -1038,7 +1080,7 @@ fn unknown_69(
             .is_some_and(|item| matches!(item, binance_client::StatedIdentity::Unreadable(_)))
 }
 
-fn unknown_70(value: &binance_client::core_trading::spot::stream_models::ListStatusEvent) -> bool {
+fn unknown_74(value: &binance_client::core_trading::spot::stream_models::ListStatusEvent) -> bool {
     value
         .s
         .as_ref()
@@ -1050,17 +1092,17 @@ fn unknown_70(value: &binance_client::core_trading::spot::stream_models::ListSta
         || value
             .upper_o
             .as_ref()
-            .is_some_and(|item| item.iter().any(unknown_69))
+            .is_some_and(|item| item.iter().any(unknown_73))
 }
 
-fn unknown_71(
+fn unknown_75(
     value:&binance_client::core_trading::spot::stream_models::OutboundAccountPositionEventUpperBItem,
 ) -> bool {
     matches!(&value.a, binance_client::StatedIdentity::Unreadable(_))
 }
 
-fn unknown_72(
+fn unknown_76(
     value: &binance_client::core_trading::spot::stream_models::OutboundAccountPositionEvent,
 ) -> bool {
-    value.upper_b.iter().any(unknown_71)
+    value.upper_b.iter().any(unknown_75)
 }

@@ -193,14 +193,21 @@ events_keep_a_refused_identity!(
 );
 
 events_keep_a_refused_identity!(
-    /// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream>
-    stocks_order_reports_arrive_with_an_asset_the_type_refuses,
+    /// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream>.
+    /// The market streams mark their asset code as reference only, so a refused one costs no
+    /// price or halt:
+    /// <https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams>
+    stocks_events_arrive_with_an_asset_the_type_refuses,
     stocks::event_payloads::Payload,
     |frame| stocks::event_payloads::decode(None, frame),
     "stocks",
     [
         OrderReportStream, "orderReportStream", "/b", event => Some(&event.b);
         OrderReportStream, "orderReportStream", "/q", event => Some(&event.q);
+        OrderReportStream, "orderReportStream", "/ai", event => event.ai.as_ref();
+        PriceStream, "priceStream", "/rates/0/ac", event => event.rates[0].ac.as_ref();
+        TradabilityStream, "tradabilityStream", "/assetCode", event => event.asset_code.as_ref();
+        TradingStatusStream, "tradingStatusStream", "/assetCode", event => event.asset_code.as_ref();
     ]
 );
 
@@ -295,28 +302,40 @@ spot_events_keep_a_refused_identity!(
 );
 
 /// Spot states `null` for the client order ID of an OCO side that the venue ends itself.
-/// Margin and Portfolio Margin document the same report.
+/// Margin and Portfolio Margin document the same report. A report can be the only push of a
+/// fill, so one that leaves `c` or `C` out also arrives and names no such order.
 #[tokio::test]
-async fn an_execution_report_without_a_client_order_id_arrives_on_every_product() {
-    let unnamed = |product| altered(product, "executionReport", "/c", &Value::Null);
-    let spot::event_payloads::UserPayload::ExecutionReport(report) =
-        spot_events(vec![unnamed("spot")]).await.remove(0)
-    else {
-        panic!("report required")
-    };
-    assert_eq!(report.c, None);
-    let margin::event_payloads::UserPayload::ExecutionReport(report) =
-        margin::event_payloads::user_payload(unnamed("margin")).unwrap()
-    else {
-        panic!("report required")
-    };
-    assert_eq!(report.c, None);
-    let portfolio_margin::event_payloads::Payload::ExecutionReport(report) =
-        portfolio_margin::event_payloads::decode(None, unnamed("portfolio_margin")).unwrap()
-    else {
-        panic!("report required")
-    };
-    assert_eq!(report.c, None);
+async fn an_execution_report_that_names_no_client_order_id_arrives_on_every_product() {
+    fn reports(product: &str) -> Vec<Value> {
+        let null = altered(product, "executionReport", "/c", &Value::Null);
+        let mut absent = documented(product, "executionReport");
+        for key in ["c", "C"] {
+            assert!(absent.as_object_mut().unwrap().remove(key).is_some());
+        }
+        vec![null, absent]
+    }
+    for payload in spot_events(reports("spot")).await {
+        let spot::event_payloads::UserPayload::ExecutionReport(report) = payload else {
+            panic!("report required")
+        };
+        assert_eq!((report.c, report.upper_c), (None, None));
+    }
+    for report in reports("margin") {
+        let margin::event_payloads::UserPayload::ExecutionReport(report) =
+            margin::event_payloads::user_payload(report).unwrap()
+        else {
+            panic!("report required")
+        };
+        assert_eq!((report.c, report.upper_c), (None, None));
+    }
+    for report in reports("portfolio_margin") {
+        let portfolio_margin::event_payloads::Payload::ExecutionReport(report) =
+            portfolio_margin::event_payloads::decode(None, report).unwrap()
+        else {
+            panic!("report required")
+        };
+        assert_eq!((report.c, report.upper_c), (None, None));
+    }
 }
 
 fn lost_field<T: std::fmt::Debug>(decoded: Result<T, Error>) -> String {

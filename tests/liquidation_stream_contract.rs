@@ -73,4 +73,13 @@ fn a_liquidation_arrives_with_a_name_the_type_refuses() {
             kept::<usdm::LiquidationOrderStreamsEvent>(&row);
         }
     }
+    // The USDⓈ-M page puts the pair outside the order.
+    for stated in [serde_json::json!(""), serde_json::json!(7)] {
+        let mut row: serde_json::Value = serde_json::from_str(SENT).unwrap();
+        row["ps"] = stated;
+        kept::<usdm::AllMarketLiquidationOrderStreamsEvent>(&row);
+        let read: usdm::AllMarketLiquidationOrderStreamsEvent =
+            serde_json::from_value(row).unwrap();
+        assert!(matches!(read.ps, Some(StatedIdentity::Unreadable(_))));
+    }
 }

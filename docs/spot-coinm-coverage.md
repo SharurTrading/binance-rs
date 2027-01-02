@@ -84,8 +84,8 @@ and [Spot reference price streams](https://github.com/binance/binance-spot-api-d
 
 An `executionReport` may name no client order ID: `c` is JSON `null` when the venue
 itself ends one side of an OCO because the other side filled. The order's own ID is then
-in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; any other value the type
-refuses, an empty one included, is [kept as
+in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`, as it does when a report leaves
+it out; any other value the type refuses, an empty one included, is [kept as
 sent](behaviour-guide.md#identities-on-stream-events). The official pages do not
 document the `null`. It was recorded on Spot Demo on 2026-12-26 for a filled stop and a
 filled target (`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and

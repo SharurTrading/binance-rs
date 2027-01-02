@@ -77,7 +77,8 @@
                           "x-rust-type": "crate::Symbol"
                         },
                         "ac": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "p": {
                           "type": "string",
@@ -871,7 +872,8 @@
                   },
                   "assetCode": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "tradability": {
                     "type": "string",
@@ -1025,7 +1027,8 @@
                     "type": "string"
                   },
                   "assetCode": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "status": {
                     "type": "string",
@@ -1229,7 +1232,8 @@
                     "type": "string"
                   },
                   "ai": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "b": {
                     "type": "string",

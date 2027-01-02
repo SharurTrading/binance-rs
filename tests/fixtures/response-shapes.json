@@ -67,6 +67,10 @@
       "sha256": "aba622d64d8a44684ad3741e32d293c82a866b2804d43f49875e24d546b57fb8"
     },
     {
+      "url": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/1.0.0/schema.yaml",
+      "sha256": "9f7b199a919b39963e481f5d8209f60f5e169aa1aaafa7cd5923c7251e40f02f"
+    },
+    {
       "url": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/1.0.0/schema.yaml",
       "sha256": "0b5c1667bb13aa74912ef66349b108d552e99b518f16b66e89a9edc060a82bab"
     },

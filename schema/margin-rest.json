@@ -4821,6 +4821,7 @@
                       ]
                     }
                   ],
+                  "x-unknown-variant": true,
                   "x-order-list-discriminator": true
                 }
               }
@@ -6584,6 +6585,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -6962,6 +6964,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -7983,6 +7986,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOco",
+      "x-method-doc": "The open order lists, of every kind since 2026-10-14. After Binance has migrated an account, this\nread returns only the orders that are already working. A pending order is left out, so a missing\none does not prove that the list has no protective order. For the OTO and OTOCO lists of a\nmigrated account use\n[`query_margin_accounts_open_otootoco_order_lists`](Self::query_margin_accounts_open_otootoco_order_lists).\nSee the [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco"
       },
@@ -8140,6 +8144,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOtootocoOrderLists",
+      "x-method-doc": "The open OTO and OTOCO lists with their working and pending orders. Only an account that Binance\nhas migrated can use it. Any other gets a refusal with code `-3118` and reads its lists with\n[`query_margin_accounts_open_oco`](Self::query_margin_accounts_open_oco). See the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists"
       },

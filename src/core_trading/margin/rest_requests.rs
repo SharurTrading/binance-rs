@@ -4535,7 +4535,10 @@ impl MarginAccountNewOto {
         self.response_type = Some(value.into());
         self
     }
-    /// Set the provider `sideEffectType` parameter (optional).
+    /// Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on
+    /// this list, so do not rely on an exit in it to repay the loan. The page does not say so, the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.
+    /// Wire key: `sideEffectType`; optional.
     #[must_use]
     pub fn side_effect_type(mut self, value: impl Into<String>) -> Self {
         self.side_effect_type = Some(value.into());
@@ -4853,7 +4856,10 @@ impl MarginAccountNewOtoco {
         self.is_isolated = Some(value.into());
         self
     }
-    /// Set the provider `sideEffectType` parameter (optional).
+    /// Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on
+    /// this list, so do not rely on an exit in it to repay the loan. The page does not say so, the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.
+    /// Wire key: `sideEffectType`; optional.
     #[must_use]
     pub fn side_effect_type(mut self, value: impl Into<String>) -> Self {
         self.side_effect_type = Some(value.into());
@@ -7226,6 +7232,13 @@ impl super::RestClient {
 
     /// [queryMarginAccountsOpenOco](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco).
     ///
+    /// The open order lists, of every kind since 2026-10-14. After Binance has migrated an account, this
+    /// read returns only the orders that are already working. A pending order is left out, so a missing
+    /// one does not prove that the list has no protective order. For the OTO and OTOCO lists of a
+    /// migrated account use
+    /// [`query_margin_accounts_open_otootoco_order_lists`](Self::query_margin_accounts_open_otootoco_order_lists).
+    /// See the [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).
+    ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.
     pub async fn query_margin_accounts_open_oco(
@@ -7238,6 +7251,11 @@ impl super::RestClient {
     }
 
     /// [queryMarginAccountsOpenOtootocoOrderLists](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists).
+    ///
+    /// The open OTO and OTOCO lists with their working and pending orders. Only an account that Binance
+    /// has migrated can use it. Any other gets a refusal with code `-3118` and reads its lists with
+    /// [`query_margin_accounts_open_oco`](Self::query_margin_accounts_open_oco). See the
+    /// [change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).
     ///
     /// # Errors
     /// Returns input/admission errors before sending, or typed venue/transport evidence.

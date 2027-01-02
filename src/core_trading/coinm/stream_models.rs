@@ -135,7 +135,7 @@ pub struct AllMarketLiquidationOrderStreamsEvent {
     /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<crate::Symbol>,
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Exact `st` wire field.
     /// Wire key: `st`; optional.
     #[serde(rename = "st", skip_serializing_if = "Option::is_none")]

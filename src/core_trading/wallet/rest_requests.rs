@@ -574,13 +574,13 @@ impl DustConvert {
         self.account_type = Some(value.into());
         self
     }
-    /// Set the provider `clientId` parameter (optional).
+    /// Set the provider `clientId` parameter (required).
     #[must_use]
     pub fn client_id(mut self, value: crate::RequestId) -> Self {
         self.client_id = Some(value);
         self
     }
-    /// Set the provider `targetAsset` parameter (optional).
+    /// Set the provider `targetAsset` parameter (required).
     #[must_use]
     pub fn target_asset(mut self, value: crate::Asset) -> Self {
         self.target_asset = Some(value);
@@ -628,7 +628,7 @@ impl Request for DustConvert {
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &["asset"], &[], &[])?;
+        validate_parameters(p, &["asset", "clientId", "targetAsset"], &[], &[])?;
         super::validation::validate("dustConvert", p)
     }
     fn cost_with_parameters(
@@ -1748,7 +1748,7 @@ impl QueryUserWalletBalance {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Set the provider `quoteAsset` parameter (optional).
+    /// Set the provider `quoteAsset` parameter (required).
     #[must_use]
     pub fn quote_asset(mut self, value: crate::Asset) -> Self {
         self.quote_asset = Some(value);
@@ -1798,7 +1798,7 @@ impl Request for QueryUserWalletBalance {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &[],
+            &["quoteAsset"],
             &[],
             &[("recvWindow", -9_223_372_036_854_775_808, 60_000)],
         )?;

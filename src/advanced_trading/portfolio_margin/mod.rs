@@ -7,6 +7,7 @@
 mod client;
 mod error_codes;
 pub mod event_payloads;
+mod orders;
 mod rate;
 pub mod rest_models;
 pub mod rest_requests;

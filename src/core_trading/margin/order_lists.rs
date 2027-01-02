@@ -4,7 +4,10 @@
 //! What the Margin pages document about the orders of a list and how they fit together.
 //! `docs/margin-coverage.md#order-lists` compares the pages.
 
-use super::validation::{order, required, text};
+use super::{
+    orders::{AT_MARKET, NO_TRIGGER, order},
+    validation::{required, text},
+};
 use crate::{Decimal, Error};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -48,8 +51,11 @@ pub(super) fn validate_otoco(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     validate_triggered(p)?;
     order(p, "working", "workingQuantity", false)?;
     let above = validate_pair(p)?;
+    if !p.contains_key("pendingBelowType") {
+        validate_untyped_below(p, above)?;
+    }
     for prefix in ["pendingAbove", "pendingBelow"] {
-        // The native below type is optional; absence does not authorize inventing it.
+        // `validate_untyped_below` checks the order below where its type is left out.
         if p.contains_key(&format!("{prefix}Type")) {
             order(p, prefix, "pendingQuantity", false)?;
         }
@@ -109,6 +115,27 @@ fn validate_pair(p: &BTreeMap<String, Value>) -> Result<PairLeg, Error> {
         (Side::Sell, PairLeg::Stop) => Err(Error::Validation(
             "the LIMIT_MAKER leg of a Margin sell pair must be above",
         )),
+    }
+}
+
+// The native below type is optional, and its absence does not authorize inventing it. The order
+// above still leaves only the other half of the pair for it, so a field that no type of that half
+// can have is refused. What the type would require stays the venue's answer.
+fn validate_untyped_below(p: &BTreeMap<String, Value>, above: PairLeg) -> Result<(), Error> {
+    match above {
+        PairLeg::Stop
+            if p.contains_key("pendingBelowStopPrice")
+                || p.contains_key("pendingBelowTrailingDelta") =>
+        {
+            Err(Error::Validation(NO_TRIGGER))
+        }
+        // A STOP_LOSS cannot be an iceberg, and a STOP_LOSS_LIMIT states its price.
+        PairLeg::Limit
+            if p.contains_key("pendingBelowIcebergQty") && !p.contains_key("pendingBelowPrice") =>
+        {
+            Err(Error::Validation(AT_MARKET))
+        }
+        PairLeg::Limit | PairLeg::Stop => Ok(()),
     }
 }
 

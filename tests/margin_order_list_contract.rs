@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-//! Margin order lists and icebergs are refused before sending where a Margin page rules them
-//! out, and only there. "Order lists" and "Iceberg orders" in `docs/margin-coverage.md` name
-//! the pages.
+//! A Margin order whose fields do not fit its type, and a list whose orders do not fit together,
+//! are refused before sending where a Margin page rules them out, and only there. "Order types",
+//! "Order lists" and "Iceberg orders" in `docs/margin-coverage.md` name the pages.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -21,6 +21,14 @@ use support::{FixedClock, HttpFixture, deadline};
 const SIDES: [&str; 2] = ["BUY", "SELL"];
 const PAIR_TYPES: [&str; 3] = ["LIMIT_MAKER", "STOP_LOSS", "STOP_LOSS_LIMIT"];
 const ICEBERG: &str = "Margin iceberg requires GTC";
+const AT_MARKET: &str = "a Margin order that executes at market cannot be an iceberg";
+const NO_TRIGGER: &str = "a Margin trigger needs a stop-loss or take-profit type";
+const WAITING: [&str; 4] = [
+    "STOP_LOSS",
+    "STOP_LOSS_LIMIT",
+    "TAKE_PROFIT",
+    "TAKE_PROFIT_LIMIT",
+];
 
 fn id(value: &str) -> margin::ClientOrderId {
     margin::ClientOrderId::new(value).unwrap()
@@ -187,6 +195,46 @@ fn a_pair_that_leaves_out_its_type_below_is_checked_by_the_type_above() {
         let list = above(triggering(side), side, kind);
         assert_eq!(refusal(list.build()), expected, "{side} {kind}");
     }
+}
+
+/// The type above leaves one half of the pair, so some fields fit no type below.
+#[test]
+fn a_type_below_that_is_left_out_allows_no_field_that_its_half_of_the_pair_rules_out() {
+    for kind in ["STOP_LOSS", "STOP_LOSS_LIMIT"] {
+        let maker = || above(triggering("BUY"), "BUY", kind).pending_below_price(Decimal::from(80));
+        assert_eq!(refusal(maker().build()), None, "{kind}");
+        for (field, list) in [
+            (
+                "stopPrice",
+                maker().pending_below_stop_price(Decimal::from(85)),
+            ),
+            (
+                "trailingDelta",
+                maker().pending_below_trailing_delta(Decimal::from(100)),
+            ),
+        ] {
+            assert_eq!(refusal(list.build()), Some(NO_TRIGGER), "{kind} {field}");
+        }
+        let iceberg = maker()
+            .pending_below_iceberg_qty(Decimal::new(1, 1))
+            .pending_below_time_in_force("GTC");
+        assert_eq!(refusal(iceberg.build()), None, "{kind}");
+    }
+    let stop = above(triggering("SELL"), "SELL", "LIMIT_MAKER")
+        .pending_below_stop_price(Decimal::from(90));
+    assert_eq!(refusal(stop.clone().build()), None);
+    let trailing = stop
+        .clone()
+        .pending_below_price(Decimal::from(89))
+        .pending_below_trailing_delta(Decimal::from(100));
+    assert_eq!(refusal(trailing.build()), None);
+    // Only a STOP_LOSS_LIMIT can be an iceberg, and it states a price.
+    let iceberg = stop
+        .pending_below_iceberg_qty(Decimal::new(1, 1))
+        .pending_below_time_in_force("GTC");
+    assert_eq!(refusal(iceberg.clone().build()), Some(AT_MARKET));
+    let limit = iceberg.pending_below_price(Decimal::from(89));
+    assert_eq!(refusal(limit.build()), None);
 }
 
 #[test]
@@ -420,7 +468,136 @@ fn the_orders_in_the_example_reply_of_each_list_page_are_accepted() {
     assert_eq!(refusal(working.build()), None);
 }
 
-/// A single order that shows a tenth of its quantity.
+/// A single order with the price, trigger and time in force its type has to state.
+fn single(kind: &str) -> MarginAccountNewOrder {
+    let price = Decimal::from(100);
+    let order = MarginAccountNewOrder::new()
+        .symbol(symbol())
+        .side("SELL")
+        .type_value(kind)
+        .quantity(Decimal::ONE)
+        .new_client_order_id(id("new"));
+    match kind {
+        "MARKET" => order,
+        "LIMIT" => order.price(price).time_in_force("GTC"),
+        "LIMIT_MAKER" => order.price(price),
+        "STOP_LOSS" | "TAKE_PROFIT" => order.stop_price(price),
+        _ => order.price(price).stop_price(price).time_in_force("GTC"),
+    }
+}
+
+/// The same order as the pending one of a list of two.
+fn pending(kind: &str) -> MarginAccountNewOto {
+    let price = Decimal::from(100);
+    let list = oto("SELL").pending_type(kind);
+    match kind {
+        "MARKET" => list,
+        "LIMIT" => list.pending_price(price).pending_time_in_force("GTC"),
+        "LIMIT_MAKER" => list.pending_price(price),
+        "STOP_LOSS" | "TAKE_PROFIT" => list.pending_stop_price(price),
+        _ => list
+            .pending_price(price)
+            .pending_stop_price(price)
+            .pending_time_in_force("GTC"),
+    }
+}
+
+#[test]
+fn an_order_with_the_fields_of_its_type_is_sent_alone_and_in_a_list() {
+    for kind in ["MARKET", "LIMIT", "LIMIT_MAKER"].iter().chain(&WAITING) {
+        assert_eq!(refusal(single(kind).build()), None, "{kind}");
+        assert_eq!(refusal(pending(kind).build()), None, "OTO {kind}");
+    }
+}
+
+/// Were the venue to ignore the trigger, the order would trade or rest at once.
+#[test]
+fn a_trigger_is_refused_on_an_order_that_does_not_wait() {
+    let stop = Decimal::from(90);
+    for kind in ["MARKET", "LIMIT", "LIMIT_MAKER"] {
+        for (field, order) in [
+            ("stopPrice", single(kind).stop_price(stop)),
+            ("trailingDelta", single(kind).trailing_delta(100)),
+        ] {
+            assert_eq!(
+                refusal(order.build()),
+                Some(NO_TRIGGER),
+                "{kind} with {field}"
+            );
+        }
+        for (field, list) in [
+            ("stopPrice", pending(kind).pending_stop_price(stop)),
+            (
+                "trailingDelta",
+                pending(kind).pending_trailing_delta(Decimal::from(100)),
+            ),
+        ] {
+            assert_eq!(
+                refusal(list.build()),
+                Some(NO_TRIGGER),
+                "OTO {kind} with {field}"
+            );
+        }
+    }
+    let leg = otoco("SELL").pending_above_stop_price(stop);
+    assert_eq!(refusal(leg.build()), Some(NO_TRIGGER), "OTOCO above");
+    let leg = otoco("BUY").pending_below_stop_price(stop);
+    assert_eq!(refusal(leg.build()), Some(NO_TRIGGER), "OTOCO below");
+    let leg = otoco("SELL").pending_above_trailing_delta(Decimal::from(100));
+    assert_eq!(refusal(leg.build()), Some(NO_TRIGGER), "OTOCO trailing");
+}
+
+#[test]
+fn an_order_that_waits_takes_either_trigger_or_both() {
+    for kind in WAITING {
+        let both = single(kind).trailing_delta(100);
+        assert_eq!(refusal(both.build()), None, "{kind} with both");
+        let trailing = MarginAccountNewOrder::new()
+            .symbol(symbol())
+            .side("SELL")
+            .type_value(kind)
+            .quantity(Decimal::ONE)
+            .new_client_order_id(id("new"))
+            .trailing_delta(100);
+        let trailing = if kind.ends_with("LIMIT") {
+            trailing.price(Decimal::from(100)).time_in_force("GTC")
+        } else {
+            trailing
+        };
+        assert_eq!(refusal(trailing.build()), None, "{kind} trailing");
+    }
+}
+
+#[test]
+fn a_market_order_has_no_price() {
+    let refused = Some("a Margin MARKET order has no price");
+    let price = Decimal::from(100);
+    assert_eq!(refusal(single("MARKET").price(price).build()), refused);
+    let list = pending("MARKET").pending_price(price);
+    assert_eq!(refusal(list.build()), refused, "OTO");
+}
+
+/// No Margin page rules these out, so the venue answers.
+#[test]
+fn what_the_pages_leave_open_is_sent_as_given() {
+    for stated in ["GTC", "IOC", "FOK"] {
+        for kind in ["MARKET", "LIMIT_MAKER", "STOP_LOSS", "TAKE_PROFIT"] {
+            let order = single(kind).time_in_force(stated).build().unwrap();
+            let wire = serde_json::to_value(&order).unwrap();
+            assert_eq!(wire["timeInForce"], stated, "{kind}");
+            let list = pending(kind).pending_time_in_force(stated);
+            assert_eq!(refusal(list.build()), None, "OTO {kind} {stated}");
+        }
+    }
+    for kind in ["STOP_LOSS", "TAKE_PROFIT"] {
+        let order = single(kind).price(Decimal::from(95)).build().unwrap();
+        assert_eq!(serde_json::to_value(&order).unwrap()["price"], "95");
+        let list = pending(kind).pending_price(Decimal::from(95));
+        assert_eq!(refusal(list.build()), None, "OTO {kind}");
+    }
+}
+
+/// A single order that shows a tenth of its quantity, with this time in force alone.
 fn iceberg(kind: &str, time_in_force: Option<&str>) -> MarginAccountNewOrder {
     let order = MarginAccountNewOrder::new()
         .symbol(symbol())
@@ -434,7 +611,7 @@ fn iceberg(kind: &str, time_in_force: Option<&str>) -> MarginAccountNewOrder {
     } else {
         order.price(Decimal::from(100))
     };
-    let order = if kind.starts_with("STOP") || kind.starts_with("TAKE") {
+    let order = if WAITING.contains(&kind) {
         order.stop_price(Decimal::from(100))
     } else {
         order
@@ -470,27 +647,33 @@ fn every_other_single_iceberg_has_to_state_gtc() {
             );
         }
     }
-    for kind in ["STOP_LOSS", "TAKE_PROFIT"] {
-        assert_eq!(refusal(iceberg(kind, Some("GTC")).build()), None, "{kind}");
-        for other in [None, Some("IOC"), Some("FOK")] {
-            let order = iceberg(kind, other);
-            assert_eq!(refusal(order.build()), Some(ICEBERG), "{kind} {other:?}");
-        }
-    }
 }
 
 #[test]
-fn a_market_iceberg_is_refused_whether_or_not_it_states_gtc() {
-    const STATED: &str = "Margin MARKET price or timeInForce";
-    for (stated, expected) in [(None, ICEBERG), (Some("GTC"), STATED)] {
-        let single = iceberg("MARKET", stated);
-        assert_eq!(refusal(single.build()), Some(expected), "{stated:?}");
-        // The pending order of an OTO is the only order of a list that may be a MARKET order.
-        let mut pending = oto("SELL").pending_iceberg_qty(Decimal::new(1, 1));
-        if let Some(value) = stated {
-            pending = pending.pending_time_in_force(value);
+fn an_order_that_executes_at_market_is_no_iceberg_whatever_it_states() {
+    let visible = Decimal::new(1, 1);
+    for stated in [None, Some("GTC"), Some("IOC"), Some("FOK")] {
+        for kind in ["MARKET", "STOP_LOSS", "TAKE_PROFIT"] {
+            let order = iceberg(kind, stated);
+            assert_eq!(refusal(order.build()), Some(AT_MARKET), "{kind} {stated:?}");
+            let mut list = pending(kind).pending_iceberg_qty(visible);
+            if let Some(value) = stated {
+                list = list.pending_time_in_force(value);
+            }
+            assert_eq!(
+                refusal(list.build()),
+                Some(AT_MARKET),
+                "OTO {kind} {stated:?}"
+            );
         }
-        assert_eq!(refusal(pending.build()), Some(expected), "OTO {stated:?}");
+        let mut leg_above = otoco("BUY").pending_above_iceberg_qty(visible);
+        let mut leg_below = otoco("SELL").pending_below_iceberg_qty(visible);
+        if let Some(value) = stated {
+            leg_above = leg_above.pending_above_time_in_force(value);
+            leg_below = leg_below.pending_below_time_in_force(value);
+        }
+        assert_eq!(refusal(leg_above.build()), Some(AT_MARKET), "{stated:?}");
+        assert_eq!(refusal(leg_below.build()), Some(AT_MARKET), "{stated:?}");
     }
 }
 

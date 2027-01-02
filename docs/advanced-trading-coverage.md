@@ -93,6 +93,7 @@ comma-separated value. An empty list and a member that holds a comma are refused
 Order/list submissions require caller IDs for every native leg. Conditional
 orders validate their native trigger/quantity/price combinations, hedge-mode
 restrictions, close-position rules and GTD timing without supplying defaults.
+[Portfolio Margin orders](#portfolio-margin-orders) lists the fields that an order type rules out.
 All-symbol Margin open-order reads require a current caller-provided
 `TradingSymbolCount`; its expiry is rechecked before sending and is never sent
 to Binance. The request costs five weight units per currently trading symbol.
@@ -150,6 +151,54 @@ calls it `riskLevelChange`. No frame has been recorded, so both decode to
 Execution connects to `wss://fstream.binance.com/pm/ws/<listenKey>`. Listen-key
 creation/keepalive/close use the PAPI API-key-only operations. The caller owns
 renewal and reconnect; neither creates a continuity claim.
+
+#### Portfolio Margin orders
+
+Checked **2027-01-02**. The client refuses the orders of this table before sending, because a
+Portfolio Margin page rules them out. Nothing is taken from the rules of Margin, Spot or Futures.
+
+| Order | Refused | What its page says |
+| --- | --- | --- |
+| [Margin](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-margin-order) | `stopPrice` on a `LIMIT`, `LIMIT_MAKER` or `MARKET` | "Used with `STOP_LOSS`, `STOP_LOSS_LIMIT`, `TAKE_PROFIT`, and `TAKE_PROFIT_LIMIT` orders" |
+| Margin | `icebergQty` on any type but `LIMIT`, `STOP_LOSS_LIMIT` and `TAKE_PROFIT_LIMIT` | "Used with" these three "to create an iceberg order" |
+| Margin, [UM](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-order) and [CM](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-order) | `price` on a `MARKET` | The [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/common-definition), of Futures and Cross Margin: "`MARKET` orders have no price" |
+| UM and CM | `priceMatch` on a `MARKET` | "only avaliable for `LIMIT`/`STOP`/`TAKE_PROFIT` order" |
+| [OCO](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-new-oco) that sells | A limit price that is not above the stop price | "Limit Price > Last Price > Stop Price" |
+| OCO | `stopIcebergQty` without `stopLimitPrice` | Its stop order is then a `STOP_LOSS`, which the Margin order page leaves out of the iceberg types. The OCO page itself has no condition |
+| [UM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order), [CM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order) and [CM conditional](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order) | An activation price or `callbackRate` on any type but `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET`" |
+| CM conditional | `stopPrice`, or `priceProtect` `true`, on a `TRAILING_STOP_MARKET` | Both are "Used with" the four other types. `priceProtect` `false` is the default and is sent |
+
+To catch a sign error before sending, the client also refuses a `quantity`, `quoteOrderQty` or
+iceberg quantity that is zero or negative. That is wider than the
+[error page](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/error-code),
+which refuses a quantity "less than zero" (`-4003`) and, without naming a parameter, an amount
+that is not positive (`-4055`).
+
+The client does not check the sign of a price of these orders. The same page refuses a price
+(`-4001`) and a stop price (`-4006`) below zero, so such an order is sent and its refusal is the
+venue's. The page names no such error for a trigger price. Of an activation price it only says
+"Invalid activation price" (`-4135`).
+
+Were the venue to ignore a field of the table instead, an order meant to wait would trade at
+once, or an order meant to keep to a price would trade at any. A `LIMIT_MAKER` iceberg is refused
+here and sent on [Margin](margin-coverage.md#iceberg-orders), because only the Margin pages also
+give an iceberg quantity to that type.
+
+The pages leave the following open. The client sends it, and the venue answers:
+
+- The prices of an OCO that buys. The page cuts its line off after "Limit Price", in English and
+  in Chinese. Where the two prices of a pair lie around the last price is the venue's answer for
+  either side.
+- The time in force of an iceberg. No Portfolio Margin page asks for `GTC`, as Margin does.
+- A time in force on a type that does not require one. The algo pages say that it "can be sent"
+  with `STOP` and `TAKE_PROFIT`, not that it cannot with the others. Error `-1114` refuses one
+  "when not required" without naming a type. This includes `stopLimitTimeInForce` without
+  `stopLimitPrice`.
+- A `price` on a `STOP_LOSS`, a `TAKE_PROFIT` or a conditional order that executes at market.
+- On an algo order, `priceMatch` with any type, and `triggerPrice` or `priceProtect` on a
+  `TRAILING_STOP_MARKET`. Its pages name no types for them.
+- `goodTillDate` with another time in force than `GTD`. The pages call it the cancel time for
+  `GTD` and mandatory there, but do not say that the others cannot have one.
 
 ### Portfolio Margin Pro
 

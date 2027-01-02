@@ -13,74 +13,6 @@ pub(super) fn required(p: &BTreeMap<String, Value>, keys: &[&str]) -> Result<(),
     }
     Ok(())
 }
-/// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
-/// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
-pub(super) fn order(
-    p: &BTreeMap<String, Value>,
-    prefix: &str,
-    quantity: &str,
-    has_quote: bool,
-) -> Result<(), Error> {
-    let key = |plain: &str, capitalized: &str| {
-        if prefix.is_empty() {
-            plain.to_owned()
-        } else {
-            format!("{prefix}{capitalized}")
-        }
-    };
-    let kind = key("type", "Type");
-    let price = key("price", "Price");
-    let tif = key("timeInForce", "TimeInForce");
-    let stop = key("stopPrice", "StopPrice");
-    let trailing = key("trailingDelta", "TrailingDelta");
-    let iceberg = key("icebergQty", "IcebergQty");
-    let quote = has_quote && p.contains_key("quoteOrderQty");
-    if quote && p.contains_key(quantity) {
-        return Err(Error::Validation(
-            "Margin base quantity conflicts with quote spend",
-        ));
-    }
-    match text(p, &kind) {
-        Some("MARKET") => {
-            if p.contains_key(quantity) == quote {
-                return Err(Error::Validation("Margin MARKET amount direction"));
-            }
-            if p.contains_key(&price) || p.contains_key(&tif) {
-                return Err(Error::Validation("Margin MARKET price or timeInForce"));
-            }
-        }
-        Some("LIMIT") => required(p, &[quantity, &price, &tif])?,
-        Some("LIMIT_MAKER") => required(p, &[quantity, &price])?,
-        Some("STOP_LOSS" | "TAKE_PROFIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
-            required(p, &[quantity])?;
-            if !p.contains_key(&stop) && !p.contains_key(&trailing) {
-                return Err(Error::Validation("Margin stop trigger required"));
-            }
-            if matches!(
-                text(p, &kind),
-                Some("STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT")
-            ) {
-                required(p, &[&price, &tif])?;
-            }
-        }
-        _ => return Err(Error::Validation("Margin order type")),
-    }
-    if quote && text(p, &kind) != Some("MARKET") {
-        return Err(Error::Validation("Margin quote spend requires MARKET"));
-    }
-    // An iceberg has to be GTC (-1124), and the tables of the order lists ask each leg to say so,
-    // whatever its type. The page of the single order does not ask that of a LIMIT_MAKER, so
-    // there its time in force may stay unstated. docs/margin-coverage.md#iceberg-orders compares
-    // the pages:
-    // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-order
-    // https://developers.binance.com/en/docs/products/margin-trading/error-code
-    let unstated =
-        prefix.is_empty() && text(p, &kind) == Some("LIMIT_MAKER") && !p.contains_key(&tif);
-    if p.contains_key(&iceberg) && !unstated && text(p, &tif) != Some("GTC") {
-        return Err(Error::Validation("Margin iceberg requires GTC"));
-    }
-    Ok(())
-}
 fn validate_magnitudes(p: &BTreeMap<String, Value>) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
     for (k, v) in p {
@@ -208,7 +140,7 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     validate_range(op, p)?;
     validate_scope_and_lists(op, p)?;
     match op {
-        "marginAccountNewOrder" => order(p, "", "quantity", true)?,
+        "marginAccountNewOrder" => super::orders::order(p, "", "quantity", true)?,
         "marginAccountNewOco" => super::order_lists::validate_oco(p)?,
         "marginAccountNewOto" => super::order_lists::validate_oto(p)?,
         "marginAccountNewOtoco" => super::order_lists::validate_otoco(p)?,

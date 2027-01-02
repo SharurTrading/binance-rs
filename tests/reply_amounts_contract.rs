@@ -615,7 +615,7 @@ fn the_documented_trading_schedule_leaves_no_market_untyped() {
         let states_taiwan = reply["marketSchedules"].get("TW_EQUITY").is_some();
         let schedule: usdm::TradingScheduleResponse = read(reply);
         let markets = schedule.market_schedules.unwrap();
-        assert!(markets.extra.is_empty(), "{:?}", markets.extra);
+        assert_eq!(markets.extra.as_value(), &json!({}));
         assert_eq!(markets.upper_tw_equity.is_some(), states_taiwan);
     }
 }

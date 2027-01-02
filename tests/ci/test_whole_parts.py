@@ -7,9 +7,10 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-# decode.rs has the one function that reads a part whole. wire.rs reads single documented
-# fields, such as an amount, which SECURITY.md names as an exception.
-READERS = {'src/core/decode.rs', 'src/core/wire.rs'}
+# `whole_part` takes its reader from src/core/whole.rs, whose only visible function returns
+# zeroizing storage. wire.rs reads single documented fields, such as an amount, which
+# SECURITY.md names as an exception.
+READERS = {'src/core/wire.rs'}
 
 
 class WholeParts(unittest.TestCase):

@@ -933,17 +933,80 @@ impl SocketDriver {
             None => Ok(()),
         }
     }
-    /// Retain the response's counts while refusing an invalid limit statement.
-    /// The optional gap must be surfaced after delivery of the venue's answer.
-    fn response_rates(
+    /// Apply a correlated reply's rate evidence, and retain it with the reply's status.
+    /// A cooldown therefore holds before the caller or any other sender can act.
+    ///
+    /// The evidence is the caller's even when it could not all be applied. The error says why
+    /// not, and must be surfaced after the venue's answer is delivered.
+    fn receive(
         &self,
         p: &Pending,
-        value: &Value,
         status: u16,
-        now: u64,
+        value: &Value,
         read: bool,
-    ) -> Result<(RateEvidence, Option<Error>), Error> {
-        let mut rates = ws_rates(value, Some(now), self.binary_timestamps);
+    ) -> (ResponseMeta, Result<(), Error>) {
+        let now = self.clock.now_millis().ok();
+        let mut rates = ws_rates(value, now, self.binary_timestamps);
+        let adopted = self.adopt_limits(p, status, value, read, &mut rates);
+        // Without a receipt time the counts belong to no known window, so the pool is held and
+        // the request keeps its charge.
+        let applied = match now {
+            Some(now) => self
+                .budgets
+                .observe_ban(status, &rates)
+                .and_then(|()| self.budgets.observe(&rates, now, true))
+                .and_then(|()| self.refund_success(p, status, value, read)),
+            None => self
+                .hold_without_receipt_time(Some(status), value, p.admitted_at)
+                .and(Err(Error::Gap("clock unavailable after response"))),
+        };
+        let meta = ResponseMeta {
+            time_unit: self.time_unit,
+            client_order_ids: p.client_order_ids.clone(),
+            status,
+            operation: p.op.name,
+            rates,
+        };
+        (meta, applied.and(adopted))
+    }
+    /// Give back what a successful operation does not cost. The count that the reply states is
+    /// the lower bound, so it has to be applied first.
+    fn refund_success(
+        &self,
+        p: &Pending,
+        status: u16,
+        value: &Value,
+        read: bool,
+    ) -> Result<(), Error> {
+        let succeeded = read
+            && (200..300).contains(&status)
+            && value
+                .get("result")
+                .or_else(|| value.get("error"))
+                .is_some_and(|payload| {
+                    payload
+                        .get("code")
+                        .and_then(Value::as_i64)
+                        .is_none_or(|code| code >= 0)
+                });
+        match p.op.success_weight {
+            Some(success) if succeeded => {
+                let excess = p.weight.saturating_sub(success);
+                self.budgets.refund_weight(excess, p.admitted_at, true)
+            }
+            _ => Ok(()),
+        }
+    }
+    /// Adopt the limits that a reply states, and add an account query's counts to `rates`.
+    /// An invalid statement is refused whole, and the counts of its envelope stay.
+    fn adopt_limits(
+        &self,
+        p: &Pending,
+        status: u16,
+        value: &Value,
+        read: bool,
+        rates: &mut RateEvidence,
+    ) -> Result<(), Error> {
         let query = if read
             && p.op.path == "/account.rateLimits.orders"
             && (200..300).contains(&status)
@@ -962,7 +1025,7 @@ impl SocketDriver {
             Ok(None)
         };
         let mut query_rates = RateEvidence::default();
-        let adoption = query.and_then(|query| {
+        let adopted = query.and_then(|query| {
             query
                 .map_or(Ok(()), |query| order_query_rates(query, &mut query_rates))
                 .and_then(|()| {
@@ -970,7 +1033,7 @@ impl SocketDriver {
                         .adopt_response_limits(value.get("rateLimits"), query, true)
                 })
         });
-        if adoption.is_err() {
+        if adopted.is_err() {
             // Retain count evidence and the received answer, but adopt no limit.
             rates.stated_weight_per_minute = None;
             rates.stated_limits_unusable = true;
@@ -980,34 +1043,7 @@ impl SocketDriver {
                 *current = (*current).max(count);
             }
         }
-        self.budgets.observe_ban(status, &rates)?;
-        self.budgets.observe(&rates, now, true)?;
-        Ok((rates, adoption.err()))
-    }
-    /// Apply a correlated reply's rate evidence, and retain it with the reply's status.
-    /// A cooldown therefore holds before the caller or any other sender can act.
-    fn receive(
-        &self,
-        p: &Pending,
-        status: u16,
-        value: &Value,
-        read: bool,
-    ) -> Result<(ResponseMeta, Option<Error>), Error> {
-        let Ok(now) = self.clock.now_millis() else {
-            self.hold_without_receipt_time(Some(status), value, p.admitted_at)?;
-            return Err(Error::Gap("clock unavailable after response"));
-        };
-        let (rates, rate_gap) = self.response_rates(p, value, status, now, read)?;
-        Ok((self.meta(p, status, rates), rate_gap))
-    }
-    fn meta(&self, p: &Pending, status: u16, rates: RateEvidence) -> ResponseMeta {
-        ResponseMeta {
-            time_unit: self.time_unit,
-            client_order_ids: p.client_order_ids.clone(),
-            status,
-            operation: p.op.name,
-            rates,
-        }
+        adopted
     }
     /// Answer with the envelope's evidence when the result did not decode. What the result
     /// said is unknown, a refusal included, so no status makes a mutation's outcome known.
@@ -1020,42 +1056,39 @@ impl SocketDriver {
         let Some(status) = reply_status(envelope) else {
             return self.settle_without_status(p, envelope);
         };
-        let (meta, gap) = match self.receive(&p, status, envelope, false) {
-            Ok(received) => received,
-            // No event carries the envelope, so its evidence has only this answer to go to.
-            // Without a receipt time the counts stay undated and the retry timing unusable.
-            Err(gap) => {
-                let rates = ws_rates(envelope, None, self.binary_timestamps);
-                (self.meta(&p, status, rates), Some(gap))
-            }
-        };
+        let (meta, applied) = self.receive(&p, status, envelope, false);
         let failure = TransportFailure::BinaryDecodeFailed;
         let error = unreadable(&p, failure, malformed, Some(meta));
         self.deliver(p, Err(error))?;
-        gap.map_or(Ok(()), Err)
+        applied
     }
     /// Answer one correlated reply that states no usable status. Its counts and retry timing
     /// still apply; no status is invented to report them under.
     fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
-        if let Ok(now) = self.clock.now_millis() {
-            let rates = ws_rates(value, Some(now), self.binary_timestamps);
-            self.budgets.hold_unknown_ban(None, &rates)?;
-            self.budgets.observe(&rates, now, true)?;
-        } else {
-            self.hold_without_receipt_time(None, value, p.admitted_at)?;
-        }
+        let applied = match self.clock.now_millis() {
+            Ok(now) => {
+                let rates = ws_rates(value, Some(now), self.binary_timestamps);
+                self.budgets
+                    .hold_unknown_ban(None, &rates)
+                    .and_then(|_| self.budgets.observe(&rates, now, true))
+            }
+            Err(_) => self.hold_without_receipt_time(None, value, p.admitted_at),
+        };
         let malformed = malformed_field("status", "an HTTP status code");
         let failure = TransportFailure::ResponseDecodeFailed;
         let error = unreadable(&p, failure, malformed, None);
         self.deliver(p, Err(error))?;
-        Err(Error::Gap("WebSocket response status"))
+        applied.and(Err(Error::Gap("WebSocket response status")))
     }
     /// Hand one correlated answer to its caller, or surface it as a late answer.
+    ///
+    /// The answer is what the venue said. It is delivered whole, an order's acceptance
+    /// included, even when its rate evidence could not be applied.
     fn settle(&mut self, p: Pending, value: &mut Value) -> Result<(), Error> {
         let Some(status) = reply_status(value) else {
             return self.settle_without_status(p, value);
         };
-        let (meta, rate_gap) = self.receive(&p, status, value, true)?;
+        let (meta, applied) = self.receive(&p, status, value, true);
         let payload_key = if value.get("result").is_some() {
             "result"
         } else {
@@ -1068,30 +1101,19 @@ impl SocketDriver {
             let failure = TransportFailure::ResponseDecodeFailed;
             let error = unreadable(&p, failure, malformed, Some(meta));
             self.deliver(p, Err(error))?;
-            return Err(Error::Gap("WebSocket response payload"));
+            return applied.and(Err(Error::Gap("WebSocket response payload")));
         };
-        if (200..300).contains(&status)
-            && payload
-                .get("code")
-                .and_then(Value::as_i64)
-                .is_none_or(|c| c >= 0)
-            && let Some(success) = p.op.success_weight
-        {
-            self.budgets
-                .refund_weight(p.weight.saturating_sub(success), p.admitted_at, true)?;
-        }
-        // Malformed rate evidence has two accepted destinations: the correlated
-        // answer and the full original frame before the gap. Only that path copies
-        // the payload; ordinary answers move it out of the consumed frame.
-        let payload = zeroized(if rate_gap.is_some() {
+        // Rate evidence that could not be applied has two accepted destinations: the
+        // correlated answer and the full original frame before the gap. Only that path
+        // copies the payload; ordinary answers move it out of the consumed frame.
+        let payload = zeroized(if applied.is_err() {
             payload.clone()
         } else {
             payload.take()
         });
         self.deliver(p, Ok((payload, meta)))?;
-        // Deliver the accepted response before surfacing malformed limit evidence.
-        // The lifecycle reports a gap and retires; no acknowledgment is invented or lost.
-        rate_gap.map_or(Ok(()), Err)
+        // The lifecycle reports the failure and retires; no acknowledgment is lost.
+        applied
     }
     async fn flush_pong(&mut self) -> Result<(), Error> {
         let deadline = self

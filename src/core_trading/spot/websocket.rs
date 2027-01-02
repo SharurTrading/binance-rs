@@ -345,7 +345,12 @@ pub enum ApiEvent {
         /// Exact shutdown notice, retained without a continuity assertion.
         payload: UnknownMessage,
     },
-    /// Uncorrelated or future API event, explicitly preserved.
+    /// An API event that this client does not model, or the whole reply to a request.
+    ///
+    /// A reply that names no pending request arrives here. So can the reply to a pending
+    /// request when it ends the generation, for example because the client cannot read its clock
+    /// or cannot use a rate limit that the reply states. That request was answered first, on
+    /// time or as [`Self::LateResponse`], so do not count such a reply a second time.
     Unknown {
         /// Socket generation.
         generation: u64,

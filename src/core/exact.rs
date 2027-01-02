@@ -24,8 +24,11 @@ use std::{borrow::Cow, fmt};
 /// changes.
 ///
 /// `serde_json` reserves the name: where it reads a [`serde_json::Value`], it takes an object
-/// that holds the name first for a number, or refuses it. Binance documents no such member.
-const DIGITS: &str = "$serde_json::private::Number";
+/// that holds the name first for a number, or refuses it. Parts that are kept whole, such as
+/// the fields that no model names, are read without that by `core::whole`. The text of a message
+/// is not: one that holds such an object is not valid JSON for this client, or has a number in
+/// its place. Binance documents no such member.
+pub(super) const DIGITS: &str = "$serde_json::private::Number";
 
 /// JSON that a model can keep whole.
 ///

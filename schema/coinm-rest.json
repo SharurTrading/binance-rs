@@ -2133,14 +2133,6 @@
                       "type": "string",
                       "x-decimal": true
                     },
-                    "lastFundingRate": {
-                      "type": "string",
-                      "x-decimal": true
-                    },
-                    "nextFundingTime": {
-                      "type": "integer",
-                      "format": "int64"
-                    },
                     "fundingIntervalHours": {
                       "type": "integer",
                       "format": "int64"

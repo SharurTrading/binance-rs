@@ -1278,19 +1278,6 @@ pub struct FundingInfoResponseItem {
         skip_serializing_if = "Option::is_none"
     )]
     pub adjusted_funding_rate_floor: Option<Decimal>,
-    /// Exact `lastFundingRate` wire field.
-    /// Wire key: `lastFundingRate`; optional.
-    #[serde(
-        rename = "lastFundingRate",
-        default,
-        deserialize_with = "super::wire::decimal_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub last_funding_rate: Option<Decimal>,
-    /// Exact `nextFundingTime` wire field.
-    /// Wire key: `nextFundingTime`; optional.
-    #[serde(rename = "nextFundingTime", skip_serializing_if = "Option::is_none")]
-    pub next_funding_time: Option<i64>,
     /// Exact `fundingIntervalHours` wire field.
     /// Wire key: `fundingIntervalHours`; optional.
     #[serde(

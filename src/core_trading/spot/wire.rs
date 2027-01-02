@@ -7,6 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
+use crate::core::exact::Exact;
 use crate::core::wire::PriceRow;
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
@@ -147,12 +148,12 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for BatchResult<T> {
             .and_then(Value::as_i64)
             .is_some_and(|code| code < 0)
         {
-            return Ok(serde::Deserialize::deserialize(&value)
+            return Ok(serde::Deserialize::deserialize(Exact(&value))
                 .map_or_else(|_| Self::Unknown(value.into()), Self::Failure));
         }
-        Ok(serde::Deserialize::deserialize(&value)
+        Ok(serde::Deserialize::deserialize(Exact(&value))
             .map(Self::Success)
-            .or_else(|_| serde::Deserialize::deserialize(&value).map(Self::Failure))
+            .or_else(|_| serde::Deserialize::deserialize(Exact(&value)).map(Self::Failure))
             .unwrap_or_else(|_| Self::Unknown(value.into())))
     }
 }

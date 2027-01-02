@@ -195,9 +195,8 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
 
 - An event kind the client does not know is not a loss. It arrives as `Unknown` with its
   payload.
-- A field that no model names is kept with its event. The exception is a JSON integer
-  that needs more than 64 and at most 128 bits: the event is lost, `field` names that
-  field, and `expected` is `an integer within 64 bits`. [#256](https://github.com/SharurTrading/binance-rs/issues/256) tracks this.
+- A field that no model names is kept with its event, or with the reply that holds it.
+  A number in such a field keeps every digit, whatever its size.
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.

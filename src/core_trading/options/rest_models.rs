@@ -362,12 +362,13 @@ pub enum ExchangeInformationResponseOptionSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInformationResponseOptionSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
+            Some("PRICE_FILTER") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PriceFilter(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
+            Some("LOT_SIZE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::LotSize(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),

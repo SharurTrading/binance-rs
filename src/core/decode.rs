@@ -8,7 +8,10 @@
 //! value never appears: serde's own messages quote it, so only the expected
 //! type is extracted from them (BN-ERROR-01, BN-SECRET-01, issue #209).
 
-use crate::{Error, core::zeroized::Zeroized};
+use crate::{
+    Error,
+    core::{exact::Exact, zeroized::Zeroized},
+};
 use serde::de::{DeserializeOwned, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde_json::Value;
 use std::cell::RefCell;
@@ -104,11 +107,6 @@ fn expected_type(message: &str) -> Option<String> {
     }
     let (_, tail) = message.rsplit_once(", expected ")?;
     let tail = tail.trim().trim_end_matches('.');
-    // serde reads a field that no model names into a buffer that takes "any value". The one
-    // thing it refuses is an integer beyond 64 bits.
-    if tail == "any value" {
-        return Some("an integer within 64 bits".to_owned());
-    }
     if tail.is_empty()
         || tail.len() > 120
         || tail.contains('"')
@@ -149,7 +147,7 @@ pub(crate) fn decode_named<'de, T: DeserializeOwned>(
         failure: RefCell::default(),
     });
     let deserializer = Tracked {
-        inner: value,
+        inner: Exact(value),
         track: Rc::clone(&track),
     };
     T::deserialize(deserializer).map_err(|error| {

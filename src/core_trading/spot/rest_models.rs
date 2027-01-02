@@ -763,6 +763,7 @@ pub enum DeleteOpenOrdersResponseItem {
 }
 impl<'de> Deserialize<'de> for DeleteOpenOrdersResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         let is_list = [
             "orders",
@@ -775,10 +776,12 @@ impl<'de> Deserialize<'de> for DeleteOpenOrdersResponseItem {
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <DeleteOpenOrdersResponseItemOrderList as serde::Deserialize>::deserialize(&value)
-                .map(|v| Self::OrderList(Box::new(v)))
+            <DeleteOpenOrdersResponseItemOrderList as serde::Deserialize>::deserialize(Exact(
+                &value,
+            ))
+            .map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOpenOrdersResponseItemOrder as serde::Deserialize>::deserialize(&value)
+            <DeleteOpenOrdersResponseItemOrder as serde::Deserialize>::deserialize(Exact(&value))
                 .map(|v| Self::Order(Box::new(v)))
         };
         decoded.map_err(serde::de::Error::custom)
@@ -1617,6 +1620,7 @@ pub enum DeleteOrderResponse {
 }
 impl<'de> Deserialize<'de> for DeleteOrderResponse {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         let is_list = [
             "orders",
@@ -1629,10 +1633,10 @@ impl<'de> Deserialize<'de> for DeleteOrderResponse {
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <DeleteOrderResponseOrderList as serde::Deserialize>::deserialize(&value)
+            <DeleteOrderResponseOrderList as serde::Deserialize>::deserialize(Exact(&value))
                 .map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <DeleteOrderResponseOrder as serde::Deserialize>::deserialize(&value)
+            <DeleteOrderResponseOrder as serde::Deserialize>::deserialize(Exact(&value))
                 .map(|v| Self::Order(Box::new(v)))
         };
         decoded.map_err(serde::de::Error::custom)
@@ -2751,18 +2755,19 @@ pub enum ExchangeInfoResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),
@@ -3038,54 +3043,55 @@ pub enum ExchangeInfoResponseSymbolsItemFiltersItem {
 }
 impl<'de> Deserialize<'de> for ExchangeInfoResponseSymbolsItemFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
+            Some("PRICE_FILTER") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PriceFilter(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
+            Some("PERCENT_PRICE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PercentPrice(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
+            Some("PERCENT_PRICE_BY_SIDE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PercentPriceBySide(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
+            Some("LOT_SIZE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::LotSize(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
+            Some("MIN_NOTIONAL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MinNotional(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
+            Some("NOTIONAL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::Notional(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
+            Some("ICEBERG_PARTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::IcebergParts(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
+            Some("MARKET_LOT_SIZE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MarketLotSize(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ALGO_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ICEBERG_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
+            Some("MAX_POSITION") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxPosition(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
+            Some("TRAILING_DELTA") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::TrailingDelta(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
+            Some("T_PLUS_SELL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::TPlusSell(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDER_LISTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrderLists(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDER_AMENDS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),
@@ -5574,18 +5580,19 @@ pub enum MyFiltersResponseExchangeFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseExchangeFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("EXCHANGE_MAX_NUM_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ALGO_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumAlgoOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ICEBERG_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumIcebergOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
+            Some("EXCHANGE_MAX_NUM_ORDER_LISTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::ExchangeMaxNumOrderLists(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),
@@ -5704,54 +5711,55 @@ pub enum MyFiltersResponseSymbolFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseSymbolFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("PRICE_FILTER") => serde_json::from_value(value)
+            Some("PRICE_FILTER") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PriceFilter(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE") => serde_json::from_value(value)
+            Some("PERCENT_PRICE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PercentPrice(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("PERCENT_PRICE_BY_SIDE") => serde_json::from_value(value)
+            Some("PERCENT_PRICE_BY_SIDE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::PercentPriceBySide(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("LOT_SIZE") => serde_json::from_value(value)
+            Some("LOT_SIZE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::LotSize(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MIN_NOTIONAL") => serde_json::from_value(value)
+            Some("MIN_NOTIONAL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MinNotional(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("NOTIONAL") => serde_json::from_value(value)
+            Some("NOTIONAL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::Notional(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("ICEBERG_PARTS") => serde_json::from_value(value)
+            Some("ICEBERG_PARTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::IcebergParts(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MARKET_LOT_SIZE") => serde_json::from_value(value)
+            Some("MARKET_LOT_SIZE") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MarketLotSize(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ALGO_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ALGO_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumAlgoOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ICEBERG_ORDERS") => serde_json::from_value(value)
+            Some("MAX_NUM_ICEBERG_ORDERS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumIcebergOrders(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_POSITION") => serde_json::from_value(value)
+            Some("MAX_POSITION") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxPosition(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("TRAILING_DELTA") => serde_json::from_value(value)
+            Some("TRAILING_DELTA") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::TrailingDelta(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("T_PLUS_SELL") => serde_json::from_value(value)
+            Some("T_PLUS_SELL") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::TPlusSell(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_LISTS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDER_LISTS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrderLists(Box::new(v)))
                 .map_err(serde::de::Error::custom),
-            Some("MAX_NUM_ORDER_AMENDS") => serde_json::from_value(value)
+            Some("MAX_NUM_ORDER_AMENDS") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxNumOrderAmends(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),
@@ -6166,9 +6174,10 @@ pub enum MyFiltersResponseAssetFiltersItem {
 }
 impl<'de> Deserialize<'de> for MyFiltersResponseAssetFiltersItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         match value.get("filterType").and_then(serde_json::Value::as_str) {
-            Some("MAX_ASSET") => serde_json::from_value(value)
+            Some("MAX_ASSET") => Deserialize::deserialize(Exact(value))
                 .map(|v| Self::MaxAsset(Box::new(v)))
                 .map_err(serde::de::Error::custom),
             Some(_) => Ok(Self::Unknown(value.into())),

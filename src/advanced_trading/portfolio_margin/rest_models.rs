@@ -3052,6 +3052,7 @@ pub enum CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
 }
 impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponseItem {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::exact::Exact;
         let value = serde_json::Value::deserialize(d)?;
         let is_list = [
             "orders",
@@ -3064,9 +3065,9 @@ impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderList as serde::Deserialize>::deserialize(&value).map(|v|Self::OrderList(Box::new(v)))
+            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderList as serde::Deserialize>::deserialize(Exact(&value)).map(|v|Self::OrderList(Box::new(v)))
         } else {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrder as serde::Deserialize>::deserialize(&value).map(|v|Self::Order(Box::new(v)))
+            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrder as serde::Deserialize>::deserialize(Exact(&value)).map(|v|Self::Order(Box::new(v)))
         };
         match decoded {
             Ok(v) => Ok(v),

@@ -266,9 +266,10 @@ class Models:
                         '    /// Future filter facts, retained with redacted Debug.\n    Unknown(super::event_payloads::UnknownMessage),', '}',
                         f"impl<'de> Deserialize<'de> for {name} {{",
                         "    fn deserialize<D: serde::Deserializer<'de>>(d:D)->Result<Self,D::Error> {",
+                        '        use crate::core::exact::Exact;',
                         '        let value=serde_json::Value::deserialize(d)?;',
                         '        match value.get("filterType").and_then(serde_json::Value::as_str) {',
-                        *[f'            Some({lit(tags[i][0])}) => serde_json::from_value(value).map(|v|Self::{variant_names[i]}(Box::new(v))).map_err(serde::de::Error::custom),' for i,t in enumerate(types)],
+                        *[f'            Some({lit(tags[i][0])}) => Deserialize::deserialize(Exact(value)).map(|v|Self::{variant_names[i]}(Box::new(v))).map_err(serde::de::Error::custom),' for i,t in enumerate(types)],
                         '            Some(_) => Ok(Self::Unknown(value.into())),',
                         '            None => Err(serde::de::Error::custom("filter type required")),',
                         '        }', '    }', '}'])
@@ -290,13 +291,14 @@ class Models:
                     code = self.defs[name].replace('Serialize, Deserialize', 'Serialize')
                     code += f"\nimpl<'de> Deserialize<'de> for {name} {{\n"
                     code += "    fn deserialize<D:serde::Deserializer<'de>>(d:D)->Result<Self,D::Error>{\n"
+                    code += '        use crate::core::exact::Exact;\n'
                     code += '        let value=serde_json::Value::deserialize(d)?;\n'
                     keys = ['orders','orderReports','contingencyType','listStatusType','listOrderStatus','listClientOrderId']
                     code += '        let is_list=['+','.join(lit(k) for k in keys)+'].iter().any(|key|value.get(*key).is_some());\n'
                     code += '        let decoded=if is_list {\n'
-                    code += f'            <{types[list_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
+                    code += f'            <{types[list_index]} as serde::Deserialize>::deserialize(Exact(&value)).map(|v|Self::{names[list_index]}(Box::new(v)))\n'
                     code += '        }else{\n'
-                    code += f'            <{types[order_index]} as serde::Deserialize>::deserialize(&value).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
+                    code += f'            <{types[order_index]} as serde::Deserialize>::deserialize(Exact(&value)).map(|v|Self::{names[order_index]}(Box::new(v)))\n'
                     code += '        };\n'
                     code += ('        match decoded {Ok(v)=>Ok(v),Err(_)=>Ok(Self::Unknown(value.into()))}\n'
                              if schema.get('x-unknown-variant') else '        decoded.map_err(serde::de::Error::custom)\n')

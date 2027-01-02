@@ -45,8 +45,7 @@ pub(crate) enum IntegerIdentity {
     Number(i64),
     Text(String),
 }
-// Not derived: the buffer serde reads untagged data into refuses an integer beyond 64
-// bits as "any value", which is not the type expected here.
+// Not derived: serde refuses untagged data without saying what was expected.
 impl<'de> Deserialize<'de> for IntegerIdentity {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {

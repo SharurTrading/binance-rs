@@ -5,6 +5,7 @@ pub(crate) mod control;
 mod credentials;
 pub(crate) mod decode;
 pub(crate) mod error;
+pub(crate) mod exact;
 pub(crate) mod http;
 mod identity;
 pub(crate) mod listing;

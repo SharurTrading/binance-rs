@@ -572,7 +572,7 @@ pub(crate) fn decode<T: DeserializeOwned>(
         return Err(super::error::failure_for(op, status, value, meta.rates)
             .with_order_ids(meta.client_order_ids));
     }
-    let data = T::deserialize(value).map_err(|_| {
+    let data = T::deserialize(super::exact::Exact(value)).map_err(|_| {
         let outcome = if op.mutation {
             Outcome::Unknown
         } else {

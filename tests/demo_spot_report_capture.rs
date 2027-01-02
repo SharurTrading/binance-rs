@@ -170,9 +170,10 @@ async fn plan(client: &spot::RestClient) -> Result<Terms, Error> {
     terms(&rules, market(client).await?).ok_or(Error::Validation("the filters allow no order"))
 }
 
-/// How the report on the end of the stop states it.
+/// How a report on the end of the stop states it.
 #[derive(Debug, PartialEq)]
-struct Expiry {
+struct End {
+    status: String,
     names_a_client_order: bool,
     reason: Option<String>,
 }
@@ -184,8 +185,10 @@ struct Pair {
     target: ClientOrderId,
     /// The size in each report on the stop while that was pending.
     pending: Vec<Option<Decimal>>,
-    sold: bool,
-    expiry: Option<Expiry>,
+    /// When the target had filled, by the clock of the venue, in milliseconds.
+    sold: Option<i64>,
+    /// Each report that the stop ended without a fill, and when it did, by the same clock.
+    ends: Vec<(i64, End)>,
     /// The events that the client could not read.
     unread: Vec<Error>,
 }
@@ -204,8 +207,8 @@ impl Pair {
             stop: order_id("stop"),
             target: order_id("target"),
             pending: Vec::new(),
-            sold: false,
-            expiry: None,
+            sold: None,
+            ends: Vec::new(),
             unread: Vec::new(),
         }
     }
@@ -233,8 +236,8 @@ impl Pair {
             .pending_below_stop_price(terms.stop)
     }
 
-    /// Takes one report in. An error once the target can no longer fill, or the stop ends
-    /// otherwise than by expiring.
+    /// Takes one report in. An error once the target can no longer fill, or the stop fills. How
+    /// else the stop ends is for [`Self::as_recorded`] to judge.
     fn hear(&mut self, report: &ExecutionReportEvent) -> Result<(), String> {
         let status = &report.upper_x;
         let over = matches!(
@@ -249,16 +252,20 @@ impl Pair {
             match status {
                 OrderStatus::PendingNew => self.pending.push(report.q),
                 OrderStatus::New => {}
-                OrderStatus::Expired => {
-                    self.expiry = Some(Expiry {
+                _ if over => {
+                    let end = End {
+                        status: status.as_str().to_owned(),
                         names_a_client_order: report.c.is_some(),
                         reason: report.e_r.clone(),
-                    });
+                    };
+                    self.ends.push((report.upper_t, end));
                 }
                 other => return Err(format!("the stop is {}", other.as_str())),
             }
         } else if order == Some(&self.target) {
-            self.sold |= *status == OrderStatus::Filled;
+            if *status == OrderStatus::Filled {
+                self.sold = Some(report.upper_t);
+            }
             if over {
                 return Err(format!("the target is {}", status.as_str()));
             }
@@ -290,7 +297,7 @@ impl Pair {
         }
     }
 
-    /// Places the list and listens until the target has filled and the stop has expired. It must
+    /// Places the list and listens until the target has filled and the stop has ended. It must
     /// not panic: the caller cleans up.
     ///
     /// The venue ends the stop because the target fills, so after that fill this waits for `quiet`
@@ -318,17 +325,19 @@ impl Pair {
                 .await,
         )?;
         let end = Instant::now() + site.patience;
-        while !self.sold {
+        while self.sold.is_none() {
             let Ok(event) = tokio::time::timeout_at(end, events.recv()).await else {
-                let unread = &self.unread;
                 return Err(format!(
-                    "no report said in time that the target had filled; unread: {unread:?}"
+                    "no report said in time that the target had filled; on the stop: {}; \
+                     unread: {:?}",
+                    self.ended(),
+                    self.unread
                 ));
             };
             self.take(event)?;
         }
         let end = Instant::now() + site.quiet;
-        while self.expiry.is_none() {
+        while self.ends.is_empty() {
             let Ok(event) = tokio::time::timeout_at(end, events.recv()).await else {
                 break;
             };
@@ -360,24 +369,44 @@ impl Pair {
         }
     }
 
+    /// What the venue has reported of the end of the stop.
+    fn ended(&self) -> String {
+        if self.ends.is_empty() {
+            return "no report that names its end".to_owned();
+        }
+        let ends: Vec<_> = self.ends.iter().map(|(_, end)| end).collect();
+        format!("{ends:?}")
+    }
+
     /// Whether the two reports are still what the committed recording shows.
-    fn as_recorded(&self) -> Result<(), String> {
-        let expiry = Expiry {
+    ///
+    /// The cleanup cancels a stop that is still open, and the report on that looks like one on a
+    /// stop that the venue has cancelled itself. But the cleanup starts only after `quiet`, so the
+    /// times of the venue tell the two apart, also if a report comes late.
+    fn as_recorded(&self, quiet: Duration) -> Result<(), String> {
+        let recorded = End {
+            status: "EXPIRED".to_owned(),
             names_a_client_order: false,
             reason: Some("OCO_TRIGGER".to_owned()),
         };
         let unsized_while_pending =
             !self.pending.is_empty() && self.pending.iter().all(Option::is_none);
-        if unsized_while_pending && self.expiry.as_ref() == Some(&expiry) {
+        let expired = !self.ends.is_empty() && self.ends.iter().all(|(_, end)| *end == recorded);
+        if unsized_while_pending && expired {
             return Ok(());
         }
-        let ended = match &self.expiry {
-            Some(expiry) => format!("{expiry:?}"),
-            None => "no report that names its end".to_owned(),
+        let first_end = self.ends.first().map(|(at, _)| *at);
+        let lasted = self.sold.zip(first_end);
+        let lasted = lasted.map(|(sold, ended)| i128::from(ended) - i128::from(sold));
+        let late = if lasted >= Some(quiet.as_millis().cast_signed()) {
+            format!(", still open {quiet:?} after the target had filled")
+        } else {
+            String::new()
         };
         Err(format!(
-            "the reports on the stop changed: pending with sizes {:?}, then {ended}",
-            self.pending
+            "the reports on the stop changed: pending with sizes {:?}, then {}{late}",
+            self.pending,
+            self.ended()
         ))
     }
 }
@@ -406,7 +435,7 @@ async fn record_pair(site: &Site, target: Target) -> Result<(), String> {
     target
         .end_run(&recorder, [relay], "spot", ENDPOINT, outcome)
         .await?;
-    pair.as_recorded()
+    pair.as_recorded(site.quiet)
 }
 
 /// Repeats `demo-spot-execution-reports`. It can take a quarter of an hour.
@@ -430,6 +459,12 @@ enum Conduct {
     NamesTheExpiry,
     /// As `AsRecorded`, but the end of the stop has no client order ID at all.
     LeavesTheExpiryUnnamed,
+    /// As `AsRecorded`, but the venue reports that it cancelled the stop.
+    CancelsTheStop,
+    /// As `CancelsTheStop`, but before the target fills, and with a client order ID.
+    CancelsTheStopFirst,
+    /// The entry fills. The venue cancels the stop, and the target rests.
+    CancelsTheStopAlone,
     /// As `AsRecorded`, without a report on the end of the stop.
     SkipsTheExpiry,
     /// As `AsRecorded`, with an order ID of the wrong type in the end of the stop.
@@ -613,6 +648,8 @@ impl Account {
                     let mut event = report(1, &id, "STOP_LOSS");
                     (event["c"], event["x"]) = (json!("cancel"), json!("CANCELED"));
                     event["X"] = json!("CANCELED");
+                    // Only an expired order states a reason.
+                    event.as_object_mut().unwrap().remove("eR");
                     self.push(&event);
                 }
                 json!([])
@@ -686,6 +723,11 @@ impl Account {
             Conduct::NamesTheExpiry => expired["c"] = json!("venue-1"),
             Conduct::LeavesTheExpiryUnnamed => expired["C"] = json!(""),
             Conduct::GarblesTheExpiry => expired["i"] = json!("1005"),
+            Conduct::CancelsTheStop
+            | Conduct::CancelsTheStopFirst
+            | Conduct::CancelsTheStopAlone => {
+                (expired["x"], expired["X"]) = (json!("CANCELED"), json!("CANCELED"));
+            }
             _ => {}
         }
         if self.conduct == Conduct::LeavesTheEntry {
@@ -707,6 +749,17 @@ impl Account {
             Conduct::RefusesTheTarget => {
                 self.tell(target, "LIMIT_MAKER", exit, "REJECTED");
                 self.push(&expired);
+            }
+            Conduct::CancelsTheStopAlone => {
+                self.push(&expired);
+                self.open = vec![target.to_owned()];
+            }
+            Conduct::CancelsTheStopFirst => {
+                expired["c"] = json!("venue-1");
+                self.push(&expired);
+                self.fill(target, "LIMIT_MAKER", exit, price, -exit);
+                self.open = vec![stop.to_owned()];
+                self.list_is(asked, "ALL_DONE");
             }
             Conduct::StopsOut => self.fill(stop, "STOP_LOSS", exit, "48999.00000000", -exit),
             Conduct::Waits
@@ -814,9 +867,10 @@ impl Offline {
             socket,
             // Only these have to run out of it.
             patience: match conduct {
-                Conduct::Waits | Conduct::Keeps | Conduct::FillsTheTargetInPart => {
-                    Duration::from_millis(300)
-                }
+                Conduct::Waits
+                | Conduct::Keeps
+                | Conduct::FillsTheTargetInPart
+                | Conduct::CancelsTheStopAlone => Duration::from_millis(300),
                 _ => Duration::from_mins(1),
             },
             pause: Duration::ZERO,
@@ -927,30 +981,56 @@ async fn the_probe_records_both_reports_on_the_stop_of_a_pair_that_sold() {
 }
 
 /// The venue has changed what the committed recording shows. The new recording is complete, and
-/// the probe says what changed.
+/// the probe says what changed. It tells a stop that the venue has cancelled from one that stayed
+/// open until the cleanup.
 #[tokio::test]
 async fn the_probe_fails_once_the_venue_reports_the_stop_otherwise_than_recorded() {
-    let recorded = r#"Expiry { names_a_client_order: false, reason: Some("OCO_TRIGGER") }"#;
+    let recorded =
+        r#"[End { status: "EXPIRED", names_a_client_order: false, reason: Some("OCO_TRIGGER") }]"#;
     let named = recorded.replace("false", "true");
+    let cancelled = recorded.replace("EXPIRED", "CANCELED");
+    let cancelled_and_named = named.replace("EXPIRED", "CANCELED");
+    let cleaned_up = r#"[End { status: "CANCELED", names_a_client_order: true, reason: None }], still open 500ms after the target had filled"#;
     let unnamed = "no report that names its end";
-    for (conduct, sizes, expiry) in [
-        (Conduct::SizesThePendingStop, "[Some(0.00011000)]", recorded),
-        (Conduct::SkipsThePendingStop, "[]", recorded),
-        (Conduct::NamesTheExpiry, "[None]", &named),
-        (Conduct::LeavesTheExpiryUnnamed, "[None]", unnamed),
-        (Conduct::SkipsTheExpiry, "[None]", unnamed),
+    let over = ["LIMIT_MAKER FILLED", "STOP_LOSS EXPIRED"];
+    let cancels = ["LIMIT_MAKER FILLED", "STOP_LOSS CANCELED"];
+    let cancels_first = ["STOP_LOSS CANCELED", "LIMIT_MAKER FILLED"];
+    let filled = ["LIMIT_MAKER FILLED"];
+    for (conduct, sizes, end, order) in [
+        (
+            Conduct::SizesThePendingStop,
+            "[Some(0.00011000)]",
+            recorded,
+            &over[..],
+        ),
+        (Conduct::SkipsThePendingStop, "[]", recorded, &over),
+        (Conduct::NamesTheExpiry, "[None]", &named, &over),
+        (Conduct::LeavesTheExpiryUnnamed, "[None]", unnamed, &over),
+        (Conduct::SkipsTheExpiry, "[None]", unnamed, &filled),
+        (Conduct::CancelsTheStop, "[None]", &cancelled, &cancels),
+        (
+            Conduct::CancelsTheStopFirst,
+            "[None]",
+            &cancelled_and_named,
+            &cancels_first,
+        ),
+        (Conduct::KeepsTheStop, "[None]", cleaned_up, &cancels),
     ] {
         let offline = Offline::new(conduct).await;
         let ended = tokio::time::timeout_at(deadline(), offline.run("changed")).await;
         let (ended, written) = ended.expect("no wait for a target that has filled");
         let change =
-            format!("the reports on the stop changed: pending with sizes {sizes}, then {expiry}");
+            format!("the reports on the stop changed: pending with sizes {sizes}, then {end}");
         assert_eq!(ended, Err(change), "{conduct:?}");
         let written = written.expect("a recording");
         assert_eq!(written.get("note"), None, "{conduct:?}");
         let heard = heard(&written);
-        assert_eq!(heard.last().unwrap(), "listStatus", "{conduct:?}");
+        let ends = heard.iter().skip_while(|name| *name != "STOP_LOSS NEW");
+        let ends = ends.skip(1).filter(|name| name.contains(' '));
+        assert_eq!(ends.collect::<Vec<_>>(), order, "{conduct:?}");
+        assert!(heard.contains(&"listStatus".to_owned()), "{conduct:?}");
         assert_eq!(offline.holds(), (0, decimal("1.00000988")), "{conduct:?}");
+        assert_eq!(offline.sold(), Vec::<String>::new(), "{conduct:?}");
     }
 }
 
@@ -994,7 +1074,7 @@ async fn a_pair_that_does_not_end_as_recorded_ends_the_run_and_leaves_nothing() 
         (Conduct::RefusesTheList, "code: Some(-1013)", 0),
         (Conduct::LeavesTheEntry, "the entry is EXPIRED", 0),
         (Conduct::RefusesTheTarget, "the target is REJECTED", 1),
-        (Conduct::KeepsTheStop, "the stop is CANCELED", 0),
+        (Conduct::CancelsTheStopAlone, "status: \"CANCELED\"", 1),
         (Conduct::StopsOut, "the stop is FILLED", 0),
         (Conduct::Waits, "no report said in time", 1),
         (Conduct::EndsTheEvents, "is no use any more", 1),
@@ -1116,11 +1196,12 @@ fn the_pair_is_over_once_both_of_its_ends_are_reported() {
         }
         assert_eq!(pair.hear(&about(0, &pair.stop, "PENDING_NEW")), Ok(()));
         for report in reports {
-            assert!(!(pair.sold && pair.expiry.is_some()), "{stop_first}");
+            let over = pair.sold.is_some() && !pair.ends.is_empty();
+            assert!(!over, "{stop_first}");
             assert_eq!(pair.hear(&report), Ok(()), "{stop_first}");
         }
-        assert!(pair.sold, "{stop_first}");
-        assert_eq!(pair.as_recorded(), Ok(()), "{stop_first}");
+        assert!(pair.sold.is_some(), "{stop_first}");
+        assert_eq!(pair.as_recorded(QUIET), Ok(()), "{stop_first}");
     }
 }
 
@@ -1134,7 +1215,7 @@ fn a_report_belongs_to_the_order_that_it_was_placed_as() {
         assert_eq!(pair.hear(&about(0, &other, status)), Ok(()), "{status}");
         assert_eq!(pair.hear(&about(1, &other, status)), Ok(()), "{status}");
     }
-    assert!(!pair.sold && pair.expiry.is_none());
+    assert!(pair.sold.is_none() && pair.ends.is_empty());
     let mut cancelled = about(1, &pair.target, "CANCELED");
     cancelled.c = Some(StatedIdentity::Named(other));
     let refusal = pair.hear(&cancelled).unwrap_err();
@@ -1154,12 +1235,32 @@ fn a_changed_report_fails_the_probe_after_it_was_recorded() {
         for report in [pending, expired] {
             assert_eq!(pair.hear(&report), Ok(()));
         }
-        pair.as_recorded()
+        pair.as_recorded(QUIET)
     };
     assert_eq!(ended(false, false, Some("OCO_TRIGGER")), Ok(()));
     assert!(ended(true, false, Some("OCO_TRIGGER")).is_err());
     assert!(ended(false, true, Some("OCO_TRIGGER")).is_err());
     assert!(ended(false, false, None).is_err());
+}
+
+/// Without a report on the end of the stop, the cleanup starts this long after the fill. A stop
+/// that was over sooner was ended by the venue, also if the report on that comes after the cleanup.
+#[test]
+fn the_times_of_the_venue_tell_who_cancelled_the_stop() {
+    let quiet = i64::try_from(QUIET.as_millis()).unwrap();
+    for (after, left_open) in [(-1, false), (0, false), (quiet - 1, false), (quiet, true)] {
+        let mut pair = Pair::new();
+        let filled = about(0, &pair.target, "FILLED");
+        let mut cancelled = about(1, &pair.stop, "CANCELED");
+        cancelled.upper_t = filled.upper_t + after;
+        for report in [filled, cancelled] {
+            assert_eq!(pair.hear(&report), Ok(()));
+        }
+        let change = pair.as_recorded(QUIET).unwrap_err();
+        assert!(change.contains("status: \"CANCELED\""), "{after}: {change}");
+        let says = change.ends_with("still open 5s after the target had filled");
+        assert_eq!(says, left_open, "{after}: {change}");
+    }
 }
 
 /// Whatever the commission takes up to a hundredth, what is left in whole lots may be sold at the

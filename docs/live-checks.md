@@ -102,23 +102,39 @@ cargo test --locked --test demo_spot_report_capture demo_spot_execution_reports 
 ```
 
 Do not interrupt a probe, because that skips its cleanup. The last one waits up to 15 minutes for
-the market to rise by about two hundredths of a percent. If the market falls by two percent first,
-or the time runs out, it sells what it bought and fails; run it again. If its target filled only in
-part, the rest can be worth less than Binance lets a market order
+the market to rise by about two hundredths of a percent. If the market falls by two percent first
+(`the stop is FILLED`), or the time runs out (`no report said in time`), nothing is left of what it
+bought and it fails; run it again. If its target filled only in part, the rest can be worth less
+than Binance lets a market order
 [sell](https://developers.binance.com/en/docs/products/spot/filters#notional). The error then says
 `not proven empty` and how much BTC is left. Sell that together with other BTC of the Demo account,
 or keep it: it does not stop another run.
 
-The last three check what Binance answered only after their cleanup. These errors say that it
-differs from the recording. They answer the question, and another run does not change them:
+The last three check what Binance answered only after their cleanup. These errors say that the
+answer differs from the recording, which is the answer to the question. Run the probe again only
+where the text says so:
 
 - `-5022 was expected`, and what Binance said instead. Where it says that Binance took the order,
-  the market may also have risen by a tenth of a percent just before. Run that probe once more.
-- `the venue did not list and cancel the one order that it had taken`.
-- `the reports on the stop changed`, and how. `no report that names its end` means that the target
-  filled, and that the report on the end of the stop did not come or did not name its order.
-- `the stop is CANCELED`: the stop was still open after the target had filled, and the cleanup
-  cancelled it.
+  the market may also have risen by a tenth of a percent just before: run the probe once more.
+  Another [code](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/error-code)
+  can be about the account or the key, such as `-2019` for too little margin. That leaves the
+  question open: put it right and run the probe again.
+- `the venue did not list and cancel the one order that it had taken`. The recording holds the
+  listing and the reply to the cancel, so it shows which of them differs. Run the probe once more
+  if the listing is empty, because it may have come too early, or if it also holds an order that
+  somebody else placed meanwhile.
+- `the reports on the stop changed`, and how: the size in each report while it was pending,
+  recorded as `[None]`, and each report on its end, recorded with the status `EXPIRED`, no client
+  order ID and the reason `OCO_TRIGGER`.
+  - `still open 5s after the target had filled`: the fill did not end the stop, and the cleanup
+    cancelled it. An end without these words is one that Binance made itself, also where the
+    status is `CANCELED`.
+  - `no report that names its end`: the target filled, and the report on the end of the stop did
+    not come or did not name its order.
+
+Any other error leaves the question open. If it says that a reply or an event could not be read,
+another run is likely to end the same way: look at what the recording holds, and correct the client
+first.
 
 All but the first two write a scrubbed recording to `tests/fixtures`;
 [CONTRIBUTING.md](../CONTRIBUTING.md#recordings) says how to check and compare it. A run that

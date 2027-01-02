@@ -285,9 +285,39 @@ the request it answers retains its own deadline and ambiguity rather than receiv
 invented answer.
 FIX framing, checksum, header, field, sequence and session failures remain terminal:
 there is no speculative byte resynchronization or sequence advancement. A FIX text message
-whose repeating group does not hold the number of entries it states is lost whole:
-`Event::Gap` reports `Error::FixDecode` with the tag and byte offset at fault and no value,
-and `Event::Retired` follows.
+whose repeating group does not hold the number of entries it states is lost whole.
+`Event::Gap` reports the lost message, and `Event::Retired` follows.
+
+`Error::FixDecode` names the field at fault by its tag and never repeats its value. Its
+offset counts from the first byte of the lost message, in FIX text and in FIX SBE:
+
+| Fault | `tag` | `offset` |
+| --- | --- | --- |
+| A malformed value, or a field where it may not stand | The field's | Where the field starts |
+| A required field is missing | The missing field's | Where the message or group entry that lacks it ends |
+| A group entry does not open with the field that opens each one, and that field is missing | The missing field's | Where the entry starts |
+| A group lacks a count that is required | The count's | Where its first entry starts |
+| A group states more entries than follow, or its first entry opens with a field that is not required of it | The count's | Where the count starts |
+| The message does not begin with tags 8, 9 and 35 | The first one missing | Where it has to stand |
+| The bytes state no readable tag | `None` | Where they start |
+| The SBE framing header is wrong | `None` | Where its length or its encoding starts |
+| The header is cut short | `None` | The end of the input |
+
+A count that is too low, or an optional one that is missing, leaves a field where it may not
+stand. The first entry of a group shows which field opens each one. A later entry without
+that field starts at the first field that the entry before it already has. A first entry
+without it is read as one that opens with its next required field, so the last entry is then
+reported as the one that lacks the field.
+
+An SBE message that does not follow its schema reports `Error::BinaryDecode` instead, which
+names the field by its path and does not count the six bytes of the framing header.
+A request with a malformed or missing field is refused before sending with
+`Error::FixField`, which has the tag and no offset, because no message was read. Where any
+of several fields would do, such as `OrderQty (38)` or `CashOrderQty (152)` on a market order,
+no single one is missing. That refusal is `Error::Validation`, as is a value out of range or a
+combination of fields that the venue does not document. Every other type of order needs
+`OrderQty`, so its refusal has tag 38, also when `CashOrderQty` stands in its place. Only the
+pending orders of an OPO or OPOCO list state no quantity.
 
 A new event kind the client does not model is not a gap: it arrives as
 `UserPayload::Unknown` and the socket keeps going. Do the same in your layer. We once

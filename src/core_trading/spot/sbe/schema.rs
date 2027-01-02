@@ -234,11 +234,16 @@ pub(super) struct Reader<'a> {
     ancestors: Vec<u16>,
     /// The message is a [`RESPONSE`].
     responds: bool,
+    /// Where each field stood when the reader came to it, if the caller wants to know.
+    starts: Option<Vec<usize>>,
 }
 impl<'a> Reader<'a> {
     /// Step into a field. One that the JSON form merges into its parent has no name there,
     /// and an operation's response is named from its own top.
     fn enter(&mut self, field: &'a Node) {
+        if let Some(starts) = &mut self.starts {
+            starts.push(self.offset);
+        }
         let name = match field.attr("jsonPath") {
             Some("..") => return,
             Some("[]") | None => &field.name,
@@ -636,7 +641,7 @@ impl<'a> Reader<'a> {
         if embedded {
             return match unlisted_filter(field, bytes, self.schema) {
                 Some(value) => Ok(value),
-                None => decode_nested(bytes, self.schema, false, self.ancestors.clone())
+                None => decode_nested(bytes, self.schema, None, self.ancestors.clone())
                     .map(|mut message| message.take())
                     .map_err(|error| self.within(error)),
             };
@@ -785,12 +790,8 @@ fn insert(schema: &Schema, output: &mut Value, node: &Node, mut value: Value) ->
     }
     Ok(())
 }
-pub(super) fn decode_value(
-    bytes: &[u8],
-    schema: &Schema,
-    fix: bool,
-) -> Result<Zeroized<Value>, Error> {
-    decode_nested(bytes, schema, fix, vec![])
+pub(super) fn decode_value(bytes: &[u8], schema: &Schema) -> Result<Zeroized<Value>, Error> {
+    decode_nested(bytes, schema, None, vec![])
 }
 /// Read a message's header: the reader behind it, the stated block length and the message's
 /// description.
@@ -811,6 +812,7 @@ pub(super) fn open<'a>(
         template: None,
         ancestors,
         responds: false,
+        starts: None,
     };
     let block = usize::try_from(r.integer("uint16", 2)?).map_err(|_| r.error("root width"))?;
     let template = u16::try_from(r.integer("uint16", 2)?).map_err(|_| r.error("template range"))?;
@@ -857,20 +859,26 @@ pub(super) fn open<'a>(
     r.responds = node.name == RESPONSE;
     Ok((r, block, node))
 }
+/// Decode a message. `starts` is given for a FIX message, and takes the offset of each field.
 fn decode_nested(
     bytes: &[u8],
     schema: &Schema,
-    fix: bool,
+    starts: Option<&mut Vec<usize>>,
     ancestors: Vec<u16>,
 ) -> Result<Zeroized<Value>, Error> {
     let (mut r, block, node) = open(bytes, schema, ancestors)?;
+    let fix = starts.is_some();
     let (seq, time) = if fix {
         r.expecting = Expecting::Part("a message header");
         (Some(r.integer("uint32", 4)?), Some(r.integer("int64", 8)?))
     } else {
         (None, None)
     };
+    r.starts = fix.then(Vec::new);
     let mut value = r.body(&node.children, block, &mut Vec::new(), false)?;
+    if let (Some(starts), Some(read)) = (starts, r.starts.take()) {
+        *starts = read;
+    }
     r.expecting = Expecting::Part("the end of the message");
     // What a newer version appends after the known elements stays unread.
     if r.offset != bytes.len() {
@@ -1034,10 +1042,14 @@ fn project_amend(
     Ok(())
 }
 pub(crate) fn decode_api_value(bytes: &[u8]) -> Result<Value, Error> {
-    decode_value(bytes, api_schema()?, false).map(|mut value| value.take())
+    decode_value(bytes, api_schema()?).map(|mut value| value.take())
 }
-pub(crate) fn decode_fix_value(bytes: &[u8]) -> Result<Zeroized<Value>, Error> {
-    decode_value(bytes, fix_schema()?, true)
+/// Decode a FIX message, and say where each of its fields starts. The offsets stand in the
+/// order of the schema, group entry by group entry, and count from the message header.
+pub(crate) fn decode_fix_value(bytes: &[u8]) -> Result<(Zeroized<Value>, Vec<usize>), Error> {
+    let mut starts = Vec::new();
+    let value = decode_nested(bytes, fix_schema()?, Some(&mut starts), vec![])?;
+    Ok((value, starts))
 }
 pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
     fix_schema()?
@@ -1063,7 +1075,7 @@ pub(crate) fn fix_node(template: u16) -> Result<&'static Node, Error> {
 /// other than a filter or execution rule, numeric overflow, and native model mismatch.
 pub fn decode_api<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
     let schema = api_schema()?;
-    let value = decode_value(bytes, schema, false)?;
+    let value = decode_value(bytes, schema)?;
     T::deserialize(&**value).or_else(|_| {
         let (mut reader, ..) = open(bytes, schema, Vec::new())?;
         reader.offset = bytes.len();
@@ -1109,7 +1121,7 @@ mod tests {
         bytes.push(0);
         bytes.extend_from_slice(&7_u16.to_le_bytes());
         bytes.extend_from_slice(b"api-key");
-        let mut reply = decode_value(&bytes, schema, false).unwrap();
+        let mut reply = decode_value(&bytes, schema).unwrap();
         assert_eq!(reply["apiKey"], "api-key");
         assert_zeroized_on_drop(&reply);
         reply.zeroize();
@@ -1119,7 +1131,7 @@ mod tests {
         assert_zeroized_on_drop(&read.unwrap());
         bytes.push(0);
         assert!(matches!(
-            decode_value(&bytes, schema, false),
+            decode_value(&bytes, schema),
             Err(Error::BinaryDecode {
                 reason: "trailing binary bytes",
                 ..
@@ -1167,7 +1179,7 @@ mod tests {
         bytes.extend_from_slice(&1_u16.to_le_bytes());
         bytes.extend_from_slice(&1234_i64.to_le_bytes());
         assert_eq!(
-            **decode_value(&bytes, &schema, false).unwrap(),
+            **decode_value(&bytes, &schema).unwrap(),
             serde_json::json!({
                 "children": [{"price":"1.234"}, {"price":"123.4"}],
                 "siblings": [{"price":"12.34"}]
@@ -1194,12 +1206,12 @@ mod tests {
         bytes.push(i8::MIN.cast_unsigned());
         bytes.extend_from_slice(&i64::MIN.to_le_bytes());
         assert_eq!(
-            **decode_value(&bytes, &schema, false).unwrap(),
+            **decode_value(&bytes, &schema).unwrap(),
             serde_json::json!({"price":null})
         );
         bytes[9..].copy_from_slice(&1_i64.to_le_bytes());
         assert!(matches!(
-            decode_value(&bytes, &schema, false),
+            decode_value(&bytes, &schema),
             Err(Error::BinaryDecode {
                 reason: "missing mantissa exponent",
                 ..
@@ -1239,7 +1251,7 @@ mod tests {
             let mut bytes = [11_u16, 1, 3, 7].map(u16::to_le_bytes).concat();
             bytes.extend([status, side, flag]);
             bytes.extend(modes.to_le_bytes());
-            decode_value(&bytes, &schema, false).map(|mut value| value.take())
+            decode_value(&bytes, &schema).map(|mut value| value.take())
         };
         assert_eq!(
             decode(0, b'1', 1, 0b10).unwrap(),

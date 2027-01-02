@@ -1471,11 +1471,11 @@
                               },
                               "fromAsset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               },
                               "targetAsset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               }
                             }
                           }
@@ -2439,7 +2439,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",

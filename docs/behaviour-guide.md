@@ -698,12 +698,13 @@ account, list or answer:
   which states your balance of each coin: there the `coin` of each network is kept as well;
 - the margin asset of each USDⓈ-M position and the quote asset of each
   [Options position](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/trade#option-position-information);
-- the other statements of what you owe or hold whose requests name no asset: Margin's
+- the other statements of what you owe or hold whose requests cannot choose that asset: Margin's
   [liquidation loan](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan)
   and [small liabilities](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-coin-list),
   Portfolio Margin Pro's [bankruptcy loan](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-amount),
   and Wallet's dust that can be converted, [to any asset](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convertible-assets)
-  or [to BNB](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb);
+  or [to BNB](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-assets-that-can-be-converted-into-bnb).
+  The `targetAsset` of the first dust request is the asset to receive, and filters nothing;
 - the exchange information of [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information),
   [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information),
   [Options](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/market-data#exchange-information)
@@ -712,7 +713,7 @@ account, list or answer:
 - Margin's [lists of assets](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-all-margin-assets):
   all margin assets, the collateral ratios, the risk-based liquidation ratios, the listing and
   delisting schedules and the restricted assets;
-- the other lists whose requests can name neither an asset nor a contract: Convert's
+- the other listings whose requests can name neither an asset nor a contract: Convert's
   [precision of each asset](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/market-data#query-order-quantity-precision-per-asset)
   and [open limit orders](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#query-limit-open-orders),
   Copy Trading's [lead symbols](https://developers.binance.com/en/docs/catalog/advanced-trading-copy-trading/api/rest-api/future-copy-trading#get-futures-lead-trading-symbol-whitelist),
@@ -721,6 +722,22 @@ account, list or answer:
   lists, the [tokenized assets](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/market-data#tokenized-assets)
   and [open orders](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#current-open-orders)
   of Stocks, and Wallet's [asset tags](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#get-spot-asset-tags);
+- the histories whose requests can name neither, because only another time or page could leave
+  the odd row out:
+  Convert's [trades](https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history),
+  Margin's [liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history)
+  and [small liability exchanges](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-history),
+  Portfolio Margin's [automatic exchanges of a negative balance](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record),
+  Portfolio Margin Pro's [bankruptcy loan repayments](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-repay-history),
+  the sub-orders of a [Futures](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#query-sub-orders-future-algo)
+  or [Spot](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/spot-algo#query-sub-orders-spot-algo) algo order,
+  the [tokenized conversions](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#tokenized-convert-history) of Stocks and its corporate actions
+  for [equities](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#corporate-action-records)
+  and [bStocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/tokenized#bstocks-corporate-action-records),
+  a master account's [universal transfers](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history),
+  and Wallet's [dust log](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog)
+  and [universal transfers](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history),
+  whose request names a contract only for an isolated margin account;
 - the answers to a repayment, a manual liquidation and a dust conversion, because the venue has
   answered the request by then and refusing the reply would hide what it says: `asset` and
   `specifyRepayAssets` of Portfolio Margin's
@@ -736,8 +753,8 @@ account, list or answer:
 Only assets are kept this way. Another identity in these replies, such as the symbol of an
 Options position or the `network` of a coin, still refuses the reply when its type refuses it.
 
-Any other reply, such as a page of trades, is refused for such an asset, and the error names the
-field. So is the answer to a new order, which leaves its outcome
+Any other reply, such as a page of one contract's trades, is refused for such an asset, and the
+error names the field. So is the answer to a new order, which leaves its outcome
 [`Unknown`](#unknown-outcomes-and-cancels): query the order with your client order id. The
 exceptions are:
 
@@ -761,8 +778,8 @@ an order you cannot match by that field, not as an order without one: book the f
 order id `i` and trade id `t`. An order event that leaves out an identity its model requires
 is still a `RecordLoss`.
 
-On an account or balance row, `None` is an amount in an asset you cannot name, not an asset you
-do not hold: keep the row apart, and add it to no other asset.
+On an account, balance or history row, `None` is an amount in an asset you cannot name, not an
+asset you do not hold: keep the row apart, and add it to no other asset.
 
 An `executionReport` requires neither `c` nor `C`. `c` is `None` when the venue sends `null`,
 which [it does](spot-coinm-coverage.md#provenance) for the side of an OCO that it ends

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Assets that replies state, and the text "null" that some pages print for an absent value. An
-//! odd asset never costs a statement of what the account holds or owes, a list whose request can
-//! name neither an asset nor a contract, or the answer to a repayment, a manual liquidation or a
-//! dust conversion. Anywhere else it is refused, and so is an odd name in Margin's available
-//! inventory, which is a map by asset. The printed text is no asset, no link and no state.
+//! odd asset never costs a statement of what the account holds or owes, a list or a history whose
+//! request can name neither an asset nor a contract, or the answer to a repayment, a manual
+//! liquidation or a dust conversion. Margin's available inventory refuses an odd name, because it
+//! is a map by asset. So do the other replies, apart from those that the behaviour guide lists.
+//! The printed text is no asset, no link and no state.
 
 #![allow(
     clippy::unwrap_used,
@@ -14,7 +15,7 @@
 )]
 
 use binance_client::{
-    advanced_trading::{alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks},
+    advanced_trading::{algo, alpha, copy_trading, portfolio_margin, portfolio_margin_pro, stocks},
     coinm, convert, margin, options, spot, sub_account, usdm, wallet,
 };
 use serde::de::DeserializeOwned;
@@ -108,7 +109,8 @@ fn every_other_account_arrives_with_any_asset() {
     );
 }
 
-/// These state what the account holds or owes, and their requests name no asset either:
+/// These state what the account holds or owes, and their requests cannot choose the asset held or
+/// owed. That of the dust that can be converted names only the asset to receive, `targetAsset`:
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan>,
 /// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-coin-list>,
 /// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin-pro/api/rest-api/account#query-portfolio-margin-pro-bankruptcy-loan-amount>,
@@ -194,6 +196,45 @@ fn every_other_list_without_a_filter_arrives_with_any_asset() {
     }
 }
 
+/// A page of these histories can be narrowed by time, page or account, and not by asset. The
+/// request of Wallet's transfer history names a contract only for an isolated margin account. One
+/// repayment with an odd asset must not hide whether another, still `PENDING`, was settled:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#get-small-liability-exchange-history>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dustlog>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-universal-transfer-history>
+/// and the same kinds of reads of the other products.
+#[test]
+fn a_history_without_a_filter_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        algo::rest_models::QuerySubOrdersFutureAlgoResponse, "querySubOrdersFutureAlgo", ["/subOrders/0/feeAsset"];
+        algo::rest_models::QuerySubOrdersSpotAlgoResponse, "querySubOrdersSpotAlgo", ["/subOrders/0/feeAsset"];
+        convert::rest_models::GetConvertTradeHistoryResponse, "getConvertTradeHistory",
+            ["/list/0/fromAsset", "/list/0/toAsset"];
+        margin::rest_models::GetSmallLiabilityExchangeHistoryResponse, "getSmallLiabilityExchangeHistory",
+            ["/rows/0/asset", "/rows/0/targetAsset"];
+        margin::rest_models::QueryLiquidationLoanRepayHistoryResponse, "queryLiquidationLoanRepayHistory",
+            ["/rows/0/asset"];
+        portfolio_margin::rest_models::QueryUserNegativeBalanceAutoExchangeRecordResponse,
+            "queryUserNegativeBalanceAutoExchangeRecord", ["/rows/0/details/0/asset"];
+        portfolio_margin_pro::rest_models::QueryPortfolioMarginProBankruptcyLoanRepayHistoryResponse,
+            "queryPortfolioMarginProBankruptcyLoanRepayHistory", ["/rows/0/asset"];
+        stocks::rest_models::TokenizedConvertHistoryResponse, "tokenizedConvertHistory",
+            ["/rows/0/tokenizedAsset", "/rows/0/underlyingAsset"];
+        stocks::rest_models::CorporateActionRecordsResponse, "corporateActionRecords", ["/items/0/assetCode"];
+        stocks::rest_models::BstocksCorporateActionRecordsResponse, "bstocksCorporateActionRecords",
+            ["/items/0/assetCode"];
+        sub_account::rest_models::QueryUniversalTransferHistoryResponse, "queryUniversalTransferHistory",
+            ["/result/0/asset"];
+        wallet::rest_models::DustlogResponse, "dustlog",
+            ["/userAssetDribblets/0/userAssetDribbletDetails/0/fromAsset",
+             "/userAssetDribblets/0/userAssetDribbletDetails/0/targetAsset"];
+        wallet::rest_models::QueryUserUniversalTransferHistoryResponse, "queryUserUniversalTransferHistory",
+            ["/rows/0/asset"];
+    }
+}
+
 /// The venue has answered the request by then, and refusing the reply would hide its receipt, so
 /// one odd asset must not make the outcome unknown. A liquidation loan repayment can still be
 /// `PENDING`, and `success` states the result of a Portfolio Margin repayment:
@@ -232,8 +273,8 @@ fn an_asset_is_named_exactly_as_listed() {
     }
 }
 
-/// A reply of a page of history, of one order or of market data refuses an asset that is no
-/// identity, as its twins on the other products do.
+/// The answer about one order refuses an asset that is no identity, and so does a page of history
+/// or of market data whose request can name an asset or a contract.
 #[test]
 fn every_other_reply_refuses_an_asset_without_an_identity() {
     fn refuses<T: DeserializeOwned>(sent: &Value, pointer: &str) {

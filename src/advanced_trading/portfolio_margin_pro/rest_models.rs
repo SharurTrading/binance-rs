@@ -441,7 +441,7 @@ pub struct QueryPortfolioMarginProBankruptcyLoanRepayHistoryResponseRowsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `amount` wire field.
     /// Wire key: `amount`; optional.
     #[serde(

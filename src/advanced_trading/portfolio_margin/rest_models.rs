@@ -2271,7 +2271,7 @@ pub struct QueryUserNegativeBalanceAutoExchangeRecordResponseRowsItemDetailsItem
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `negativeBalance` wire field.
     /// Wire key: `negativeBalance`; optional.
     #[serde(

@@ -1456,7 +1456,7 @@ pub struct GetSmallLiabilityExchangeHistoryResponseRowsItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// amount.
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
@@ -1464,7 +1464,7 @@ pub struct GetSmallLiabilityExchangeHistoryResponseRowsItem {
     /// target Asset.
     /// Wire key: `targetAsset`; required.
     #[serde(rename = "targetAsset")]
-    pub target_asset: crate::Asset,
+    pub target_asset: crate::StatedIdentity<crate::Asset>,
     /// target Amount.
     /// Wire key: `targetAmount`; required.
     #[serde(rename = "targetAmount", deserialize_with = "super::wire::decimal")]
@@ -3549,7 +3549,7 @@ pub struct QueryLiquidationLoanRepayHistoryResponseRowsItem {
     /// Asset used for repayment
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// The repayment amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]

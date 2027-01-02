@@ -905,7 +905,7 @@ pub struct TokenizedConvertHistoryResponseRowsItem {
     /// Exact `underlyingAsset` wire field.
     /// Wire key: `underlyingAsset`; optional.
     #[serde(rename = "underlyingAsset", skip_serializing_if = "Option::is_none")]
-    pub underlying_asset: Option<crate::Asset>,
+    pub underlying_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `underlyingAssetAmount` wire field.
     /// Wire key: `underlyingAssetAmount`; optional.
     #[serde(
@@ -918,7 +918,7 @@ pub struct TokenizedConvertHistoryResponseRowsItem {
     /// Exact `tokenizedAsset` wire field.
     /// Wire key: `tokenizedAsset`; optional.
     #[serde(rename = "tokenizedAsset", skip_serializing_if = "Option::is_none")]
-    pub tokenized_asset: Option<crate::Asset>,
+    pub tokenized_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `tokenizedAssetAmount` wire field.
     /// Wire key: `tokenizedAssetAmount`; optional.
     #[serde(
@@ -996,7 +996,7 @@ pub struct CorporateActionRecordsResponseItemsItem {
     /// Asset whose balance changed. Binance documents an `EQ_` prefix on every code here, as in `EQ_AAPL`.
     /// Wire key: `assetCode`; required.
     #[serde(rename = "assetCode")]
-    pub asset_code: crate::Asset,
+    pub asset_code: crate::StatedIdentity<crate::Asset>,
     /// Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete.
     /// Wire key: `eventType`; required.
     #[serde(rename = "eventType")]
@@ -1050,7 +1050,7 @@ pub struct BstocksCorporateActionRecordsResponseItemsItem {
     /// Asset whose balance changed, such as `AAPLB`.
     /// Wire key: `assetCode`; required.
     #[serde(rename = "assetCode")]
-    pub asset_code: crate::Asset,
+    pub asset_code: crate::StatedIdentity<crate::Asset>,
     /// Kind of corporate action, such as `CASH_DIVIDEND` or `FORWARD_SPLIT`. Binance does not say that its list is complete.
     /// Wire key: `eventType`; required.
     #[serde(rename = "eventType")]

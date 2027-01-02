@@ -286,7 +286,7 @@ async fn a_lost_answer_is_settled_by_reading_with_the_same_id() {
     assert_eq!(history.total_count, Some(1));
     let row = &history.result[0];
     assert_eq!(row.tran_id, 77);
-    assert_eq!(row.asset.as_str(), "USDT");
+    assert_eq!(row.asset.as_str(), Some("USDT"));
     assert_eq!(row.amount, Decimal::new(123_456_789, 8));
     assert_eq!(row.from_account_type, Some(UsdtFuture));
     assert_eq!(row.to_account_type, Some(Spot));

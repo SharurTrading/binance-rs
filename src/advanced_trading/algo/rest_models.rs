@@ -320,7 +320,7 @@ pub struct QuerySubOrdersFutureAlgoResponseSubOrdersItem {
     /// Exact `feeAsset` wire field.
     /// Wire key: `feeAsset`; optional.
     #[serde(rename = "feeAsset", skip_serializing_if = "Option::is_none")]
-    pub fee_asset: Option<crate::Asset>,
+    pub fee_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `bookTime` wire field.
     /// Wire key: `bookTime`; optional.
     #[serde(rename = "bookTime", skip_serializing_if = "Option::is_none")]
@@ -724,7 +724,7 @@ pub struct QuerySubOrdersSpotAlgoResponseSubOrdersItem {
     /// Exact `feeAsset` wire field.
     /// Wire key: `feeAsset`; optional.
     #[serde(rename = "feeAsset", skip_serializing_if = "Option::is_none")]
-    pub fee_asset: Option<crate::Asset>,
+    pub fee_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `bookTime` wire field.
     /// Wire key: `bookTime`; optional.
     #[serde(rename = "bookTime", skip_serializing_if = "Option::is_none")]

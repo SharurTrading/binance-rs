@@ -820,11 +820,11 @@ pub struct DustlogResponseUserAssetDribbletsItemUserAssetDribbletDetailsItem {
     /// Exact `fromAsset` wire field.
     /// Wire key: `fromAsset`; required.
     #[serde(rename = "fromAsset")]
-    pub from_asset: crate::Asset,
+    pub from_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `targetAsset` wire field.
     /// Wire key: `targetAsset`; optional.
     #[serde(rename = "targetAsset", skip_serializing_if = "Option::is_none")]
-    pub target_asset: Option<crate::Asset>,
+    pub target_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -1276,7 +1276,7 @@ pub struct QueryUserUniversalTransferHistoryResponseRowsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `amount` wire field.
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]

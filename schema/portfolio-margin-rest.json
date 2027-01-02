@@ -3781,7 +3781,7 @@
                             "properties": {
                               "asset": {
                                 "type": "string",
-                                "x-rust-type": "crate::Asset"
+                                "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                               },
                               "negativeBalance": {
                                 "type": "number",

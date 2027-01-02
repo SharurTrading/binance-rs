@@ -4379,7 +4379,7 @@
                         "asset": {
                           "type": "string",
                           "description": "asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -4389,7 +4389,7 @@
                         "targetAsset": {
                           "type": "string",
                           "description": "target Asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "targetAmount": {
                           "type": "string",
@@ -9046,7 +9046,7 @@
                         "asset": {
                           "type": "string",
                           "description": "Asset used for repayment",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",

@@ -163,8 +163,6 @@ struct PendingAdmission {
     budgets: Budgets,
     clock: Arc<dyn Clock>,
     charge: crate::core::rate::HandshakeCharge,
-    /// The attempt's place in another owner's connection window.
-    window: Option<(Budgets, crate::core::rate::HandshakeCharge)>,
     deadline: Instant,
     evidence: Arc<Mutex<Head>>,
 }
@@ -177,13 +175,7 @@ impl PendingAdmission {
         self.budgets
             .with_receipt_retry(self.clock.as_ref(), self.clock.now_millis()?, |now| {
                 self.budgets.validate_handshake_charge(&self.charge, now)
-            })?;
-        match &self.window {
-            Some((owner, charge)) => {
-                owner.validate_connection_window(charge, self.clock.now_millis()?)
-            }
-            None => Ok(()),
-        }
+            })
     }
 }
 
@@ -343,22 +335,12 @@ async fn connect_on_setup(
     let capture = Arc::new(Mutex::new(Head::default()));
     let admitted_at = clock.now_millis()?;
     let charge = budgets.with_receipt_retry(clock.as_ref(), admitted_at, |now| {
-        budgets.admit_handshake(policy.handshake, now)
+        budgets.admit_handshake(policy.handshake, now, policy.connection_window.as_ref())
     })?;
-    let window = policy
-        .connection_window
-        .as_ref()
-        .map(|owner| {
-            owner
-                .admit_connection_window(admitted_at)
-                .map(|charge| (owner.clone(), charge))
-        })
-        .transpose()?;
     let admission = WriteAdmission::Pending(Box::new(PendingAdmission {
         budgets: budgets.clone(),
         clock: Arc::clone(&clock),
         charge,
-        window,
         deadline,
         evidence: Arc::clone(&capture),
     }));
@@ -891,7 +873,7 @@ mod tests {
         async fn an_elapsed_ticket_refuses_native_upgrade_before_any_wire_byte() {
             let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
             let charge = budgets
-                .admit_handshake(policy(false).handshake, ADMITTED)
+                .admit_handshake(policy(false).handshake, ADMITTED, None)
                 .unwrap();
             let deadline = Instant::now();
             let (address, server) = venue().await;
@@ -903,7 +885,6 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock(),
                     charge,
-                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),
@@ -983,7 +964,7 @@ mod tests {
         ) {
             let budgets = Budgets::new(BudgetLimits::spot()).unwrap();
             let charge = budgets
-                .admit_handshake(policy(false).handshake, ADMITTED)
+                .admit_handshake(policy(false).handshake, ADMITTED, None)
                 .unwrap();
             let evidence = Arc::new(Mutex::new(Head::default()));
             let clock = clock();
@@ -998,7 +979,6 @@ mod tests {
                     budgets: budgets.clone(),
                     clock: clock.clone(),
                     charge,
-                    window: None,
                     deadline,
                     evidence: Arc::clone(&evidence),
                 })),
@@ -1104,7 +1084,7 @@ mod tests {
                 ws_weight: 2,
                 ..Default::default()
             };
-            let result = budgets.admit_handshake(cost, ADMITTED);
+            let result = budgets.admit_handshake(cost, ADMITTED, None);
             assert_eq!(budgets.usage(ADMITTED).unwrap().request_weight.used, 0);
             assert!(
                 budgets

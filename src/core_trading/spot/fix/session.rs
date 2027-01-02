@@ -4,13 +4,14 @@
 use super::{
     CompId, Config, Encoding, Fields, Header, Message, Request, Role, Timestamp, Value,
     budgets::{Lease, MessageBudget},
-    codec::{frame_length, sbe_frame_length, wire_value},
+    codec::{Stated, decode_verified, frame_length, sbe_frame_length, verify_frame, wire_value},
     request,
 };
 use crate::{
     Error, Outcome, RequestId, SensitiveString,
     core::{
         Cost,
+        rate::Refusal,
         socket::{QueueStats, tls_config},
     },
 };
@@ -81,7 +82,17 @@ pub enum Event {
         /// Native Logon acknowledgment.
         acknowledgment: Message,
     },
-    /// Every accepted native message, including control and maintenance News.
+    /// Every decoded native message of this session, including control and maintenance News. The
+    /// message that ends the session, and the whole ones that the client had already read behind
+    /// it, come before any `Gap`. A message that does not decode, or that names another session,
+    /// has a `Gap` instead, and the ones read behind it still come. Only behind a frame whose
+    /// length, checksum or framing header is wrong is the rest of what was read discarded,
+    /// because nothing says where the next message starts. What was discarded and what the
+    /// client had not read are lost: after `Retired`, reconcile from the venue, whether or not a
+    /// `Gap` came. A `header.sequence` that came before marks a possible repeat. Across sessions,
+    /// compare an execution report by `ExecID` together with `Symbol` and `OrderID`, because
+    /// Binance does not document how far an `ExecID` is unique. The report of a rejected order
+    /// has none.
     Message {
         /// Source generation.
         generation: u64,
@@ -93,7 +104,13 @@ pub enum Event {
         /// An empty set can be another account session's order or unsolicited data.
         candidates: Vec<Attempt>,
     },
-    /// Actual sequence, decode, heartbeat-probe or transport failure.
+    /// Actual sequence, decode, heartbeat-probe or transport failure. Messages behind the one
+    /// that ended the session can show more failures, and each has a `Gap` of its own, in the
+    /// order found. [`Error::FixSequence`] says which sequence numbers are missing. A message of
+    /// this session that does not decode is not one of them: it counts with the number that its
+    /// header states, or as the next one if none can be read. No `Gap` says what was read behind
+    /// a frame whose length, checksum or framing header is wrong. Whether any message followed
+    /// the last one delivered is unknown.
     Gap {
         /// Source generation.
         generation: u64,
@@ -199,6 +216,9 @@ pub struct SessionDriver {
     probe: Option<(String, Instant)>,
     authenticated: bool,
     clean: bool,
+    /// What went wrong, in the order found. The first one ended the session, unless a Logout or
+    /// the caller did. Each becomes a `Gap`.
+    failures: Vec<Error>,
     subscriptions: BTreeMap<String, BTreeSet<String>>,
 }
 impl Session {
@@ -267,6 +287,7 @@ impl Session {
             probe: None,
             authenticated: false,
             clean: false,
+            failures: vec![],
             subscriptions: BTreeMap::new(),
         };
         (handle, events, driver)
@@ -513,25 +534,68 @@ impl SessionDriver {
         self.messages.admit()?;
         self.write(&bytes, true).await
     }
-    fn next_message(&mut self) -> Result<Option<Message>, Error> {
-        let length = if self.config.encoding == Encoding::Ascii {
+    /// The length of the message at the start of the input, once all of it has arrived. An error
+    /// if its frame is not sound.
+    fn whole_frame(&self) -> Result<Option<usize>, Error> {
+        let text = self.config.encoding == Encoding::Ascii;
+        let length = if text {
             frame_length(&self.input)?
         } else {
             sbe_frame_length(&self.input)?
         };
-        let Some(length) = length else {
+        let Some(frame) = length.and_then(|length| self.input.get(..length)) else {
             return Ok(None);
         };
-        if length > self.input.len() {
-            return Ok(None);
+        if text {
+            verify_frame(frame)?;
         }
-        let message = if self.config.encoding == Encoding::Ascii {
-            super::decode(self.config.role, &self.input[..length])?
-        } else {
-            super::decode_sbe(self.config.role, &self.input[..length])?
+        Ok(Some(frame.len()))
+    }
+    /// Take the next whole message from the input.
+    ///
+    /// A refused one leaves the input too. If its frame is sound, the next message starts right
+    /// behind it, so the rest of the input stays. Otherwise nothing says where the next one
+    /// starts, so the whole input is discarded.
+    ///
+    /// A refused message of this session still takes its place in the sequence, and a gap that
+    /// its number shows is added to the failures. One without a readable number counts as the
+    /// next one.
+    fn next_message(&mut self) -> Result<Option<Message>, Error> {
+        let length = match self.whole_frame() {
+            Ok(Some(length)) => length,
+            Ok(None) => return Ok(None),
+            Err(error) => {
+                self.input.clear();
+                return Err(error);
+            }
         };
+        let (role, frame) = (self.config.role, &self.input[..length]);
+        let text = self.config.encoding == Encoding::Ascii;
+        let decoded = if text {
+            decode_verified(role, frame)
+        } else {
+            super::decode_sbe(role, frame)
+        };
+        let stated = match &decoded {
+            Ok(message) => Stated::from(&message.header),
+            Err(_) if text => Stated::read(frame),
+            Err(_) => Stated::read_sbe(frame),
+        };
+        let own = self.config.component.as_str().as_bytes();
+        let foreign = stated.sender.is_some_and(|sender| sender != b"SPOT")
+            || stated.target.is_some_and(|target| target != own);
+        let sequence = stated.sequence;
         self.input.drain(..length);
-        Ok(Some(message))
+        // Another session's message is not delivered: this one cannot vouch for its account.
+        // Its number belongs to the sequence of that session.
+        if foreign {
+            return Err(Error::Gap("FIX session component mismatch"));
+        }
+        if decoded.is_err() {
+            let gap = self.sequence_gap(sequence.unwrap_or(self.incoming));
+            self.failures.extend(gap);
+        }
+        decoded.map(Some)
     }
     fn candidates(&self, message: &Message) -> Vec<Attempt> {
         let mut returned = BTreeSet::new();
@@ -570,17 +634,46 @@ impl SessionDriver {
             .cloned()
             .collect()
     }
+    fn deliver(&self, message: Message) -> Result<(), Error> {
+        self.emit(Event::Message {
+            generation: self.generation,
+            component: self.config.component.clone(),
+            candidates: self.candidates(&message),
+            message,
+        })
+    }
+    /// Compare a received sequence number with the expected one, and then expect its successor.
+    /// A number up to half the range below the expected one is a possible repeat, and leaves
+    /// the expected one as it is.
+    fn sequence_gap(&mut self, received: u32) -> Option<Error> {
+        let expected = self.incoming;
+        if received.wrapping_sub(expected) <= u32::MAX / 2 {
+            self.incoming = received.wrapping_add(1);
+        }
+        (received != expected).then_some(Error::FixSequence { expected, received })
+    }
+    /// Deliver the whole messages that had been read when the generation ended, and add each
+    /// failure among them to the others. They are evidence only: none is answered, and none
+    /// changes a limit or a subscription.
+    fn deliver_rest(&mut self) -> Result<(), Error> {
+        loop {
+            match self.next_message() {
+                Ok(Some(message)) => {
+                    let gap = self.sequence_gap(message.header.sequence);
+                    self.deliver(message)?;
+                    self.failures.extend(gap);
+                }
+                Ok(None) => return Ok(()),
+                Err(error) => self.failures.push(error),
+            }
+        }
+    }
+    /// Act on one message. Returns whether it is the venue's Logout, which ends the session.
     async fn incoming(&mut self, message: Message) -> Result<bool, Error> {
-        if message.header.sequence != self.incoming {
-            return Err(Error::Gap("FIX inbound sequence gap"));
+        if let Some(gap) = self.sequence_gap(message.header.sequence) {
+            self.deliver(message)?;
+            return Err(gap);
         }
-        if self.config.encoding == Encoding::Ascii
-            && (message.header.sender.as_ref().map(CompId::as_str) != Some("SPOT")
-                || message.header.target.as_ref() != Some(&self.config.component))
-        {
-            return Err(Error::Gap("FIX session component mismatch"));
-        }
-        self.incoming = self.incoming.wrapping_add(1);
         self.last_received = Instant::now();
         if !self.authenticated {
             if message.kind.as_str() != "A"
@@ -592,12 +685,7 @@ impl SessionDriver {
                             .map_err(|_| Error::Configuration("FIX heartbeat range"))?,
                     ))
             {
-                self.emit(Event::Message {
-                    generation: self.generation,
-                    component: self.config.component.clone(),
-                    candidates: vec![],
-                    message,
-                })?;
+                self.deliver(message)?;
                 return Err(Error::Gap("FIX Logon not acknowledged"));
             }
             self.authenticated = true;
@@ -609,20 +697,14 @@ impl SessionDriver {
             return Ok(false);
         }
         let kind = message.kind.as_str().to_owned();
-        let test = message.field("TestReqID").map(wire_value).transpose()?;
+        let test = message.field("TestReqID").cloned();
         let rejected_subscription = if message.kind.as_str() == "Y" {
             message.field("MDReqID").map(wire_value).transpose()?
         } else {
             None
         };
         let limits = message.field("NoLimitIndicators").cloned();
-        let candidates = self.candidates(&message);
-        self.emit(Event::Message {
-            generation: self.generation,
-            component: self.config.component.clone(),
-            message,
-            candidates,
-        })?;
+        self.deliver(message)?;
         if let Some(id) = rejected_subscription
             && self
                 .attempts
@@ -639,18 +721,17 @@ impl SessionDriver {
         match kind.as_str() {
             "A" => return Err(Error::Gap("FIX duplicate Logon")),
             "1" => {
-                let test = test.ok_or(Error::Gap("FIX TestRequest identity missing"))?;
-                self.control(
-                    "0",
-                    Fields::new(self.config.role)
-                        .with("TestReqID", Value::Id(super::WireId::new(test)?))?,
-                )
-                .await?;
+                // The answer has to mirror the text, and FIX permits no field that would mirror
+                // an empty one or one with anything but printable ASCII.
+                let Some(test @ Value::Id(_)) = test else {
+                    return Err(Error::Gap("FIX TestReqID cannot be echoed"));
+                };
+                let answer = Fields::new(self.config.role).with("TestReqID", test)?;
+                self.control("0", answer).await?;
             }
-            "0" if self
-                .probe
-                .as_ref()
-                .is_some_and(|(id, _)| test.as_ref() == Some(id)) =>
+            "0" if self.probe.as_ref().is_some_and(
+                |(id, _)| matches!(&test, Some(Value::Id(test)) if test.as_str() == id),
+            ) =>
             {
                 self.probe = None;
             }
@@ -811,25 +892,24 @@ impl SessionDriver {
         let header = self.header()?;
         let bytes = self.encode(request.kind.code(), &request.fields, &header)?;
         let count = request.order_count()?;
+        let mut refusal = Refusal::default();
         let message = self.messages.check_reserved(
             self.config.exit_reserve,
             matches!(
                 request.kind,
                 super::RequestKind::CancelOrder | super::RequestKind::CancelAll
             ),
-        )?;
+            &mut refusal,
+        );
         let cost = Cost {
-            orders10: count,
-            orders60: count,
-            orders_day: count,
             cancels_past_order_limit: request.cancels_past_order_limit(),
-            ..Cost::default()
+            ..Cost::placing(count)
         };
         let budgets = &self.config.budgets.spot;
         budgets.with_receipt_retry(
             self.config.clock.as_ref(),
             self.config.clock.now_millis()?,
-            |now| budgets.admit(cost, now),
+            |now| budgets.admit_placements(cost, now, refusal),
         )?;
         message.commit();
         Ok((header, bytes))
@@ -968,20 +1048,22 @@ impl SessionDriver {
         }
         Ok(())
     }
-    async fn drive(&mut self) -> Result<(), Error> {
+    /// Serve the session until it ends. Returns whether the venue's Logout ended it, and not
+    /// the caller's shutdown.
+    async fn drive(&mut self) -> Result<bool, Error> {
         self.logon().await?;
         let mut chunk = Zeroizing::new([0_u8; 8192]);
         loop {
             if let Some(message) = self.next_message()? {
                 if self.incoming(message).await? {
-                    return Ok(());
+                    return Ok(true);
                 }
                 continue;
             }
             if self.stop.is_cancelled() {
                 self.control("5", Fields::new(self.config.role)).await?;
                 self.clean = true;
-                return Ok(());
+                return Ok(false);
             }
             let timer = self.timer()?;
             tokio::select! {
@@ -993,14 +1075,30 @@ impl SessionDriver {
         }
     }
     /// Own this generation until shutdown/transport loss, emitting its accepted prefix
-    /// before Gap/Retired. Every queued request gets a typed refusal on retirement.
+    /// before Gap/Retired, with the whole messages that had been read when it ended, up to the
+    /// first frame whose length, checksum or framing header is wrong. Those that do not decode
+    /// or that name another session are reported by a Gap instead. Nothing more is read then, so
+    /// what the venue had sent beyond them is lost. Every queued request gets a typed refusal on
+    /// retirement.
     /// Run in the caller's runtime and join its task; no background reconnection occurs.
     ///
     /// # Errors
     /// Returns lifecycle/diagnostic delivery errors. Venue/transport failures are
     /// delivered through `Event::Gap`, with IDs retained for late-answer reconciliation.
     pub async fn run(mut self) -> Result<(), Error> {
-        let failure = self.drive().await.err();
+        let logout = match self.drive().await {
+            Ok(logout) => logout,
+            Err(error) => {
+                self.failures.push(error);
+                false
+            }
+        };
+        if let Err(error) = self.deliver_rest() {
+            self.failures.push(error);
+        } else if logout && !self.input.is_empty() {
+            self.failures
+                .push(Error::Gap("FIX Logout followed by a partial frame"));
+        }
         self.commands.close();
         while let Some(command) = self.commands.recv().await {
             match command {
@@ -1023,7 +1121,7 @@ impl SessionDriver {
         let shutdown = tokio::time::timeout(self.config.timeout, self.stream.shutdown()).await;
         self.lease
             .retire(self.clean && matches!(shutdown, Ok(Ok(()))))?;
-        if let Some(error) = failure {
+        for error in std::mem::take(&mut self.failures) {
             self.emit(Event::Gap {
                 generation: self.generation,
                 error,
@@ -1165,28 +1263,7 @@ mod tests {
             .spot
             .observe_order_window(10_000, 1, 1, driver.config.clock.now_millis().unwrap())
             .unwrap();
-        let request = super::super::Request::builder(
-            Role::OrderEntry,
-            super::super::RequestKind::NewOrderSingle,
-        )
-        .field(
-            "ClOrdID",
-            Value::ClientId(super::super::ClientId::new("refused").unwrap()),
-        )
-        .unwrap()
-        .field(
-            "Symbol",
-            Value::Symbol(crate::Symbol::new("BTCUSDT").unwrap()),
-        )
-        .unwrap()
-        .field("Side", Value::Code("1".into()))
-        .unwrap()
-        .field("OrdType", Value::Code("1".into()))
-        .unwrap()
-        .field("OrderQty", Value::Quantity(crate::Decimal::ONE))
-        .unwrap()
-        .build()
-        .unwrap();
+        let request = order_request("refused");
         assert!(matches!(
             driver.prepare(
                 &RequestId::new("refused").unwrap(),
@@ -1234,6 +1311,71 @@ mod tests {
         ));
         driver.stream.shutdown().await.unwrap();
         driver.lease.retire(true).unwrap();
+    }
+
+    fn order_request(id: &str) -> Request {
+        super::super::Request::builder(Role::OrderEntry, super::super::RequestKind::NewOrderSingle)
+            .field(
+                "ClOrdID",
+                Value::ClientId(super::super::ClientId::new(id).unwrap()),
+            )
+            .unwrap()
+            .field(
+                "Symbol",
+                Value::Symbol(crate::Symbol::new("BTCUSDT").unwrap()),
+            )
+            .unwrap()
+            .field("Side", Value::Code("1".into()))
+            .unwrap()
+            .field("OrdType", Value::Code("1".into()))
+            .unwrap()
+            .field("OrderQty", Value::Quantity(crate::Decimal::ONE))
+            .unwrap()
+            .build()
+            .unwrap()
+    }
+
+    /// A wall clock that stands still, so that a wait is exact.
+    struct StillClock;
+    impl crate::Clock for StillClock {
+        fn now_millis(&self) -> Result<u64, Error> {
+            Ok(1_700_000_001_000)
+        }
+    }
+
+    /// An order has to fit the session's messages and the account's orders, so its refusal
+    /// gives the longer wait, whichever of the two needs it.
+    #[tokio::test(start_paused = true)]
+    async fn a_refused_order_waits_for_the_longer_of_its_message_and_order_limits() {
+        for (messages, orders) in [(5_000, 20_000), (20_000, 5_000)] {
+            let (_session, _events, mut driver, _peer) = setup();
+            driver.authenticated = true;
+            driver.config.clock = Arc::new(StillClock);
+            let now = driver.config.clock.now_millis().unwrap();
+            driver
+                .messages
+                .observe(Duration::from_millis(messages), 1, 1)
+                .unwrap();
+            driver
+                .config
+                .budgets
+                .spot
+                .observe_order_window(orders, 1, 1, now)
+                .unwrap();
+            let refused = driver.prepare(
+                &RequestId::new("order").unwrap(),
+                &order_request("order"),
+                Instant::now() + Duration::from_secs(1),
+                false,
+            );
+            assert!(
+                matches!(refused, Err(Error::Admission { retry_after })
+                    if retry_after == Duration::from_secs(20)),
+                "{messages} {orders}"
+            );
+            driver.stream.shutdown().await.unwrap();
+            driver.lease.retire(true).unwrap();
+        }
     }
 
     fn limits_request(id: &str) -> Request {

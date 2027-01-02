@@ -107,7 +107,7 @@ pub struct GetPortfolioMarginProAccountBalanceResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -345,7 +345,7 @@ pub struct GetPortfolioMarginProSpanAccountInfoResponseRiskUnitMmListItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `uniMaintainUsd` wire field.
     /// Wire key: `uniMaintainUsd`; optional.
     #[serde(
@@ -402,7 +402,7 @@ pub struct QueryPortfolioMarginProBankruptcyLoanAmountResponse {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `amount` wire field.
     /// Wire key: `amount`; optional.
     #[serde(
@@ -441,7 +441,7 @@ pub struct QueryPortfolioMarginProBankruptcyLoanRepayHistoryResponseRowsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `amount` wire field.
     /// Wire key: `amount`; optional.
     #[serde(
@@ -593,7 +593,7 @@ pub struct GetPortfolioMarginAssetLeverageResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `leverage` wire field.
     /// Wire key: `leverage`; optional.
     #[serde(rename = "leverage", skip_serializing_if = "Option::is_none")]
@@ -613,7 +613,7 @@ pub struct PortfolioMarginCollateralRateResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `collateralRate` wire field.
     /// Wire key: `collateralRate`; optional.
     #[serde(
@@ -638,7 +638,7 @@ pub struct PortfolioMarginProTieredCollateralRateResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `collateralInfo` wire field.
     /// Wire key: `collateralInfo`; optional.
     #[serde(rename = "collateralInfo", skip_serializing_if = "Option::is_none")]
@@ -705,7 +705,7 @@ pub struct GetPortfolioMarginTieredCollateralRatesResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `collateralInfo` wire field.
     /// Wire key: `collateralInfo`; optional.
     #[serde(rename = "collateralInfo", skip_serializing_if = "Option::is_none")]

@@ -105,8 +105,8 @@ missing values without an error:
 - A group before the known variable data whose header has no zero byte where the client
   reads the text. One case is a FIX group with a one-byte block length and a one-byte count.
   Another is a group of one-byte entries before a text with a two-byte length, such as an
-  error message. A FIX symbol or ID also refuses control characters, so such a FIX group
-  passes as one only with 32 entries or more.
+  error message. The FIX SBE decoder also refuses control characters in a symbol or ID, so
+  such a FIX group passes as one only with 32 entries or more.
 
 Binance's policy is to give a change that an older decoder cannot read
 [a new schema ID](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/sbe_faq.md#regarding-legacy-support).
@@ -336,7 +336,9 @@ SBE replies, or SBE in both directions. TLS verifies the hostname and certificat
 no ambient proxy or hidden runtime is used. Logon signs the exact documented Ed25519
 payload once and requests sequential processing. Authentication/control traffic is
 owned by the single writer. Negotiated heartbeats, exact TestRequest echoes,
-sequence checks, maintenance News and Logout remain visible. Silence triggers a
+sequence checks, maintenance News and Logout remain visible. `TestReqID (112)` is an
+[arbitrary string](https://developers.binance.com/en/docs/products/spot/fix-api#testrequest),
+so the client echoes any printable ASCII, spaces included, unchanged. Silence triggers a
 probe; only an unanswered probe deadline establishes heartbeat failure. Binary
 headers omit component IDs, so standalone decoding retains that omission. Session
 events attribute the authenticated local component separately.
@@ -347,7 +349,8 @@ field whose count is missing. The [dictionaries](#sources-and-pinned-facts) deci
 fields those are: a field that a message lists only in a group is refused outside that group.
 A field that the dictionary does not know is kept, and one behind the fields of an entry is
 kept with that entry. Outside the groups, a known field that the message lists nowhere is
-kept too.
+kept too. [What a session delivers](#what-a-session-delivers-and-what-ends-it) covers a repeating
+group that the dictionary does not know.
 
 The sources describe the orders of `ListStatus <N>` differently. The
 [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#liststatus) lists
@@ -360,7 +363,11 @@ the dictionary requires of it, and every further entry of the group must open wi
 
 Application builders expose native single/list placement, cancellation,
 cancel/replace, cancel-all, quantity reduction, limits, instruments and market-data
-requests. Callers own every client/list/leg ID and contingent instruction. Required
+requests. Callers own every client/list/leg ID and contingent instruction. That includes
+`CancelClOrdID (25034)` on a cancel/replace, which the
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#ordercancelrequestandnewordersingle)
+leaves optional: a report names a request only by its IDs, so without this one the report of the
+cancel could not be given back to its request. Required
 fields, enum values, quantities, trigger constants, original identities and group
 relationships are validated before send; symbol filters and current order state
 remain venue evidence, not inferred consumer policy.
@@ -380,6 +387,67 @@ expiration prevents a late send; no mutation is replayed after any failure.
 including reused wire IDs and late replies. Successful cancel/replace legs and
 independent rejection records remain separate source-ordered evidence; one record
 never completes the other leg. Future status/error codes cannot prove acceptance.
+
+### What a session delivers and what ends it
+
+By default, an order-entry session receives all of the account's successful
+`ExecutionReport <8>` and `ListStatus <N>` messages, including those for orders placed in other
+FIX sessions and through other APIs
+([Response Mode](https://developers.binance.com/en/docs/products/spot/fix-api#response-mode)).
+This client does not change that mode. A
+[drop-copy session](https://developers.binance.com/en/docs/products/spot/fix-api#fix-api-drop-copy-sessions)
+receives the account's reports too, one second later. A market data session receives none. One
+report can be the only word of a fill, so the client delivers each message of the session that it
+has read and can decode as `Event::Message`, also when that message ends the session or stands
+behind the one that did. The one exception is what it has read behind a broken frame, the last row
+of this table:
+
+| Received | What the client does |
+| --- | --- |
+| An identity that its type refuses, such as a `ClOrdID (11)` outside `^[a-zA-Z0-9-_]{1,36}$`, or an empty one | Delivers the message with the text as sent, in `Value::Unreadable`. The session goes on |
+| In text, a repeating group whose tags the dictionary does not know | Keeps every field of it, its count included, in source order in `Fields::fields()`, as unnamed `Value::Text`. It states no entries, because nothing says where one starts. The session goes on |
+| In text, a second field with a tag that the dictionary knows, within one message, of whatever kind, or one group entry | `Event::Gap` without the message: it cannot be told from a wrong count of a known group |
+| In text, a new group that uses a known tag, and uses it once | What the tag would mean without the group. Behind an entry of a known group that permits the tag, it is a field of that entry. If the message lists the tag only in one of its groups, such as `Symbol (55)` in `ListStatus <N>`, or if more entries of a known group were to follow, `Event::Gap` without the message. Otherwise it is a field of the message itself, and a second one if the message states it too |
+| A sequence number other than the next one | Delivers the message, then `Event::Gap` with `Error::FixSequence`. The missing numbers run from `expected` up to the one before `received`; if `received` is behind, none is missing and the message may be a repeat. The same holds for a message behind a `Logout <5>` |
+| A `TestRequest <1>` whose `TestReqID` is empty or holds anything but printable ASCII | Delivers it, then `Event::Gap`, because no permitted answer mirrors it. Nothing is sent. In a newer SBE version, one with a control character does not decode |
+| A text message that names another session in `SenderCompID (49)` or `TargetCompID (56)` | `Event::Gap` without the message, which may be another account's. Its sequence number is not counted in this session |
+| A whole message that does not decode | `Event::Gap` with the fault, without the message. It counts with the sequence number that its header states, or as the next one if none can be read |
+| A broken frame: in text, a wrong start, `BodyLength (9)` or `CheckSum (10)`; in SBE, a wrong length or encoding in the framing header (SOFH) | `Event::Gap` without the message. Nothing says where the next message starts, so everything that the client has read behind it is discarded, and no `Gap` says what that was. A length that is too large looks like a message whose rest has not arrived, so the client waits for it |
+
+`Event::Retired` follows the last `Event::Gap`. Whole messages that the client had already read
+behind the one that ended the session are delivered before the first `Gap`, as far as the first
+broken frame. One that does not decode or that names another session does not stop this: it gets
+its `Gap`, and the ones behind it are delivered. They are evidence only: the client answers none
+and applies no limit from them. Each further failure that they show has a `Gap` of its own, in
+the order found. So a jump in `header.sequence` can be seen before the `Gap` that reports it. Do
+not apply market data across it.
+
+The client reads nothing more once the session has ended, and one read takes at most 8 KiB.
+Messages that had reached the machine but not the client are lost. So are those that arrive
+after `Session::shutdown`. Nothing reports this, except that a venue `Logout <5>` with part of a
+message behind it gives a `Gap`. Treat everything after the last delivered `header.sequence` as
+unknown, and read the state of your orders from the venue after every `Retired`, also without a
+`Gap`.
+
+Within one session, a `header.sequence` that came before marks a possible repeat. Across
+sessions, compare an execution report by `ExecID (17)` together with `Symbol (55)` and
+`OrderID (37)`: the
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport) does not
+say how far an `ExecID` is unique. It also says that the report of a rejected order has none.
+
+The identities that are kept as sent are the client order, list, cancel and market request IDs,
+`Symbol (55)`, `CounterSymbol (25028)`, `MiscFeeCurr (138)`, `TestReqID`, `ReqID (6136)`,
+`InstrumentReqID (320)`, `UUID (25037)`, `ExecID`, `ListID (66)` and `TradeID (1003)`. The sources
+disagree on the last three: the dictionaries type them as integers, and the
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport)
+types them as strings in order entry. An integer arrives as `Value::Integer`, and any other text
+as `Value::Unreadable`. Both sources type `OrderID (37)` as an integer, and one that is not is
+refused. So is text that is not UTF-8. In a newer version of the SBE schema, so is an identity
+with a control character, which can be
+[the header of an unknown group](#newer-versions-of-a-pinned-schema). In SBE an empty optional
+identity is an absent one. Requests keep the documented grammar, and refuse `Value::Unreadable`.
+
+### Account budgets and limits
 
 `AccountBudgets` must be shared across sessions for the same account. Binance tracks
 the unfilled order count per account and
@@ -464,6 +532,9 @@ required/financial evidence, commission assets, future-code uncertainty, exact
 binary encoding, both binary session modes, Logon signing, reused IDs, control
 servicing and joined teardown. `tests/fix_group_count_contract.rs` gives every group of both
 dictionaries a wrong count, and shows each session role reporting the lost message.
+`tests/fix_delivery_contract.rs` sends every session role the messages in the table of
+[what a session delivers](#what-a-session-delivers-and-what-ends-it), in text and SBE unless the row
+is about text.
 `tests/fix_limit_evidence_contract.rs` sends each kind of limit entry in the table above to every session role.
 `tests/fix_account_key_contract.rs` shows a keyed scope sharing order counts, `LimitResponse` order windows and connection limits
 with its key, and IP state with its pool. Private controlled-time tests reproduce queued

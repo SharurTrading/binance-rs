@@ -316,7 +316,7 @@ pub struct AccountStatusResponse {
     /// Exact `reduceOnlyAssets` wire field.
     /// Wire key: `reduceOnlyAssets`; optional.
     #[serde(rename = "reduceOnlyAssets", skip_serializing_if = "Option::is_none")]
-    pub reduce_only_assets: Option<Vec<crate::Asset>>,
+    pub reduce_only_assets: Option<Vec<crate::StatedIdentity<crate::Asset>>>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -374,7 +374,7 @@ pub struct AccountStatusResponseBalancesItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -5387,7 +5387,7 @@ pub struct MyAllocationsResponseItem {
     /// Exact `commissionAsset` wire field.
     /// Wire key: `commissionAsset`; optional.
     #[serde(rename = "commissionAsset", skip_serializing_if = "Option::is_none")]
-    pub commission_asset: Option<String>,
+    pub commission_asset: Option<crate::Asset>,
     /// Exact `time` wire field.
     /// Wire key: `time`; optional.
     #[serde(rename = "time", skip_serializing_if = "Option::is_none")]

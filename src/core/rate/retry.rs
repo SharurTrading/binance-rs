@@ -8,7 +8,7 @@
 //! wait. A REST reply states its timing in a header and its code in the body, so its timing
 //! holds the pool until the code is read, and stays there when it never is.
 
-use super::{Budgets, retry_delay_millis};
+use super::{Budgets, Refusal, retry_delay_millis};
 use crate::core::Error;
 use serde_json::Value;
 use std::{sync::Arc, time::Duration};
@@ -133,7 +133,9 @@ impl RetryWaits {
         }
     }
 
-    pub(super) fn check(&mut self, now: u64) -> Result<(), Error> {
+    /// Add the longest wait to `refusal`. A wait without a receipt time has no known end, so it
+    /// is an error of its own.
+    pub(super) fn check(&mut self, now: u64, refusal: &mut Refusal) -> Result<(), Error> {
         let past = &mut self.past;
         self.waits.retain(|(_, wait)| match wait {
             Wait::Until(end) if *end <= now => {
@@ -150,9 +152,7 @@ impl RetryWaits {
             }
         }
         if now < end {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(end - now),
-            });
+            refusal.add_millis(end - now);
         }
         Ok(())
     }

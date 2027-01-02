@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT-0
 
 use super::{CompId, Role};
-use crate::{AccountKey, Budgets, Error, PoolEnvironment, WeightPools, spot::Environment};
+use crate::{
+    AccountKey, Budgets, Error, PoolEnvironment, WeightPools, core::rate::Refusal,
+    spot::Environment,
+};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex},
@@ -119,16 +122,16 @@ impl AccountBudgets {
         }) {
             return Err(Error::Validation("FIX component identity still in use"));
         }
-        if state
-            .leases
-            .values()
-            .filter(|slot| slot.role == key && slot.closed.is_none_or(|until| until > now))
-            .count()
-            >= concurrent
-        {
-            return Err(Error::Admission {
-                retry_after: heartbeat * 2,
-            });
+        let mut refusal = Refusal::default();
+        let counted = || {
+            let of_role = state.leases.values().filter(|slot| slot.role == key);
+            of_role.filter(|slot| slot.closed.is_none_or(|until| until > now))
+        };
+        if counted().count() >= concurrent {
+            // A closed session still counts for two of its heartbeats. If none has closed, one
+            // has to close first, and then it counts for that long.
+            let freed = counted().filter_map(|slot| slot.closed).min();
+            refusal.add(freed.map_or(heartbeat * 2, |until| until.saturating_duration_since(now)));
         }
         {
             let recent = state.attempts.entry(key).or_default();
@@ -139,11 +142,9 @@ impl AccountBudgets {
                 recent.pop_front();
             }
             if recent.len() >= attempts {
-                return Err(Error::Admission {
-                    retry_after: recent.front().map_or(interval, |at| {
-                        interval.saturating_sub(now.duration_since(*at))
-                    }),
-                });
+                refusal.add(recent.front().map_or(interval, |at| {
+                    interval.saturating_sub(now.duration_since(*at))
+                }));
             }
         }
         // Reserve the lease identity before any window is charged: once the pool's
@@ -158,7 +159,7 @@ impl AccountBudgets {
         // locked after this account `State` (see `admit_fix_connection`). A
         // refusal is unsent and consumes no account attempt.
         self.spot
-            .admit_fix_connection(key, attempts, interval, now)?;
+            .admit_fix_connection(key, attempts, interval, now, refusal)?;
         state.attempts.entry(key).or_default().push_back(now);
         state.next_lease = next_lease;
         state.leases.insert(
@@ -306,17 +307,21 @@ impl MessageBudget {
     }
 
     pub(super) fn admit_reserved(&mut self, reserve: usize, exit: bool) -> Result<(), Error> {
-        self.check_reserved(reserve, exit)?.commit();
+        let mut refusal = Refusal::default();
+        let message = self.check_reserved(reserve, exit, &mut refusal);
+        refusal.check()?;
+        message.commit();
         Ok(())
     }
 
-    /// Check one message against every window. A refusal states the longest wait any of them
-    /// needs, since the message has to fit them all.
+    /// Check one message against every window, and add the wait of each that has no room. The
+    /// message may be committed only once `refusal` has been checked.
     pub(super) fn check_reserved(
         &mut self,
         reserve: usize,
         exit: bool,
-    ) -> Result<MessageAdmission<'_>, Error> {
+        refusal: &mut Refusal,
+    ) -> MessageAdmission<'_> {
         let reserve = if exit { 0 } else { reserve };
         let now = Instant::now();
         // Expiring evidence is idempotent even if the account budget later refuses.
@@ -326,18 +331,15 @@ impl MessageBudget {
         }) {
             self.sent.pop_front();
         }
-        let refusal = self
-            .windows
-            .iter()
-            .filter_map(|(interval, window)| window.refusal(*interval, &self.sent, now, reserve))
-            .max();
-        if let Some(retry_after) = refusal {
-            return Err(Error::Admission { retry_after });
+        for (interval, window) in &self.windows {
+            if let Some(wait) = window.refusal(*interval, &self.sent, now, reserve) {
+                refusal.add(wait);
+            }
         }
-        Ok(MessageAdmission {
+        MessageAdmission {
             budget: self,
             at: now,
-        })
+        }
     }
 }
 
@@ -374,10 +376,12 @@ mod tests {
         budget.admit().unwrap();
         tokio::time::advance(Duration::from_secs(10)).await;
         {
-            let _uncommitted = budget.check_reserved(0, false).unwrap();
+            let mut refusal = Refusal::default();
+            let _uncommitted = budget.check_reserved(0, false, &mut refusal);
+            refusal.check().unwrap();
         }
         assert!(budget.sent.is_empty());
-        budget.check_reserved(0, false).unwrap().commit();
+        budget.admit().unwrap();
         assert_eq!(budget.sent.len(), 1);
         assert!(matches!(budget.admit(), Err(Error::Admission { .. })));
     }
@@ -764,5 +768,61 @@ mod tests {
             Err(Error::Admission { retry_after }) if retry_after == Duration::from_mins(1)
         ));
         budget.admit_reserved(60, true).unwrap();
+    }
+
+    /// The scope refuses a session, states `expected` as the wait, and admits the session
+    /// after exactly that long, not a millisecond earlier.
+    async fn assert_connects_after(
+        scope: &AccountBudgets,
+        heartbeat: Duration,
+        expected: Duration,
+    ) {
+        let component = CompId::new("NEXT").unwrap();
+        let tick = Duration::from_millis(1);
+        for (wait, passes) in [(expected, expected.saturating_sub(tick)), (tick, tick)] {
+            let refused = scope
+                .connect(Role::OrderEntry, &component, heartbeat)
+                .map(drop);
+            assert!(
+                matches!(refused, Err(Error::Admission { retry_after }) if retry_after == wait),
+                "{wait:?}: {refused:?}"
+            );
+            tokio::time::advance(passes).await;
+        }
+        scope
+            .connect(Role::OrderEntry, &component, heartbeat)
+            .unwrap();
+    }
+    fn sessions(scope: &AccountBudgets, name: &str, count: u8, heartbeat: Duration) -> Vec<Lease> {
+        let connect = |n| {
+            let component = CompId::new(format!("{name}{n}")).unwrap();
+            scope.connect(Role::OrderEntry, &component, heartbeat)
+        };
+        (0..count).map(|n| connect(n).unwrap()).collect()
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_full_role_gives_the_wait_until_the_first_closed_session_stops_counting() {
+        // Each session counts for two of its own heartbeats after it closes, not for two of the
+        // heartbeat that the next session asks for.
+        let scope = AccountBudgets::new(Budgets::new(BudgetLimits::spot()).unwrap());
+        let mut open = sessions(&scope, "ONE", 10, Duration::from_secs(50));
+        open[3].retire(true).unwrap();
+        tokio::time::advance(Duration::from_secs(10)).await;
+        open[7].retire(true).unwrap();
+        assert_connects_after(&scope, Duration::from_secs(5), Duration::from_secs(90)).await;
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_refused_session_waits_for_the_longest_of_its_connection_limits() {
+        let heartbeat = Duration::from_secs(5);
+        let pool = Budgets::new(BudgetLimits::spot()).unwrap();
+        let scope = AccountBudgets::new(pool.for_account());
+        for mut lease in sessions(&scope, "ONE", 10, heartbeat) {
+            lease.retire(true).unwrap();
+        }
+        // The IP address has spent its 15 attempts of 30 s, and the account has 10 sessions
+        // that count for 10 s more.
+        let other = AccountBudgets::new(pool.for_account());
+        let _open = sessions(&other, "TWO", 5, heartbeat);
+        assert_connects_after(&scope, heartbeat, Duration::from_secs(30)).await;
     }
 }

@@ -24,7 +24,9 @@ pub(crate) fn id_excludes_times(p: &impl ParameterView, ids: &[&str]) -> Result<
     Ok(())
 }
 
-/// A documented limit, in milliseconds, on the time between `startTime` and `endTime`.
+/// A documented limit on the time between `startTime` and `endTime`, in the unit of both: which is
+/// milliseconds, except where a Spot caller sends microseconds. Every other product documents
+/// milliseconds for its time fields.
 #[derive(Clone, Copy)]
 pub(crate) enum Interval {
     /// "Cannot be longer than": the stated length itself is allowed.

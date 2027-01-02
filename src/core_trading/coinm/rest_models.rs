@@ -57,7 +57,7 @@ pub struct AccountInformationResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<crate::Asset>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -301,7 +301,7 @@ pub struct FuturesAccountBalanceResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; required.
     #[serde(rename = "balance", deserialize_with = "super::wire::decimal")]
@@ -469,9 +469,15 @@ pub struct GetFuturesOrderHistoryDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -505,9 +511,15 @@ pub struct GetFuturesTradeDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -541,9 +553,15 @@ pub struct GetFuturesTransactionHistoryDownloadLinkByIdResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub expiration_timestamp: Option<i64>,
-    /// Exact `isExpired` wire field.
+    /// Whether the record is expired. The page declares text and prints only `null`, which is read as
+    /// `None`. A JSON boolean is read as the text `true` or `false`.
     /// Wire key: `isExpired`; optional.
-    #[serde(rename = "isExpired", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "isExpired",
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::core::wire::flag_text_option_null_string"
+    )]
     pub is_expired: Option<String>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
@@ -1055,15 +1073,15 @@ pub struct ExchangeInformationResponseSymbolsItem {
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; optional.
     #[serde(rename = "quoteAsset", skip_serializing_if = "Option::is_none")]
-    pub quote_asset: Option<crate::Asset>,
+    pub quote_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `baseAsset` wire field.
     /// Wire key: `baseAsset`; optional.
     #[serde(rename = "baseAsset", skip_serializing_if = "Option::is_none")]
-    pub base_asset: Option<crate::Asset>,
+    pub base_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `marginAsset` wire field.
     /// Wire key: `marginAsset`; optional.
     #[serde(rename = "marginAsset", skip_serializing_if = "Option::is_none")]
-    pub margin_asset: Option<crate::Asset>,
+    pub margin_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `pricePrecision` wire field.
     /// Wire key: `pricePrecision`; optional.
     #[serde(rename = "pricePrecision", skip_serializing_if = "Option::is_none")]
@@ -2954,13 +2972,13 @@ impl ModifyMultipleOrdersBatchOrdersInputItem {
         self.side = Some(value.into());
         self
     }
-    /// Set `quantity` (optional).
+    /// Set `quantity` (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
         self
     }
-    /// Set `price` (optional).
+    /// Set `price` (required).
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
@@ -3237,7 +3255,7 @@ impl PlaceMultipleOrdersBatchOrdersInputItem {
         self.price = Some(value);
         self
     }
-    /// Set `newClientOrderId` (optional).
+    /// Set `newClientOrderId` (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);

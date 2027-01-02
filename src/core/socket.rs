@@ -688,7 +688,7 @@ impl SocketDriver {
     }
 
     /// Charge one venue-incoming message to the connection's sliding second, or
-    /// return how long until the oldest charge leaves the window. The window's
+    /// return how long until enough charges have left the window. The window's
     /// last slot stays reserved for a pong, so a stream control is refused one
     /// charge early while a pong may still claim that slot.
     fn charge_incoming(&mut self, now: Instant, charge: IncomingCharge) -> Result<(), Duration> {
@@ -704,9 +704,12 @@ impl SocketDriver {
             IncomingCharge::Pong => self.incoming_limit,
             IncomingCharge::Control => self.incoming_limit.saturating_sub(1),
         };
-        if self.incoming.len() >= ceiling {
-            let oldest = self.incoming.front().copied().unwrap_or(now);
-            return Err(window.saturating_sub(now.duration_since(oldest)));
+        // A pong in the reserved slot leaves a control one charge over its ceiling, so the
+        // newest charge that has to leave decides, and not the oldest.
+        if let Some(excess) = self.incoming.len().checked_sub(ceiling) {
+            return Err(self.incoming.get(excess).map_or(window, |sent| {
+                window.saturating_sub(now.duration_since(*sent))
+            }));
         }
         self.incoming.push_back(now);
         Ok(())
@@ -999,20 +1002,19 @@ impl SocketDriver {
         value: &Value,
         read: bool,
     ) -> Result<(), Error> {
-        let succeeded = read
-            && (200..300).contains(&status)
-            && value
-                .get("result")
-                .or_else(|| value.get("error"))
-                .is_some_and(|payload| {
-                    payload
+        let succeeded = value
+            .get("result")
+            .or_else(|| value.get("error"))
+            .filter(|payload| {
+                read && (200..300).contains(&status)
+                    && payload
                         .get("code")
                         .and_then(Value::as_i64)
                         .is_none_or(|code| code >= 0)
-                });
-        match p.op.success_weight {
-            Some(success) if succeeded => {
-                let excess = p.weight.saturating_sub(success);
+            });
+        match (p.op.success_weight, succeeded) {
+            (Some(success_weight), Some(result)) => {
+                let excess = p.weight.saturating_sub(success_weight(p.weight, result));
                 self.budgets.refund_weight(excess, p.admitted_at, true)
             }
             _ => Ok(()),

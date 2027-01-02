@@ -364,11 +364,13 @@ impl HttpClient {
                 .get("code")
                 .and_then(serde_json::Value::as_i64)
                 .is_none_or(|c| c >= 0)
-            && let Some(success) = op.success_weight
+            && let Some(success_weight) = op.success_weight
         {
             // This only fails on a poisoned pool, which refuses every later request itself. The
             // venue has answered this one.
-            let excess = cost.weight.saturating_sub(success);
+            let excess = cost
+                .weight
+                .saturating_sub(success_weight(cost.weight, &value));
             let _ = self.budgets.refund_weight(excess, admitted_at, false);
         }
         self.decode_response(op, status, &value, meta, receipt.at)

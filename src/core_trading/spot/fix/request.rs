@@ -458,6 +458,9 @@ fn validate_contract(kind: RequestKind, f: &Fields) -> Result<(), Error> {
         RequestKind::NewOrderSingle => order(f)?,
         RequestKind::CancelReplace => {
             order(f)?;
+            // Optional on the page, but the reports that answer over FIX name a request only by
+            // its ids. Without this one the report of the cancel could not be given back to it:
+            // https://developers.binance.com/en/docs/products/spot/fix-api#ordercancelrequestandnewordersingle
             require(f, &["CancelClOrdID"])?;
             if f.get("OrderID").is_none() && f.get("OrigClOrdID").is_none() {
                 return Err(Error::Validation(

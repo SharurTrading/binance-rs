@@ -135,7 +135,7 @@ async fn signed_transfer_and_explicit_history_pages_preserve_native_values() {
     assert_eq!(first.data.total, Some(2));
     assert_eq!(second.data.total, Some(2));
     let first_row = &first.data.rows.as_ref().unwrap()[0];
-    assert_eq!(first_row.asset.as_str(), "BTC");
+    assert_eq!(first_row.asset.as_str(), Some("BTC"));
     assert_eq!(first_row.amount, Decimal::new(123_456_789_123_456_789, 18));
     assert_eq!(first_row.tran_id, Some(9_007_199_254_740_993));
     assert_eq!(first_row.status.as_deref(), Some("CONFIRMED"));

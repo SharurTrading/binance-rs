@@ -55,6 +55,11 @@ pub enum Value {
     Code(String),
     /// Free-form text is redacted and zeroized.
     Text(SensitiveString),
+    /// An identity that a received message states in a form its type refuses, exactly as sent,
+    /// like [`StatedIdentity::Unreadable`](crate::StatedIdentity::Unreadable) on the user
+    /// streams. The text can be empty, which is not the same as an absent field.
+    /// `docs/core-protocols.md` lists the fields. A request refuses this value.
+    Unreadable(SensitiveString),
     /// Repeating group entries in source order.
     Group(Vec<Fields>),
 }
@@ -108,7 +113,8 @@ impl Fields {
         });
         Ok(self)
     }
-    /// Inspect a named native value without converting quantities or assets.
+    /// Inspect a named native value without converting quantities or assets. A field that the
+    /// dictionary does not know has no name; [`Self::fields`] holds it.
     #[must_use]
     pub fn field_value(&self, name: &str) -> Option<&Value> {
         self.values
@@ -126,7 +132,8 @@ impl Fields {
     pub fn field(&self, name: &str) -> Option<&Value> {
         self.get(name)
     }
-    /// All accepted fields in original source order.
+    /// All accepted fields in original source order. A tag that the dictionary does not know
+    /// stands here as often as it was sent.
     #[must_use]
     pub fn fields(&self) -> &[Field] {
         &self.values
@@ -452,6 +459,24 @@ fn scalar(meta: &Node, text: &str) -> Option<Value> {
         _ => Some(Value::Text(SensitiveString::new(text))),
     }
 }
+/// Whether the field names an order, a list, a request, a trade, a market or an asset.
+///
+/// The dictionary types `ExecID`, `ListID` and `TradeID` as integers. The
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport)
+/// types them as strings, so one that is no integer is not known to be malformed.
+fn is_identity(meta: &Node) -> bool {
+    match meta.name.as_str() {
+        "SenderCompID" | "TargetCompID" => false,
+        "Symbol" | "CounterSymbol" | "MiscFeeCurr" | "ExecID" | "ListID" | "TradeID" => true,
+        name => name.ends_with("ID") && meta.attr("type") == Some("STRING"),
+    }
+}
+/// The typed value of a received field. An identity that its type refuses is kept as sent: the
+/// message can be the only one that reports a fill.
+fn received(meta: &Node, text: &str) -> Option<Value> {
+    scalar(meta, text)
+        .or_else(|| is_identity(meta).then(|| Value::Unreadable(SensitiveString::new(text))))
+}
 pub(super) fn validate_value(meta: &Node, value: &Value, outbound: bool) -> Result<(), Error> {
     let tag = tag(meta)?;
     let refusal = |reason| Error::FixField { tag, reason };
@@ -495,7 +520,7 @@ pub(super) fn wire_value(v: &Value) -> Result<String, Error> {
         Value::Symbol(v) => Ok(v.as_str().into()),
         Value::Asset(v) => Ok(v.as_str().into()),
         Value::Code(v) => Ok(v.clone()),
-        Value::Text(v) => Ok(v.as_str().into()),
+        Value::Text(v) | Value::Unreadable(v) => Ok(v.as_str().into()),
         Value::Group(v) => Ok(v.len().to_string()),
     }
 }
@@ -609,6 +634,8 @@ const FRAMING: usize = 6;
 /// Bytes of the framing header and the message header, which every message has:
 /// <https://developers.binance.com/en/docs/products/spot/fix-api#fix-sbe-encoding-layout>.
 const SBE_HEADERS: usize = FRAMING + 20;
+/// Byte offset of the sequence number in the message header of a FIX SBE message.
+const SEQUENCE: usize = 14;
 /// Determine complete binary frame length from its framing header, once that has arrived.
 pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
     let Some((length, rest)) = bytes.split_first_chunk() else {
@@ -626,13 +653,69 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
     }
     Ok(Some(length))
 }
+/// Who sent a message to whom, and its place in the sequence, as far as its header says so. In a
+/// message that does not decode, a part that does not stand there exactly once is `None`, and so
+/// is a sequence that is no number.
+pub(super) struct Stated<'a> {
+    pub(super) sender: Option<&'a [u8]>,
+    pub(super) target: Option<&'a [u8]>,
+    pub(super) sequence: Option<u32>,
+}
+impl<'a> Stated<'a> {
+    /// Read what a frame that has passed [`verify_frame`] states, whatever else is wrong with it.
+    pub(super) fn read(frame: &'a [u8]) -> Self {
+        let once = |prefix: &[u8]| {
+            let mut found = frame
+                .split(|b| *b == 1)
+                .filter_map(|field| field.strip_prefix(prefix));
+            found.next().filter(|_| found.next().is_none())
+        };
+        Self {
+            sender: once(b"49="),
+            target: once(b"56="),
+            sequence: once(b"34=")
+                .filter(|digits| digits.iter().all(u8::is_ascii_digit))
+                .and_then(|digits| std::str::from_utf8(digits).ok()?.parse().ok()),
+        }
+    }
+    /// Read what a whole binary frame states. Its header has no component IDs. Every message of the
+    /// pinned schema has the same header, and another schema may have another one.
+    pub(super) fn read_sbe(frame: &'a [u8]) -> Self {
+        const SCHEMA: usize = 10;
+        let schema = frame.get(SCHEMA..).and_then(|rest| rest.first_chunk());
+        let pinned = crate::core_trading::spot::sbe::schema::fix_schema().ok();
+        let known = schema
+            .zip(pinned)
+            .is_some_and(|(id, pinned)| u16::from_le_bytes(*id) == pinned.id);
+        let sequence = frame.get(SEQUENCE..).and_then(|rest| rest.first_chunk());
+        Self {
+            sender: None,
+            target: None,
+            sequence: sequence
+                .filter(|_| known)
+                .map(|bytes| u32::from_le_bytes(*bytes)),
+        }
+    }
+}
+impl<'a> From<&'a Header> for Stated<'a> {
+    fn from(header: &'a Header) -> Self {
+        let bytes = |id: &'a Option<CompId>| id.as_ref().map(|id| id.as_str().as_bytes());
+        Self {
+            sender: bytes(&header.sender),
+            target: bytes(&header.target),
+            sequence: Some(header.sequence),
+        }
+    }
+}
 /// Decode exactly one FIX 4.4 frame using the role's official dictionary.
 ///
 /// # Errors
 /// Returns [`Error::FixDecode`], which says where the fault is and names the field's tag.
-/// Refuses incorrect body length/checksum/header order, duplicates, two separators with no
-/// field between them, malformed fields, and missing required evidence. A text
-/// field with a tag and no value, such as `58=`, is not refused: it decodes as empty text.
+/// Refuses incorrect body length/checksum/header order, a second field with a tag that the
+/// dictionary knows, two separators with no field between them, malformed fields, and missing
+/// required evidence. A text field with a tag and no value, such as `58=`, is not refused: it
+/// decodes as empty text. Neither is an identity that its type refuses, which is a
+/// [`Value::Unreadable`].
 ///
 /// Refuses a repeating group with fewer or more entries than it states, an entry that does
 /// not open with a field required of it, and a field that the dictionary places only in a
@@ -644,8 +727,16 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 /// The first entry of a group shows which field opens each one, so a later entry that lacks
 /// this field is told from one that repeats a field.
 ///
-/// Unknown future tags remain redacted fields; unknown outcome codes never become success.
+/// Unknown future tags remain redacted fields, each as often as it was sent, so a repeating
+/// group of them is kept in source order without its structure. Unknown outcome codes never
+/// become success.
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
+    verify_frame(bytes)?;
+    decode_verified(role, bytes)
+}
+/// Check that `bytes` are one text frame with the length and the checksum that it states. Then
+/// it arrived as it was sent, and the next frame starts right behind it.
+pub(super) fn verify_frame(bytes: &[u8]) -> Result<(), Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;
     // A whole header is longer than the separator and the trailer checked below.
@@ -661,6 +752,12 @@ pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     if bytes[end - 1..] != *format!("\x0110={checksum:03}\x01").as_bytes() {
         return Err(failure(Some(10), end, "FIX checksum"));
     }
+    Ok(())
+}
+/// Decode a frame that has passed [`verify_frame`].
+pub(super) fn decode_verified(role: Role, bytes: &[u8]) -> Result<Message, Error> {
+    // Where the trailer `10=000|` starts.
+    let end = bytes.len().saturating_sub(7);
     let fields = tokens(bytes)?;
     if let Some(third) = fields.get(2).filter(|f| f.tag != 35) {
         return Err(failure(Some(35), third.offset, "FIX message type order"));
@@ -805,7 +902,9 @@ fn parse_fields(
         {
             break;
         }
-        if fields.values.iter().any(|f| f.tag == t.tag) {
+        // A tag that the dictionary does not know can belong to a repeating group it does not
+        // know either, so its repetition is no fault.
+        if dict.by_tag.contains_key(&t.tag) && fields.values.iter().any(|f| f.tag == t.tag) {
             // Behind a whole entry, this can also be the next entry without the field that
             // opens it. Then that field stands less often ahead than there are entries.
             let unopened = entry.filter(|entry| {
@@ -828,7 +927,7 @@ fn parse_fields(
         let value = if let Some(group) = group {
             Value::Group(parse_group(role, dict, group, body, &t)?)
         } else if let Some(meta) = meta {
-            scalar(meta, t.text).ok_or_else(|| failure(Some(t.tag), t.offset, MALFORMED))?
+            received(meta, t.text).ok_or_else(|| failure(Some(t.tag), t.offset, MALFORMED))?
         } else {
             Value::Text(SensitiveString::new(t.text))
         };
@@ -860,13 +959,15 @@ pub(super) fn missing_required(rules: &Rules, fields: &Fields) -> Option<u32> {
 /// Returns [`Error::BinaryDecode`] for a message that does not follow its schema, and
 /// [`Error::FixDecode`] for a wrong SOFH or a value that its FIX field cannot hold.
 /// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
-/// truncation, malformed native field values and financial overflow. In a newer version it
-/// also refuses an empty first variable data element with unread bytes at the end, because
-/// an unknown group may have been read as that data. No checksum is invented.
+/// truncation, malformed native field values and financial overflow. An identity that its type
+/// refuses is a [`Value::Unreadable`]. In a newer version, one with a control character is
+/// refused, and so is an empty first variable data element with unread bytes at the end: the
+/// header of a group that this schema does not know can have been read as that text. No
+/// checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     /// Byte offsets of the message header fields that stand for FIX fields.
     const TEMPLATE: usize = 8;
-    const SEQUENCE: usize = 14;
+    const VERSION: usize = 12;
     const SENDING_TIME: usize = 18;
     let length =
         sbe_frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated SOFH"))?;
@@ -895,14 +996,16 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
         .remove("MsgType")
         .and_then(|v| WireId::new(v.as_str()?).ok())
         .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE message type"))?;
-    let template = bytes
-        .get(TEMPLATE..)
-        .and_then(|header| header.first_chunk())
-        .map(|template| u16::from_le_bytes(*template))
-        .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE template"))?;
+    let word = |at: usize| {
+        let value = bytes.get(at..).and_then(|header| header.first_chunk());
+        value.map(|value| u16::from_le_bytes(*value))
+    };
+    let template = word(TEMPLATE).ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE template"))?;
+    let version = word(VERSION).ok_or_else(|| failure(None, VERSION, "FIX SBE version"))?;
+    let newer = version > crate::core_trading::spot::sbe::schema::fix_schema()?.version;
     let node = crate::core_trading::spot::sbe::schema::fix_node(template)?;
     let mut starts = starts.into_iter().map(|start| start + FRAMING);
-    let body = project_sbe(role, &node.children, map, &mut starts)?;
+    let body = project_sbe(role, &node.children, map, &mut starts, newer)?;
     // SBE headers omit component IDs. Their authority comes from the authenticated
     // session; standalone decoding explicitly records this omission as None later.
     let header = Header {
@@ -923,12 +1026,14 @@ fn is_enumeration(field: &Node) -> Result<bool, Error> {
     Ok(schema.type_node(name)?.kind == "enum")
 }
 /// Give decoded binary fields their FIX types. `starts` holds the byte offset of every field
-/// the reader came to, in this order and with those that have no value.
+/// the reader came to, in this order and with those that have no value. In a `newer` version
+/// than the pinned one, an unknown group can have been read as a text.
 fn project_sbe(
     role: Role,
     nodes: &[Node],
     map: &serde_json::Map<String, serde_json::Value>,
     starts: &mut impl Iterator<Item = usize>,
+    newer: bool,
 ) -> Result<Fields, Error> {
     let dict = dictionary(role)?;
     let mut fields = Fields::new(role);
@@ -964,6 +1069,7 @@ fn project_sbe(
                                 .as_object()
                                 .ok_or_else(|| refusal("FIX SBE group entry"))?,
                             starts,
+                            newer,
                         )
                     })
                     .collect::<Result<_, Error>>()?,
@@ -992,7 +1098,10 @@ fn project_sbe(
                         .as_str()
                         .map_or_else(|| value.to_string(), str::to_owned),
                 );
-                scalar(meta, &text)
+                received(meta, &text).filter(|value| {
+                    !matches!(value, Value::Unreadable(text)
+                        if newer && text.as_str().chars().any(char::is_control))
+                })
             }
             .ok_or_else(|| refusal(MALFORMED))?
         } else if node.attr("exponent").is_some() {

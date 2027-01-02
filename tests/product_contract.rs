@@ -34,7 +34,7 @@ fn spot_balance_retains_asset_and_free_locked_amounts() {
     }))
     .unwrap();
     let balance = &account.balances[0];
-    assert_eq!(balance.asset.as_str(), "这是测试币");
+    assert_eq!(balance.asset.as_str(), Some("这是测试币"));
     assert_eq!(
         balance.free,
         Decimal::from_str_exact("0.0000000000000000000000000001").unwrap()
@@ -55,7 +55,7 @@ fn inverse_balances_and_contracts_have_their_own_wire_types() {
             {"asset":"BTC","balance":"0.1","withdrawAvailable":"0.02"}
         ]))
         .unwrap();
-    assert_eq!(balances[0].asset.as_str(), "BTC");
+    assert_eq!(balances[0].asset.named().unwrap().as_str(), "BTC");
     assert_eq!(balances[0].balance, Decimal::new(1, 1));
     let kline: coinm::wire::Kline = serde_json::from_value(json!([
         1, "1", "2", "1", "2", "100", 2, "0.5", 3, "40", "0.2", "0"

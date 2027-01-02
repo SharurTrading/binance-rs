@@ -461,7 +461,7 @@
                         },
                         "feeAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "bookTime": {
                           "type": "integer"
@@ -1187,7 +1187,7 @@
                         },
                         "feeAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "bookTime": {
                           "type": "integer"

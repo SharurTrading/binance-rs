@@ -3,7 +3,7 @@
 
 //! SAPI endpoint budgets: Wallet/Convert/Margin/Sub Account general-info defines independent
 //! endpoint counters, IP 12,000/minute or UID 180,000/minute.
-use super::{Budgets, Cost, Error, Operation, RateEvidence, WeightScope};
+use super::{Budgets, Cost, Error, Operation, RateEvidence, WeightScope, rate::Refusal};
 use std::time::Duration;
 #[derive(Clone, Copy)]
 pub(crate) struct SapiCost {
@@ -79,16 +79,15 @@ fn check_endpoint_scope(
     uid: bool,
     exit: bool,
     now: u64,
-) -> Result<(), Error> {
+    refusal: &mut Refusal,
+) {
     if cost.weight.in_scope(uid).is_none() {
-        return Ok(());
+        return;
     }
     if let Some(&until) = state.endpoint_cooldown.get(cost.endpoint)
         && now < until
     {
-        return Err(Error::Admission {
-            retry_after: Duration::from_millis(until - now),
-        });
+        refusal.add_millis(until - now);
     }
     for (window, limit, amount) in cost.windows(uid) {
         let (bucket, count) = state
@@ -104,12 +103,9 @@ fn check_endpoint_scope(
         };
         let limit = super::rate::reserve::admission_limit(limit, reserve, exit);
         if amount > 0 && count.checked_add(amount).is_none_or(|v| v > limit) {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(window - now % window),
-            });
+            refusal.add_window(window, now);
         }
     }
-    Ok(())
 }
 
 fn charge_endpoint_scope(
@@ -136,6 +132,7 @@ fn check_order_admission(
     placements: u64,
     now: u64,
     exit: bool,
+    refusal: &mut Refusal,
 ) -> Result<(), Error> {
     if placements > 0 && account.sapi_order_windows.is_empty() {
         return Err(Error::Configuration(
@@ -146,9 +143,7 @@ fn check_order_admission(
         let count = if bucket == now / window { count } else { 0 };
         let limit = super::rate::reserve::admission_limit(limit, account.exit_reserve.orders, exit);
         if placements > 0 && count.checked_add(placements).is_none_or(|v| v > limit) {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(window - now % window),
-            });
+            refusal.add_window(window, now);
         }
     }
     Ok(())
@@ -159,6 +154,7 @@ fn check_endpoint_ip_requests(
     cost: SapiCost,
     exit: bool,
     now: u64,
+    refusal: &mut Refusal,
 ) -> Result<(), Error> {
     if let Some(limit) = cost.requests_per_minute {
         if limit == 0 {
@@ -173,9 +169,7 @@ fn check_endpoint_ip_requests(
             super::rate::reserve::admission_limit(limit, ip.exit_reserve.sapi_requests, exit);
         let count = if bucket == now / 60_000 { count } else { 0 };
         if count >= limit {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(60_000 - now % 60_000),
-            });
+            refusal.add_window(60_000, now);
         }
     }
     Ok(())
@@ -193,15 +187,18 @@ impl Budgets {
             .account
             .lock()
             .map_err(|_| Error::Configuration("SAPI budget poisoned"))?;
-        ip.check_cooldown(now)?;
-        account.check_order_wait(attempt, now)?;
-        account.check_rolling(attempt.rolling, now)?;
+        let exit = attempt.exit.is_eligible();
+        let mut refusal = Refusal::default();
+        ip.check_cooldown(now, &mut refusal)?;
+        account.check_order_wait(attempt, now, &mut refusal)?;
+        account.check_rolling(attempt.rolling, now, &mut refusal)?;
         let placements = attempt.placements();
-        check_order_admission(&account, placements, now, attempt.exit.is_eligible())?;
-        check_endpoint_ip_requests(&ip, cost, attempt.exit.is_eligible(), now)?;
+        check_order_admission(&account, placements, now, exit, &mut refusal)?;
+        check_endpoint_ip_requests(&ip, cost, exit, now, &mut refusal)?;
         // Every scope is checked before any is charged.
-        check_endpoint_scope(&ip, cost, false, attempt.exit.is_eligible(), now)?;
-        check_endpoint_scope(&account, cost, true, attempt.exit.is_eligible(), now)?;
+        check_endpoint_scope(&ip, cost, false, exit, now, &mut refusal);
+        check_endpoint_scope(&account, cost, true, exit, now, &mut refusal);
+        refusal.check()?;
         charge_endpoint_scope(&mut ip, cost, false, now)?;
         charge_endpoint_scope(&mut account, cost, true, now)?;
         if cost.requests_per_minute.is_some() {
@@ -936,5 +933,44 @@ mod tests {
             ));
             budgets.admit_sapi(single, Cost::default(), 5_000).unwrap();
         }
+    }
+
+    #[test]
+    fn a_refusal_waits_for_the_longest_of_the_endpoint_order_and_cooldown_limits() {
+        let budgets = Budgets::sapi().unwrap();
+        let cost = SapiCost {
+            requests_per_second: Some(1),
+            requests_per_minute: Some(1),
+            ..BOTH_SCOPES
+        };
+        let order = Cost {
+            orders10: 1,
+            sapi: Some(cost),
+            ..Cost::default()
+        };
+        let wait = |now| match budgets.admit(order, now) {
+            Err(Error::Admission { retry_after }) => Some(retry_after),
+            Ok(()) => None,
+            Err(error) => panic!("{error:?}"),
+        };
+        budgets
+            .observe_sapi_order_windows(&[(10_000, 0, 1), (86_400_000, 0, 2)], 0)
+            .unwrap();
+        assert_eq!(wait(0), None);
+        // The second, the minute and the 10 s of orders are all spent.
+        assert_eq!(wait(500), Some(Duration::from_millis(59_500)));
+        assert_eq!(wait(60_000), None);
+        // So is the day now. A cooldown counts only while it lasts longer.
+        assert_eq!(wait(60_500), Some(Duration::from_millis(86_339_500)));
+        for seconds in [5, 90_000] {
+            let evidence = RateEvidence {
+                retry_after: Some(Duration::from_secs(seconds)),
+                ..RateEvidence::default()
+            };
+            budgets.observe_cost(order, &evidence, 60_500, 429).unwrap();
+            let expected = Duration::from_millis(86_339_500).max(Duration::from_secs(seconds));
+            assert_eq!(wait(60_500), Some(expected));
+        }
+        assert_eq!(wait(90_060_500), None);
     }
 }

@@ -885,7 +885,7 @@ of the pool:
 | Event | Reported when |
 | --- | --- |
 | `HoldEvent::Held(HoldCause::Ban)` | A `418` arrives without a usable `Retry-After` |
-| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use |
+| `HoldEvent::Held(HoldCause::UnusableRetryTiming)` | Any other answer carries retry timing the client cannot use, or is an SBE `429` whose retry timing the client could not read. Such a reply may have had none |
 | `HoldEvent::Held(HoldCause::ReceiptClock)` | The client cannot read its clock when a reply arrives |
 | `HoldEvent::Answered` | A REST, SAPI or WebSocket API reply answers with any status but `418` and sets no hold |
 

@@ -236,8 +236,18 @@ A status 418, and a 429 that states when to retry, hold the IP pool before the r
 so no client that shares the pool sends in between. This includes a reply that matches no
 request, and an SBE reply whose status decodes when its rate limits or request ID do not. An
 SBE reply of either status whose retry timing does not decode holds the pool until you release
-it. A reply without a usable status still applies the retry timing it states, and holds the
-pool until you release it when that timing cannot be used.
+it. A reply to a pending request that has no usable status still applies the retry timing it
+states, and holds the pool until you release it when that timing cannot be used. Without a
+pending request, such a reply holds nothing.
+
+If the client cannot read its clock when a reply to a pending request arrives, the generation
+ends with a `Gap`. An SBE reply whose result does not decode, and a reply without a usable
+status, still fail their request as the table shows. Any other reply is delivered whole as an
+`Unknown` event, and its request fails with `failure: None` and no `meta`.
+
+A status 401 with code `-2015` and no request ID says that the API key is no longer valid. It
+ends the generation with a `Gap`, in JSON and in SBE. If the rest of the SBE reply does not
+decode, a `RecordLoss` comes before the `Gap`.
 
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.

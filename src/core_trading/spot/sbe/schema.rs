@@ -278,6 +278,10 @@ impl<'a> Reader<'a> {
         }
         error
     }
+    /// Pass over bytes that the caller does not need read.
+    pub(super) fn skip(&mut self, n: usize) -> Result<(), Error> {
+        self.take(n).map(|_| ())
+    }
     /// The bytes after the part read so far.
     pub(super) fn rest(&self) -> &'a [u8] {
         self.bytes.get(self.offset..).unwrap_or_default()
@@ -618,7 +622,11 @@ impl<'a> Reader<'a> {
         let width = primitive_size(primitive).ok_or(Error::Configuration("length width"))?;
         let length = self.integer(primitive, width)?;
         let length = usize::try_from(length).map_err(|_| self.error("data length range"))?;
-        if length == 0 && name.starts_with("optional") {
+        // Above the `id` of `WebSocketResponse`, Binance's schema file states that an integer
+        // ID is converted to a string and a null ID to the empty string:
+        // https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/spot_3_6.xml
+        let null_id = self.responds && field.name == "id";
+        if length == 0 && (null_id || name.starts_with("optional")) {
             return Ok(Value::Null);
         }
         let bytes = self.take(length)?;

@@ -21,7 +21,8 @@ use std::time::Duration;
 pub enum HoldCause {
     /// The venue answered `418`, an IP ban, without a usable `Retry-After`.
     Ban,
-    /// The venue sent retry timing this client cannot use.
+    /// The venue sent retry timing this client cannot use, or an SBE `429` whose retry
+    /// timing could not be read. Such a reply may have had none.
     UnusableRetryTiming,
     /// The client could not read its clock when a reply arrived, so the reply's
     /// counters and relative retry timing cannot be assigned to a window.

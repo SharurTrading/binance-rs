@@ -398,16 +398,21 @@ async fn an_unmatched_ban_holds_the_pool_whether_or_not_its_body_decodes() {
 type Damage = fn(&mut Vec<u8>);
 
 /// The status stands ahead of the rate limits and the ID, so a refusal holds the pool when
-/// either of those is damaged. The reply names no request, and is a record loss as well.
+/// either of those is damaged, and so it does when the flag before the status is damaged too.
+/// The reply names no request, and is a record loss as well.
 #[tokio::test]
 async fn an_sbe_refusal_holds_the_pool_when_the_rest_of_its_envelope_is_damaged() {
     // Header 8, block 3, group header 4, one entry of 19, then the ID behind its length.
-    let damages: [(&str, Damage); 4] = [
+    let damages: [(&str, Damage); 5] = [
         ("id", |frame| frame.truncate(40)),
         ("rateLimits", |frame| frame.truncate(12)),
         ("rateLimits", |frame| frame.truncate(20)),
         ("rateLimits[0].count", |frame| {
             frame[26..34].copy_from_slice(&i64::MIN.to_le_bytes());
+        }),
+        ("sbeSchemaIdVersionDeprecated", |frame| {
+            frame[8] = 2;
+            frame.truncate(40);
         }),
     ];
     for (status, held) in [(418, true), (429, true), (503, false)] {
@@ -448,6 +453,121 @@ async fn an_sbe_refusal_holds_the_pool_when_the_rest_of_its_envelope_is_damaged(
             pending.abort();
             session.finish().await;
         }
+    }
+}
+
+/// The deprecation flag is the only part of a reply ahead of its status. An unreadable one
+/// hides neither the status nor the request that the reply answers.
+#[tokio::test]
+async fn an_sbe_reply_with_an_unreadable_deprecation_flag_settles_its_request() {
+    for flag in [2, u8::MAX] {
+        let session = Session::open(&WeightPools::new(), true).await;
+        session.reply(move |id| {
+            let time = sbe_time();
+            let mut frame = sbe_reply(id, 200, time.len(), &time);
+            frame[8] = flag;
+            Message::binary(frame)
+        });
+        let evidence = evidence(session.order("order").await);
+        assert_eq!(evidence.outcome, Outcome::Unknown);
+        assert_eq!(evidence.failure, Some(TransportFailure::BinaryDecodeFailed));
+        assert_eq!(
+            named(evidence.malformed),
+            at("sbeSchemaIdVersionDeprecated", "a boolean")
+        );
+        let meta = evidence.meta.unwrap();
+        assert_eq!(meta.status, 200);
+        assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 42);
+        session.finish().await;
+    }
+}
+
+/// `ErrorResponse` 100 with nothing missing and no timing.
+fn sbe_error(code: i16) -> Vec<u8> {
+    let mut b = sbe_header(18, 100);
+    b.extend(code.to_le_bytes());
+    b.extend(i64::MIN.to_le_bytes());
+    b.extend(i64::MIN.to_le_bytes());
+    b.extend(6_u16.to_le_bytes());
+    b.extend(b"denied");
+    b.extend(0_u32.to_le_bytes());
+    b
+}
+
+/// Binance reports a revoked API key under a null request ID, which SBE sends as an empty
+/// text. It ends the session as it does in JSON, also when only its code can be read.
+#[tokio::test]
+async fn an_sbe_reply_that_revokes_the_session_ends_it() {
+    type Frame = fn() -> Vec<u8>;
+    let refused = |status, code| {
+        let error = sbe_error(code);
+        sbe_reply("", status, error.len(), &error)
+    };
+    let revoked: [(&str, bool, Frame); 3] = [
+        ("whole", false, || {
+            let error = sbe_error(-2015);
+            sbe_reply("", 401, error.len(), &error)
+        }),
+        ("cut inside the message text", true, || {
+            let error = sbe_error(-2015);
+            sbe_reply("", 401, error.len(), &error[..30])
+        }),
+        // An empty first text with unread bytes at the end is refused in a newer version.
+        ("newer version with appended data", true, || {
+            let error = sbe_error(-2015);
+            let mut frame = sbe_reply("", 401, error.len(), &error);
+            frame[6..8].copy_from_slice(&7_u16.to_le_bytes());
+            frame.extend([0; 4]);
+            frame
+        }),
+    ];
+    for (case, lost, frame) in revoked {
+        let mut session = Session::open(&WeightPools::new(), true).await;
+        session.reply(move |_| Message::binary(frame()));
+        let evidence = evidence(session.order("order").await);
+        assert_eq!(evidence.outcome, Outcome::Unknown, "{case}");
+        assert_eq!(evidence.ids["newClientOrderId"], "caller-order", "{case}");
+        if lost {
+            let loss = session.events.recv().await;
+            assert!(
+                matches!(loss, Some(spot::ApiEvent::RecordLoss { .. })),
+                "{case}: {loss:?}"
+            );
+        }
+        let gap = session.events.recv().await;
+        assert!(
+            matches!(
+                gap,
+                Some(spot::ApiEvent::Gap {
+                    error: Error::Gap("WebSocket authentication revoked"),
+                    ..
+                })
+            ),
+            "{case}: {gap:?}"
+        );
+        let last = session.events.recv().await;
+        assert!(matches!(last, Some(spot::ApiEvent::Retired(_))), "{case}");
+        session.driver.await.unwrap().unwrap();
+        session.peer.await.unwrap();
+    }
+
+    // Another refusal without an ID leaves the session open, and its ID reads as in JSON.
+    for (status, code) in [(401, -1022), (400, -2015)] {
+        let frame = refused(status, code);
+        let mut session = Session::open(&WeightPools::new(), true).await;
+        session.reply(move |_| Message::binary(frame.clone()));
+        let client = session.client.clone();
+        let pending = tokio::spawn(async move {
+            let id = RequestId::new("unanswered").unwrap();
+            let request = spot::ws_requests::Time::new();
+            client.time(&request, id, deadline()).await
+        });
+        let Some(spot::ApiEvent::Unknown { payload, .. }) = session.events.recv().await else {
+            panic!("the refusal must be delivered")
+        };
+        assert_eq!(payload.as_value()["id"], serde_json::Value::Null);
+        pending.abort();
+        session.finish().await;
     }
 }
 

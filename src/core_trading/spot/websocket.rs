@@ -351,7 +351,8 @@ pub enum ApiEvent {
         /// Redacted provider payload.
         payload: UnknownMessage,
     },
-    /// One complete message could not be decoded; the generation remains open.
+    /// One complete message could not be decoded; the generation remains open, unless
+    /// the message also ends it, as a revoked API key does. A `Gap` then follows.
     ///
     /// Later data is delivered in source order without consumer acknowledgement.
     /// The message can be the reply to a pending request, which cannot then be matched.

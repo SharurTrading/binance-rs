@@ -637,6 +637,71 @@ async fn a_reply_without_a_status_holds_the_pool_without_a_readable_clock()
     Ok(())
 }
 
+/// No event carries the envelope of an unread reply, so its answer does, on time and late,
+/// although the counts cannot be dated.
+#[tokio::test]
+async fn an_unread_reply_keeps_its_evidence_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    for late in [false, true] {
+        let (mut driver, mut events, _peer) = fixture().await?;
+        driver.clock = Arc::new(Unreadable);
+        let (mut pending, rx) = pending()?;
+        if late {
+            pending.reply = None;
+        }
+        driver.pending.insert("correlated".into(), pending);
+        let envelope = zeroized(json!({"id":"correlated","status":418,
+            "rateLimits":[{"rateLimitType":"REQUEST_WEIGHT","interval":"MINUTE","intervalNum":1,"limit":6000,"count":3}],
+            "error":{"retryAfter":2_000}}));
+        assert!(matches!(
+            driver.unread_response(&envelope, unread()),
+            Err(Error::Gap("clock unavailable after response"))
+        ));
+        let answer = if late {
+            let Some(SocketEvent::Late { id, answer, .. }) = events.recv().await else {
+                return Err("a late answer is delivered".into());
+            };
+            assert_eq!(id.as_str(), "correlated");
+            answer
+        } else {
+            rx.await?
+        };
+        let Err(Error::Transport {
+            client_order_ids,
+            outcome: Outcome::Unknown,
+            failure: Some(TransportFailure::BinaryDecodeFailed),
+            malformed: Some(malformed),
+            meta: Some(meta),
+            ..
+        }) = answer
+        else {
+            return Err("the answer keeps the reply's evidence".into());
+        };
+        assert_eq!(client_order_ids["newClientOrderId"], "retained:1");
+        assert_eq!(*malformed, malformed_field("orderId", "a 64-bit integer"));
+        assert_eq!(meta.status, 418);
+        assert_eq!(meta.client_order_ids, client_order_ids);
+        assert_eq!(meta.rates.counters["x-mbx-used-weight-1m"], 3);
+        // How long the deadline is away cannot be told without the time.
+        assert_eq!(meta.rates.retry_after, None);
+        assert!(meta.rates.retry_after_unusable);
+        assert!(matches!(
+            events.recv().await,
+            Some(SocketEvent::RecordLoss { .. })
+        ));
+        assert!(events.rx.try_recv().is_err());
+        assert!(
+            driver
+                .budgets
+                .hold_control()
+                .snapshot()?
+                .receipt_clock()
+                .is_some()
+        );
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn an_unmatched_rate_refusal_holds_the_pool_without_a_readable_clock()
 -> Result<(), Box<dyn std::error::Error>> {

@@ -839,15 +839,8 @@ impl SocketDriver {
         }
     }
     fn response(&mut self, mut value: Zeroized<Value>) -> Result<(), Error> {
-        if value.get("status").and_then(Value::as_u64) == Some(401)
-            && value
-                .get("error")
-                .and_then(|e| e.get("code"))
-                .and_then(Value::as_i64)
-                == Some(-2015)
-            && value.get("id").is_none_or(Value::is_null)
-        {
-            return Err(Error::Gap("WebSocket authentication revoked"));
+        if revokes_session(&value) {
+            return Err(Error::Gap(REVOKED));
         }
         if let Some(id) = value.get("id").and_then(Value::as_u64)
             && self.controls.contains_key(&id)
@@ -899,6 +892,7 @@ impl SocketDriver {
                     failed => failed,
                 }
             }
+            None if revokes_session(envelope) => Err(Error::Gap(REVOKED)),
             None => self.hold_for_unmatched(envelope),
         };
         self.emit(SocketEvent::RecordLoss {
@@ -915,7 +909,7 @@ impl SocketDriver {
         let Ok(now) = self.clock.now_millis() else {
             return self.hold_without_receipt_time(Some(status), value, 0);
         };
-        let rates = ws_rates(value, now, self.binary_timestamps);
+        let rates = ws_rates(value, Some(now), self.binary_timestamps);
         self.budgets.observe_ban(status, &rates)?;
         self.budgets.observe(&rates, now, true)
     }
@@ -970,7 +964,7 @@ impl SocketDriver {
         now: u64,
         read: bool,
     ) -> Result<(RateEvidence, Option<Error>), Error> {
-        let mut rates = ws_rates(value, now, self.binary_timestamps);
+        let mut rates = ws_rates(value, Some(now), self.binary_timestamps);
         let query = if read
             && p.op.path == "/account.rateLimits.orders"
             && (200..300).contains(&status)
@@ -1025,14 +1019,16 @@ impl SocketDriver {
             return Err(Error::Gap("clock unavailable after response"));
         };
         let (rates, rate_gap) = self.response_rates(p, value, status, now, read)?;
-        let meta = ResponseMeta {
+        Ok((self.meta(p, status, rates), rate_gap))
+    }
+    fn meta(&self, p: &Pending, status: u16, rates: RateEvidence) -> ResponseMeta {
+        ResponseMeta {
             time_unit: self.time_unit,
             client_order_ids: p.client_order_ids.clone(),
             status,
             operation: p.op.name,
             rates,
-        };
-        Ok((meta, rate_gap))
+        }
     }
     /// Answer with the envelope's evidence when the result did not decode. What the result
     /// said is unknown, a refusal included, so no status makes a mutation's outcome known.
@@ -1042,18 +1038,28 @@ impl SocketDriver {
         envelope: &Value,
         malformed: MalformedField,
     ) -> Result<(), Error> {
-        let status = reply_status(envelope).ok_or(Error::Gap("WebSocket response status"))?;
-        let (meta, rate_gap) = self.receive(&p, status, envelope, false)?;
+        let Some(status) = reply_status(envelope) else {
+            return self.settle_without_status(p, envelope);
+        };
+        let (meta, gap) = match self.receive(&p, status, envelope, false) {
+            Ok(received) => received,
+            // No event carries the envelope, so its evidence has only this answer to go to.
+            // Without a receipt time the counts stay undated and the retry timing unusable.
+            Err(gap) => {
+                let rates = ws_rates(envelope, None, self.binary_timestamps);
+                (self.meta(&p, status, rates), Some(gap))
+            }
+        };
         let failure = TransportFailure::BinaryDecodeFailed;
         let error = unreadable(&p, failure, malformed, Some(meta));
         self.deliver(p, Err(error))?;
-        rate_gap.map_or(Ok(()), Err)
+        gap.map_or(Ok(()), Err)
     }
     /// Answer one correlated reply that states no usable status. Its counts and retry timing
     /// still apply; no status is invented to report them under.
     fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
         if let Ok(now) = self.clock.now_millis() {
-            let rates = ws_rates(value, now, self.binary_timestamps);
+            let rates = ws_rates(value, Some(now), self.binary_timestamps);
             self.budgets.hold_unknown_ban(None, &rates)?;
             self.budgets.observe(&rates, now, true)?;
         } else {
@@ -1280,6 +1286,18 @@ impl SocketDriver {
     }
 }
 
+const REVOKED: &str = "WebSocket authentication revoked";
+
+/// Whether a reply ends the session's authentication. Binance sends it without a request ID
+/// once the API key is no longer valid:
+/// <https://developers.binance.com/en/docs/products/spot/web-socket-api>
+fn revokes_session(value: &Value) -> bool {
+    let code = value.get("error").and_then(|error| error.get("code"));
+    reply_status(value) == Some(401)
+        && code.and_then(Value::as_i64) == Some(-2015)
+        && value.get("id").is_none_or(Value::is_null)
+}
+
 /// The HTTP-equivalent status a reply states.
 fn reply_status(value: &Value) -> Option<u16> {
     value
@@ -1331,7 +1349,8 @@ pub(crate) fn order_query_rates(value: &Value, evidence: &mut RateEvidence) -> R
     Ok(())
 }
 
-fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
+/// The rate evidence of a reply received at `now`, or at a time that could not be read.
+fn ws_rates(v: &Value, now: Option<u64>, binary_timestamps: bool) -> RateEvidence {
     let mut e = RateEvidence::default();
     if let Some(limits) = v.get("rateLimits").and_then(Value::as_array) {
         for limit in limits {
@@ -1383,12 +1402,9 @@ fn ws_rates(v: &Value, now: u64, binary_timestamps: bool) -> RateEvidence {
         // A venue deadline at or before the local clock proves nothing about how long
         // to wait. Zero would silently read as "no cooldown", so the timing is reported
         // unusable instead: the refusal stands and no expiry is invented.
-        let remaining = if binary_timestamps {
-            now.checked_mul(1000)
-                .and_then(|now| deadline.checked_sub(now))
-        } else {
-            deadline.checked_sub(now)
-        };
+        let remaining = now
+            .and_then(|now| now.checked_mul(if binary_timestamps { 1000 } else { 1 }))
+            .and_then(|now| deadline.checked_sub(now));
         match remaining {
             Some(micros) if binary_timestamps && micros > 0 => {
                 e.retry_after = Some(Duration::from_micros(micros));
@@ -1431,9 +1447,9 @@ mod tests {
     #[test]
     fn optional_sbe_retry_timing_is_absent_while_malformed_json_is_unusable() {
         let error = serde_json::json!({"error":{"code":-1100,"retryAfter":null}});
-        let binary = ws_rates(&error, 1_700_000_000_000, true);
+        let binary = ws_rates(&error, Some(1_700_000_000_000), true);
         assert_eq!(binary.retry_after, None);
         assert!(!binary.retry_after_unusable);
-        assert!(ws_rates(&error, 1_700_000_000_000, false).retry_after_unusable);
+        assert!(ws_rates(&error, Some(1_700_000_000_000), false).retry_after_unusable);
     }
 }

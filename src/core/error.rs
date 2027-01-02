@@ -88,7 +88,9 @@ pub struct RateEvidence {
     pub retry_after: Option<Duration>,
     /// The venue sent retry timing this client cannot use, so no expiry is invented
     /// and every send sharing the owner is refused until the caller releases it with
-    /// `release_unknown_ban`.
+    /// `release_unknown_ban`. Also set for an SBE `418` or `429` whose retry timing could
+    /// not be read, which may have had none, and for a WebSocket deadline that arrived
+    /// while the client could not read its clock.
     pub retry_after_unusable: bool,
 }
 

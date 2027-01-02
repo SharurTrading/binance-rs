@@ -4,10 +4,11 @@
 //! WebSocket API replies in SBE, and what is left of one whose result does not decode.
 //!
 //! A `WebSocketResponse` states the status, rate limits and request ID ahead of the result,
-//! so these still answer the request when the result is damaged. The status stands first of all,
-//! so a rate refusal still holds the pool when nothing after it decodes.
+//! so these still answer the request when the result is damaged. Only the deprecation flag
+//! stands before the status, and it is passed over. A rate refusal thus still holds the pool
+//! when nothing but its status decodes.
 
-use super::schema::{Node, RESPONSE, Schema, api_schema, decode_value, open};
+use super::schema::{RESPONSE, Schema, api_schema, decode_value, open};
 use crate::{Error, core::socket::BinaryPayload};
 use serde_json::{Value, json};
 
@@ -29,60 +30,59 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<BinaryPayload, Error> {
 }
 
 /// The JSON form of what an undecodable reply states ahead of its result: `status`, then
-/// `rateLimits` and `id` as far as they decode. The retry timing of a rate refusal stands
-/// under `error`.
+/// `rateLimits` and `id` as far as they decode. What decides more than this one request
+/// stands under `error`: the retry timing of a rate refusal, and the code of a `401`.
 fn envelope(bytes: &[u8], schema: &Schema) -> Option<Value> {
     let (_, _, node) = open(bytes, schema, Vec::new()).ok()?;
     if node.name != RESPONSE {
         return None;
     }
-    let (_result, stated) = node.children.split_last()?;
-    let (mut envelope, rest) = (fixed_fields(node)..=stated.len())
+    // The deprecation flag says nothing about the request, so an unreadable one hides nothing.
+    let [deprecated, stated @ .., _result] = node.children.as_slice() else {
+        return None;
+    };
+    let flag = schema.size(deprecated.attr("type")?).ok()?;
+    let (mut envelope, rest) = (1..=stated.len())
         .rev()
         .filter_map(|known| stated.get(..known))
         .find_map(|known| {
             let (mut reader, block, _) = open(bytes, schema, Vec::new()).ok()?;
+            reader.skip(flag).ok()?;
+            let block = block.checked_sub(flag)?;
             let read = reader.body(known, block, &mut Vec::new(), false).ok()?;
             // The result follows the whole envelope and nothing less.
             let whole = known.len() == stated.len();
             Some((read, whole.then(|| reader.rest())))
         })?;
-    if let 418 | 429 = envelope.get("status").and_then(Value::as_u64)? {
-        // The result follows its length, which a damaged reply need not honour.
-        let error = rest.and_then(|rest| rest.get(size_of::<u32>()..));
+    // The result follows its length, which a damaged reply need not honour.
+    let error = || stated_error(rest?.get(size_of::<u32>()..)?, schema);
+    let error = match envelope.get("status").and_then(Value::as_u64)? {
         // https://developers.binance.com/en/docs/products/spot/web-socket-api says that replies
         // of both statuses include a `retryAfter`, but its example of a 429 to a cancel-replace
         // (code -1015) has none. Whether one that was not read was there is thus unknown. The
         // client cannot rule it out, so it puts text there: timing it cannot use, which holds
         // the pool.
-        let retry_after = error
-            .and_then(|error| retry_after(error, schema))
-            .unwrap_or_else(|| "not read".into());
-        envelope
-            .as_object_mut()?
-            .insert("error".into(), json!({"retryAfter": retry_after}));
-    } else if rest.is_none() {
+        418 | 429 => error().or_else(|| Some(json!({"retryAfter": "not read"}))),
         // No request to settle, and no refusal to apply.
-        return None;
+        _ if rest.is_none() => return None,
+        // The code tells a revoked session from one refused request.
+        401 => error(),
+        _ => None,
+    };
+    if let Some(error) = error {
+        envelope.as_object_mut()?.insert("error".into(), error);
     }
     Some(envelope)
 }
 
-/// How many fields stand in a message's fixed block, ahead of its groups and texts.
-fn fixed_fields(node: &Node) -> usize {
-    node.children
-        .iter()
-        .take_while(|n| n.kind == "field")
-        .count()
-}
-
-/// The retry timing of an `ErrorResponse`, which stands in the fixed block ahead of its texts.
-fn retry_after(bytes: &[u8], schema: &Schema) -> Option<Value> {
+/// The fixed block of an `ErrorResponse`, which states the code and the retry timing ahead of
+/// the error's texts.
+fn stated_error(bytes: &[u8], schema: &Schema) -> Option<Value> {
     let (mut reader, block, node) = open(bytes, schema, Vec::new()).ok()?;
     if node.name != "ErrorResponse" {
         return None;
     }
-    let fixed = node.children.get(..fixed_fields(node))?;
-    let mut error = reader.body(fixed, block, &mut Vec::new(), false).ok()?;
-    error.get_mut("retryAfter").map(Value::take)
+    let texts = node.children.iter().position(|n| n.kind != "field")?;
+    let fixed = node.children.get(..texts)?;
+    reader.body(fixed, block, &mut Vec::new(), false).ok()
 }

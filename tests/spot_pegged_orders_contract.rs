@@ -689,6 +689,9 @@ const IOC: (&str, &str) = ("TimeInForce", "3");
 #[test]
 fn every_fix_order_message_applies_the_same_peg_rules() {
     const UNTIMED: &str = "missing conditional FIX field 59";
+    const UNTYPED: &str = "missing conditional FIX field 1100";
+    const INACTIVE: &str = "missing conditional FIX field 1101";
+    const UNWATCHED: &str = "missing conditional FIX field 1107";
     const UNDIRECTED: &str = "missing conditional FIX field 1109";
     const NO_ACTIVATION: &str = "FIX trigger price or trailing delta required";
     let stop_limit = fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG, IOC]);
@@ -748,10 +751,9 @@ fn every_fix_order_message_applies_the_same_peg_rules() {
         (fix_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
         (fix_order(&[PEGGED, FIXED, MARKET_PEG]), UNTIMED),
         (fix_stop_order(&[PEGGED, FIXED, PRIMARY_PEG]), UNTIMED),
-        (
-            without(&stop_limit, "TriggerType"),
-            "FIX trigger constants required",
-        ),
+        (without(&stop_limit, "TriggerType"), UNTYPED),
+        (without(&stop_limit, "TriggerAction"), INACTIVE),
+        (without(&stop_limit, "TriggerPriceType"), UNWATCHED),
         (without(&stop_limit, "TriggerPriceDirection"), UNDIRECTED),
         (without(&stop_limit, "TriggerPrice"), NO_ACTIVATION),
         (without(&until_canceled, "TriggerPrice"), NO_ACTIVATION),
@@ -791,10 +793,11 @@ fn fix_priced(
 fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
     const TIER: Option<&str> = Some("3");
     const LIMIT: (&str, &str) = ("OrdType", "2");
-    const PAIR: &str = "FIX peg offset pair";
-    const UNPEGGED: &str = "FIX peg offset needs PegPriceType";
+    const NO_OFFSET_VALUE: &str = "FIX peg offset pair 211";
+    const NO_OFFSET_TYPE: &str = "FIX peg offset pair 836";
+    const UNPEGGED: &str = "FIX peg offset needs PegPriceType 1094";
     const NOT_PEGGED_TYPE: &str = "FIX PegPriceType needs the pegged order type";
-    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType";
+    const MOVE_ONLY: &str = "FIX PegMoveType needs PegPriceType 1094";
     let pegged = || fix_order(&[PEGGED, FIXED, PRIMARY_PEG, GTC]);
     let limit = || fix_order(&[LIMIT, GTC]);
     let market = || fix_order(&[("OrdType", "1")]);
@@ -813,10 +816,10 @@ fn a_fix_order_with_half_of_its_peg_is_refused_by_every_order_message() {
         }
     }
     for (refused, reason) in [
-        (fix_priced(pegged(), None, None, Some(5)), PAIR),
-        (fix_priced(pegged(), None, TIER, None), PAIR),
-        (fix_priced(limit(), Some(50), None, Some(5)), PAIR),
-        (fix_priced(limit(), Some(50), TIER, None), PAIR),
+        (fix_priced(pegged(), None, None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(pegged(), None, TIER, None), NO_OFFSET_VALUE),
+        (fix_priced(limit(), Some(50), None, Some(5)), NO_OFFSET_TYPE),
+        (fix_priced(limit(), Some(50), TIER, None), NO_OFFSET_VALUE),
         (fix_priced(limit(), Some(50), TIER, Some(5)), UNPEGGED),
         (fix_priced(market(), None, TIER, Some(5)), UNPEGGED),
         (

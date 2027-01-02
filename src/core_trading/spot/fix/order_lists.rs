@@ -7,7 +7,7 @@
 
 use super::{
     Fields, Value,
-    request::{code, limit_maker, order, order_terms, triggered},
+    request::{code, limit_maker, order, order_terms, require, triggered},
 };
 use crate::{
     Error,
@@ -15,8 +15,9 @@ use crate::{
 };
 
 pub(super) fn validate(list: &Fields) -> Result<(), Error> {
+    require(list, &["NoOrders"])?;
     let Some(Value::Group(orders)) = list.get("NoOrders") else {
-        return Err(Error::Validation("FIX list orders required"));
+        return Err(Error::Validation("FIX list orders"));
     };
     let opo = matches!(list.get("OPO"), Some(Value::Boolean(true)));
     match (code(list, "ContingencyType"), orders.as_slice()) {

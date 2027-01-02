@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "support/fix_messages.rs"]
 mod fix_messages;
-use fix_messages::{Body, ENTRIES, ROLES, frame, header, layouts, message, offset, render};
+use fix_messages::{Body, ENTRIES, Node, ROLES, frame, header, layouts, message, offset, render};
 
 /// No field but free text and a text enumeration may hold this value.
 const MALFORMED: &str = "\u{2}do-not-repeat";
@@ -89,9 +89,9 @@ fn a_malformed_value_names_its_field_and_where_it_stands() {
     }
 }
 
-/// The first field of an entry and the count of a group are not left out here: without
-/// them the entries cannot be told apart, and the count is named as
-/// `tests/fix_group_count_contract.rs` shows.
+/// The first field of an entry is left out in
+/// `an_entry_without_its_first_field_names_that_field`, and the count of a group in
+/// `a_group_without_its_count_names_the_count_if_it_is_required`.
 #[test]
 fn a_missing_field_is_named_with_the_end_of_the_part_that_lacks_it() {
     for role in ROLES {
@@ -125,6 +125,191 @@ fn a_missing_field_is_named_with_the_end_of_the_part_that_lacks_it() {
             }
         }
         assert!(in_messages > 0 && in_entries > 0, "{role:?}");
+    }
+}
+
+/// The fields listed for the group that the field `count` belongs to, wherever it stands.
+fn listed_in(listed: &[Node], count: u32) -> Option<&[Node]> {
+    listed.iter().find_map(|node| {
+        let group = node.group.as_deref()?;
+        if node.tag == count {
+            Some(group)
+        } else {
+            listed_in(group, count)
+        }
+    })
+}
+
+/// The first field of an entry also separates the entries, so without it the place where
+/// its entry ends is not always known.
+#[test]
+fn an_entry_without_its_first_field_names_that_field() {
+    for role in ROLES {
+        let (mut nothing_left, mut behind_it, mut where_it_starts) = (0, 0, 0);
+        for (kind, layout) in layouts(role) {
+            for optional in [false, true] {
+                let mut body = Body::default();
+                render(&layout, optional, &mut body);
+                for group in &body.groups {
+                    let (count, _) = body.fields[group.count];
+                    let listed = listed_in(&layout, count).unwrap();
+                    for (index, entry) in group.entries.iter().enumerate() {
+                        let mut fields = body.fields.clone();
+                        let (tag, _) = fields.remove(entry.start);
+                        let frame = message(&kind, &fields);
+                        let case = format!("{role:?} {kind} {count} entry {index} {tag}");
+                        let required = |tag| listed.iter().any(|n| n.tag == tag && n.required);
+                        let expected = if entry.len() == 1 {
+                            // No entry is left there, so it is the count that is wrong.
+                            nothing_left += 1;
+                            (count, offset(&frame, &fields, group.count))
+                        } else if index == 0 && required(fields[entry.start].0) {
+                            // The next required field opens every entry just as well. Read so,
+                            // the last entry is the one that lacks the field.
+                            behind_it += 1;
+                            let end = group.entries[ENTRIES - 1].end - 1;
+                            (tag, offset(&frame, &fields, end))
+                        } else {
+                            where_it_starts += 1;
+                            (tag, offset(&frame, &fields, entry.start))
+                        };
+                        let (found, at) = place(decode(role, &frame), &case);
+                        assert_eq!((found, at), (Some(expected.0), expected.1), "{case}");
+                    }
+                }
+            }
+        }
+        assert!(behind_it > 0 && where_it_starts > 0, "{role:?}");
+        // Only the symbols and entry types of a market data request have a single field.
+        assert_eq!(nothing_left > 0, role == Role::MarketData, "{role:?}");
+    }
+}
+
+/// Without the count, the entries stand outside any group. An optional count need not be
+/// the field at fault, so there the first field of the entries is named.
+#[test]
+fn a_group_without_its_count_names_the_count_if_it_is_required() {
+    for role in ROLES {
+        let (mut required, mut optional) = (0, 0);
+        for (kind, layout) in layouts(role) {
+            let mut body = Body::default();
+            render(&layout, false, &mut body);
+            for group in &body.groups {
+                let (count, _) = body.fields[group.count];
+                let case = format!("{role:?} {kind} without {count}");
+                let mut fields = body.fields.clone();
+                fields.remove(group.count);
+                let frame = message(&kind, &fields);
+                let at = offset(&frame, &fields, group.count);
+                let needed = layout.iter().any(|n| n.tag == count && n.required);
+                let named = if needed { count } else { fields[group.count].0 };
+                let found = place(decode(role, &frame), &case);
+                assert_eq!(found, (Some(named), at), "{case}");
+                if !needed {
+                    optional += 1;
+                    continue;
+                }
+                required += 1;
+                // Without the entries too, nothing shows where the group had to stand.
+                fields.drain(group.count..group.entries[ENTRIES - 1].end - 1);
+                let frame = message(&kind, &fields);
+                let end = offset(&frame, &fields, fields.len());
+                let found = place(decode(role, &frame), &case);
+                assert_eq!(found, (Some(count), end), "{case} or entries");
+            }
+        }
+        assert!(required > 0, "{role:?}");
+        assert!(optional > 0, "{role:?}");
+    }
+}
+
+/// A field that stands twice in an entry looks like a next entry without its first field.
+/// The first fields still to come tell the two apart.
+#[test]
+fn a_field_that_stands_twice_in_an_entry_is_named_itself() {
+    for role in ROLES {
+        let mut checked = 0;
+        for (kind, layout) in layouts(role) {
+            for optional in [false, true] {
+                let mut body = Body::default();
+                render(&layout, optional, &mut body);
+                let entries: Vec<_> = body.groups.iter().flat_map(|g| &g.entries).collect();
+                for index in 0..body.fields.len() {
+                    let holding = entries.iter().filter(|entry| entry.contains(&index));
+                    let Some(entry) = holding.min_by_key(|entry| entry.len()) else {
+                        continue;
+                    };
+                    if entry.start == index {
+                        continue;
+                    }
+                    let mut fields = body.fields.clone();
+                    fields.insert(entry.end, fields[index].clone());
+                    let frame = message(&kind, &fields);
+                    let tag = fields[index].0;
+                    let expected = (Some(tag), offset(&frame, &fields, entry.end));
+                    let case = format!("{role:?} {kind} {tag} twice");
+                    assert_eq!(place(decode(role, &frame), &case), expected, "{case}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "{role:?}");
+    }
+}
+
+#[test]
+fn a_level_of_a_snapshot_names_what_it_lacks_or_repeats() {
+    const MISSING: &str = "missing required FIX field";
+    const TWICE: &str = "duplicate FIX field";
+    for (levels, tag, at, reason) in [
+        // The second of two levels lacks its type, then the second and the last of three.
+        (
+            "268=2|269=0|270=1|271=1|270=2|271=2|",
+            269,
+            "270=2",
+            MISSING,
+        ),
+        (
+            "268=3|269=0|270=1|271=1|270=2|271=2|269=1|270=3|271=3|",
+            269,
+            "270=2",
+            MISSING,
+        ),
+        (
+            "268=3|269=0|270=1|271=1|269=1|270=2|271=2|271=3|270=3|",
+            269,
+            "271=3",
+            MISSING,
+        ),
+        // A field that the venue may add later does not hide it.
+        (
+            "268=2|269=0|270=1|271=1|99999=new|270=2|271=2|",
+            269,
+            "270=2",
+            MISSING,
+        ),
+        // Every level has its type, and the first has two sizes or two prices.
+        (
+            "268=2|269=0|270=1|271=1|271=9|269=1|270=2|271=2|",
+            271,
+            "271=9",
+            TWICE,
+        ),
+        // The first level is not whole yet, so the second price belongs to it.
+        ("268=2|269=0|270=1|270=9|271=1|", 270, "270=9", TWICE),
+    ] {
+        let bytes = frame(&(header("W", 2) + "262=depth|55=BTCUSDT|" + levels));
+        let answer = decode(Role::MarketData, &bytes);
+        let Err(Error::FixDecode {
+            tag: found,
+            offset,
+            reason: why,
+        }) = answer
+        else {
+            panic!("{levels}: {answer:?}");
+        };
+        assert_eq!((found, why), (Some(tag), reason), "{levels}");
+        assert!(bytes[offset..].starts_with(at.as_bytes()), "{levels}");
     }
 }
 
@@ -467,6 +652,8 @@ fn a_fault_in_the_binary_framing_stands_where_the_framing_field_does() {
         for (bytes, offset) in [
             (vec![26, 0, 0], 3),
             (framed(27, 0xeb50), 0),
+            (framed(25, 0xeb50), 0),
+            (framed(25, 0xeb50)[..25].to_vec(), 0),
             (framed(26, 0x50eb), 4),
         ] {
             let found = place(decode_sbe(role, &bytes), "binary framing");
@@ -605,8 +792,172 @@ fn a_request_names_the_field_whose_value_it_refuses() {
             code("9"),
             (263, "FIX enum value"),
         ),
+        // A count alone would be sent without its entries.
+        (
+            Role::MarketData,
+            "NoRelatedSym",
+            Value::Unsigned(1),
+            (146, "FIX field value type"),
+        ),
     ] {
         let found = refusal(Fields::new(role).with(name, value), name);
         assert_eq!(found, expected);
+    }
+}
+
+/// The same order or query, which is complete, with one field left out.
+fn lacking(whole: &Fields, role: Role, kind: RequestKind, missing: u32) -> Result<Request, Error> {
+    let kept = rebuilt(whole, role, |tag, value| (tag != missing).then_some(value));
+    build(role, kind, &kept)
+}
+
+/// The dictionary marks none of these fields as required. They follow from the type of the
+/// order, the kind of the query or the other fields, on the
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api) and the
+/// [pegged orders page](https://developers.binance.com/en/docs/products/spot/faqs/pegged_orders).
+#[test]
+fn a_request_names_the_conditional_field_it_lacks() {
+    const MISSING: &str = "missing conditional FIX field";
+    const PAIR: &str = "FIX peg offset pair";
+    let order = "11=new|38=1|54=1|55=BTCUSDT|";
+    let trigger = "1100=4|1101=1|1102=40|1107=2|1109=U|";
+    let peg = "1094=5|835=1|211=3|836=3|";
+    for (role, kind, code, text, needed) in [
+        (
+            Role::OrderEntry,
+            RequestKind::NewOrderSingle,
+            "D",
+            format!("{order}40=2|44=50|59=1|"),
+            &[(44, MISSING), (59, MISSING)][..],
+        ),
+        (
+            Role::OrderEntry,
+            RequestKind::NewOrderSingle,
+            "D",
+            format!("{order}40=3|{trigger}"),
+            &[
+                (1100, MISSING),
+                (1101, MISSING),
+                (1107, MISSING),
+                (1109, MISSING),
+            ],
+        ),
+        (
+            Role::OrderEntry,
+            RequestKind::CancelReplace,
+            "XCN",
+            format!("{order}25033=1|25034=cancel|41=old|40=4|44=50|59=1|{trigger}"),
+            &[
+                (25034, MISSING),
+                (44, MISSING),
+                (59, MISSING),
+                (1100, MISSING),
+                (1101, MISSING),
+                (1107, MISSING),
+                (1109, MISSING),
+            ],
+        ),
+        (
+            Role::OrderEntry,
+            RequestKind::NewOrderSingle,
+            "D",
+            format!("{order}40=P|59=1|{peg}"),
+            &[
+                (835, MISSING),
+                (59, MISSING),
+                (211, PAIR),
+                (836, PAIR),
+                (1094, "FIX peg offset needs PegPriceType"),
+            ],
+        ),
+        (
+            Role::OrderEntry,
+            RequestKind::NewOrderList,
+            "E",
+            format!(
+                "25014=list|1385=2|73=2|{order}40=2|44=50|59=1|11=other|38=1|54=2|55=BTCUSDT|40=1|"
+            ),
+            &[(73, MISSING)],
+        ),
+        (
+            Role::MarketData,
+            RequestKind::MarketData,
+            "V",
+            "262=book|263=1|264=5|146=1|55=BTCUSDT|267=1|269=0|".into(),
+            &[(146, MISSING), (267, MISSING)],
+        ),
+        (
+            Role::MarketData,
+            RequestKind::Instruments,
+            "x",
+            "320=one|559=0|55=BTCUSDT|".into(),
+            &[(55, MISSING)],
+        ),
+    ] {
+        let whole = decode(role, &frame(&(header(code, 2) + &text))).unwrap();
+        build(role, kind, &whole.body).unwrap();
+        for &(tag, reason) in needed {
+            let found = refusal(lacking(&whole.body, role, kind, tag), code);
+            assert_eq!(found, (tag, reason), "{text}");
+        }
+    }
+    // A query for every instrument names none.
+    let all = decode(
+        Role::MarketData,
+        &frame(&(header("x", 2) + "320=all|559=4|")),
+    )
+    .unwrap();
+    build(Role::MarketData, RequestKind::Instruments, &all.body).unwrap();
+}
+
+/// None of the fields is the missing one, so the refusal names all of them in words.
+#[test]
+fn a_request_that_lacks_every_one_of_several_fields_names_no_tag() {
+    let order = "11=new|54=1|55=BTCUSDT|";
+    for (kind, code, text) in [
+        (RequestKind::NewOrderSingle, "D", format!("{order}40=1|")),
+        (
+            RequestKind::NewOrderSingle,
+            "D",
+            format!("{order}38=1|40=3|1100=4|1101=1|1107=2|1109=U|"),
+        ),
+        (
+            RequestKind::CancelReplace,
+            "XCN",
+            format!("{order}38=1|40=1|25033=1|25034=cancel|"),
+        ),
+        (RequestKind::CancelOrder, "F", "11=new|55=BTCUSDT|".into()),
+        (
+            RequestKind::AmendKeepPriority,
+            "XAK",
+            "11=new|55=BTCUSDT|38=1|".into(),
+        ),
+    ] {
+        let request = decode(Role::OrderEntry, &frame(&(header(code, 2) + &text))).unwrap();
+        let answer = build(Role::OrderEntry, kind, &request.body);
+        assert!(
+            matches!(answer, Err(Error::Validation(_))),
+            "{text}: {answer:?}"
+        );
+    }
+}
+
+/// The header of a decoded binary message has no session components. A text message needs
+/// them, and a binary request does not state them.
+#[test]
+fn a_header_without_a_session_component_names_its_field() {
+    let query = decode(Role::DropCopy, &frame(&(header("XLQ", 2) + "6136=limits|"))).unwrap();
+    let request = build(Role::DropCopy, RequestKind::Limits, &query.body).unwrap();
+    let sent = Timestamp::from_micros(1_790_471_000_123_456).unwrap();
+    let whole = Header::request(CompId::new("CLIENT").unwrap(), 2, sent).unwrap();
+    let (mut anonymous, mut undirected) = (whole.clone(), whole);
+    anonymous.sender = None;
+    undirected.target = None;
+    for (header, tag, reason) in [
+        (anonymous, 49, "outbound FIX sender required"),
+        (undirected, 56, "outbound FIX target required"),
+    ] {
+        request.encode_sbe(&header, &[]).unwrap();
+        assert_eq!(refusal(request.encode(&header), reason), (tag, reason));
     }
 }

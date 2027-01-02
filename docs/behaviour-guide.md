@@ -292,15 +292,27 @@ offset counts from the first byte of the lost message, in FIX text and in FIX SB
 | --- | --- | --- |
 | A malformed value, or a field where it may not stand | The field's | Where the field starts |
 | A required field is missing | The missing field's | Where the message or group entry that lacks it ends |
+| A group entry does not open with the field that opens each one, and that field is missing | The missing field's | Where the entry starts |
+| A group lacks a count that is required | The count's | Where its first entry starts |
+| A group states more entries than follow, or its first entry opens with a field that is not required of it | The count's | Where the count starts |
 | The message does not begin with tags 8, 9 and 35 | The first one missing | Where it has to stand |
 | The bytes state no readable tag | `None` | Where they start |
 | The SBE framing header is wrong | `None` | Where its length or its encoding starts |
 | The header is cut short | `None` | The end of the input |
 
+A count that is too low, or an optional one that is missing, leaves a field where it may not
+stand. The first entry of a group shows which field opens each one. A later entry without
+that field starts at the first field that the entry before it already has. A first entry
+without it is read as one that opens with its next required field, so the last entry is then
+reported as the one that lacks the field.
+
 An SBE message that does not follow its schema reports `Error::BinaryDecode` instead, which
 names the field by its path and does not count the six bytes of the framing header.
 A request with a malformed or missing field is refused before sending with
-`Error::FixField`, which has the tag and no offset, because no message was read.
+`Error::FixField`, which has the tag and no offset, because no message was read. Where any
+of several fields would do, such as `OrderQty (38)` or `CashOrderQty (152)`, no single one is
+missing. That refusal is `Error::Validation`, as is a value out of range or a combination of
+fields that the venue does not document.
 
 A new event kind the client does not model is not a gap: it arrives as
 `UserPayload::Unknown` and the socket keeps going. Do the same in your layer. We once

@@ -926,6 +926,68 @@ async fn both_binary_session_modes_authenticate_and_logout_without_invented_head
     }
 }
 
+/// The framing header arrives first and is refused by itself: a wrong one says nothing
+/// reliable about how many bytes to wait for. It is the six bytes of the
+/// [SBE layout](https://developers.binance.com/en/docs/products/spot/fix-api#fix-sbe-encoding-layout),
+/// whose length counts itself and the twenty bytes of the message header.
+#[tokio::test]
+async fn a_wrong_binary_framing_header_is_reported_with_its_place() {
+    use binance_client::{
+        Error,
+        spot::fix::{Encoding, Event, Session},
+    };
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    for mode in [Encoding::AsciiSbe, Encoding::Sbe] {
+        for (length, encoding, place) in [
+            (0_u32, 0xeb50_u16, 0),
+            (25, 0xeb50, 0),
+            (26, 0x50eb, 4),
+            (1_000_000, 0x50eb, 4),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("tcp://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                if mode == Encoding::Sbe {
+                    read_sbe(&mut stream).await;
+                } else {
+                    read_fix(&mut stream).await;
+                }
+                let framing = [&length.to_le_bytes()[..], &encoding.to_le_bytes()].concat();
+                stream.write_all(&framing).await.unwrap();
+                // Hold the connection until the client ends it.
+                let _ = stream.read_to_end(&mut Vec::new()).await;
+            });
+            // Choosing an encoding also chooses its port.
+            let config = native_config(Role::OrderEntry, &endpoint)
+                .encoding(mode)
+                .endpoint(&endpoint)
+                .unwrap();
+            let (_session, mut events, driver) = Session::connect(config).await.unwrap();
+            let owner = tokio::spawn(driver.run());
+            let first = tokio::time::timeout(std::time::Duration::from_secs(3), events.recv())
+                .await
+                .expect("the refusal does not wait for the rest of the message");
+            assert!(
+                matches!(
+                    first,
+                    Some(Event::Gap {
+                        error: Error::FixDecode { tag: None, offset, .. },
+                        ..
+                    }) if offset == place
+                ),
+                "{mode:?} {length} {encoding:#x}: {first:?}"
+            );
+            assert!(matches!(events.recv().await, Some(Event::Retired(_))));
+            owner.await.unwrap().unwrap();
+            server.await.unwrap();
+        }
+    }
+}
+
 /// An unsubscribe releases its subscription slot once written without error:
 /// the venue documents no success acknowledgment, and the operator's policy
 /// (issue #11) is that consuming clients may treat the absence of a

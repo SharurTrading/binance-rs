@@ -424,6 +424,13 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
                     "TriggerPrice",
                     "FIX trigger price or trailing delta required",
                 ),
+                ("TriggerType", "missing conditional FIX field 1100"),
+                ("TriggerAction", "missing conditional FIX field 1101"),
+                ("TriggerPriceType", "missing conditional FIX field 1107"),
+                (
+                    "TriggerPriceDirection",
+                    "missing conditional FIX field 1109",
+                ),
             ] {
                 if order.get(field).is_none() {
                     continue;

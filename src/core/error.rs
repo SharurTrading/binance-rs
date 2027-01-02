@@ -246,13 +246,16 @@ pub enum Error {
         /// framing. A malformed field is given by its first byte, which is that of its tag in
         /// FIX text. A missing field is given by the end of the message or group entry that
         /// lacks it, one of the first three header fields by the place it has to have, and a
-        /// cut header by the end of the input.
+        /// cut header by the end of the input. A group entry that lacks the field that opens
+        /// it is given by its first field: the first one that the entry before it already has.
+        /// The missing count of a group is given by the first field of its entries.
         offset: usize,
         /// Static safe diagnostic.
         reason: &'static str,
     },
     /// A caller's FIX field is malformed, or one its request needs is missing. Refused before
-    /// sending. No message was read, so there is no byte offset to report.
+    /// sending. No message was read, so there is no byte offset to report. A request that
+    /// lacks every one of several fields, of which any would do, is an [`Error::Validation`].
     #[error("invalid FIX field {tag}: {reason}")]
     FixField {
         /// Native tag of the malformed or missing field.

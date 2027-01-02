@@ -27,6 +27,14 @@ pub(crate) fn validate(op: &str, p: &Parameters) -> Result<(), Error> {
     ) {
         together(p, "lastTime", "lastId")?;
     }
+    // A history page holds at most 100 records:
+    // https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/rest-api/trade#equity-order-history
+    if p.get("size")
+        .and_then(serde_json::Value::as_i64)
+        .is_some_and(|size| size > 100)
+    {
+        return Err(Error::Validation("Stocks history page size"));
+    }
     if op == "placeEquityOrder" {
         if text(p, "timeInForce") == Some("GTC") && text(p, "orderType") != Some("LIMIT") {
             return Err(Error::Validation("Stocks GTC is limited to LIMIT orders"));

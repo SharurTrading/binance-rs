@@ -207,3 +207,27 @@ fn usdm_algo_orders_take_post_only_and_good_till_date_on_both_transports() {
     assert!(dated().good_till_date(1_800_000_000_000).build().is_ok());
     assert!(stop!(ws_requests).time_in_force("DAY").build().is_err());
 }
+
+/// Binance documents at most ten orders in each list of a batch cancellation.
+macro_rules! cancellation_contract {
+    ($name:ident, $product:ident) => {
+        #[test]
+        fn $name() {
+            let cancel = || $product::rest_requests::CancelMultipleOrders::new().symbol(symbol());
+            let ids = |count: i64| cancel().order_id_list((1..=count).collect()).build();
+            let client_ids = |count: i64| {
+                let names = (1..=count).map(|n| format!("caller-{n}")).collect();
+                cancel().orig_client_order_id_list(names).build()
+            };
+            assert!(ids(10).is_ok());
+            assert!(client_ids(10).is_ok());
+            for refused in [0, 11] {
+                assert!(ids(refused).is_err(), "{refused}");
+                assert!(client_ids(refused).is_err(), "{refused}");
+            }
+            assert!(cancel().build().is_err());
+        }
+    };
+}
+cancellation_contract!(usdm_batch_cancellation_takes_at_most_ten_orders, usdm);
+cancellation_contract!(coinm_batch_cancellation_takes_at_most_ten_orders, coinm);

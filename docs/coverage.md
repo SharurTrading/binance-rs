@@ -20,7 +20,7 @@ versioned schemas. Each records the source URL, SHA-256 of the fetched YAML, and
 date. The URL is on `bin.bnbstatic.com`, Binance's static host, which serves the pinned
 bytes: both documentation hosts refuse to serve these files to a script. CI refuses a pin
 that cites another host, or two hashes for one catalog. These are schema
-facts, not SDK code. Descriptive prose and examples were removed; explicit decimal
+facts, not SDK code. Descriptive prose and examples were removed, except the notes that state a limit; explicit decimal
 annotations and required execution evidence correct gaps in the upstream schema.
 
 `schema/coverage.json` and the request/model/stream/event-dispatch Rust modules
@@ -172,12 +172,44 @@ compared with the facts. What differed:
 
 | Difference | In this client |
 | --- | --- |
-| [Funding rate history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#get-funding-rate-history) with a `limit` above 200 has a quota of its own, 100 requests in five minutes per IP | Counted apart from the 500 that smaller reads share with `fundingInfo`. Without a `limit` the venue returns 100 rows, so that read is a small one |
+| [Funding rate history](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#get-funding-rate-history) with a `limit` above 200 has a quota of its own, 100 requests in five minutes per IP | Counted apart from the 500 that smaller reads share with `fundingInfo`. The page gives `limit` a default of 100, and its notes say that a read without `startTime` and `endTime` returns the most recent 200 records. Neither is above 200, so a read without a `limit` counts as a smaller one |
 | [`algoOrder.place`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/trade#new-algo-order) also takes `timeInForce` `GTX` and `GTD` | The WebSocket API builder accepts both. `GTD` needs `good_till_date`, as on REST |
 | [Trading schedule](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#trading-schedule) lists `TW_EQUITY` | Typed like the other markets |
 | [`GET /fapi/v1/ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#symbol-price-ticker) is marked deprecated, with no date | Still bound; its documentation says so. `symbol_price_ticker_v2` is the newer read |
 | One [asset index stream](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#asset-index) page names two streams, `!assetIndex@arr` and `<assetSymbol>@assetIndex` | Each has its own constructor, so the facts list 21 definitions where the catalog lists 20 |
+| Limits the client did not hold before: the time range of eight reads, and ten orders in one batch cancellation | Checked before sending, see [limits](#documented-limits) |
 | `isActivated` on an algo order and `ma` on an account-update position are not listed | Both stay typed and optional, because Demo recordings carry them |
+
+### Documented limits
+
+Weights, order counts and the quotas above are admitted from the shared budgets, and a
+parameter's own minimum and maximum is checked when a request is built. These limits are
+checked then too. A range is checked when both `startTime` and `endTime` are sent, and one
+that ends before it starts is refused. A "year" is taken as 366 days.
+
+| Operation | Limit |
+| --- | --- |
+| [`aggTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list) | Under one hour |
+| [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#all-orders) and [`allAlgoOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#query-all-algo-orders) | Under 7 days |
+| [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#account-trade-list) | 7 days |
+| [`positionMargin/history`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#get-position-margin-change-history) | 30 days |
+| The three [history download jobs](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/account#get-download-id-for-futures-order-history) | One year |
+| [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | 1 to 10 orders in a list |
+
+Other limits depend on Binance's clock or on the state of the account, so the client sends
+the request and Binance decides. Its pages do not say whether a read that reaches back too
+far is refused or only comes back shorter, so check the times of the rows you receive:
+
+| Operation | What Binance documents |
+| --- | --- |
+| `aggTrades` | Only the past 48 hours |
+| `historicalTrades` | Only the last month |
+| The `/futures/data/` statistics | Only the latest 30 days; open interest, the latest month |
+| `userTrades`, `orderAmendment` | Only the past 3 months |
+| `positionMargin/history` | Only the past 30 days |
+| `order`, `allOrders`, `algoOrder`, `allAlgoOrders` | Not an order created over 90 days ago, nor one that ended `CANCELED` or `EXPIRED` without a fill and was created over 3 days ago |
+| `forceOrders` | Without `startTime`, the 7 days before `endTime` |
+| [Modify order](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order) | Under 10,000 changes of one order |
 
 ## Change log 2026-09-28 to 2026-12-03
 

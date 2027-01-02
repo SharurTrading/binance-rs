@@ -497,7 +497,8 @@
       },
       "path": "/dapi/v1/order/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-order-history",
+      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -576,7 +577,8 @@
       },
       "path": "/dapi/v1/trade/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-trade-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-trade-history",
+      "x-parameters-notes": "- Request Limitation is 8 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -655,7 +657,8 @@
       },
       "path": "/dapi/v1/income/asyn",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-transaction-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-download-id-for-futures-transaction-history",
+      "x-parameters-notes": "- The request limit is 100 times per month, shared across the front end download page and rest api, as well as between USDⓈ-M and COIN-M contracts.\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -1051,7 +1054,8 @@
       },
       "path": "/dapi/v1/income",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/account#get-income-history",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "tags": [
@@ -1462,7 +1466,8 @@
       },
       "path": "/futures/data/basis",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#basis"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#basis",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -1590,7 +1595,8 @@
       },
       "path": "/dapi/v1/aggTrades",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#compressed-aggregate-trades-list",
+      "x-parameters-notes": "- only trade histories within the past 48 hours (counted from now) can be queried\n- If both `startTime` and `endTime` are sent, time between `startTime` and `endTime` must be less than 1 hour."
     },
     {
       "tags": [
@@ -1790,7 +1796,8 @@
       "path": "/dapi/v1/continuousKlines",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#continuous-contract-kline-candlestick-data",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The difference between `startTime` and `endTime` can only be up to 200 days"
     },
     {
       "tags": [
@@ -2410,7 +2417,8 @@
       "path": "/dapi/v1/indexPriceKlines",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#index-price-kline-candlestick-data",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The difference between `startTime` and `endTime` can only be up to 200 days"
     },
     {
       "tags": [
@@ -2597,7 +2605,8 @@
       "path": "/dapi/v1/klines",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#kline-candlestick-data",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The difference between `startTime` and `endTime` can only be up to 200 days"
     },
     {
       "tags": [
@@ -2713,7 +2722,8 @@
       },
       "path": "/futures/data/globalLongShortAccountRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#long-short-ratio"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#long-short-ratio",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -2893,7 +2903,8 @@
       "path": "/dapi/v1/markPriceKlines",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#mark-price-kline-candlestick-data",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The difference between `startTime` and `endTime` can only be up to 200 days"
     },
     {
       "tags": [
@@ -2980,7 +2991,8 @@
       },
       "path": "/dapi/v1/historicalTrades",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#old-trades-lookup"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#old-trades-lookup",
+      "x-parameters-notes": "- Only supports data from within the last one month"
     },
     {
       "tags": [
@@ -3147,7 +3159,8 @@
       },
       "path": "/futures/data/openInterestHist",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#open-interest-statistics"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#open-interest-statistics",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -3843,7 +3856,8 @@
       },
       "path": "/futures/data/takerBuySellVol",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#taker-buy-sell-volume"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#taker-buy-sell-volume",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -4086,7 +4100,8 @@
       },
       "path": "/futures/data/topLongShortAccountRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-accounts"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-accounts",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -4203,7 +4218,8 @@
       },
       "path": "/futures/data/topLongShortPositionRatio",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-positions"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#top-trader-long-short-ratio-positions",
+      "x-parameters-notes": "- Only the data of the latest 30 days is available."
     },
     {
       "tags": [
@@ -4385,7 +4401,8 @@
       "path": "/dapi/v1/userTrades",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between startTime and endTime cannot be longer than 7 days.\n- Only support querying trade in the past 3 months"
     },
     {
       "tags": [
@@ -4595,7 +4612,8 @@
       "path": "/dapi/v1/allOrders",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days)."
     },
     {
       "tags": [
@@ -4826,7 +4844,8 @@
       "path": "/dapi/v1/allAlgoOrders",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#query-all-algo-orders",
-      "x-method-doc": "Without `startTime` and `endTime` the venue reads only the latest seven days, and one\nrequest must cover less than seven days. A reply holds 500 orders unless `limit` asks for\nup to 1000. So an order missing from one reply may be outside its window or past its limit:\nwhen you know the order's id, prefer [`Self::query_algo_order`].\n\nThe venue also leaves out an order created over 90 days ago, and one that ended `CANCELED`\nor `EXPIRED` without a fill and was created over three days ago."
+      "x-method-doc": "Without `startTime` and `endTime` the venue reads only the latest seven days, and one\nrequest must cover less than seven days. A reply holds 500 orders unless `limit` asks for\nup to 1000. So an order missing from one reply may be outside its window or past its limit:\nwhen you know the order's id, prefer [`Self::query_algo_order`].\n\nThe venue also leaves out an order created over 90 days ago, and one that ended `CANCELED`\nor `EXPIRED` without a fill and was created over three days ago.",
+      "x-parameters-notes": "- The query time period must be less than 7 days( default as the recent 7 days)."
     },
     {
       "tags": [
@@ -5355,7 +5374,8 @@
       },
       "path": "/dapi/v1/batchOrders",
       "method": "PUT",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-multiple-orders"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-multiple-orders",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -5995,7 +6015,8 @@
       },
       "path": "/dapi/v1/order",
       "method": "PUT",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#modify-order",
+      "x-parameters-notes": "- One order can only be modfied for less than 10000 times"
     },
     {
       "tags": [
@@ -6937,7 +6958,8 @@
       },
       "path": "/dapi/v1/orderAmendment",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#get-order-modify-history"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#get-order-modify-history",
+      "x-parameters-notes": "- Order modify history longer than 3 month is not avaliable"
     },
     {
       "tags": [
@@ -7738,7 +7760,8 @@
       "path": "/dapi/v1/forceOrders",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#users-force-orders",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- Only support querying data in the past 90 days"
     },
     {
       "tags": [

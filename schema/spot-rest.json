@@ -370,7 +370,8 @@
       },
       "path": "/api/v3/allOrders",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -2748,7 +2749,8 @@
       "path": "/api/v3/myTrades",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -6000,7 +6002,8 @@
       },
       "path": "/api/v3/allOrderList",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#all-order-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#all-order-list",
+      "x-parameters-notes": "- Note that the time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -6540,7 +6543,8 @@
       },
       "path": "/api/v3/myAllocations",
       "method": "GET",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#my-allocations",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [

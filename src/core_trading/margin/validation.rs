@@ -153,6 +153,17 @@ fn validate_range(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Error> {
             "getCrossMarginTransferHistory" | "getInterestHistory" => Some(2_592_000_000),
             // "1 months"; the longest month has 31 days.
             "queryMarginInterestRateHistory" => Some(2_678_400_000),
+            // The records of one asset may span 30 days, those of every asset 7. `txId` takes
+            // precedence over the times, so beside it they select nothing:
+            // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-borrow-repay-records-in-margin-account
+            "queryBorrowRepayRecordsInMarginAccount" if !p.contains_key("txId") => {
+                Some(if p.contains_key("asset") {
+                    2_592_000_000
+                } else {
+                    604_800_000
+                })
+            }
+            "queryLiquidationLoanRepayHistory" => Some(7_776_000_000),
             _ => None,
         };
         if duration < 0 || max.is_some_and(|m| duration > m) {
@@ -167,6 +178,10 @@ fn validate_scope_and_lists(p: &BTreeMap<String, Value>) -> Result<(), Error> {
         && !p.contains_key("symbol")
     {
         return Err(Error::Validation("isolated Margin symbol required"));
+    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key
+    if text(p, "ip").is_some_and(|addresses| addresses.split(',').count() > 30) {
+        return Err(Error::Validation("Margin special key IP list limit"));
     }
     for (key, max) in [("symbols", 5), ("assets", 20), ("assetNames", 10)] {
         if let Some(v) = text(p, key) {

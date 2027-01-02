@@ -57,9 +57,35 @@ the path of the refused field and the row as sent. The other accounts are return
 stated. Its balances and debt are unknown: no amount is defaulted. A reply without a
 list of accounts still fails as a whole.
 
-Interest history covers at most 30 days a request, the interest rate history one month, and
-a small-liability exchange ten assets, as the catalog states. Anything larger is refused
-before sending.
+The client refuses these before sending, as the catalog states them:
+
+| Request | Limit |
+| --- | --- |
+| [Interest history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#get-interest-history) | 30 days between `startTime` and `endTime` |
+| [Interest rate history](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-margin-interest-rate-history) | One month, taken as 31 days |
+| [Borrow and repay records](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#query-borrow-repay-records-in-margin-account) | 30 days with an `asset`, 7 without one. Not checked beside a `txId`, which takes precedence over the times |
+| [Liquidation loan repayments](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-liquidation-loan-repay-history) | 90 days |
+| [Small-liability exchange](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#small-liability-exchange) | Ten assets, and one request in six hours |
+| [Special key](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#create-special-key) creation and IP edit | 30 addresses |
+
+Binance's English note on the exchange says "only convert once within 6 hours" and its
+Chinese note calls that a request limit. So the client counts every exchange it admits for an
+account, one that Binance then refuses included, and refuses a second with
+`Error::Admission`, whose `retry_after` is the time left.
+
+Send both times to have a range checked. With `startTime` alone the range ends now, and
+Binance documents that it then shortens an interest history to the last 30 days and a
+liquidation loan history to the last 90 without an error.
+
+These limits depend on Binance's clock, on prices or on the state of the account, so Binance
+applies them:
+
+- capital flow and interest history cover only the past 90 days;
+- a [trading pair's isolated account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#disable-isolated-margin-account) can be
+  disabled once in 24 hours;
+- a small-liability exchange takes only liabilities worth less than 10 USDT;
+- an account whose [borrow or repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/borrow-repay#margin-account-borrow-repay) is still
+  being processed answers `-3007`. Binance suggests 100 ms between requests.
 
 SAPI budgets follow Margin general info: independent IP **12,000/minute** or
 UID **180,000/minute** per endpoint. Dynamic fees are 1/5 for cross fee queries,

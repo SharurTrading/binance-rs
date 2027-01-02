@@ -814,7 +814,8 @@
       },
       "path": "/allOrders",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -1002,7 +1003,8 @@
       "path": "/myTrades",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -2843,7 +2845,8 @@
       "path": "/ticker",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/market",
-      "x-ip-weight": 0
+      "x-ip-weight": 0,
+      "x-parameters-notes": "- Maximum number of symbols in one request: 200."
     },
     {
       "tags": [
@@ -7295,7 +7298,8 @@
       },
       "path": "/allOrderLists",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#all-order-lists",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [
@@ -7483,7 +7487,8 @@
       },
       "path": "/myAllocations",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account#my-allocations",
+      "x-parameters-notes": "- The time between `startTime` and `endTime` can't be longer than 24 hours."
     },
     {
       "tags": [

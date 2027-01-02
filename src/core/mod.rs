@@ -7,6 +7,7 @@ pub(crate) mod decode;
 pub(crate) mod error;
 pub(crate) mod http;
 mod identity;
+pub(crate) mod interval;
 pub(crate) mod listing;
 pub(crate) mod rate;
 mod reply_body;

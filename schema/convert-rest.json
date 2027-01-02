@@ -460,7 +460,8 @@
       "path": "/sapi/v1/convert/tradeFlow",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-convert/api/rest-api/trade#get-convert-trade-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
     },
     {
       "tags": [

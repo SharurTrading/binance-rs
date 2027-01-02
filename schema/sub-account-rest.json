@@ -454,7 +454,8 @@
       "path": "/sapi/v1/sub-account/universalTransfer",
       "method": "GET",
       "source": "https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-universal-transfer-history",
-      "x-mutation": false
+      "x-mutation": false,
+      "x-parameters-notes": "- The query time range must be less than 7 days."
     },
     {
       "tags": [

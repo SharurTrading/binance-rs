@@ -352,3 +352,29 @@ fn a_price_rate_states_its_two_latest_completed_closes_exactly() {
         assert!(error.to_string().contains(field), "{error}");
     }
 }
+
+#[test]
+fn a_history_page_holds_at_most_a_hundred_records() {
+    use binance_client::advanced_trading::stocks::rest_requests::{
+        EquityOrderHistory, EquityTradeHistory, TokenizedConvertHistory,
+    };
+    let accepted = |size| {
+        [
+            EquityOrderHistory::new()
+                .start_time(0)
+                .end_time(1)
+                .size(size)
+                .build()
+                .is_ok(),
+            EquityTradeHistory::new()
+                .start_time(0)
+                .end_time(1)
+                .size(size)
+                .build()
+                .is_ok(),
+            TokenizedConvertHistory::new().size(size).build().is_ok(),
+        ]
+    };
+    assert_eq!(accepted(100), [true; 3]);
+    assert_eq!(accepted(101), [false; 3]);
+}

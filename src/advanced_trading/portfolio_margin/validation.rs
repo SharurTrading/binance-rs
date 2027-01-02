@@ -128,12 +128,15 @@ fn trade_history(op: &str, p: &Parameters) -> Result<(), Error> {
         | "queryUmAlgoOrderHistory" => Some((7, true)),
         "umAccountTradeList" => Some((7, false)),
         "marginAccountTradeList" => Some((1, true)),
+        // "1 year"; the longest has 366 days.
         "getDownloadIdForCmFuturesOrderHistory"
         | "getDownloadIdForCmFuturesTradeHistory"
         | "getDownloadIdForCmFuturesTransactionHistory"
         | "getDownloadIdForUmFuturesOrderHistory"
         | "getDownloadIdForUmFuturesTradeHistory"
-        | "getDownloadIdForUmFuturesTransactionHistory" => Some((365, false)),
+        | "getDownloadIdForUmFuturesTransactionHistory" => Some((366, false)),
+        // "3 months"; the longest three have 92 days.
+        "queryUserNegativeBalanceAutoExchangeRecord" => Some((92, false)),
         _ => None,
     };
     if let Some((days, strict)) = interval {

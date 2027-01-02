@@ -31,3 +31,28 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
         ..Cost::default()
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::advanced_trading::portfolio_margin_pro::rest_requests::QueryPortfolioMarginAssetIndexPrice;
+    use crate::core::{Budgets, Request};
+
+    /// The read of every asset costs 50 by IP and the read of one asset 1, of 12,000 a minute.
+    #[test]
+    fn naming_one_asset_costs_a_fiftieth_of_reading_every_asset() {
+        let one = BTreeMap::from([("asset".to_owned(), Value::from("BTC"))]);
+        for (parameters, reads) in [(BTreeMap::new(), 240), (one, 12_000)] {
+            let budgets = Budgets::sapi().unwrap();
+            let cost = cost(QueryPortfolioMarginAssetIndexPrice::OP, &parameters).unwrap();
+            // Another account draws on the same counter: the weight counts by IP.
+            for _ in 0..reads {
+                budgets.for_account().admit(cost, 0).unwrap();
+            }
+            assert!(
+                matches!(budgets.admit(cost, 0), Err(Error::Admission { .. })),
+                "{reads}"
+            );
+        }
+    }
+}

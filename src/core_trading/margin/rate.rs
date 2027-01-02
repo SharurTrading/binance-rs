@@ -3,7 +3,7 @@
 
 use crate::{
     Error,
-    core::{Cost, Operation, sapi::SapiCost},
+    core::{Cost, Operation, rate::RollingLimit, sapi::SapiCost},
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -43,6 +43,13 @@ pub(crate) fn cost(op: Operation, p: &BTreeMap<String, Value>) -> Result<Cost, E
             "marginAccountNewOtoco" => 3,
             _ => 0,
         },
+        // One exchange in six hours, which the page's Chinese note calls a request limit:
+        // https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#small-liability-exchange
+        rolling: (op.name == "smallLiabilityExchange").then_some(RollingLimit {
+            endpoint: op.path,
+            window_millis: 21_600_000,
+            requests: 1,
+        }),
         ..Cost::default()
     })
 }
@@ -111,6 +118,67 @@ pub(crate) fn open_orders_cost(
 
 #[cfg(test)]
 mod tests {
+    /// A minute admits 12,000 by IP and 180,000 by account for one endpoint. Only a weight that
+    /// counts by account leaves a second account its own allowance.
+    #[test]
+    fn weights_that_depend_on_the_parameters_are_charged_in_full() {
+        use crate::core::{Budgets, Request};
+        use crate::margin::rest_requests as rest;
+        use serde_json::Value;
+        use std::collections::BTreeMap;
+        let with =
+            |name: &str, value: &str| BTreeMap::from([(name.to_owned(), Value::from(value))]);
+        let none = BTreeMap::new;
+        let all = rest::QueryCrossMarginFeeData::OP;
+        let isolated = rest::QueryIsolatedMarginFeeData::OP;
+        let (order, oco) = (
+            rest::MarginAccountNewOrder::OP,
+            rest::MarginAccountNewOco::OP,
+        );
+        let (oto, otoco) = (
+            rest::MarginAccountNewOto::OP,
+            rest::MarginAccountNewOtoco::OP,
+        );
+        for (op, parameters, by_account, admitted) in [
+            (all, none(), false, 12_000 / 5),
+            (all, with("coin", "BTC"), false, 12_000),
+            (isolated, none(), false, 12_000 / 10),
+            (isolated, with("symbol", "BTCUSDT"), false, 12_000),
+            (order, none(), true, 180_000 / 6),
+            (order, with("sideEffectType", "MARGIN_BUY"), true, 120),
+            (
+                order,
+                with("sideEffectType", "AUTO_BORROW_REPAY"),
+                true,
+                120,
+            ),
+            (
+                order,
+                with("sideEffectType", "AUTO_REPAY"),
+                true,
+                180_000 / 6,
+            ),
+            (oco, with("sideEffectType", "MARGIN_BUY"), true, 120),
+            (oto, with("sideEffectType", "MARGIN_BUY"), true, 120),
+            (otoco, with("sideEffectType", "MARGIN_BUY"), true, 120),
+        ] {
+            let budgets = Budgets::sapi().unwrap();
+            let mut cost = super::cost(op, &parameters).unwrap();
+            // Only the weight is measured here, not the order quota beside it.
+            cost.orders10 = 0;
+            for _ in 0..admitted {
+                budgets.admit(cost, 0).unwrap();
+            }
+            assert!(
+                budgets.admit(cost, 0).is_err(),
+                "{} {parameters:?}",
+                op.name
+            );
+            let other = budgets.for_account().admit(cost, 0);
+            assert_eq!(other.is_ok(), by_account, "{} {parameters:?}", op.name);
+        }
+    }
+
     #[test]
     fn native_pure_cancellations_are_eligible_without_placing_orders() {
         use crate::core::Request;

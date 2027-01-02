@@ -613,7 +613,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `30` orders.\n- `duration` cannot be less than 5 minutes or greater than 24 hours."
     },
     {
       "operationId": "volumeParticipationFutureAlgo",
@@ -728,7 +729,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `10` orders."
     },
     {
       "operationId": "cancelAlgoOrderSpotAlgo",
@@ -1322,7 +1324,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Total Algo open orders max allowed: `20` orders."
     },
     {
       "operationId": "volumeParticipation",

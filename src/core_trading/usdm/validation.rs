@@ -1,10 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Error, core::ParameterView};
+use crate::{
+    Error,
+    core::{
+        ParameterView,
+        interval::{DAY, HOUR, Interval, YEAR},
+    },
+};
 use serde_json::Value;
 
-use crate::core_trading::futures::validation::{required, str_field, truth};
+use crate::core_trading::futures::validation::{cancellation_lists, required, str_field, truth};
 
 pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     crate::core::validate_parameters(p, &[], &[], &[])?;
@@ -85,13 +91,28 @@ pub(crate) fn validate(op: &str, p: &impl ParameterView) -> Result<(), Error> {
     if op == "sendQuoteRequest" && p.contains_key("fromAmount") == p.contains_key("toAmount") {
         return Err(Error::Validation("exactly one conversion amount"));
     }
-    if op == "cancelMultipleOrders"
-        && !p.contains_key("orderIdList")
-        && !p.contains_key("origClientOrderIdList")
-    {
-        return Err(Error::Validation("batch cancellation identities"));
+    if op == "cancelMultipleOrders" {
+        cancellation_lists(p)?;
+    }
+    if let Some(interval) = history_interval(op) {
+        interval.check(p)?;
     }
     Ok(())
+}
+
+/// The longest time each read may span, as the notes of its operation state it:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api>.
+fn history_interval(op: &str) -> Option<Interval> {
+    match op {
+        "compressedAggregateTradesList" => Some(Interval::Under(HOUR)),
+        "allOrders" | "queryAllAlgoOrders" => Some(Interval::Under(7 * DAY)),
+        "accountTradeList" => Some(Interval::AtMost(7 * DAY)),
+        "getPositionMarginChangeHistory" => Some(Interval::AtMost(30 * DAY)),
+        "getDownloadIdForFuturesOrderHistory"
+        | "getDownloadIdForFuturesTradeHistory"
+        | "getDownloadIdForFuturesTransactionHistory" => Some(Interval::AtMost(YEAR)),
+        _ => None,
+    }
 }
 
 fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {

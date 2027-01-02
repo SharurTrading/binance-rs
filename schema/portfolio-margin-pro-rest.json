@@ -70,7 +70,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- You can only use this function 2 times per 10 minutes in a rolling manner"
     },
     {
       "operationId": "changeAutoRepayFuturesStatus",
@@ -230,7 +231,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- You can only use this function 500 times per hour in a rolling manner."
     },
     {
       "operationId": "fundCollectionByAsset",
@@ -994,7 +996,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- `startTime` and `endTime` cannot be longer than 360 days"
     },
     {
       "operationId": "queryPortfolioMarginProNegativeBalanceInterestHistory",

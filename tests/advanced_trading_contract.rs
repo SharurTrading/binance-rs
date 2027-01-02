@@ -858,6 +858,20 @@ async fn cm_algo_operations_charge_their_documented_weight_and_one_order() {
     lost.finish().await;
 }
 
+/// "3 months": no three calendar months are longer than 92 days.
+#[test]
+fn portfolio_negative_balance_exchanges_span_at_most_three_months() {
+    let records = |span| {
+        portfolio_margin::rest_requests::QueryUserNegativeBalanceAutoExchangeRecord::new()
+            .start_time(0)
+            .end_time(span)
+            .build()
+    };
+    let longest = 92 * 86_400_000;
+    assert!(records(longest).is_ok());
+    assert!(records(longest + 1).is_err());
+}
+
 #[tokio::test]
 async fn portfolio_download_jobs_each_keep_their_own_monthly_limit() {
     use portfolio_margin::rest_requests as pm;
@@ -885,7 +899,7 @@ async fn portfolio_download_jobs_each_keep_their_own_monthly_limit() {
                 client.$method(&request, deadline()).await,
                 Err(Error::Admission { .. })
             ));
-            let year = 365 * 86_400_000;
+            let year = 366 * 86_400_000;
             assert!(request.clone().end_time(year).build().is_ok());
             assert!(request.end_time(year + 1).build().is_err());
         };

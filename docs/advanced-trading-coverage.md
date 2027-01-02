@@ -6,9 +6,10 @@ SPDX-License-Identifier: MIT-0
 # Advanced Trading coverage
 
 All products were checked on **2027-01-02**, limits included, against the
-[official catalog](https://developers.binance.com/en/docs/catalog). The Algo, Copy Trading
-and Alpha catalogs have moved since 2026-10-17, but no operation, parameter, limit, enum or
-weight differs from the bindings.
+[official catalog](https://developers.binance.com/en/docs/catalog). Each product below names
+the limits that Binance applies itself. The Algo, Copy Trading and Alpha catalogs have moved
+since 2026-10-17, but no operation, parameter, limit, enum or weight differs from the
+bindings.
 These are provider-native bindings with deterministic local fixtures. They have
 not been exercised against live Advanced Trading accounts. Catalog completeness
 and synthetic fixtures do not establish live execution readiness.
@@ -33,7 +34,8 @@ read-only withdrawal records and internal Binance transfers remain available.
 Each product has independent `schema/*-rest.json`, `*-coverage.json` and
 `*-error-codes.json` facts. Streaming products also have `*-streams.json`.
 REST and stream facts retain the official schema URL, SHA-256 of the downloaded
-YAML and check date. Examples, translations and provider prose are removed;
+YAML and check date. Examples, translations and provider prose are removed, except the notes
+that state a limit;
 annotations retain exact financial types, native asset identity, conditional
 absence and required reconciliation evidence. Each SAPI operation states whether its weight
 counts by IP or by UID; the generator writes that into the binding and refuses an operation
@@ -65,7 +67,10 @@ automatic ID generation is never used. Cancellations require `algoId` or
 Quantities, execution amounts, prices and fees remain exact, with fee asset
 identity preserved. `success: true` acknowledges the service request and does
 not guarantee execution: query the corresponding native historical/sub-order
-operations to resolve the final result.
+operations to resolve the final result. Binance applies the limits on open orders and order
+value: 30 open orders for [Futures TWAP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/future-algo#time-weighted-average-price-future-algo),
+10 for Futures VP and 20 for [Spot TWAP](https://developers.binance.com/en/docs/catalog/advanced-trading-algo-trading/api/rest-api/spot-algo#time-weighted-average-price-spot-algo),
+and a smallest and largest notional for each symbol.
 
 ### Portfolio Margin
 
@@ -97,6 +102,14 @@ the native per-minute limit without requiring an undocumented usage count,
 preserve local usage and bind all clients sharing that account. BNB transfers enforce the rolling
 10-per-10-minute ceiling; auto-collection enforces 500/hour. Other interfaces,
 including the venue UI, may consume account capacity outside this process.
+
+Each history read is refused before sending when its range is longer than its page allows,
+among them three months, taken as 92 days, for the
+[negative-balance exchange records](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-user-negative-balance-auto-exchange-record)
+and one year, taken as 366 days, for the download jobs. Binance applies the limits that
+depend on its clock or on prices: income covers the past three months, as only the Chinese
+notes say, an order that ended without a fill is left out three days after its creation, and
+one [debt repayment](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt) is worth at most 50,000 USD.
 
 The risk event has two names. The [user streams](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams)
 page calls it `RISK_LEVEL_CHANGE`, and the
@@ -155,6 +168,13 @@ two-decimal limit-price ceiling and fractional GTC session restriction. The
 caller must separately accept the venue's disclaimer; the client never accepts
 it automatically. Trading and tokenization submissions require caller IDs.
 Mint/redeem are internal venue conversions and expose no withdrawal destination.
+
+The catalog gives each of the 18 operations a weight of 1 and does not say whether it counts
+by IP or by UID. The client counts it by IP. That is inferred: the
+[general info](https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits)
+puts the product under "the shared SAPI weight / IP limits" and names UID only for the three
+request caps. `schema/stocks-rest.json` records this beside each operation. A history page
+takes at most 100 records.
 
 SAPI endpoint weight and additional UID request caps both bind: 200 order, 200 redeem
 and 50 mint requests/minute, conservatively enforced as rolling windows.

@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Kevin Monaghan
 // SPDX-License-Identifier: MIT-0
 
-use crate::{Decimal, Error, core::ParameterView};
+use crate::{
+    Decimal, Error,
+    core::{
+        ParameterView,
+        interval::{DAY, Interval},
+    },
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -65,6 +71,13 @@ pub(crate) fn validate(op: &str, p: &BTreeMap<String, Value>) -> Result<(), Erro
     ) && (start < 0 || end < start)
     {
         return Err(Error::Validation("time range"));
+    }
+    // https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account
+    if matches!(
+        op,
+        "allOrders" | "allOrderList" | "allOrderLists" | "myTrades" | "myAllocations"
+    ) {
+        Interval::AtMost(DAY).check(p)?;
     }
     if matches!(
         op,

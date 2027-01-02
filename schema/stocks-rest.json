@@ -117,7 +117,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedAssets",
@@ -161,7 +166,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "latestQuote",
@@ -225,7 +235,12 @@
       },
       "x-ip-weight": 1,
       "x-empty-response": true,
-      "x-empty-response-null": true
+      "x-empty-response-null": true,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "placeEquityOrder",
@@ -418,7 +433,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "cancelEquityOrder",
@@ -479,7 +499,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "cancelAllEquityOrders",
@@ -529,7 +554,12 @@
         }
       },
       "x-ip-weight": 1,
-      "x-partial-result": true
+      "x-partial-result": true,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "currentOpenOrders",
@@ -640,7 +670,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityOrderHistory",
@@ -841,7 +876,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityOrderDetail",
@@ -991,7 +1031,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "equityTradeHistory",
@@ -1152,7 +1197,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedMint",
@@ -1255,7 +1305,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedRedeem",
@@ -1358,7 +1413,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedConvertStatus",
@@ -1461,7 +1521,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "tokenizedConvertHistory",
@@ -1590,7 +1655,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "corporateActionRecords",
@@ -1717,7 +1787,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "bstocksCorporateActionRecords",
@@ -1844,7 +1919,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "signUsEquityDisclaimer",
@@ -1893,7 +1973,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     },
     {
       "operationId": "createRenewListenKey",
@@ -1942,7 +2027,12 @@
           }
         }
       },
-      "x-ip-weight": 1
+      "x-ip-weight": 1,
+      "x-quota-evidence": {
+        "x-ip-weight": 1,
+        "source": "https://developers.binance.com/en/docs/products/stocks/general-info#rate-limits",
+        "reason": "The catalog states a bare weight of 1, without IP or UID. IP is inferred: the general info puts the product under the shared SAPI weight / IP limits and names UID only for the request caps beside them."
+      }
     }
   ]
 }

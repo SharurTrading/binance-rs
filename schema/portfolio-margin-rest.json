@@ -342,7 +342,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The endpoint can only be called 10 times per 10 minutes in a rolling manner"
     },
     {
       "operationId": "changeAutoRepayFuturesStatus",
@@ -953,7 +954,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Rolling window endpoint can be called at most 500 times per hour."
     },
     {
       "operationId": "fundCollectionByAsset",
@@ -1299,7 +1301,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` can not exceed 200 days:"
     },
     {
       "operationId": "getDownloadIdForCmFuturesOrderHistory",
@@ -1367,7 +1370,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesOrderDownloadLinkById",
@@ -1512,7 +1516,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTradeDownloadLinkById",
@@ -1657,7 +1662,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getCmFuturesTransactionDownloadLinkById",
@@ -1802,7 +1808,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 10 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTradeHistory",
@@ -1870,7 +1877,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getDownloadIdForUmFuturesTransactionHistory",
@@ -1938,7 +1946,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- Request Limitation is 5 times per month, shared by front end download page and rest api\n- The time between `startTime` and `endTime` can not be longer than 1 year"
     },
     {
       "operationId": "getMarginBorrowLoanInterestHistory",
@@ -2079,7 +2088,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between startTime and endTime is 30 days. It is a MUST to ensure data correctness."
     },
     {
       "operationId": "getUmAccountDetail",
@@ -3252,7 +3262,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
     },
     {
       "operationId": "queryMarginMaxWithdraw",
@@ -3456,7 +3467,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 30 days."
     },
     {
       "operationId": "queryPortfolioMarginNegativeBalanceInterestHistory",
@@ -3558,7 +3570,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query range cannot exceed 30 days to ensure data correctness."
     },
     {
       "operationId": "queryUmPositionInformation",
@@ -3759,7 +3772,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The max interval between `startTime` and `endTime` is 3 months."
     },
     {
       "operationId": "queryUserRateLimit",
@@ -7071,7 +7085,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 24 hours."
     },
     {
       "operationId": "cmPositionAdlQuantileEstimation",
@@ -7711,7 +7726,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The repay asset amount cannot exceed 50000 USD equivalent value for a single request."
     },
     {
       "operationId": "marginAccountTradeList",
@@ -7847,7 +7863,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The interval between `startTime` and `endTime` must be less than 24 hours."
     },
     {
       "operationId": "queryAllCmConditionalOrders",
@@ -8008,7 +8025,8 @@
       "x-deprecated": {
         "from": "2026-12-16",
         "source": "https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/change-log#2026-11-28"
-      }
+      },
+      "x-parameters-notes": "- created time + 7 days  * The query time period must be less than 7 days( default as the recent 7 days)."
     },
     {
       "operationId": "queryAllCmOrders",
@@ -8865,7 +8883,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less then 7 days( default as the recent 7 days)."
     },
     {
       "operationId": "queryCmConditionalOrderHistory",
@@ -10666,7 +10685,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The time between `startTime` and `endTime` cannot be longer than 7 days."
     },
     {
       "operationId": "umPositionAdlQuantileEstimation",
@@ -11768,7 +11788,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "newCmAlgoOrder",
@@ -12608,7 +12629,8 @@
             }
           }
         }
-      }
+      },
+      "x-parameters-notes": "- The query time period must be less than 7 days (default as the recent 7 days)."
     },
     {
       "operationId": "futuresTradfiPerpsContract",

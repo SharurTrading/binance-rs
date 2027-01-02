@@ -8,15 +8,24 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 # The products whose name in the audit differs from their name here.
 PRODUCTS = {'USDⓈ-M': 'usdm', 'COIN-M': 'coinm', 'Algo Trading': 'algo', 'Alpha Trading': 'alpha',
             'Stocks Trading': 'stocks'}
-SPEC = importlib.util.spec_from_file_location('synthesize_binary', ROOT / 'scripts/codegen/synthesize_binary.py')
-SYNTHESIZE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(SYNTHESIZE)
+
+
+def script(name):
+    """A module of scripts/codegen, which is no package."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / f'scripts/codegen/{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SYNTHESIZE, SHAPES = script('synthesize_binary'), script('response_shapes')
 
 
 class ResponseShapes(unittest.TestCase):
@@ -62,6 +71,31 @@ class ResponseShapes(unittest.TestCase):
                               if case['product'] == path.parent.name)
             for model in re.findall(r'stream_models::(\w+)', enum):
                 self.assertIn(model, models, (path, model))
+
+    def test_every_field_of_a_reply_model_without_facts_is_stated(self):
+        # binary_shapes_contract.rs asks for a message of every field that the facts name. The session
+        # replies and the listen-token subscription have no facts, so their models are read instead.
+        corpus = json.loads((ROOT / 'tests/fixtures/response-shapes.json').read_text())
+        models = {(op['product'], op['transport'], op['operation']): op['model'] for op in corpus['operations']
+                  if not re.search('::(rest|ws)_models::', op['model'])}
+        replies = {}
+        for case in corpus['cases']:
+            if model := models.get((case['product'], case['transport'], case['operation'])):
+                replies.setdefault((case['product'], model.rpartition('::')[2]), []).append(case['response'])
+        self.assertEqual(set(replies), {('spot', 'SessionStatus'), ('usdm', 'SessionStatus'),
+                                        ('coinm', 'SessionStatus'), ('margin', 'Subscription')})
+        structures = SHAPES.UnreadModels(SimpleNamespace(ROOT=ROOT)).defs.items()
+        missing = []
+        for (product, name), stated in replies.items():
+            [(kind, fields, _)] = [model for path, model in structures
+                                   if f'::{product}::' in path and path.endswith(f'::{name}')]
+            self.assertEqual(kind, 'struct')
+            for field, key, typ in fields:
+                # A field that is a model of its own would need its fields read too.
+                self.assertIn(re.sub('.*(::|<)', '', typ).strip('>'), SHAPES.LEAVES | {'UnknownMessage'})
+                if field != 'extra' and all(reply.get(key) in (None, '', []) for reply in stated):
+                    missing.append(f'{product} {name} .{key}')
+        self.assertEqual(missing, [])
 
     def test_every_pinned_binary_definition_has_wire_evidence(self):
         corpus = json.loads((ROOT / 'tests/fixtures/binary-shapes.json').read_text())

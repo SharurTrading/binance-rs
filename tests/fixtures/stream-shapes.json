@@ -2922,7 +2922,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-liquidation-order-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "forceOrder",
         "E": 1568014460893,
@@ -2957,7 +2957,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-mini-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrMiniTicker",
@@ -2988,7 +2988,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-market-tickers-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrTicker",
@@ -3028,7 +3028,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#continuous-contract-kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "continuous_kline",
         "E": 1607443058651,
@@ -3068,7 +3068,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#contract-info-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "contractInfo",
         "E": 1669356423908,
@@ -3105,7 +3105,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "kline",
         "E": 1638747660000,
@@ -3145,7 +3145,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "markPriceUpdate",
         "E": 1562305380000,
@@ -3173,7 +3173,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#all-book-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "bookTicker",
         "u": 400900217,
@@ -3202,7 +3202,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#all-book-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "bookTicker",
         "u": 17242169,
@@ -3231,7 +3231,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-liquidation-order-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "forceOrder",
         "E": 1591154240950,
@@ -3266,7 +3266,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-mini-tickers-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrMiniTicker",
@@ -3297,7 +3297,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#all-market-tickers-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": [
         {
           "e": "24hrTicker",
@@ -3337,7 +3337,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#continuous-contract-kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "continuous_kline",
         "E": 1591261542539,
@@ -3377,7 +3377,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#contract-info-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "contractInfo",
         "E": 1669647330375,
@@ -3415,7 +3415,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "kline",
         "E": 1591261542539,
@@ -3455,7 +3455,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Native other-product sample on a stream explicitly shared across fstream/dstream by architecture integration notice.",
+      "note": "The sample of another page, that of this stream in the other market. The integration notice says that both markets share the stream.",
       "response": {
         "e": "markPriceUpdate",
         "E": 1596095725000,
@@ -5575,7 +5575,7 @@
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream",
         "https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/Important-CM-UM-Integration-Notice"
       ],
-      "note": "Integration permits CM delivery symbols in the all-market mark-price stream; their funding-rate member remains the documented empty string.",
+      "note": "Integration permits CM delivery symbols in the all-market mark-price stream; their funding-rate member remains the documented empty string. The row is of another page, that of the COIN-M stream.",
       "response": [
         {
           "e": "markPriceUpdate",
@@ -8995,7 +8995,7 @@
       "sources": [
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-of-all-symbols-of-apair"
       ],
-      "note": "The documented row with the moving average `ap`, which the page omits and the public stream was seen to send on 2026-10-10.",
+      "note": "The documented row with the moving average `ap`, which the page does not list. Only the stream of one symbol was recorded with it (stream-0263). The value is synthetic: it is the mark price, as in that recording.",
       "response": [
         {
           "e": "markPriceUpdate",
@@ -9073,7 +9073,7 @@
       "transport": "streams",
       "id": "stream-0258",
       "variant": "official-example-with-a-commission",
-      "note": "The example of the page as a fill, because only a commission states its asset."
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
     },
     {
       "product": "stocks",
@@ -9110,7 +9110,7 @@
       "transport": "streams",
       "id": "stream-0259",
       "variant": "official-example-of-a-market-buy",
-      "note": "The example of the page as a market buy, the one order that states its notional."
+      "note": "The example of the page as a market buy, the one order that states its notional. The notional is synthetic."
     },
     {
       "id": "stream-0260",
@@ -9173,7 +9173,7 @@
         "k": "SOR",
         "uS": true
       },
-      "note": "The example of the page as a fill, because only a commission states its asset."
+      "note": "The example of the page as a fill, because only a commission states its asset. The commission and the trade ID are synthetic."
     },
     {
       "id": "stream-0261",
@@ -9236,7 +9236,7 @@
         "k": "SOR",
         "uS": true
       },
-      "note": "The example of the page as a cancellation, the one report that names an original client order ID."
+      "note": "The example of the page as a cancellation, the one report that names an original client order ID. The page shows that ID in `c` and an empty `C`, so the value of `C` is synthetic. The new ID in `c` is of the page of an order cancellation."
     },
     {
       "product": "portfolio_margin",
@@ -9300,7 +9300,35 @@
       "transport": "streams",
       "id": "stream-0262",
       "variant": "official-example-of-a-cancellation",
-      "note": "The example of the page as a cancellation, the one report that names an original client order ID."
+      "note": "The example of the page as a cancellation, the one report that names an original client order ID. The page shows that ID in `c` and an empty `C`, so the value of `C` is synthetic. The new ID in `c` is of the page of an order cancellation."
+    },
+    {
+      "product": "coinm",
+      "transport": "streams",
+      "kind": "market",
+      "operation": "markPriceStream",
+      "model": "binance_client::core_trading::coinm::stream_models::MarkPriceStreamEvent",
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
+      "route": "/{symbol}@markPrice@{updateSpeed}",
+      "id": "stream-0263",
+      "provenance": "recorded-public-websocket",
+      "sources": [
+        "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-stream",
+        "https://github.com/SharurTrading/binance-rs/issues/71"
+      ],
+      "note": "The frame of a perpetual contract that issue #71 keeps from the public production stream of 2026-10-10. It has a funding rate, which the page shows empty, and the moving average `ap`, which the page does not list. The times are replaced.",
+      "response": {
+        "e": "markPriceUpdate",
+        "E": 1,
+        "s": "BTCUSD_PERP",
+        "p": "82689.20000000",
+        "ap": "82689.20000000",
+        "P": "82677.74105670",
+        "i": "82725.16581385",
+        "r": "0.00008187",
+        "T": 2,
+        "st": 2
+      }
     }
   ]
 }

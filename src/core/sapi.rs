@@ -190,11 +190,9 @@ impl Budgets {
         let exit = attempt.exit.is_eligible();
         let mut refusal = Refusal::default();
         ip.check_cooldown(now, &mut refusal)?;
+        account.check_order_wait(attempt, now, &mut refusal)?;
         account.check_rolling(attempt.rolling, now, &mut refusal)?;
-        let placements = attempt
-            .orders10
-            .max(attempt.orders60)
-            .max(attempt.orders_day);
+        let placements = attempt.placements();
         check_order_admission(&account, placements, now, exit, &mut refusal)?;
         check_endpoint_ip_requests(&ip, cost, exit, now, &mut refusal)?;
         // Every scope is checked before any is charged.
@@ -269,10 +267,11 @@ impl Budgets {
         e: &RateEvidence,
         now: u64,
         status: u16,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<super::rate::RetryToken>, Error> {
         self.observe_ban(status, e)?;
+        let address = super::rate::RetryScope::Address;
         let Some(cost) = cost.sapi else {
-            return self.observe(e, now, false);
+            return self.observe_scoped(e, now, false, address);
         };
         if status == 418 {
             self.observe(e, now, false)?;
@@ -337,7 +336,7 @@ impl Budgets {
                 current.1 = current.1.max(count);
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 

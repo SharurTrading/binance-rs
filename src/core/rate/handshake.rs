@@ -17,6 +17,7 @@ const ONE_CONNECTION: Cost = Cost {
     orders10: 0,
     orders60: 0,
     orders_day: 0,
+    cancels_past_order_limit: false,
     raw_requests: 0,
     ws_weight: 0,
     funding: None,
@@ -52,6 +53,7 @@ impl HandshakeCharge {
             orders10: 0,
             orders60: 0,
             orders_day: 0,
+            cancels_past_order_limit: false,
             funding: None,
             history: false,
             quote: false,
@@ -228,7 +230,7 @@ impl Budgets {
         let mut cooldown = Refusal::default();
         let mut recheck = Recheck::new(charge.admitted_at, now);
         {
-            let ip = self
+            let mut ip = self
                 .ip
                 .lock()
                 .map_err(|_| Error::Configuration("IP budget poisoned"))?;

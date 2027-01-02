@@ -9,7 +9,9 @@ mod support;
 
 use binance_client::{
     AccountKey, BudgetLimits, Budgets, ClientOrderId, Decimal, Error, ExitReserve, Outcome, Symbol,
-    WeightPools, coinm, usdm,
+    WeightPools,
+    advanced_trading::{algo, portfolio_margin, stocks},
+    coinm, usdm,
 };
 use std::sync::Arc;
 use support::{FixedClock, HttpFixture, config, deadline};
@@ -725,5 +727,146 @@ async fn coinm_hedge_algo_exits_use_the_reserve_and_openers_never_do() {
         ],
     )
     .await;
+    fixture.finish().await;
+}
+
+fn um_order(id: &str) -> portfolio_margin::rest_requests::NewUmOrder {
+    portfolio_margin::rest_requests::NewUmOrder::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .side("SELL")
+        .type_value("MARKET")
+        .quantity(Decimal::ONE)
+        .new_client_order_id(ClientOrderId::new(id).unwrap())
+}
+
+fn native<P: binance_client::advanced_trading::config::Product>(
+    url: &str,
+) -> binance_client::advanced_trading::config::Config<P> {
+    binance_client::advanced_trading::config::Config::with_pools(&WeightPools::new())
+        .unwrap()
+        .rest_url(url)
+        .unwrap()
+        .clock(Arc::new(FixedClock(1_700_000_001_000)))
+        .credentials(
+            binance_client::Credentials::hmac("synthetic-api-key", "synthetic-secret").unwrap(),
+        )
+}
+
+/// A reserve that takes the whole weight refuses every ordinary request and no exit.
+#[tokio::test]
+async fn portfolio_margin_exits_draw_on_the_weight_reserve() {
+    use portfolio_margin::rest_requests as rest;
+    let fixture = HttpFixture::new(500, "", "{}", None, false).await;
+    let config: portfolio_margin::Config = native(&fixture.url);
+    config
+        .set_exit_reserve(ExitReserve::default().request_weight(6000))
+        .unwrap();
+    let client = portfolio_margin::RestClient::new(config).unwrap();
+    refused(
+        &client
+            .account_balance(&rest::AccountBalance::new(), deadline())
+            .await
+            .unwrap_err(),
+    );
+    for plain in [um_order("plain"), um_order("short").position_side("SHORT")] {
+        refused(&client.new_um_order(&plain, deadline()).await.unwrap_err());
+    }
+    let symbol = || Symbol::new("BTCUSDT").unwrap();
+    for sent in [
+        client
+            .cancel_um_order(
+                &rest::CancelUmOrder::new().symbol(symbol()).order_id(7),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        client
+            .cancel_all_um_open_orders(
+                &rest::CancelAllUmOpenOrders::new().symbol(symbol()),
+                deadline(),
+            )
+            .await
+            .unwrap_err(),
+        client
+            .new_um_order(&um_order("reducing").reduce_only("true"), deadline())
+            .await
+            .unwrap_err(),
+        client
+            .new_um_order(&um_order("hedged").position_side("LONG"), deadline())
+            .await
+            .unwrap_err(),
+    ] {
+        assert_eq!(sent.outcome(), Some(Outcome::Unknown), "{sent:?}");
+    }
+    assert_eq!(fixture.connections_accepted(), 4);
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn portfolio_margin_reducing_orders_draw_on_the_order_reserve() {
+    // 1,200 orders a minute for each account, of which one is left:
+    // https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/general-info
+    let fixture = HttpFixture::new(500, "X-MBX-ORDER-COUNT-1M: 1198\r\n", "{}", None, false).await;
+    let config: portfolio_margin::Config = native(&fixture.url);
+    config
+        .set_exit_reserve(ExitReserve::default().orders(1))
+        .unwrap();
+    let client = portfolio_margin::RestClient::new(config).unwrap();
+    let first = client.new_um_order(&um_order("first"), deadline()).await;
+    assert_eq!(first.unwrap_err().outcome(), Some(Outcome::Unknown));
+    let second = client.new_um_order(&um_order("second"), deadline()).await;
+    assert_eq!(second.unwrap_err().outcome(), Some(Outcome::Unknown));
+    let plain = client.new_um_order(&um_order("plain"), deadline()).await;
+    refused(&plain.unwrap_err());
+    let reducing = um_order("reducing").reduce_only("true");
+    let sent = client.new_um_order(&reducing, deadline()).await;
+    assert_eq!(sent.unwrap_err().outcome(), Some(Outcome::Unknown));
+    let full = client.new_um_order(&reducing, deadline()).await;
+    refused(&full.unwrap_err());
+    assert_eq!(fixture.connections_accepted(), 3);
+    fixture.finish().await;
+}
+
+/// A SAPI weight counts for one endpoint, so the reserve must never refuse an endpoint that only
+/// cancels.
+#[tokio::test]
+async fn algo_and_stocks_cancels_draw_on_the_sapi_reserve() {
+    let fixture = HttpFixture::new(500, "", "{}", None, false).await;
+    let reserve = ExitReserve::default().sapi_weight(180_000);
+    let config: algo::Config = native(&fixture.url);
+    config.set_exit_reserve(reserve).unwrap();
+    let algo = algo::RestClient::new(config).unwrap();
+    let open = algo::rest_requests::QueryCurrentAlgoOpenOrdersSpotAlgo::new();
+    let read = algo.query_current_algo_open_orders_spot_algo(&open, deadline());
+    refused(&read.await.unwrap_err());
+    let config: stocks::Config = native(&fixture.url);
+    config.set_exit_reserve(reserve).unwrap();
+    let stocks = stocks::RestClient::new(config).unwrap();
+    let open = stocks::rest_requests::CurrentOpenOrders::new();
+    let read = stocks.current_open_orders(&open, deadline());
+    refused(&read.await.unwrap_err());
+    let spot = algo::rest_requests::CancelAlgoOrderSpotAlgo::new().algo_id(7);
+    let futures = algo::rest_requests::CancelAlgoOrderFutureAlgo::new().algo_id(7);
+    let one = stocks::rest_requests::CancelEquityOrder::new().order_id("synthetic");
+    let all = stocks::rest_requests::CancelAllEquityOrders::new();
+    for sent in [
+        algo.cancel_algo_order_spot_algo(&spot, deadline())
+            .await
+            .unwrap_err(),
+        algo.cancel_algo_order_future_algo(&futures, deadline())
+            .await
+            .unwrap_err(),
+        stocks
+            .cancel_equity_order(&one, deadline())
+            .await
+            .unwrap_err(),
+        stocks
+            .cancel_all_equity_orders(&all, deadline())
+            .await
+            .unwrap_err(),
+    ] {
+        assert_eq!(sent.outcome(), Some(Outcome::Unknown), "{sent:?}");
+    }
+    assert_eq!(fixture.connections_accepted(), 4);
     fixture.finish().await;
 }

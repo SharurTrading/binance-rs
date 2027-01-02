@@ -10,6 +10,7 @@ use super::{
 use crate::{
     Error, Outcome, RequestId, SensitiveString,
     core::{
+        Cost,
         rate::Refusal,
         socket::{QueueStats, tls_config},
     },
@@ -900,11 +901,15 @@ impl SessionDriver {
             ),
             &mut refusal,
         );
+        let cost = Cost {
+            cancels_past_order_limit: request.cancels_past_order_limit(),
+            ..Cost::placing(count)
+        };
         let budgets = &self.config.budgets.spot;
         budgets.with_receipt_retry(
             self.config.clock.as_ref(),
             self.config.clock.now_millis()?,
-            |now| budgets.admit_placements(count, now, refusal),
+            |now| budgets.admit_placements(cost, now, refusal),
         )?;
         message.commit();
         Ok((header, bytes))

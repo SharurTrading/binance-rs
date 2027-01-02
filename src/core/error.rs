@@ -26,8 +26,9 @@ pub enum Outcome {
 ///
 /// The category does not reveal a raw dependency error, response body, or URL.
 /// Header categories describe HTTP attempts, WebSocket upgrades included; body
-/// categories describe HTTP attempts alone. Binary decoding, response model decoding and
-/// rate evidence are shared with WebSocket replies. A mutation timeout still has an unknown outcome.
+/// categories describe HTTP attempts alone. The content type, binary decoding, response model
+/// decoding and rate evidence are shared with WebSocket replies. A mutation timeout still has an
+/// unknown outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportFailure {
@@ -36,6 +37,9 @@ pub enum TransportFailure {
     /// The request failed before complete response headers arrived.
     ResponseHeadersFailed,
     /// Received rate evidence could not be applied safely.
+    ///
+    /// A WebSocket upgrade reports it, and a read whose answer is the venue's own limits or
+    /// counts. Any other reply reports what the venue answered instead.
     RateEvidenceFailed,
     /// Complete response headers arrived, but the body timed out.
     ResponseBodyTimeout,
@@ -58,7 +62,8 @@ pub enum TransportFailure {
     /// The response body, or the result inside a WebSocket reply, could not be decoded as the
     /// negotiated binary format. What it said is unknown, a refusal included.
     BinaryDecodeFailed,
-    /// The response used an unexpected content type for negotiated binary data.
+    /// The response used an unexpected content type for negotiated binary data. On a WebSocket
+    /// connection it was JSON that does not refuse the request, and its result was not read.
     UnexpectedContentType,
     /// A decoded response could not be converted to its operation's response type, or a
     /// WebSocket reply stated no usable status, or neither a result nor an error.

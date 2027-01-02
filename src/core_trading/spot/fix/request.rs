@@ -137,6 +137,13 @@ impl Request {
             | RequestKind::MarketData => Ok(0),
         }
     }
+    /// Whether the venue cancels for this request even when the order limit refuses its new
+    /// order: `OrderRateLimitExceededMode <25038>` is `2`, `CANCEL_ONLY`.
+    /// <https://developers.binance.com/en/docs/products/spot/fix-api>
+    pub(super) fn cancels_past_order_limit(&self) -> bool {
+        self.kind == RequestKind::CancelReplace
+            && self.fields.get("OrderRateLimitExceededMode") == Some(&Value::Code("2".into()))
+    }
     /// Caller identities by native field path, retained for outcome attribution.
     #[must_use]
     pub fn identities(&self) -> BTreeMap<String, String> {

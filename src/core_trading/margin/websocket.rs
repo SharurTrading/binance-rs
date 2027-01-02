@@ -564,7 +564,8 @@ impl ApiEvents {
                     }
                 }
             }
-            SocketEvent::NativeBinary { generation, .. } => ApiEvent::Gap {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => ApiEvent::Gap {
                 generation,
                 error: stopped(&self.inner, UNEXPECTED_BINARY),
             },
@@ -656,7 +657,8 @@ impl RiskStream {
                 RiskEvent::RecordLoss { generation, error }
             }
             SocketEvent::Gap { generation, error } => RiskEvent::Gap { generation, error },
-            SocketEvent::NativeBinary { generation, .. } => RiskEvent::Gap {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => RiskEvent::Gap {
                 generation,
                 error: stopped(&self.events, UNEXPECTED_BINARY),
             },

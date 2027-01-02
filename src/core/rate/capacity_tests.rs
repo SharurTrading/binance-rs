@@ -687,7 +687,7 @@ fn orders_of_another_transport_wait_for_its_own_budget_too_and_are_charged_to_ne
         refusal
     };
     let refused = |count, refusal, wait| {
-        let result = budgets.admit_placements(count, 1_000, refusal);
+        let result = budgets.admit_placements(Cost::placing(count), 1_000, refusal);
         assert!(
             matches!(result, Err(Error::Admission { retry_after })
                 if retry_after == Duration::from_secs(wait)),
@@ -697,11 +697,33 @@ fn orders_of_another_transport_wait_for_its_own_budget_too_and_are_charged_to_ne
     // Nothing was charged for the order that only the other budget refused.
     refused(1, full(3), 3);
     budgets
-        .admit_placements(1, 1_000, Refusal::default())
+        .admit_placements(Cost::placing(1), 1_000, Refusal::default())
         .unwrap();
     refused(1, full(3), 9);
     refused(1, full(20), 20);
     refused(0, full(3), 3);
+}
+
+#[test]
+fn an_order_waits_for_the_longest_of_the_order_limit_the_cooldown_and_a_full_window() {
+    let stated = |seconds| crate::RateEvidence {
+        retry_after: Some(Duration::from_secs(seconds)),
+        ..crate::RateEvidence::default()
+    };
+    // At second 1 the ten-second window of the one order has nine seconds left.
+    for (order_limit, cooldown, wait) in [(20, 3, 20), (3, 20, 20), (3, 4, 9)] {
+        let budgets = Budgets::new(BudgetLimits::usdm().orders(1, 10)).unwrap();
+        let order = Cost::placing(1);
+        budgets.admit(order, 1_000).unwrap();
+        let orders = RetryScope::AccountOrders;
+        budgets
+            .observe_scoped(&stated(order_limit), 1_000, false, orders)
+            .unwrap();
+        budgets.observe(&stated(cooldown), 1_000, false).unwrap();
+        assert_refused(&budgets, order, 1_000, wait * 1_000);
+        // Anything else of the account waits for the cooldown alone.
+        assert_refused(&budgets, Cost::default(), 1_000, cooldown * 1_000);
+    }
 }
 
 fn connection() -> Cost {

@@ -115,7 +115,8 @@ impl Streams {
                 error,
             },
             SocketEvent::Gap { generation, error } => StreamEvent::Gap { generation, error },
-            SocketEvent::NativeBinary { generation, .. } => {
+            SocketEvent::NativeBinary { generation, .. }
+            | SocketEvent::WrongFormat { generation, .. } => {
                 self.inner.events.stop();
                 StreamEvent::Gap {
                     generation,

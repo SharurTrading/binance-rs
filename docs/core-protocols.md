@@ -239,8 +239,20 @@ requests. Both use the existing native requests/models, signing, caller deadline
 shared budgets and safe outcome handling. Timestamp provenance is microseconds;
 REST/WebSocket receive-window inputs remain decimal milliseconds.
 
-Successful JSON fallback is refused. JSON negotiation errors retain status, venue
-code and rate evidence. A failed/truncated binary mutation is uncertain and is
+A successful reply in JSON is refused, because it is not in the format that the client asked for.
+Over REST and the WebSocket API its request fails with
+`TransportFailure::UnexpectedContentType`, the received status and the rate evidence, which also
+counts for the pool. A mutation's outcome is `Unknown`. The WebSocket API delivers the whole
+frame as an `Unknown` event and then ends the generation with a `Gap`. It does the same with an
+account event or a shutdown notice in JSON. Binance
+[says](https://developers.binance.com/en/docs/products/spot/faqs/sbe_faq) that every reply on a
+WebSocket connection that negotiated SBE is in SBE.
+JSON negotiation errors
+retain status, venue code and rate evidence. The client reads the `retryAfter` of a refusal in JSON
+in the unit that the connection asked for with
+[`timeUnit`](https://developers.binance.com/en/docs/products/spot/web-socket-api#general-api-information).
+That is microseconds on an SBE connection and after `Config::time_unit(TimeUnit::Microseconds)`,
+and milliseconds otherwise. A failed/truncated binary mutation is uncertain and is
 never retried. Correlated binary WebSocket replies and late answers pass through
 the same generation owner as JSON replies. A WebSocket reply states its status, rate limits
 and request ID ahead of its result. When these decode and the result does not, the request

@@ -47,6 +47,7 @@ fn pending() -> Result<(Pending, ResponseReceiver), Error> {
         Pending {
             admitted_at: 0,
             weight: 0,
+            places_orders: false,
             client_order_ids: BTreeMap::from([("newClientOrderId".into(), "retained:1".into())]),
             op: <crate::usdm::ws_requests::NewOrder as Request>::OP,
             id: RequestId::new("correlated")?,

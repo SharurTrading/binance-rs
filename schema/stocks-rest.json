@@ -145,7 +145,7 @@
                   "properties": {
                     "assetCode": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "assetName": {
                       "type": "string"
@@ -607,7 +607,7 @@
                     },
                     "quote": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "side": {
                       "type": "string"
@@ -1603,7 +1603,7 @@
                       "properties": {
                         "underlyingAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "underlyingAssetAmount": {
                           "type": "string",
@@ -1611,7 +1611,7 @@
                         },
                         "tokenizedAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "tokenizedAssetAmount": {
                           "type": "string",
@@ -1745,7 +1745,7 @@
                         },
                         "assetCode": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>",
                           "description": "Asset whose balance changed. Binance documents an `EQ_` prefix on every code here, as in `EQ_AAPL`."
                         },
                         "eventType": {
@@ -1877,7 +1877,7 @@
                         },
                         "assetCode": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>",
                           "description": "Asset whose balance changed, such as `AAPLB`."
                         },
                         "eventType": {

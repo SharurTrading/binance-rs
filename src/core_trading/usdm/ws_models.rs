@@ -163,7 +163,7 @@ pub struct AccountInformationResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -532,7 +532,7 @@ pub struct AccountInformationV2ResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -740,7 +740,7 @@ pub struct FuturesAccountBalanceResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; optional.
     #[serde(
@@ -813,7 +813,7 @@ pub struct FuturesAccountBalanceV2ResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; optional.
     #[serde(
@@ -1874,7 +1874,7 @@ pub struct PositionInformationV2ResponseItem {
     /// Exact `marginAsset` wire field.
     /// Wire key: `marginAsset`; optional.
     #[serde(rename = "marginAsset", skip_serializing_if = "Option::is_none")]
-    pub margin_asset: Option<String>,
+    pub margin_asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `isolatedWallet` wire field.
     /// Wire key: `isolatedWallet`; optional.
     #[serde(

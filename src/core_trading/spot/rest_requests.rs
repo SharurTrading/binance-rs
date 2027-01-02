@@ -410,7 +410,7 @@ impl Request for DeleteOpenOrders {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -612,7 +612,7 @@ impl Request for DeleteOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -841,7 +841,7 @@ impl Request for NewOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: Some(0),
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -3376,7 +3376,7 @@ impl Request for DeleteOrderList {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -3925,7 +3925,7 @@ impl OrderAmendKeepPriority {
         self.orig_client_order_id = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -3976,14 +3976,14 @@ impl Request for OrderAmendKeepPriority {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free_if_exhausted),
         partial: None,
     };
     fn validate_with_parameters(
         &self,
         p: &std::collections::BTreeMap<String, serde_json::Value>,
     ) -> Result<(), Error> {
-        validate_parameters(p, &["newQty", "symbol"], &[], &[])?;
+        validate_parameters(p, &["newClientOrderId", "newQty", "symbol"], &[], &[])?;
         super::validation::validate("orderAmendKeepPriority", p)
     }
     fn cost_with_parameters(
@@ -4134,7 +4134,7 @@ impl OrderCancelReplace {
         self.cancel_order_id = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -4257,7 +4257,7 @@ impl Request for OrderCancelReplace {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: Some(super::validation::partial),
     };
     fn validate_with_parameters(
@@ -4266,7 +4266,13 @@ impl Request for OrderCancelReplace {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["cancelReplaceMode", "side", "symbol", "type"],
+            &[
+                "cancelReplaceMode",
+                "newClientOrderId",
+                "side",
+                "symbol",
+                "type",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4409,7 +4415,7 @@ impl OrderListOco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -4433,7 +4439,7 @@ impl OrderListOco {
         self.above_type = Some(value.into());
         self
     }
-    /// Set the provider `aboveClientOrderId` parameter (optional).
+    /// Set the provider `aboveClientOrderId` parameter (required).
     #[must_use]
     pub fn above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.above_client_order_id = Some(value);
@@ -4505,7 +4511,7 @@ impl OrderListOco {
         self.below_type = Some(value.into());
         self
     }
-    /// Set the provider `belowClientOrderId` parameter (optional).
+    /// Set the provider `belowClientOrderId` parameter (required).
     #[must_use]
     pub fn below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.below_client_order_id = Some(value);
@@ -4634,7 +4640,7 @@ impl Request for OrderListOco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -4643,7 +4649,16 @@ impl Request for OrderListOco {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["aboveType", "belowType", "quantity", "side", "symbol"],
+            &[
+                "aboveClientOrderId",
+                "aboveType",
+                "belowClientOrderId",
+                "belowType",
+                "listClientOrderId",
+                "quantity",
+                "side",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 (
@@ -4814,7 +4829,7 @@ impl OrderListOpo {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -4844,7 +4859,7 @@ impl OrderListOpo {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -4916,7 +4931,7 @@ impl OrderListOpo {
         self.pending_side = Some(value.into());
         self
     }
-    /// Set the provider `pendingClientOrderId` parameter (optional).
+    /// Set the provider `pendingClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_client_order_id = Some(value);
@@ -5027,7 +5042,7 @@ impl Request for OrderListOpo {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5037,9 +5052,12 @@ impl Request for OrderListOpo {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingClientOrderId",
                 "pendingSide",
                 "pendingType",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -5275,7 +5293,7 @@ impl OrderListOpoco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -5305,7 +5323,7 @@ impl OrderListOpoco {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -5377,7 +5395,7 @@ impl OrderListOpoco {
         self.pending_above_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingAboveClientOrderId` parameter (optional).
+    /// Set the provider `pendingAboveClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_above_client_order_id = Some(value);
@@ -5443,13 +5461,13 @@ impl OrderListOpoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingBelowClientOrderId` parameter (optional).
+    /// Set the provider `pendingBelowClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_below_client_order_id = Some(value);
@@ -5560,7 +5578,7 @@ impl Request for OrderListOpoco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5570,9 +5588,14 @@ impl Request for OrderListOpoco {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingAboveClientOrderId",
                 "pendingAboveType",
+                "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingSide",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -5759,7 +5782,7 @@ impl OrderListOto {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -5789,7 +5812,7 @@ impl OrderListOto {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -5861,7 +5884,7 @@ impl OrderListOto {
         self.pending_side = Some(value.into());
         self
     }
-    /// Set the provider `pendingClientOrderId` parameter (optional).
+    /// Set the provider `pendingClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_client_order_id = Some(value);
@@ -5984,7 +6007,7 @@ impl Request for OrderListOto {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -5994,10 +6017,13 @@ impl Request for OrderListOto {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingClientOrderId",
                 "pendingQuantity",
                 "pendingSide",
                 "pendingType",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -6245,7 +6271,7 @@ impl OrderListOtoco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -6275,7 +6301,7 @@ impl OrderListOtoco {
         self.working_side = Some(value.into());
         self
     }
-    /// Set the provider `workingClientOrderId` parameter (optional).
+    /// Set the provider `workingClientOrderId` parameter (required).
     #[must_use]
     pub fn working_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.working_client_order_id = Some(value);
@@ -6353,7 +6379,7 @@ impl OrderListOtoco {
         self.pending_above_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingAboveClientOrderId` parameter (optional).
+    /// Set the provider `pendingAboveClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_above_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_above_client_order_id = Some(value);
@@ -6419,13 +6445,13 @@ impl OrderListOtoco {
         self.pending_above_peg_offset_value = Some(value);
         self
     }
-    /// Set the provider `pendingBelowType` parameter (optional).
+    /// Set the provider `pendingBelowType` parameter (required).
     #[must_use]
     pub fn pending_below_type(mut self, value: impl Into<String>) -> Self {
         self.pending_below_type = Some(value.into());
         self
     }
-    /// Set the provider `pendingBelowClientOrderId` parameter (optional).
+    /// Set the provider `pendingBelowClientOrderId` parameter (required).
     #[must_use]
     pub fn pending_below_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.pending_below_client_order_id = Some(value);
@@ -6548,7 +6574,7 @@ impl Request for OrderListOtoco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6558,10 +6584,15 @@ impl Request for OrderListOtoco {
         validate_parameters(
             p,
             &[
+                "listClientOrderId",
+                "pendingAboveClientOrderId",
                 "pendingAboveType",
+                "pendingBelowClientOrderId",
+                "pendingBelowType",
                 "pendingQuantity",
                 "pendingSide",
                 "symbol",
+                "workingClientOrderId",
                 "workingPrice",
                 "workingQuantity",
                 "workingSide",
@@ -6687,7 +6718,7 @@ impl OrderOco {
         self.symbol = Some(value);
         self
     }
-    /// Set the provider `listClientOrderId` parameter (optional).
+    /// Set the provider `listClientOrderId` parameter (required).
     #[must_use]
     pub fn list_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.list_client_order_id = Some(value);
@@ -6705,7 +6736,7 @@ impl OrderOco {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `limitClientOrderId` parameter (optional).
+    /// Set the provider `limitClientOrderId` parameter (required).
     #[must_use]
     pub fn limit_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.limit_client_order_id = Some(value);
@@ -6741,7 +6772,7 @@ impl OrderOco {
         self.trailing_delta = Some(value);
         self
     }
-    /// Set the provider `stopClientOrderId` parameter (optional).
+    /// Set the provider `stopClientOrderId` parameter (required).
     #[must_use]
     pub fn stop_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.stop_client_order_id = Some(value);
@@ -6834,7 +6865,7 @@ impl Request for OrderOco {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -6843,7 +6874,16 @@ impl Request for OrderOco {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["price", "quantity", "side", "stopPrice", "symbol"],
+            &[
+                "limitClientOrderId",
+                "listClientOrderId",
+                "price",
+                "quantity",
+                "side",
+                "stopClientOrderId",
+                "stopPrice",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("stopLimitTimeInForce", &["GTC", "IOC", "FOK"]),
@@ -6947,7 +6987,7 @@ impl SorOrder {
         self.price = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -7022,7 +7062,7 @@ impl Request for SorOrder {
         requests_per_minute: None,
         validate_time: super::validation::validate_time,
         definitive: super::validation::definitive,
-        success_weight: None,
+        success_weight: Some(super::rate::free),
         partial: None,
     };
     fn validate_with_parameters(
@@ -7031,7 +7071,7 @@ impl Request for SorOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["quantity", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("type", &["MARKET", "LIMIT"]),
@@ -7147,7 +7187,7 @@ impl SorOrderTest {
         self.price = Some(value);
         self
     }
-    /// Set the provider `newClientOrderId` parameter (optional).
+    /// Set the provider `newClientOrderId` parameter (required).
     #[must_use]
     pub fn new_client_order_id(mut self, value: ClientOrderId) -> Self {
         self.new_client_order_id = Some(value);
@@ -7231,7 +7271,7 @@ impl Request for SorOrderTest {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["quantity", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("type", &["MARKET", "LIMIT"]),

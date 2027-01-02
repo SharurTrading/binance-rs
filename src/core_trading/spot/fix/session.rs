@@ -10,7 +10,7 @@ use super::{
 use crate::{
     Error, Outcome, RequestId, SensitiveString,
     core::{
-        Cost,
+        rate::Refusal,
         socket::{QueueStats, tls_config},
     },
 };
@@ -891,24 +891,20 @@ impl SessionDriver {
         let header = self.header()?;
         let bytes = self.encode(request.kind.code(), &request.fields, &header)?;
         let count = request.order_count()?;
+        let mut refusal = Refusal::default();
         let message = self.messages.check_reserved(
             self.config.exit_reserve,
             matches!(
                 request.kind,
                 super::RequestKind::CancelOrder | super::RequestKind::CancelAll
             ),
-        )?;
-        let cost = Cost {
-            orders10: count,
-            orders60: count,
-            orders_day: count,
-            ..Cost::default()
-        };
+            &mut refusal,
+        );
         let budgets = &self.config.budgets.spot;
         budgets.with_receipt_retry(
             self.config.clock.as_ref(),
             self.config.clock.now_millis()?,
-            |now| budgets.admit(cost, now),
+            |now| budgets.admit_placements(count, now, refusal),
         )?;
         message.commit();
         Ok((header, bytes))
@@ -1262,28 +1258,7 @@ mod tests {
             .spot
             .observe_order_window(10_000, 1, 1, driver.config.clock.now_millis().unwrap())
             .unwrap();
-        let request = super::super::Request::builder(
-            Role::OrderEntry,
-            super::super::RequestKind::NewOrderSingle,
-        )
-        .field(
-            "ClOrdID",
-            Value::ClientId(super::super::ClientId::new("refused").unwrap()),
-        )
-        .unwrap()
-        .field(
-            "Symbol",
-            Value::Symbol(crate::Symbol::new("BTCUSDT").unwrap()),
-        )
-        .unwrap()
-        .field("Side", Value::Code("1".into()))
-        .unwrap()
-        .field("OrdType", Value::Code("1".into()))
-        .unwrap()
-        .field("OrderQty", Value::Quantity(crate::Decimal::ONE))
-        .unwrap()
-        .build()
-        .unwrap();
+        let request = order_request("refused");
         assert!(matches!(
             driver.prepare(
                 &RequestId::new("refused").unwrap(),
@@ -1331,6 +1306,71 @@ mod tests {
         ));
         driver.stream.shutdown().await.unwrap();
         driver.lease.retire(true).unwrap();
+    }
+
+    fn order_request(id: &str) -> Request {
+        super::super::Request::builder(Role::OrderEntry, super::super::RequestKind::NewOrderSingle)
+            .field(
+                "ClOrdID",
+                Value::ClientId(super::super::ClientId::new(id).unwrap()),
+            )
+            .unwrap()
+            .field(
+                "Symbol",
+                Value::Symbol(crate::Symbol::new("BTCUSDT").unwrap()),
+            )
+            .unwrap()
+            .field("Side", Value::Code("1".into()))
+            .unwrap()
+            .field("OrdType", Value::Code("1".into()))
+            .unwrap()
+            .field("OrderQty", Value::Quantity(crate::Decimal::ONE))
+            .unwrap()
+            .build()
+            .unwrap()
+    }
+
+    /// A wall clock that stands still, so that a wait is exact.
+    struct StillClock;
+    impl crate::Clock for StillClock {
+        fn now_millis(&self) -> Result<u64, Error> {
+            Ok(1_700_000_001_000)
+        }
+    }
+
+    /// An order has to fit the session's messages and the account's orders, so its refusal
+    /// gives the longer wait, whichever of the two needs it.
+    #[tokio::test(start_paused = true)]
+    async fn a_refused_order_waits_for_the_longer_of_its_message_and_order_limits() {
+        for (messages, orders) in [(5_000, 20_000), (20_000, 5_000)] {
+            let (_session, _events, mut driver, _peer) = setup();
+            driver.authenticated = true;
+            driver.config.clock = Arc::new(StillClock);
+            let now = driver.config.clock.now_millis().unwrap();
+            driver
+                .messages
+                .observe(Duration::from_millis(messages), 1, 1)
+                .unwrap();
+            driver
+                .config
+                .budgets
+                .spot
+                .observe_order_window(orders, 1, 1, now)
+                .unwrap();
+            let refused = driver.prepare(
+                &RequestId::new("order").unwrap(),
+                &order_request("order"),
+                Instant::now() + Duration::from_secs(1),
+                false,
+            );
+            assert!(
+                matches!(refused, Err(Error::Admission { retry_after })
+                    if retry_after == Duration::from_secs(20)),
+                "{messages} {orders}"
+            );
+            driver.stream.shutdown().await.unwrap();
+            driver.lease.retire(true).unwrap();
+        }
     }
 
     fn limits_request(id: &str) -> Request {

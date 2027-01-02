@@ -390,17 +390,18 @@ class Models:
             if name not in self.defs:
                 self.defs[name] = ''
                 fields=[]; setters=[]
+                op='newOrder' if name.startswith('PlaceMultipleOrders') else 'modifyOrder' if name.startswith('ModifyMultipleOrders') else schema.get('x-validation-op','nestedInput')
+                always = set(schema.get('required', [])) | (MEMBER_REQUIRED.get(op, set()) if PRODUCT in ['usdm', 'coinm'] else set())
                 for key,field_schema in props.items():
                     typ=request_type(self,field_schema,name+pascal(key),key)
                     field=field_name(key,field_schema)
                     fields += [f'    #[serde(rename = {lit(key)}, skip_serializing_if = "Option::is_none")]',f'    {field}: Option<{typ}>,']
                     arg='impl Into<String>' if typ=='String' else typ
                     value='value.into()' if typ=='String' else 'value'
-                    summary = f'Set `{key}` ('+('required' if key in schema.get('required', []) else 'optional')+').'
+                    summary = f'Set `{key}` ('+('required' if key in always else 'optional')+').'
                     if field_schema.get('description'):
                         summary = description_docs(field_schema['description'])+f'\n    /// Wire key: `{key}`.'
                     setters += [f'    /// {summary}', '    #[must_use]',f'    pub fn {field}(mut self,value:{arg})->Self {{ self.{field}=Some({value});self }}']
-                op='newOrder' if name.startswith('PlaceMultipleOrders') else 'modifyOrder' if name.startswith('ModifyMultipleOrders') else schema.get('x-validation-op','nestedInput')
                 validation=f'let p=crate::core::parameters(&self)?;super::validation::validate({lit(op)},&p)?;'
                 if PRODUCT in ['margin','options']:
                     required='&['+', '.join(lit(k) for k in sorted(schema.get('required',[])))+']'
@@ -470,6 +471,33 @@ class Models:
         return name
 
 
+# Parameters that a catalog's list leaves optional and the handwritten validation always requires.
+CLIENT_REQUIRED = {
+    # These endpoints take only LIMIT and MARKET orders, and each needs a quantity. Where
+    # `closePosition` can stand in for it (`testOrder`, the algo orders) it stays optional.
+    ('usdm', 'newOrder'): ['quantity'],
+    ('coinm', 'newOrder'): ['quantity'],
+    ('portfolio_margin', 'newUmOrder'): ['quantity'],
+    ('portfolio_margin', 'newCmOrder'): ['quantity'],
+    # The page of this conditional order lists no `closePosition`.
+    ('portfolio_margin', 'newCmConditionalOrder'): ['quantity'],
+    # docs/futures-modify-order-evidence.md: both are required since the COIN-M migration.
+    ('coinm', 'modifyOrder'): ['quantity', 'price'],
+    # docs/spot-coinm-coverage.md: two pending orders form the pair, so both types are required.
+    ('spot', 'orderListOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListOpoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOtoco'): ['pendingBelowType'],
+    ('spot', 'orderListPlaceOpoco'): ['pendingBelowType'],
+    ('wallet', 'dustConvert'): ['clientId', 'targetAsset'],
+    ('wallet', 'queryUserWalletBalance'): ['quoteAsset'],
+}
+# The same for one member of a Futures batch, by the operation whose rules the member follows.
+MEMBER_REQUIRED = {
+    'newOrder': {'symbol', 'side', 'type', 'quantity', 'newClientOrderId'},
+    'modifyOrder': {'symbol', 'side', 'quantity', 'price'},
+}
+
+
 def request_fields(op, kind):
     if kind == 'ws':
         content = next(iter(op.get('requestBody', {}).get('content', {}).values()), {})
@@ -491,6 +519,12 @@ def request_fields(op, kind):
         required.add('clientOrderId' if PRODUCT == 'options' else 'newClientOrderId')
     if op['operationId'] == 'newAlgoOrder':
         required.add('clientAlgoId')
+    # Over Spot the caller names every order and list it places, and the order an amendment leaves.
+    # The id of a cancel stays optional, as on its page.
+    if PRODUCT == 'spot' and op['operationId'] not in ['deleteOrder', 'deleteOrderList', 'orderCancel', 'orderListCancel']:
+        required.update(key for key in props if key.endswith('ClientOrderId')
+                        and key not in ['origClientOrderId', 'cancelOrigClientOrderId', 'cancelNewClientOrderId'])
+    required.update(CLIENT_REQUIRED.get((PRODUCT, op['operationId']), []))
     # The only identity a lost transfer answer can be settled with.
     if (PRODUCT, op['operationId']) == ('sub_account', 'universalTransfer'):
         required.add('clientTranId')
@@ -637,7 +671,11 @@ def generate(kind):
         if 'x-mutation' in op: mutation = op['x-mutation']
         if op['operationId'].startswith('getDownloadId'):
             mutation=True
-        success_weight = 'Some(0)' if PRODUCT == 'spot' and op['operationId'] in ['newOrder','deleteOrder','deleteOpenOrders','orderPlace','orderCancel','openOrdersCancelAll'] else 'None'
+        # Which successful requests Binance charges nothing for, by its change log:
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27
+        # https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02
+        success_weight = {None: 'None', 'success': 'Some(super::rate::free)',
+            'exhausted-amendment': 'Some(super::rate::free_if_exhausted)'}[op.get('x-weight-free')]
         partial = 'Some(super::validation::partial)' if op.get('x-partial-result') else 'None'
         rps = op.get('x-requests-per-second')
         requests_per_second = f'Some({rps})' if rps is not None else 'None'

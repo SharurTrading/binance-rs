@@ -49,7 +49,9 @@ pub(crate) struct Operation {
     pub requests_per_second: Option<u64>,
     /// Additional documented per-IP minute request cap, independent of UID weight.
     pub requests_per_minute: Option<u64>,
-    pub success_weight: Option<u64>,
+    /// What a successful reply costs, from the weight charged for the request and the reply's
+    /// result; `None` where that is the weight charged.
+    pub success_weight: Option<fn(u64, &Value) -> u64>,
     pub partial: Option<fn(u16, &Value) -> Option<super::error::PartialOperation>>,
     pub definitive: fn(u16, &Value) -> bool,
     pub validate_time: fn(&BTreeMap<String, Value>, u64) -> Result<(), Error>,

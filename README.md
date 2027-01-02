@@ -430,9 +430,11 @@ Each `Config::new` keeps its own account owner; clone a product `Config` to shar
 budgets between its REST and WebSocket clients. Across products or credentials of
 one account, name the account with an `AccountKey` (see
 [Sharing an account](#sharing-an-account)). Spot shares REST/WS weight,
-daily/ten-second order counts, and connection-attempt limits. Successful ordinary
-Spot submits/cancels release the documented weight reservation; failures remain
-charged and observed venue counters are never reduced.
+daily/ten-second order counts, and connection-attempt limits. A Spot order request
+that Binance makes
+[free on success](docs/behaviour-guide.md#weight-of-successful-spot-order-requests)
+releases its weight reservation; failures remain charged and observed venue counters
+are never reduced.
 
 Spot FIX connection attempts count twice — once against the account's own window
 and once against the IP's — because the venue checks both independently. Two
@@ -817,8 +819,8 @@ waits for capacity. It is refused before sending, with nothing sent, in these ca
 
 | Case | Error |
 | --- | --- |
-| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when the window rolls |
-| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it ends |
+| The venue's whole limit, reserve included, is spent in the current window | `Error::Admission`, whose `retry_after` says when every window that is spent has rolled |
+| A venue `Retry-After` cooldown is active | `Error::Admission`, whose `retry_after` says when it has ended and every spent window has rolled |
 | A `418` ban the venue gave no timing for stands | `Error::CooldownTimingUnknown`, until `release_unknown_ban()` |
 | Receipt-time rate evidence remains unresolved after a clock failure | `Error::ReceiptClockHold` when there is no active unknown venue hold |
 | The caller's deadline has passed | `Error::Expired` |
@@ -835,7 +837,7 @@ Size the reserve for every read an exit makes as well as its cancels and closes:
 
 Read without a symbol, an exit's full set of reads costs 85 weight on USDⓈ-M, 85 on
 COIN-M and 80 on Spot. The COIN-M figure covers one position read. Without `marginAsset`
-or `pair` that read leaves out contracts that are not in `TRADING` status, so read once per
+or `pair` that read may leave out contracts that are not in `TRADING` status, so read once per
 margin asset or pair and add 5 for each read after the first. Every account on one IP
 draws on that IP's single reserve, so an exit of several accounts pays its reads once per
 account.

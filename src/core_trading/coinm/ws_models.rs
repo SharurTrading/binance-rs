@@ -54,7 +54,7 @@ pub struct AccountInformationResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; optional.
     #[serde(rename = "asset", skip_serializing_if = "Option::is_none")]
-    pub asset: Option<crate::Asset>,
+    pub asset: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `walletBalance` wire field.
     /// Wire key: `walletBalance`; optional.
     #[serde(
@@ -307,7 +307,7 @@ pub struct FuturesAccountBalanceResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `balance` wire field.
     /// Wire key: `balance`; required.
     #[serde(rename = "balance", deserialize_with = "super::wire::decimal")]

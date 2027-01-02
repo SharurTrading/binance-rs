@@ -317,6 +317,54 @@ fn a_spot_order_request_names_its_order_on_both_transports() {
     );
 }
 
+/// The id of a cancel is optional: "Used to uniquely identify this cancel. Automatically generated
+/// by default." The order or list to cancel still has to be named. The id of an amendment becomes
+/// the id of the order, and a new order is found again by its own, so the caller supplies those:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade>
+#[test]
+fn a_spot_cancel_needs_no_id_of_its_own_on_either_transport() {
+    use spot::{rest_requests as rest, ws_requests as socket};
+    let id = || spot::ClientOrderId::new("caller-1").expect("a valid client order ID");
+    macro_rules! replacement {
+        ($requests:ident) => {
+            $requests::OrderCancelReplace::new()
+                .symbol(symbol())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .cancel_replace_mode("STOP_ON_FAILURE")
+                .new_client_order_id(id())
+        };
+    }
+    names_its_order!(
+        rest::DeleteOrder::new().symbol(symbol()), order_id, orig_client_order_id, id();
+        socket::OrderCancel::new().symbol(symbol()), order_id, orig_client_order_id, id();
+        rest::DeleteOrderList::new().symbol(symbol()), order_list_id, list_client_order_id, id();
+        socket::OrderListCancel::new().symbol(symbol()), order_list_id, list_client_order_id, id();
+        replacement!(rest), cancel_order_id, cancel_orig_client_order_id, id();
+        replacement!(socket), cancel_order_id, cancel_orig_client_order_id, id();
+    );
+    macro_rules! needs_its_own_id {
+        ($($requests:ident),*) => {$(
+            let replacement = $requests::OrderCancelReplace::new()
+                .symbol(symbol())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .cancel_replace_mode("STOP_ON_FAILURE")
+                .cancel_order_id(7);
+            assert!(matches!(replacement.build(), Err(Error::Validation(_))));
+            let amendment = $requests::OrderAmendKeepPriority::new()
+                .symbol(symbol())
+                .order_id(7)
+                .new_qty(Decimal::ONE);
+            assert!(matches!(amendment.build(), Err(Error::Validation(_))));
+        )*};
+    }
+    needs_its_own_id!(rest, socket);
+}
+
 #[test]
 fn spot_exchange_information_takes_one_selection_on_both_transports() {
     macro_rules! one_selection {

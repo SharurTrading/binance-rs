@@ -4147,7 +4147,7 @@ impl NewCmConditionalOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4242,7 +4242,13 @@ impl Request for NewCmConditionalOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientStrategyId", "side", "strategyType", "symbol"],
+            &[
+                "newClientStrategyId",
+                "quantity",
+                "side",
+                "strategyType",
+                "symbol",
+            ],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -4416,13 +4422,18 @@ impl ModifyCmOrder {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also
+    /// says that a price must always be sent.
+    /// Wire key: `price`; optional.
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
         self
     }
-    /// Set the provider `priceMatch` parameter (optional).
+    /// Price the amended order from the book, in place of `price`. The page says in one note that a
+    /// price must always be sent and in another that it cannot be sent with this, so Binance may
+    /// refuse the amendment.
+    /// Wire key: `priceMatch`; optional.
     #[must_use]
     pub fn price_match(mut self, value: impl Into<String>) -> Self {
         self.price_match = Some(value.into());
@@ -4568,7 +4579,7 @@ impl NewCmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -4645,7 +4656,7 @@ impl Request for NewCmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),
@@ -5547,13 +5558,18 @@ impl ModifyUmOrder {
         self.quantity = Some(value);
         self
     }
-    /// Set the provider `price` parameter (optional).
+    /// New limit price. An amendment needs this or `priceMatch`, and cannot have both. The page also
+    /// says that a price must always be sent.
+    /// Wire key: `price`; optional.
     #[must_use]
     pub fn price(mut self, value: Decimal) -> Self {
         self.price = Some(value);
         self
     }
-    /// Set the provider `priceMatch` parameter (optional).
+    /// Price the amended order from the book, in place of `price`. The page says in one note that a
+    /// price must always be sent and in another that it cannot be sent with this, so Binance may
+    /// refuse the amendment.
+    /// Wire key: `priceMatch`; optional.
     #[must_use]
     pub fn price_match(mut self, value: impl Into<String>) -> Self {
         self.price_match = Some(value.into());
@@ -5706,7 +5722,7 @@ impl NewUmOrder {
         self.time_in_force = Some(value.into());
         self
     }
-    /// Set the provider `quantity` parameter (optional).
+    /// Set the provider `quantity` parameter (required).
     #[must_use]
     pub fn quantity(mut self, value: Decimal) -> Self {
         self.quantity = Some(value);
@@ -5795,7 +5811,7 @@ impl Request for NewUmOrder {
     ) -> Result<(), Error> {
         validate_parameters(
             p,
-            &["newClientOrderId", "side", "symbol", "type"],
+            &["newClientOrderId", "quantity", "side", "symbol", "type"],
             &[
                 ("side", &["BUY", "SELL"]),
                 ("positionSide", &["BOTH", "LONG", "SHORT"]),

@@ -122,7 +122,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "walletBalance": {
                           "type": "string",
@@ -347,7 +348,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "walletBalance": {
                           "type": "string",
@@ -509,7 +511,8 @@
                       "description": "Account alias, which Binance documents as text without a grammar."
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "balance": {
                       "type": "string",
@@ -601,7 +604,8 @@
                       "description": "Account alias, which Binance documents as text without a grammar."
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "balance": {
                       "type": "string",
@@ -1511,7 +1515,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1594,7 +1600,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1677,7 +1685,9 @@
                     "format": "int64"
                   },
                   "isExpired": {
-                    "type": "string"
+                    "type": "string",
+                    "x-deserialize-with": "crate::core::wire::flag_text_option_null_string",
+                    "description": "Whether the record is expired. The page declares text and prints only `null`, which is read as\n`None`. A JSON boolean is read as the text `true` or `false`."
                   }
                 },
                 "type": "object"
@@ -1821,7 +1831,8 @@
                       "x-decimal": true
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "info": {
                       "type": "string"
@@ -2350,10 +2361,12 @@
                 "items": {
                   "properties": {
                     "fromAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "toAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "fromAssetMinAmount": {
                       "type": "string",
@@ -2440,14 +2453,16 @@
                     "type": "string"
                   },
                   "fromAsset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "fromAmount": {
                     "type": "string",
                     "x-decimal": true
                   },
                   "toAsset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "toAmount": {
                     "type": "string",
@@ -2842,10 +2857,12 @@
                       "items": {
                         "properties": {
                           "baseAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "quoteAsset": {
-                            "type": "string"
+                            "type": "string",
+                            "x-rust-type": "crate::Asset"
                           },
                           "weightInQuantity": {
                             "type": "string",
@@ -3230,7 +3247,8 @@
                     "items": {
                       "properties": {
                         "asset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginAvailable": {
                           "type": "boolean"
@@ -3276,13 +3294,16 @@
                           "x-decimal": true
                         },
                         "baseAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "quoteAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginAsset": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "pricePrecision": {
                           "type": "integer",
@@ -5113,7 +5134,8 @@
                         "items": {
                           "properties": {
                             "asset": {
-                              "type": "string"
+                              "type": "string",
+                              "x-rust-type": "crate::Asset"
                             },
                             "marginBalance": {
                               "type": "string",
@@ -5145,7 +5167,8 @@
                           "items": {
                             "properties": {
                               "asset": {
-                                "type": "string"
+                                "type": "string",
+                                "x-rust-type": "crate::Asset"
                               },
                               "marginBalance": {
                                 "type": "string",
@@ -6362,7 +6385,8 @@
                     "x-decimal": true
                   },
                   "asset": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Asset"
                   },
                   "maxWithdrawAmount": {
                     "type": "string",
@@ -6487,7 +6511,8 @@
                       "x-decimal": true
                     },
                     "commissionAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "id": {
                       "type": "integer",
@@ -6517,7 +6542,8 @@
                       "x-decimal": true
                     },
                     "marginAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "realizedPnl": {
                       "type": "string",
@@ -9758,7 +9784,8 @@
                       "x-decimal": true
                     },
                     "asset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "time": {
                       "type": "integer",
@@ -10178,7 +10205,8 @@
                       "x-decimal": true
                     },
                     "marginAsset": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "isolatedWallet": {
                       "type": "string",

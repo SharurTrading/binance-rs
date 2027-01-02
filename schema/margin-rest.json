@@ -1194,7 +1194,7 @@
                         "asset": {
                           "type": "string",
                           "description": "asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "borrowed": {
                           "type": "string",
@@ -2457,7 +2457,8 @@
                     "assetNames": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "asset Names list."
                     }
@@ -2710,7 +2711,8 @@
                     },
                     "assetName": {
                       "type": "string",
-                      "description": "asset Name."
+                      "description": "asset Name.",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "isBorrowable": {
                       "type": "boolean",
@@ -2810,7 +2812,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -2936,7 +2939,8 @@
                     "crossMarginAssets": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "description": "cross Margin Assets list."
                     },
@@ -2992,7 +2996,7 @@
                     "asset": {
                       "type": "string",
                       "description": "asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "riskBasedLiquidationRatio": {
                       "type": "string",
@@ -3041,14 +3045,16 @@
                   "openLongRestrictedAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "open Long Restricted Asset list."
                   },
                   "maxCollateralExceededAsset": {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "description": "max Collateral Exceeded Asset list."
                   }
@@ -4172,7 +4178,7 @@
                     "asset": {
                       "type": "string",
                       "description": "asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "interest": {
                       "type": "string",
@@ -4187,7 +4193,7 @@
                     "liabilityAsset": {
                       "type": "string",
                       "description": "liability Asset.",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "liabilityQty": {
                       "type": "number",
@@ -4373,7 +4379,7 @@
                         "asset": {
                           "type": "string",
                           "description": "asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -4383,7 +4389,7 @@
                         "targetAsset": {
                           "type": "string",
                           "description": "target Asset.",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "targetAmount": {
                           "type": "string",
@@ -4821,6 +4827,7 @@
                       ]
                     }
                   ],
+                  "x-unknown-variant": true,
                   "x-order-list-discriminator": true
                 }
               }
@@ -6584,6 +6591,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -6962,6 +6970,7 @@
                 },
                 "sideEffectType": {
                   "type": "string",
+                  "x-setter-doc": "Whether the orders borrow and repay. Binance downgrades `AUTO_BORROW_REPAY` to `MARGIN_BUY` on\nthis list, so do not rely on an exit in it to repay the loan. The page does not say so, the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-25) does.",
                   "enum": [
                     "NO_SIDE_EFFECT",
                     "MARGIN_BUY",
@@ -7407,7 +7416,7 @@
                   "asset": {
                     "type": "string",
                     "description": "asset.",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "interest": {
                     "type": "string",
@@ -7422,7 +7431,7 @@
                   "liabilityAsset": {
                     "type": "string",
                     "description": "liability Asset.",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "liabilityQty": {
                     "type": "number",
@@ -7983,6 +7992,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOco",
+      "x-method-doc": "The open order lists, of every kind since 2026-10-14. After Binance has migrated an account, this\nread returns only the orders that are already working. A pending order is left out, so a missing\none does not prove that the list has no protective order.\n\nOn a migrated account, read the OTO and OTOCO lists of cross margin with\n[`query_margin_accounts_open_otootoco_order_lists`](Self::query_margin_accounts_open_otootoco_order_lists).\nBinance documents no open-list read that shows the pending orders of an isolated list, or of an\nOPO or OPOCO list. Read such a list by its own ID with\n[`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with\n`isIsolated` and `symbol`, before you conclude that an exit is missing. See the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-oco"
       },
@@ -8140,6 +8150,7 @@
         "trade"
       ],
       "operationId": "queryMarginAccountsOpenOtootocoOrderLists",
+      "x-method-doc": "The open OTO and OTOCO lists with their working and pending orders. Only an account that Binance\nhas migrated can use it. Any other gets a refusal with code `-3118` and reads its lists with\n[`query_margin_accounts_open_oco`](Self::query_margin_accounts_open_oco). See the\n[change log](https://developers.binance.com/en/docs/products/margin-trading/change-log#2026-09-30).\n\nThe read has no `isIsolated` parameter, and its page supports a `symbol` of cross margin only. It\nis documented for OTO and OTOCO, not for OPO and OPOCO. So an empty answer does not prove that an\nisolated list, or a list of another kind, has no protective order. Read such a list by its own ID\nwith [`query_margin_accounts_oco`](Self::query_margin_accounts_oco), for an isolated account with\n`isIsolated` and `symbol`.",
       "externalDocs": {
         "url": "https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#query-margin-accounts-open-otootoco-order-lists"
       },
@@ -8153,7 +8164,8 @@
           "required": false,
           "schema": {
             "type": "string",
-            "description": "Only support for cross margin symbol query"
+            "description": "Only support for cross margin symbol query",
+            "x-setter-doc": "One trading pair, which has to be a cross margin one: the page supports no other symbol here."
           }
         },
         {
@@ -8794,7 +8806,7 @@
                   "asset": {
                     "type": "string",
                     "description": "The asset of the liquidation loan (USDC by default)",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "amount": {
                     "type": "string",
@@ -8900,7 +8912,7 @@
                   "asset": {
                     "type": "string",
                     "description": "Asset used for repayment",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "amount": {
                     "type": "string",
@@ -9040,7 +9052,7 @@
                         "asset": {
                           "type": "string",
                           "description": "Asset used for repayment",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",

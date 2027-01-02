@@ -351,7 +351,11 @@ the dictionary requires of it, and every further entry of the group must open wi
 
 Application builders expose native single/list placement, cancellation,
 cancel/replace, cancel-all, quantity reduction, limits, instruments and market-data
-requests. Callers own every client/list/leg ID and contingent instruction. Required
+requests. Callers own every client/list/leg ID and contingent instruction. That includes
+`CancelClOrdID (25034)` on a cancel/replace, which the
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#ordercancelrequestandnewordersingle)
+leaves optional: a report names a request only by its IDs, so without this one the report of the
+cancel could not be given back to its request. Required
 fields, enum values, quantities, trigger constants, original identities and group
 relationships are validated before send; symbol filters and current order state
 remain venue evidence, not inferred consumer policy.

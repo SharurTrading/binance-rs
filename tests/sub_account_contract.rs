@@ -286,7 +286,7 @@ async fn a_lost_answer_is_settled_by_reading_with_the_same_id() {
     assert_eq!(history.total_count, Some(1));
     let row = &history.result[0];
     assert_eq!(row.tran_id, 77);
-    assert_eq!(row.asset.as_str(), "USDT");
+    assert_eq!(row.asset.as_str(), Some("USDT"));
     assert_eq!(row.amount, Decimal::new(123_456_789, 8));
     assert_eq!(row.from_account_type, Some(UsdtFuture));
     assert_eq!(row.to_account_type, Some(Spot));
@@ -383,7 +383,7 @@ async fn sub_account_spot_and_futures_balances_show_what_can_be_transferred() {
         .await
         .unwrap()
         .data;
-    assert_eq!(assets.balances[0].asset.as_str(), "ADA");
+    assert_eq!(assets.balances[0].asset.as_str(), Some("ADA"));
     assert_eq!(
         assets.balances[0].free,
         Decimal::from_str_exact("10000.000000000000000001").unwrap()
@@ -421,7 +421,7 @@ async fn sub_account_spot_and_futures_balances_show_what_can_be_transferred() {
         .data;
     assert!(account.future_account_resp.is_none());
     let asset = &account.delivery_account_resp.unwrap().assets[0];
-    assert_eq!(asset.asset.as_str(), "BTC");
+    assert_eq!(asset.asset.as_str(), Some("BTC"));
     assert_eq!(asset.max_withdraw_amount, Decimal::new(88_308, 5));
     assert_eq!(asset.wallet_balance, Decimal::new(9, 1));
     let sent = futures.requests.recv().await.unwrap();

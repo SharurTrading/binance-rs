@@ -55,7 +55,7 @@ fn a_row_as_the_pages_show_it_keeps_its_pair_and_market() {
     // Both streams carry the rows of both markets, so the COIN-M stream can send that row too.
     let both: coinm::stream_models::AllMarketLiquidationOrderStreamsEvent =
         serde_json::from_str(row).unwrap();
-    assert_eq!(both.ps.as_ref().map(Symbol::as_str), Some("BTCUSDT"));
+    assert_eq!(name(both.ps.as_ref()), Some("BTCUSDT"));
     assert_eq!(both.o.ps, None);
 }
 
@@ -78,13 +78,18 @@ fn a_liquidation_arrives_with_a_name_the_type_refuses() {
             kept::<usdm::LiquidationOrderStreamsEvent>(&row);
         }
     }
-    // The USDⓈ-M page puts the pair outside the order.
+    // The USDⓈ-M page puts the pair outside the order, and either stream can send that row.
     for stated in [serde_json::json!(""), serde_json::json!(7)] {
         let mut row: serde_json::Value = serde_json::from_str(SENT).unwrap();
         row["ps"] = stated;
         kept::<usdm::AllMarketLiquidationOrderStreamsEvent>(&row);
-        let read: usdm::AllMarketLiquidationOrderStreamsEvent =
+        kept::<coinm::AllMarketLiquidationOrderStreamsEvent>(&row);
+        let usdm: usdm::AllMarketLiquidationOrderStreamsEvent =
+            serde_json::from_value(row.clone()).unwrap();
+        let coinm: coinm::AllMarketLiquidationOrderStreamsEvent =
             serde_json::from_value(row).unwrap();
-        assert!(matches!(read.ps, Some(StatedIdentity::Unreadable(_))));
+        for pair in [usdm.ps, coinm.ps] {
+            assert!(matches!(pair, Some(StatedIdentity::Unreadable(_))));
+        }
     }
 }

@@ -206,9 +206,10 @@ pub struct OperationLeg {
     pub code: Option<i64>,
     /// Venue order identity when an acknowledgment supplies it.
     pub order_id: Option<i64>,
-    /// Caller order identity returned by the venue, always whole. Absent when the venue sent
+    /// Client order identity returned by the venue, always whole. Absent when the venue sent
     /// none, or when `client_order_id_omitted`. The ID the caller sent is in
-    /// [`VenueFailure::client_order_ids`].
+    /// [`VenueFailure::client_order_ids`]. For a cancel sent without an ID of its own, this is
+    /// the one the venue generated, and that map holds none for the cancel.
     pub client_order_id: Option<String>,
     /// Whether the venue sent a client order ID over 4 KiB (4,096 bytes). It is left out
     /// because a cut ID would name another order. An acknowledgment left without its ID has
@@ -307,7 +308,20 @@ pub enum Error {
     /// A budget or venue cooldown refused admission.
     #[error("rate admission refused; retry after {retry_after:?}")]
     Admission {
-        /// Earliest estimated delay for a new attempt; no automatic retry is performed.
+        /// How long to wait before a new attempt: the longest wait over every budget and
+        /// cooldown that refused this one. No automatic retry is performed.
+        ///
+        /// After it, the same attempt fits, unless another attempt has used a shared budget
+        /// in the meantime, or Binance has stated a higher count, a lower limit or a new
+        /// cooldown. Two refusals have no wait that is long enough, and give an estimate: an
+        /// attempt that is larger than a whole window allows, where it is the rest of that
+        /// window, and a FIX session while every session that Binance allows is open, where it
+        /// is how long a session still counts after it closes.
+        ///
+        /// A refused attempt is not charged, with one exception. A WebSocket upgrade and a
+        /// position-mode recovery control are charged before they connect, and checked again
+        /// just before their first byte. One refused there keeps its charge, and this wait
+        /// allows for it.
         retry_after: Duration,
     },
     /// Venue timing was unusable or an IP ban supplied none.

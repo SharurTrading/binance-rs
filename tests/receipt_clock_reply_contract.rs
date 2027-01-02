@@ -188,6 +188,8 @@ fn order() -> spot::ws_requests::OrderPlace {
 struct Told {
     order: Result<(i64, String), Error>,
     meta: Option<ResponseMeta>,
+    /// The whole reply, as the event that follows the answer has it.
+    event: Value,
 }
 
 /// Place one order whose reply arrives without a readable clock, and check what must hold
@@ -222,7 +224,7 @@ async fn place(sbe: bool, late: bool, reply: impl Fn(&str) -> Message + Send + '
             .await
     });
     received.await.unwrap();
-    let told = if late {
+    let (order, meta) = if late {
         call.abort();
         assert!(call.await.unwrap_err().is_cancelled());
         release.send(()).unwrap();
@@ -235,23 +237,23 @@ async fn place(sbe: bool, late: bool, reply: impl Fn(&str) -> Message + Send + '
                 let spot::event_payloads::ApiPayload::OrderPlace(order) = response.data else {
                     panic!("{case}: {:?}", response.data)
                 };
-                Told {
-                    order: Ok((order.order_id, order.client_order_id.as_str().to_owned())),
-                    meta: Some(response.meta),
-                }
+                (
+                    Ok((order.order_id, order.client_order_id.as_str().to_owned())),
+                    Some(response.meta),
+                )
             }
             Err(error) => failed(error),
         }
     } else {
         release.send(()).unwrap();
         match call.await.unwrap() {
-            Ok(response) => Told {
-                order: Ok((
+            Ok(response) => (
+                Ok((
                     response.data.order_id,
                     response.data.client_order_id.as_str().to_owned(),
                 )),
-                meta: Some(response.meta),
-            },
+                Some(response.meta),
+            ),
             Err(error) => failed(error),
         }
     };
@@ -266,11 +268,11 @@ async fn place(sbe: bool, late: bool, reply: impl Fn(&str) -> Message + Send + '
         ),
         "{case}: {refused:?}"
     );
-    let frame = events.recv().await;
-    assert!(
-        matches!(&frame, Some(spot::ApiEvent::Unknown { payload, .. }) if payload.as_value()["id"] == "order"),
-        "{case}: {frame:?}"
-    );
+    let Some(spot::ApiEvent::Unknown { payload, .. }) = events.recv().await else {
+        panic!("{case}: the whole reply follows its answer")
+    };
+    let event = payload.as_value().clone();
+    assert_eq!(event["id"], "order", "{case}");
     let gap = events.recv().await;
     assert!(
         matches!(
@@ -288,18 +290,15 @@ async fn place(sbe: bool, late: bool, reply: impl Fn(&str) -> Message + Send + '
     ));
     driver.await.unwrap().unwrap();
     peer.await.unwrap();
-    told
+    Told { order, meta, event }
 }
 
-fn failed(error: Error) -> Told {
+fn failed(error: Error) -> (Result<(i64, String), Error>, Option<ResponseMeta>) {
     let meta = match &error {
         Error::Transport { meta, .. } => meta.as_deref().cloned(),
         _ => None,
     };
-    Told {
-        order: Err(error),
-        meta,
-    }
+    (Err(error), meta)
 }
 
 const WAYS: [(bool, bool); 4] = [(false, false), (false, true), (true, false), (true, true)];
@@ -345,9 +344,17 @@ async fn a_refused_order_is_reported_refused_without_a_readable_clock() {
             assert_eq!(refusal.operation, "orderPlace", "{case}");
             assert_eq!(refusal.client_order_ids["newClientOrderId"], "caller-order");
             assert_eq!(refusal.rates.counters["x-mbx-used-weight-1m"], 42, "{case}");
-            // How long the ban still lasts cannot be told without the time.
+            // The wait is measured from this client's clock. The event has the deadline itself.
             assert_eq!(refusal.rates.retry_after, None, "{case}");
             assert_eq!(refusal.rates.retry_after_unusable, status == 418, "{case}");
+            let (deadline, unit) = if sbe {
+                ("/error/retryAfter", 1000)
+            } else {
+                ("/error/data/retryAfter", 1)
+            };
+            let deadline = told.event.pointer(deadline).and_then(Value::as_u64);
+            let until = (NOW_MILLIS + 30_000) * unit;
+            assert_eq!(deadline, (status == 418).then_some(until), "{case}");
         }
     }
 }

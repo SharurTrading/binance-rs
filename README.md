@@ -211,9 +211,12 @@ lot, notional, and other symbol-dependent rules; precision digits are not tick s
   exhaustive `Error::Transport` matches and construction literals; callers should use `..` when
   matching and continue to use `Outcome` to decide whether a mutation needs venue
   reconciliation. A failure applying
-  rate evidence after a response now reports `Unknown` for a sent mutation or
+  rate evidence after an HTTP response now reports `Unknown` for a sent mutation or
   `ReadFailed` for a read, retaining the received metadata and caller IDs; it
-  previously surfaced as a configuration error classified `NotSent`.
+  previously surfaced as a configuration error classified `NotSent`. When the rate evidence
+  of a WebSocket API reply cannot be applied, the request still gets the venue's answer and
+  the generation then ends with a `Gap`. Only the two Spot reads named above can fail with
+  `RateEvidenceFailed` instead.
   The client accepts at most 1 MiB for the body of a reply whose status is outside `2xx`.
   A longer one fails as `ResponseBodyTooLarge` with its status and rate headers: none of
   the body is kept or classified, the connection is not reused with bytes unread, and a

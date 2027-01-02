@@ -357,18 +357,27 @@ the request still gets what the reply says, on time or late, in JSON and in SBE:
   outcome. A reply that cannot be fully read fails as the table above shows.
 - The status, the counters, the stated weight limit per minute and the caller order IDs are in
   `meta`, or in the `VenueFailure`. Stated order limits are not: only their counters are. A
-  reply without a usable status has no `meta`. A retry deadline is reported as
-  `retry_after_unusable`, because how far away it is cannot be told.
+  reply without a usable status has no `meta`.
+- A retry deadline is reported as `retry_after_unusable`, because the client measures the wait
+  from its own clock. The deadline itself is in the `Unknown` event described below. If it is
+  later than the time at which the request was admitted, the pool still waits for it after you
+  release the clock hold. Any other deadline adds a hold that stands until you release it.
 - The IP pool is held before the answer is delivered, so the next send by any client of the
   pool is refused.
 - The client still adopts the limits that a reply with a usable status states: the weight limit
   for every client of the pool, and the order limits for every client of the same account
   owner. If one of them is malformed, it adopts none.
-- The counters are not charged to a window, and a successful Spot order keeps the weight that it
-  was charged when it was sent. With a readable clock that weight is given back, but never below
-  the count that the reply states.
+- The counters are not charged to a window.
+- A successful `order.place`, `order.cancel` or `openOrders.cancelAll` on Spot keeps the weight
+  that it was charged when it was sent. With a readable clock the client gives that weight back,
+  but never below the count that the reply states: these methods
+  [cost no weight when they succeed](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27).
+  Binance says the same of other methods, such as `sor.order.place`, `order.cancelReplace` and
+  the `orderList` methods. The client never gives their weight back, with a readable clock or
+  without, so it can count more than Binance does.
 - After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
-  `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead.
+  `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead, which does not state
+  a retry deadline.
 
 #### SBE replies that end the generation
 
@@ -816,9 +825,11 @@ account as well as by id.
   product, is unknown.
 - Before trusting a cancel, check that the reply names your order and a cancelled
   status. Otherwise query the order.
-- A rate-evidence failure after a reply now reports `Unknown` for a mutation and
+- A rate-evidence failure after an HTTP reply reports `Unknown` for a mutation and
   `ReadFailed` for a read; before [#128](https://github.com/SharurTrading/binance-rs/pull/128)
-  a sent Spot order could wrongly report `NotSent`.
+  a sent Spot order could wrongly report `NotSent`. An order sent over the WebSocket API still
+  gets the venue's answer, accepted or refused, and the generation then ends. See
+  [Replies without a readable clock](#replies-without-a-readable-clock).
 
 ### Convert and Wallet
 

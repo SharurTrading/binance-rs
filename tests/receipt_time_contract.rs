@@ -560,8 +560,8 @@ mod tests {
                 deadline(),
             )
             .await;
-        // The counts cannot be assigned to a window, and how long a deadline is away cannot
-        // be told. Everything else that the reply states is the caller's.
+        // The counts cannot be assigned to a window, and the wait for a deadline is measured
+        // from the clock that failed. Everything else that the reply states is the caller's.
         let (answered, rates) = match reply {
             Ok(reply) => {
                 assert_eq!(reply.data.server_time, Some(1_700_000_041_000));

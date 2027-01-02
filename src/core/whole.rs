@@ -3,10 +3,19 @@
 
 //! Reading JSON whole, with every member of an object whatever its name.
 
-use super::exact::DIGITS;
+use super::{
+    exact::DIGITS,
+    zeroized::{Zeroized, zeroized},
+};
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Number, Value};
 use std::fmt;
+
+/// Read any JSON whole. It can name a credential, so this is the only way to get what
+/// [`Whole`] reads, and it is zeroized on drop.
+pub(super) fn read<'de, D: Deserializer<'de>>(json: D) -> Result<Zeroized<Value>, D::Error> {
+    Whole.deserialize(json).map(zeroized)
+}
 
 /// Reads any JSON, as a [`Value`] reads itself, except for an object that holds the reserved
 /// name [`DIGITS`].
@@ -15,7 +24,7 @@ use std::fmt;
 /// other members, or refuses the object and with it the reply around it. Here such an object
 /// stays one, unless that member is alone and holds a number as text. `serde_json` hands over
 /// a number in that form, so nothing tells the two apart.
-pub(super) struct Whole;
+struct Whole;
 
 impl<'de> DeserializeSeed<'de> for Whole {
     type Value = Value;

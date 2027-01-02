@@ -680,47 +680,46 @@ impl SessionDriver {
         }
         Ok(false)
     }
+    /// Hold later sends to the order and message limits a `LimitResponse <XLR>` states.
+    ///
+    /// The reply has already been delivered, so an entry that sets no budget is not lost.
+    /// Three kinds of entry set none, and leave the budgets in force as they are:
+    /// - A subscription limit. The market data dictionary lists type 3, and the binary schema
+    ///   names it `SubscriptionLimit`. It counts streams, not messages or orders.
+    /// - A type that neither lists. What it counts is unknown.
+    /// - An order or message limit without a known interval; see [`reset_window`].
+    ///
+    /// A count or maximum that is missing or negative is malformed in an entry of any type.
     fn observe_limits(&mut self, value: Option<&Value>) -> Result<(), Error> {
         let Some(Value::Group(entries)) = value else {
             return Err(Error::Gap("FIX LimitResponse indicators missing"));
         };
         for entry in entries {
-            let number = |name| match entry.get(name) {
-                Some(Value::Integer(v)) => {
-                    u64::try_from(*v).map_err(|_| Error::Gap("FIX negative limit evidence"))
-                }
-                Some(Value::Unsigned(v)) => Ok(*v),
-                _ => Err(Error::Gap("FIX required limit evidence missing")),
+            let (Some(Value::Code(kind)), Some(count), Some(maximum)) = (
+                entry.get("LimitType"),
+                limit_number(entry, "LimitCount")?,
+                limit_number(entry, "LimitMax")?,
+            ) else {
+                return Err(Error::Gap("FIX required limit evidence missing"));
             };
-            let units = match entry.get("LimitResetIntervalResolution") {
-                Some(Value::Code(v)) => match v.as_str() {
-                    "s" => 1000,
-                    "m" => 60_000,
-                    "h" => 3_600_000,
-                    "d" => 86_400_000,
-                    _ => return Err(Error::Gap("FIX unknown limit interval unit")),
-                },
-                _ => return Err(Error::Gap("FIX limit interval unit missing")),
-            };
-            let window = number("LimitResetInterval")?
-                .checked_mul(units)
-                .ok_or(Error::Gap("FIX limit interval overflow"))?;
-            let count = number("LimitCount")?;
-            let maximum = number("LimitMax")?;
-            match entry.get("LimitType") {
-                Some(Value::Code(kind)) if kind == "1" => {
-                    self.config.budgets.spot.observe_order_window(
-                        window,
-                        count,
-                        maximum,
-                        self.config.clock.now_millis()?,
-                    )?;
+            match kind.as_str() {
+                "1" => {
+                    if let Some(window) = reset_window(entry)? {
+                        self.config.budgets.spot.observe_order_window(
+                            window,
+                            count,
+                            maximum,
+                            self.config.clock.now_millis()?,
+                        )?;
+                    }
                 }
-                Some(Value::Code(kind)) if kind == "2" => {
-                    self.messages
-                        .observe(Duration::from_millis(window), count, maximum)?;
+                "2" => {
+                    if let Some(window) = reset_window(entry)? {
+                        self.messages
+                            .observe(Duration::from_millis(window), count, maximum)?;
+                    }
                 }
-                _ => return Err(Error::Gap("FIX unknown limit type")),
+                _ => (),
             }
         }
         Ok(())
@@ -1040,6 +1039,43 @@ impl SessionDriver {
         }
         self.emit(Event::Retired(self.generation))
     }
+}
+
+/// A number of one `LimitResponse <XLR>` entry, or `None` if the entry does not state it.
+fn limit_number(entry: &Fields, name: &str) -> Result<Option<u64>, Error> {
+    match entry.get(name) {
+        None => Ok(None),
+        Some(Value::Integer(v)) => u64::try_from(*v)
+            .map(Some)
+            .map_err(|_| Error::Gap("FIX negative limit evidence")),
+        Some(Value::Unsigned(v)) => Ok(Some(*v)),
+        Some(_) => Err(Error::Gap("FIX limit evidence is not a number")),
+    }
+}
+/// The milliseconds after which a limit resets, or `None` if the entry does not say.
+///
+/// [`LimitResponse <XLR>`](https://developers.binance.com/en/docs/products/spot/fix-api#limitresponse)
+/// makes the interval and its unit optional, each by itself. Without one of them, or with a
+/// unit that is not listed there, the limit has no known window, and none is assumed.
+fn reset_window(entry: &Fields) -> Result<Option<u64>, Error> {
+    let interval = limit_number(entry, "LimitResetInterval")?;
+    let unit = match entry.get("LimitResetIntervalResolution") {
+        Some(Value::Code(unit)) => match unit.as_str() {
+            "s" => Some(1000),
+            "m" => Some(60_000),
+            "h" => Some(3_600_000),
+            "d" => Some(86_400_000),
+            _ => None,
+        },
+        _ => None,
+    };
+    let (Some(interval), Some(unit)) = (interval, unit) else {
+        return Ok(None);
+    };
+    interval
+        .checked_mul(unit)
+        .map(Some)
+        .ok_or(Error::Gap("FIX limit interval overflow"))
 }
 
 #[cfg(test)]

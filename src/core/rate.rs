@@ -525,7 +525,7 @@ impl Budgets {
         now: u64,
     ) -> Result<(), Error> {
         if window == 0 {
-            return Err(Error::Gap("FIX order limit interval missing"));
+            return Err(Error::Gap("FIX order limit interval is zero"));
         }
         let until = now
             .checked_add(window)

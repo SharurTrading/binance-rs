@@ -236,7 +236,7 @@ impl MessageBudget {
         limit: u64,
     ) -> Result<(), Error> {
         if interval.is_zero() {
-            return Err(Error::Gap("FIX message limit interval missing"));
+            return Err(Error::Gap("FIX message limit interval is zero"));
         }
         self.interval = interval;
         self.limit =

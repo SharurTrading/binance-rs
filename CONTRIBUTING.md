@@ -72,16 +72,21 @@ production account never are. CI stays offline and credential-free.
 
   Of an exchange listing, a recording keeps only each row's symbol, contract type and status.
   COIN-M's `contractStatus` is written as `status`. No comparison shows what Binance changes
-  in the rest of a listing, or in the order of its fields.
+  in the rest of a listing, or in the order of its fields. Of a refusal, a recording keeps the
+  HTTP status, code and message. Of a listing that is not JSON it keeps only the HTTP status,
+  and the other listings as usual. The run then counts as failed, and the probe's error names
+  the first listing that failed.
 
   A run that failed says so in the recording's `note`. Do not commit it as a complete one,
   and move it away before you run the probe again on the same day. If Binance sent something
-  that the check below refuses, such as a field that nobody classified or a reply that is not
-  JSON, the probe writes nothing and names the place. Classify a new field, then run the
+  that the check below refuses, such as a field that nobody classified or any other reply that
+  is not JSON, the probe writes nothing and names the place. Classify a new field, then run the
   probe again.
 
   No probe repeats `demo-spot-execution-reports`, `demo-coinm-algo-lifecycle` or
   `demo-coinm-post-only-refusal` yet. Scrub a newer one of these with `--scrub`.
+  Keep each Spot frame whole: the WebSocket API puts every user event in an envelope,
+  `{"subscriptionId":0,"event":{…}}`.
 
 - **Scrub** happens before the file is written. Each account identifier and amount becomes
   a stand-in with the same JSON type, length, sign and zeros, and one real value has one
@@ -112,11 +117,16 @@ production account never are. CI stays offline and credential-free.
 - **Compare** a newer recording with an older one of the same run. This lists events and
   order states that came, went or arrived in another order, and for each one its added and
   removed fields, changed types and field order, and changed symbols, assets, enumeration
-  values, flags, codes, messages, rate limits and HTTP status:
+  values, flags, codes, messages, rate limits and HTTP status. It reads a Spot event inside
+  its envelope and compares the envelope too:
 
   ```sh
   python3 scripts/ci/compare_recordings.py OLDER NEWER
   ```
+
+  Replies are compared in their own order and user events in theirs. Whether an event came
+  before or after a reply is not compared, because in Futures they travel on different
+  connections. Neither is the order of the rows in a list, such as `rateLimits` or balances.
 
   It ignores stand-ins, times and every other number, except one that turns from `1` to
   `1.0` or the like: it reports that only where both recordings hold the number, because
@@ -137,6 +147,10 @@ production account never are. CI stays offline and credential-free.
     every other reply and event of the newer run counts as added. Its COIN-M event lacks the
     account alias, so the field `i` counts as added too.
   - `demo-coinm-ws-order-echo` of 2026-12-12 holds no user events.
+  - `demo-spot-execution-reports` of 2026-12-26 holds one report each from two sessions, so
+    every other event of a newer run counts as added. Its events lack their envelope, so the
+    fields `envelope`, `envelope.event` and `envelope.subscriptionId` count as added too, and
+    its first report lacks the commission asset `N`.
   - The cross-margin files of 2026-10-11 hold sorted fields and only account updates, no order
     replies. The COIN-M one lacks the account alias `i` too.
   - `demo-coinm-funding-info` of 2026-10-03 holds one row of the reply.

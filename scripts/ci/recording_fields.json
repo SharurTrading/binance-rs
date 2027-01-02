@@ -46,6 +46,10 @@
     ],
     "amount": ["finalPositionAmt"]
   },
+  "envelope": {
+    "public": ["event"],
+    "identifier": ["subscriptionId"]
+  },
   "reply": {
     "public": [
       "code", "error", "result", "rateLimits", "intervalNum", "limit", "count",
@@ -132,12 +136,45 @@
     },
     "executionReport": {
       "public": [
-        "E", "q", "p", "P", "F", "l", "z", "T", "w", "m", "M", "O", "Q"
+        "E", "q", "p", "P", "F", "l", "z", "T", "w", "m", "M", "O", "Q", "W", "d", "D", "J", "Qq",
+        "uS", "gOV"
       ],
-      "symbol": ["s", "N"],
-      "enumeration": ["e", "S", "o", "f", "x", "X", "r", "V", "eR"],
-      "identifier": ["c", "C", "g", "i", "t", "I"],
-      "amount": ["L", "n", "Z", "Y"]
+      "symbol": ["s", "N", "Cs"],
+      "enumeration": ["e", "S", "o", "f", "x", "X", "r", "V", "eR", "eV", "b", "k", "gP", "gOT"],
+      "identifier": ["c", "C", "g", "i", "t", "I", "j", "v", "u", "U", "a"],
+      "amount": ["L", "n", "Z", "Y", "A", "B", "pl", "pL", "pY", "gp"]
+    },
+    "listStatus": {
+      "public": ["E", "T", "O"],
+      "symbol": ["s", "O.s"],
+      "enumeration": ["e", "c", "l", "L", "r"],
+      "identifier": ["g", "C", "O.i", "O.c"]
+    },
+    "outboundAccountPosition": {
+      "public": ["E", "u", "B"],
+      "symbol": ["B.a"],
+      "enumeration": ["e"],
+      "amount": ["B.f", "B.l"]
+    },
+    "balanceUpdate": {
+      "public": ["E", "T"],
+      "symbol": ["a"],
+      "enumeration": ["e"],
+      "amount": ["d"]
+    },
+    "externalLockUpdate": {
+      "public": ["E", "T"],
+      "symbol": ["a"],
+      "enumeration": ["e"],
+      "amount": ["d"]
+    },
+    "eventStreamTerminated": {
+      "public": ["E"],
+      "enumeration": ["e"]
+    },
+    "serverShutdown": {
+      "public": ["E", "T"],
+      "enumeration": ["e"]
     }
   }
 }

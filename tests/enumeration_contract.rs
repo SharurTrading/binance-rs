@@ -703,8 +703,9 @@ async fn read_listing(market: &str, venue: &str, url: &str) -> Result<(), String
 }
 
 /// What a recording keeps of one listing: three fields of each row, with the values as Binance
-/// sent them, or the code and message of a refusal. COIN-M calls its status `contractStatus`.
-/// Taken from the raw reply, so it does not depend on what this crate can read.
+/// sent them, or the code and message of a refusal. Of a reply that is not JSON, only the HTTP
+/// status is left. COIN-M calls its status `contractStatus`. Taken from the raw reply, so it does
+/// not depend on what this crate can read.
 fn listing_facts(market: &str, reply: &serde_json::Value) -> serde_json::Value {
     let sent: serde_json::Value = reply["raw"]
         .as_str()
@@ -765,18 +766,18 @@ async fn record_funding(target: recording::Target, upstream: &str) -> Result<(),
     target.save_with(recording, recording::told(reply).map(drop))
 }
 
-/// The third listing holds a contract type of a new JSON type, and the others are refused or
-/// readable. Each is kept, without the field that a recording leaves out.
+/// The third listing holds a contract type of a new JSON type, the fourth is not JSON, and the
+/// others are refused or readable. Each is kept, without the field that a recording leaves out.
 #[tokio::test]
 async fn a_listing_that_cannot_be_read_is_recorded_and_does_not_lose_the_others() {
     let bodies = [
         r#"{"symbols":[{"symbol":"BTCUSDT","pair":"BTCUSDT","contractType":"PERPETUAL","status":"TRADING"}]}"#,
         r#"{"code":-1003,"msg":"Too many requests."}"#,
         r#"{"symbols":[{"symbol":"BTCUSD_PERP","contractType":7,"contractStatus":"TRADING"}]}"#,
-        r#"{"symbols":[{"symbol":"BTCUSD_PERP","contractStatus":"TRADING"}]}"#,
+        "<html>Bad gateway</html>",
     ];
     let mut fixtures = Vec::new();
-    for (body, status) in bodies.into_iter().zip([200, 400, 200, 200]) {
+    for (body, status) in bodies.into_iter().zip([200, 400, 200, 502]) {
         fixtures.push(support::HttpFixture::new(status, "", body, None, false).await);
     }
     let folder = recording_folder::Folder::new("listings", "exchange-info");
@@ -795,7 +796,7 @@ async fn a_listing_that_cannot_be_read_is_recorded_and_does_not_lose_the_others(
             json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSDT","contractType":"PERPETUAL","status":"TRADING"}]}),
             json!({"httpStatus":400,"code":-1003,"msg":"Too many requests."}),
             json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSD_PERP","contractType":7,"status":"TRADING"}]}),
-            json!({"httpStatus":200,"symbols":[{"symbol":"BTCUSD_PERP","status":"TRADING"}]}),
+            json!({"httpStatus":502}),
         ]
     );
     for fixture in fixtures {

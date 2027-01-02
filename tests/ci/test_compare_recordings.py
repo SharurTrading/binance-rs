@@ -26,6 +26,11 @@ def recording(events) -> str:
         for event in events]})
 
 
+def spot(event: str, subscription=0) -> str:
+    """A user event in the envelope that the Spot WebSocket API puts around it."""
+    return '{"subscriptionId":%s,"event":%s}' % (subscription, event)
+
+
 def compare(old, new, *options):
     """The exit code, what was printed, and what went wrong."""
     out, err = StringIO(), StringIO()
@@ -78,6 +83,11 @@ class CompareTests(unittest.TestCase):
 
     def test_a_reply_and_an_event_have_no_common_order(self):
         self.assertEqual(compare(RUN, [ORDER, PLACED, ACCOUNT])[0], 0)
+
+    def test_the_rows_of_a_list_have_no_order(self):
+        swapped = ACCOUNT.replace('{"a":"USDT","wb":"5"},{"a":"BNB","wb":"6"}', '{"a":"BNB","wb":"6"},{"a":"USDT","wb":"5"}')
+        self.assertNotEqual(swapped, ACCOUNT)
+        self.assertEqual(compare(RUN, [PLACED, ORDER, swapped])[0], 0)
 
     def test_two_states_of_an_order_in_the_opposite_order(self):
         self.assert_reports([FILLED, ORDER], "events changed order from ORDER_TRADE_UPDATE NEW/NEW, "
@@ -215,6 +225,41 @@ class CompareTests(unittest.TestCase):
         self.assert_reports(new, "added event listing usdm demo", f"listing usdm production: {expected}", old=old)
         self.assertEqual(compare(old, new, "--only", "usdm")[1][:-1],
                          ["added event listing demo", f"listing production: {expected}"])
+
+    def test_a_spot_event_is_compared_inside_its_envelope(self):
+        report = ('{"e":"executionReport","E":1,"s":"BTCUSDT","c":"one","x":"NEW","X":"NEW","i":7,"p":"1.0"}')
+        ended = report.replace('"X":"NEW"', '"X":"EXPIRED"')
+        old = [spot(report), spot(ended)]
+        self.assertEqual(compare(old, [spot(report.replace("7", "8"), 1), spot(ended, 1)])[0], 0)
+        label = "executionReport NEW/NEW"
+        for changed, expected in [
+            (spot(report.replace('"c":"one",', "")), "removed field c"),
+            (spot(report.replace('"i":7', '"i":"7"')), "i changed type from number to string"),
+            (spot(report.replace('"s":"BTCUSDT","c":"one"', '"c":"one","s":"BTCUSDT"')),
+             "the fields of the value changed order"),
+            (spot(report.replace("BTCUSDT", "BTCUSDC")), "s changed from 'BTCUSDT' to 'BTCUSDC'"),
+            (spot(report, '"0"'), "envelope.subscriptionId changed type from number to string"),
+            ('{"event":%s,"subscriptionId":0}' % report, "the fields of envelope changed order"),
+            ('{"subscriptionId":0,"connection":1,"event":%s}' % report, "added field envelope.connection"),
+        ]:
+            with self.subTest(expected=expected):
+                self.assert_reports([changed, old[1]], f"{label}: {expected}", old=old)
+        self.assert_reports([old[1], old[0]], f"events changed order from {label}, executionReport NEW/EXPIRED "
+                            f"to executionReport NEW/EXPIRED, {label}", old=old)
+        # A list reports its state in fields of its own.
+        listed = spot('{"e":"listStatus","l":"EXEC_STARTED","L":"EXECUTING"}')
+        done = spot('{"e":"listStatus","l":"ALL_DONE","L":"ALL_DONE"}')
+        self.assertIn("events changed order", compare([listed, done], [done, listed])[1][0])
+
+    def test_the_committed_spot_reports_lack_only_the_envelope_of_a_newer_recording(self):
+        path = next((Path(comparer.__file__).parents[2] / "tests/fixtures").glob("demo-spot-execution-reports-*.json"))
+        text = path.read_text(encoding="utf-8")
+        newer = json.loads(text)
+        for event in newer["events"]:
+            event["raw"] = spot(event["raw"])
+        self.assertEqual(compare(text, json.dumps(newer))[:2], (1, [
+            *(f"executionReport {state}: added field {field}" for state in ("NEW/PENDING_NEW", "EXPIRED/EXPIRED")
+              for field in ("envelope", "envelope.event", "envelope.subscriptionId")), "6 difference(s)."]))
 
     def test_a_committed_recording_equals_itself_and_can_be_narrowed_to_a_market(self):
         path = Path(comparer.__file__).parents[2] / "tests/fixtures/demo-gte-gtc-2026-12-12.json"

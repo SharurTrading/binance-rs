@@ -3,22 +3,24 @@
 
 """Report what Binance changed between an older and a newer recording of the same run.
 
-Compares the events and replies: which ones came and in which order, each one's fields,
-field order, types, symbols, assets, enumeration values, true and false, codes, messages and
-HTTP status, and how the same number is written. Of the numbers themselves it compares those
-that Binance sets and a run does not: rate limits, and the funding interval, cap and floor of
-a symbol. An event is known by its kind and the state it reports, so a fill that arrives
-before its order's NEW report is a change of order.
+Compares the events and replies: which ones came, in which order the events did and in which
+order the replies did, each one's fields, field order, types, symbols, assets, enumeration
+values, true and false, codes, messages and HTTP status, and how the same number is written.
+Of the numbers themselves it compares those that Binance sets and a run does not: rate limits,
+and the funding interval, cap and floor of a symbol. An event is known by its kind and the
+state it reports, so a fill that arrives before its order's NEW report is a change of order.
+A Spot event is read inside the envelope around it, and the envelope is compared as well.
 
 Ignores stand-ins, times and every other number, and the text that the recorder itself wrote
-around the events. Exchange listings and funding information hold other markets every day, so
-there it ignores which markets came and went, and reports only the values that no market had
-before. Works offline.
+around the events. Ignores the order of the rows in a list, and whether an event came before
+or after a reply, because in Futures they travel on different connections. Exchange listings
+and funding information hold other markets every day, so there it ignores which markets came
+and went, and reports only the values that no market had before. Works offline.
 """
 
 import argparse
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from json.decoder import JSONDecodeError
 from pathlib import Path
@@ -38,7 +40,7 @@ NAMED_REPLIES = {
 # Binance reports every state of an order as the same kind of event; these fields tell them apart.
 STATES = {
     "ORDER_TRADE_UPDATE": ("o.x", "o.X"), "ALGO_UPDATE": ("o.X",), "executionReport": ("x", "X"),
-    "ACCOUNT_UPDATE": ("a.m",),
+    "ACCOUNT_UPDATE": ("a.m",), "listStatus": ("l", "L"),
 }
 
 # Rows with numbers that Binance sets: the fields that name such a row, and its numbers.
@@ -50,12 +52,13 @@ SETTINGS = (
 
 @dataclass(frozen=True)
 class Event:
-    """One event, reply or listing of a recording."""
+    """One event, reply or listing of a recording. `envelope` is the whole frame around `body`."""
 
     kind: str
     reply: bool
     body: recordings.Node
     http_status: str | None = None
+    envelope: recordings.Node | None = None
 
     def many_markets(self) -> bool:
         """Whether this holds a row for every market there is, and so other rows every day."""
@@ -89,8 +92,12 @@ def events(node, place=""):
                 if body is None:
                     raise ValueError("an event without a readable frame")
                 reply, status = fields.get("reply"), fields.get("httpStatus")
-                yield Event(kind(body) if reply is None else reply.value, reply is not None, body,
-                            None if status is None else str(status.value))
+                status = None if status is None else str(status.value)
+                if reply is not None:
+                    yield Event(reply.value, True, body, status)
+                else:
+                    event = inside(body)
+                    yield Event(kind(event), False, event, status, None if event is body else body)
         elif name in NAMED_REPLIES and child.kind == "object":
             label = NAMED_REPLIES[name]
             yield Event(label or kind(child), label is not None, child)
@@ -100,6 +107,16 @@ def events(node, place=""):
             yield Event(LISTING + (place if named else f"{place} production".strip()), True, child)
         elif child.kind == "object":
             yield from events(child, f"{place} {name}".strip())
+
+
+def inside(frame):
+    """The event in the envelope that the Spot WebSocket API puts around it, or the frame itself.
+
+    https://developers.binance.com/en/docs/products/spot/user-data-stream
+    """
+    fields = members(frame)
+    event = fields.get("event")
+    return frame if "e" in fields or event is None or event.kind != "object" else event
 
 
 def kind(body) -> str:
@@ -118,6 +135,11 @@ class Shape:
         self.rows, self.present = Counter(), Counter()
         fields = recordings.EVENTS.get(kind(body))
         self._read(body, "", fields if fields is not None else recordings.FIELDS, fields is not None)
+        if event.envelope is not None:
+            # The event in it has just been read, so here only its place counts.
+            apart = [(name, replace(child, kind="null", value=None) if child is body else child)
+                     for name, child in event.envelope.value]
+            self._read(replace(event.envelope, value=apart), "envelope", recordings.FIELDS, False)
 
     def _read(self, node, path, classes, nested):
         self.types.setdefault(path, set()).add("empty string" if node.value == "" else node.kind)
@@ -256,7 +278,7 @@ def differences(old, new) -> list:
             raise ValueError("a recording without events")
         sides.append(dict(zip(numbered(event.label() for event in found), found)))
     report = []
-    # A reply and an event travel on different connections, so only the order on each one counts.
+    # In Futures, a reply and an event travel on different connections, so each has its own order.
     for replies in (True, False):
         report += order_differences(*([label for label, event in side.items() if event.reply is replies] for side in sides))
     pairs = [(label, event, sides[1][label], ()) for label, event in sides[0].items() if label in sides[1]]

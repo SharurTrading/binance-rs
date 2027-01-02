@@ -3,8 +3,8 @@
   "observedAt": "2026-12-26",
   "credentialed": true,
   "endpoint": "wss://demo-ws-api.binance.com/ws-api/v3",
-  "note": "The first report is from 2026-12-23: an exit whose size its entry had yet to fill. Its absent commission asset was left out. The second is the stop of a pair that the venue ended because the target had filled.",
-  "scrub": "Account identifiers and amounts are stand-ins. Everything else is as Binance sent it.",
+  "note": "The first report is from 2026-12-23: an exit whose size its entry had yet to fill. The second is the stop of a pair that the venue ended because the target had filled.",
+  "scrub": "Account identifiers and amounts are stand-ins. The envelope around each event, with its subscriptionId, was left out, and so was the absent commission asset of the first report. Everything else is as Binance sent it.",
   "events": [
     {
       "raw": "{\"e\":\"executionReport\",\"E\":1798046244572,\"s\":\"BTCUSDT\",\"c\":\"00000000-0000-4000-8000-000000000001\",\"S\":\"SELL\",\"o\":\"STOP_LOSS\",\"f\":\"GTC\",\"p\":\"0.00000000\",\"P\":\"45977.36000000\",\"F\":\"0.00000000\",\"g\":1001,\"C\":\"\",\"x\":\"NEW\",\"X\":\"PENDING_NEW\",\"r\":\"NONE\",\"i\":1002,\"l\":\"0.00000000\",\"z\":\"0.00000000\",\"L\":\"0.00000000\",\"n\":\"0\",\"T\":1798046244571,\"t\":-1,\"I\":1003,\"w\":false,\"m\":false,\"M\":false,\"O\":1798046244571,\"Z\":\"0.00000000\",\"Y\":\"0.00000000\",\"Q\":\"0.00000000\",\"V\":\"EXPIRE_MAKER\"}"

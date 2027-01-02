@@ -205,6 +205,39 @@ class StandInTests(unittest.TestCase):
             self.assertEqual(stand_ins.identifier(text), result)
         self.assertEqual([stand_ins.identifier(text) for text in ("", "0", "-1")], ["", "0", "-1"])
 
+    def test_a_spot_event_is_scrubbed_inside_its_envelope(self):
+        name = "demo-spot-execution-reports-2027-02-03.json"
+        report = ('{"subscriptionId":0,"event":{"e":"executionReport","E":%s,"s":"BTCUSDT","c":"%s","S":"SELL",'
+                  '"q":"0.00014000","X":"FILLED","i":%s,"L":"%s","n":"0.02536108","N":"USDT","W":%s}}'
+                  % (NOW, UUID, ORDER, ENTRY, NOW))
+        raw = recording([report], endpoint="wss://demo-ws-api.binance.com/ws-api/v3")
+        code, text, messages = scrub(raw, name)
+        self.assertEqual((code, messages), (0, ""))
+        for value in ACCOUNT_VALUES:
+            self.assertNotIn(value, text)
+        frame = json.loads(json.loads(text)["events"][0]["raw"])
+        self.assertEqual(list(frame), ["subscriptionId", "event"])
+        self.assertEqual((frame["subscriptionId"], frame["event"]["q"]), (0, "0.00014000"))
+        self.assertEqual(problems(text, name), [])
+        self.assertIn("$.events[0].raw.event.i is not a stand-in", problems(raw, name))
+        # What is new, in the envelope or in the event, is still refused.
+        for old, new, place in (('"subscriptionId":0', '"subscriptionId":0,"zz":1', "zz"), ('"S":', '"zz":', "event.zz")):
+            code, text, messages = scrub(raw.replace(json.dumps(old)[1:-1], json.dumps(new)[1:-1]), name)
+            self.assertEqual((code, text), (1, ""))
+            self.assertIn(f"$.events[0].raw.{place} is not classified", messages)
+
+    def test_every_documented_field_of_a_spot_user_event_is_classified(self):
+        shapes = json.loads((checker.ROOT / "tests/fixtures/stream-shapes.json").read_text(encoding="utf-8"))
+        kinds = {"outboundAccountPosition", "balanceUpdate", "executionReport", "listStatus",
+                 "eventStreamTerminated", "externalLockUpdate"}
+        events = [case["response"] for case in shapes["cases"] if case["product"] == "spot"
+                  and case["operation"] in kinds and "future_evidence" not in case["variant"]]
+        self.assertEqual({event["e"] for event in events}, kinds)
+        for event in [*events, {"e": "serverShutdown", "E": 1, "T": 1}]:
+            with self.subTest(event=event["e"]):
+                found = problems(recording([json.dumps({"subscriptionId": 0, "event": event})]))
+                self.assertEqual([one for one in found if "classified" in one or "look like" in one], [])
+
     def test_running_out_of_stand_ins_is_an_error_not_a_repeat(self):
         for kind, values in (("identifier", "123456789"), ("amount", "123456789")):
             stand_ins = recordings.StandIns()

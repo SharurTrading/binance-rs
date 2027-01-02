@@ -153,7 +153,7 @@ def _table(*groups: dict) -> dict:
     return table
 
 
-FIELDS = _table(RULES["recording"], RULES["reply"])
+FIELDS = _table(RULES["recording"], RULES["envelope"], RULES["reply"])
 EVENTS = {kind: _table(groups) for kind, groups in RULES["events"].items()}
 SPELLINGS = {"", *EVENTS, *RULES["spellings"]}
 
@@ -281,7 +281,8 @@ class Scrubber:
         if kind == "public" and node.kind in ("object", "array"):
             self._container(node, path, event, prefix, edits)
         elif kind == "public" and (inner := embedded(node)) is not None:
-            # A frame kept as text starts afresh: its own kind says how to read it.
+            # A frame kept as text starts afresh: its own kind, or that of the event in its
+            # envelope, says how to read it.
             text = self._edit(node.value, inner, path, None, "")
             if text != node.value:
                 edits.append((node.start, node.end, json.dumps(text, ensure_ascii=False)))

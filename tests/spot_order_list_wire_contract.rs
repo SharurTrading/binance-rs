@@ -505,7 +505,8 @@ async fn a_ruled_out_list_is_never_written_to_an_open_websocket() {
     assert_eq!(server.await.unwrap()["id"], "allowed");
 }
 
-/// An execution report that Spot Demo sent, with stand-ins for its account data.
+/// An execution report that Spot Demo sent, without the envelope around it and with stand-ins for
+/// its account data.
 fn recorded_report(index: usize) -> Value {
     let recording: Value = serde_json::from_str(include_str!(
         "fixtures/demo-spot-execution-reports-2026-12-26.json"

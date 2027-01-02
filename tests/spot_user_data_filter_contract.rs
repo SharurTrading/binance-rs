@@ -228,7 +228,8 @@ async fn market_stream_delivers_every_shutdown_notice_with_what_it_states() {
         .unwrap()
         .streams_url(&url)
         .unwrap();
-    let stream = spot::Stream::diff_book_depth(&Symbol::new("BTCUSDT").unwrap(), "100ms").unwrap();
+    let stream =
+        spot::Stream::diff_book_depth(&Symbol::new("BTCUSDT").unwrap(), Some("100ms")).unwrap();
     let (mut events, driver) = spot::Streams::connect(config, &[stream]).await.unwrap();
     let driver = tokio::spawn(driver.run());
     let generation = events.generation();

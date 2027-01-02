@@ -2284,7 +2284,7 @@
       "operation": "indexPriceStream",
       "model": "binance_client::core_trading::coinm::stream_models::IndexPriceStreamEvent",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream",
-      "route": "/{pair}@indexPrice@{updateSpeed}",
+      "route": "/{pair}@indexPrice",
       "id": "stream-0044",
       "provenance": "current-schema-field-examples",
       "sources": [
@@ -4066,7 +4066,7 @@
       "operation": "indexPriceStream",
       "model": "binance_client::core_trading::coinm::stream_models::IndexPriceStreamEvent",
       "source": "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Index-Price-Stream",
-      "route": "/{pair}@indexPrice@{updateSpeed}",
+      "route": "/{pair}@indexPrice",
       "sources": [
         "https://developers.binance.com/legacy-docs/derivatives/coin-margined-futures/websocket-market-streams/Index-Price-Stream",
         "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-price-stream"

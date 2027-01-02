@@ -43,11 +43,6 @@ const TEXT: &[documented_numbers::Text] = &[
         &["act"],
         "an order type",
     ),
-    (
-        &["algoUpdate"],
-        &["spv", "splv"],
-        "a CHASE value without a documented unit (#179)",
-    ),
     (&["orderTradeUpdate"], &["er"], "an expiry reason"),
     (&["orderTradeUpdate"], &["M"], "an identity"),
     (&["listenKeyExpired"], &["E"], "milliseconds"),

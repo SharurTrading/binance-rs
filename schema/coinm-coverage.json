@@ -552,7 +552,7 @@
     },
     {
       "name": "IndexPriceStream",
-      "path": "/{pair}@indexPrice@{updateSpeed}",
+      "path": "/{pair}@indexPrice",
       "route": "market",
       "type": "IndexPriceStreamEvent"
     },

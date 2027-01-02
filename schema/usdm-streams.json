@@ -2562,7 +2562,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3s"
         }
       ],
       "requestBody": {
@@ -2750,7 +2751,8 @@
             "enum": [
               "1s"
             ]
-          }
+          },
+          "x-default-speed": "3s"
         }
       ],
       "requestBody": {
@@ -3454,7 +3456,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -3990,7 +3993,8 @@
               "100ms",
               "500ms"
             ]
-          }
+          },
+          "x-default-speed": "250ms"
         }
       ],
       "requestBody": {
@@ -5133,7 +5137,7 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
                 }
               },
               "spv": {
@@ -5143,8 +5147,9 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               },
               "splv": {
                 "type": "string",
@@ -5153,8 +5158,9 @@
                   "source": "https://bin.bnbstatic.com/static/dev-docs/html/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/1.0.0/schema.yaml",
                   "checked": "2026-12-12",
                   "issue": "https://github.com/SharurTrading/binance-rs/issues/179",
-                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). No page states a numeric unit or scale, so the value is retained exactly as the venue string; no CHASE request page documents how to place such an order."
-                }
+                  "reason": "The current official ws-streams schema lists this field on ALGO_UPDATE with the description recorded here and wire type string (spt example ChaseRatio; spv/splv example 0.01). spv and splv are exact decimals in the terms spt names, because no page states a unit; no CHASE request page documents how to place such an order."
+                },
+                "x-decimal": true
               }
             },
             "type": "object",

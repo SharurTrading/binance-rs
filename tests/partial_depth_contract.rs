@@ -257,7 +257,7 @@ fn zero_and_negative_level_prices_are_kept() {
 #[tokio::test]
 async fn a_malformed_spot_level_loses_only_its_event_and_names_the_level() {
     let symbol = Symbol::new("BNBBTC").unwrap();
-    let stream = spot::Stream::partial_book_depth(&symbol, "5", "100ms").unwrap();
+    let stream = spot::Stream::partial_book_depth(&symbol, "5", Some("100ms")).unwrap();
     loses_only_the_malformed_event!(
         spot,
         [&[stream]],
@@ -273,11 +273,11 @@ async fn a_malformed_spot_level_loses_only_its_event_and_names_the_level() {
 #[tokio::test]
 async fn a_malformed_usdm_level_loses_only_its_event_and_names_the_level() {
     let symbol = Symbol::new("BTCUSDT").unwrap();
-    let stream = usdm::Stream::partial_book_depth_streams(&symbol, "10", "100ms").unwrap();
+    let stream = usdm::Stream::partial_book_depth_streams(&symbol, "10", None).unwrap();
     loses_only_the_malformed_event!(
         usdm,
         [usdm::Route::Public, &[stream]],
-        "btcusdt@depth10@100ms",
+        "btcusdt@depth10",
         "partialBookDepthStreams",
         PartialBookDepthStreams,
         usdm_event(),
@@ -289,7 +289,7 @@ async fn a_malformed_usdm_level_loses_only_its_event_and_names_the_level() {
 #[tokio::test]
 async fn a_malformed_coinm_level_loses_only_its_event_and_names_the_level() {
     let symbol = Symbol::new("BTCUSD_200626").unwrap();
-    let stream = coinm::Stream::partial_book_depth_streams(&symbol, "20", "500ms").unwrap();
+    let stream = coinm::Stream::partial_book_depth_streams(&symbol, "20", Some("500ms")).unwrap();
     loses_only_the_malformed_event!(
         coinm,
         [&[stream]],

@@ -2436,7 +2436,7 @@ pub struct GetFundingRateInfoResponseItem {
 pub type GetFundingRateInfoResponse = Vec<GetFundingRateInfoResponseItem>;
 
 /// Exact response for `indexPriceKlineCandlestickData`.
-pub type IndexPriceKlineCandlestickDataResponse = Vec<Kline>;
+pub type IndexPriceKlineCandlestickDataResponse = Vec<super::wire::PriceKline>;
 
 /// Exact response for `klineCandlestickData`.
 pub type KlineCandlestickDataResponse = Vec<Kline>;
@@ -2646,7 +2646,7 @@ pub struct MarkPriceResponseVariant2Item {
 }
 
 /// Exact response for `markPriceKlineCandlestickData`.
-pub type MarkPriceKlineCandlestickDataResponse = Vec<Kline>;
+pub type MarkPriceKlineCandlestickDataResponse = Vec<super::wire::PriceKline>;
 
 /// Provider alternatives for `AssetIndexResponse`; no member is discarded.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -3027,7 +3027,7 @@ pub struct OrderBookResponse {
 }
 
 /// Exact response for `premiumIndexKlineData`.
-pub type PremiumIndexKlineDataResponse = Vec<Kline>;
+pub type PremiumIndexKlineDataResponse = Vec<super::wire::PriceKline>;
 
 /// Provider-native `QuarterlyContractSettlementPriceResponseItem` payload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -3703,7 +3703,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }
@@ -4285,7 +4286,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }
@@ -4953,7 +4955,8 @@
                         "type": "string"
                       }
                     ]
-                  }
+                  },
+                  "x-rust-type": "super::wire::PriceKline"
                 }
               }
             }

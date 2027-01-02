@@ -89,7 +89,8 @@ impl Fields {
     ///
     /// # Errors
     /// Refuses unknown names, duplicate tags, wrong types, invalid enums and
-    /// characters that would alter framing. Required fields are checked by `build`.
+    /// characters that would alter framing. A refused value is an [`Error::FixField`] with
+    /// its tag. Required fields are checked by `build`.
     pub fn with(mut self, name: &str, value: Value) -> Result<Self, Error> {
         let dict = dictionary(self.role)?;
         let meta = dict
@@ -248,6 +249,7 @@ impl Rules {
 }
 pub(super) struct Rule {
     pub name: String,
+    tag: u32,
     pub required: bool,
     pub group: Option<Rules>,
 }
@@ -322,7 +324,8 @@ impl Dictionary {
                     .fields
                     .get(&node.name)
                     .ok_or(Error::Configuration("FIX rule field"))?;
-                result.allowed.insert(tag(meta)?);
+                let tag = tag(meta)?;
+                result.allowed.insert(tag);
                 let group = if node.kind == "group" {
                     let group = self.compile(&node.children, components, true)?;
                     result.grouped.extend(&group.allowed);
@@ -333,6 +336,7 @@ impl Dictionary {
                 };
                 result.entries.push(Rule {
                     name: node.name.clone(),
+                    tag,
                     required,
                     group,
                 });
@@ -354,6 +358,11 @@ pub(super) fn dictionary(role: Role) -> Result<&'static Dictionary, Error> {
         .as_ref()
         .map_err(|_| Error::Configuration("FIX dictionary snapshot"))
 }
+/// The tag of a field that this client names itself.
+pub(super) fn native_tag(role: Role, name: &str) -> Result<u32, Error> {
+    let meta = dictionary(role)?.fields.get(name);
+    tag(meta.ok_or(Error::Configuration("FIX field definition"))?)
+}
 fn tag(n: &Node) -> Result<u32, Error> {
     n.attr("number")
         .and_then(|v| v.parse().ok())
@@ -367,8 +376,9 @@ fn failure(tag: Option<u32>, offset: usize, reason: &'static str) -> Error {
     }
 }
 
-pub(super) fn scalar(meta: &Node, text: &str) -> Result<Value, Error> {
-    let invalid = || failure(tag(meta).ok(), 0, "malformed native FIX value");
+const MALFORMED: &str = "malformed native FIX value";
+/// The typed value, or `None` when `text` is not one of the field's type.
+fn scalar(meta: &Node, text: &str) -> Option<Value> {
     let number = || {
         let digits = text
             .strip_prefix('-')
@@ -378,9 +388,9 @@ pub(super) fn scalar(meta: &Node, text: &str) -> Result<Value, Error> {
             || digits.bytes().filter(|b| *b == b'.').count() > 1
             || !digits.bytes().all(|b| b.is_ascii_digit() || b == b'.')
         {
-            return Err(invalid());
+            return None;
         }
-        Decimal::from_str_exact(text).map_err(|_| invalid())
+        Decimal::from_str_exact(text).ok()
     };
     // Quote-asset amounts, whatever numeric type the dictionary gives their tags.
     if matches!(
@@ -393,68 +403,64 @@ pub(super) fn scalar(meta: &Node, text: &str) -> Result<Value, Error> {
         meta.name.as_str(),
         "ClOrdID" | "OrigClOrdID" | "MDReqID" | "ClListID" | "OrigClListID" | "CancelClOrdID"
     ) {
-        return ClientId::new(text)
-            .map(Value::ClientId)
-            .map_err(|_| invalid());
+        return ClientId::new(text).map(Value::ClientId).ok();
     }
     if meta.name == "Symbol" || meta.name == "CounterSymbol" {
-        return Symbol::new(text).map(Value::Symbol).map_err(|_| invalid());
+        return Symbol::new(text).map(Value::Symbol).ok();
     }
     if meta.attr("type") == Some("CURRENCY") || meta.name == "MiscFeeCurr" {
-        return Asset::new(text).map(Value::Asset).map_err(|_| invalid());
+        return Asset::new(text).map(Value::Asset).ok();
     }
     if meta.attr("type") == Some("BOOLEAN") {
         return match text {
-            "Y" => Ok(Value::Boolean(true)),
-            "N" => Ok(Value::Boolean(false)),
-            _ => Err(invalid()),
+            "Y" => Some(Value::Boolean(true)),
+            "N" => Some(Value::Boolean(false)),
+            _ => None,
         };
     }
     if !meta.children.is_empty() {
         if meta.attr("type") == Some("CHAR") && (text.len() != 1 || !text.is_ascii()) {
-            return Err(invalid());
+            return None;
         }
         if meta.attr("type") == Some("INT") && text.parse::<i64>().is_err() {
-            return Err(invalid());
+            return None;
         }
-        return Ok(Value::Code(text.into()));
+        return Some(Value::Code(text.into()));
     }
     match meta.attr("type").unwrap_or("STRING") {
         "PRICE" => number().map(Value::Price),
         "QTY" => number().map(Value::Quantity),
         "AMT" => number().map(Value::Amount),
         "FLOAT" => number().map(Value::Decimal),
-        "INT" => text.parse().map(Value::Integer).map_err(|_| invalid()),
-        "LENGTH" | "SEQNUM" | "NUMINGROUP" => {
-            text.parse().map(Value::Unsigned).map_err(|_| invalid())
-        }
+        "INT" => text.parse().map(Value::Integer).ok(),
+        "LENGTH" | "SEQNUM" | "NUMINGROUP" => text.parse().map(Value::Unsigned).ok(),
         "BOOLEAN" => match text {
-            "Y" => Ok(Value::Boolean(true)),
-            "N" => Ok(Value::Boolean(false)),
-            _ => Err(invalid()),
+            "Y" => Some(Value::Boolean(true)),
+            "N" => Some(Value::Boolean(false)),
+            _ => None,
         },
-        "UTCTIMESTAMP" => Timestamp::parse(text)
-            .map(Value::Timestamp)
-            .map_err(|_| invalid()),
+        "UTCTIMESTAMP" => Timestamp::parse(text).map(Value::Timestamp).ok(),
         _ if meta.name.ends_with("ID")
             && !matches!(meta.name.as_str(), "SenderCompID" | "TargetCompID") =>
         {
-            WireId::new(text).map(Value::Id).map_err(|_| invalid())
+            WireId::new(text).map(Value::Id).ok()
         }
-        _ => Ok(Value::Text(SensitiveString::new(text))),
+        _ => Some(Value::Text(SensitiveString::new(text))),
     }
 }
 pub(super) fn validate_value(meta: &Node, value: &Value, outbound: bool) -> Result<(), Error> {
     if matches!(value, Value::Group(_)) && meta.attr("type") == Some("NUMINGROUP") {
         return Ok(());
     }
+    let tag = tag(meta)?;
+    let refusal = |reason| Error::FixField { tag, reason };
     let text = zeroize::Zeroizing::new(wire_value(value)?);
     if text.contains('\x01') || text.chars().any(char::is_control) {
-        return Err(Error::Validation("FIX field framing"));
+        return Err(refusal("FIX field framing"));
     }
-    let parsed = scalar(meta, &text)?;
+    let parsed = scalar(meta, &text).ok_or_else(|| refusal(MALFORMED))?;
     if std::mem::discriminant(&parsed) != std::mem::discriminant(value) {
-        return Err(Error::Validation("FIX field value type"));
+        return Err(refusal("FIX field value type"));
     }
     if outbound
         && !meta.children.is_empty()
@@ -463,7 +469,7 @@ pub(super) fn validate_value(meta: &Node, value: &Value, outbound: bool) -> Resu
             .iter()
             .any(|v| v.attr("enum") == Some(text.as_str()))
     {
-        return Err(Error::Validation("FIX enum value"));
+        return Err(refusal("FIX enum value"));
     }
     Ok(())
 }
@@ -485,6 +491,7 @@ pub(super) fn wire_value(v: &Value) -> Result<String, Error> {
         Value::Group(v) => Ok(v.len().to_string()),
     }
 }
+#[derive(Clone, Copy)]
 struct Token<'a> {
     tag: u32,
     text: &'a str,
@@ -498,27 +505,55 @@ fn tokens(bytes: &[u8]) -> Result<Vec<Token<'_>>, Error> {
         .unwrap_or(bytes)
         .split(|b| *b == 1)
     {
-        let text = std::str::from_utf8(raw).map_err(|_| failure(None, offset, "FIX UTF-8"))?;
-        let (t, text) = text
-            .split_once('=')
+        let separator = raw
+            .iter()
+            .position(|b| *b == b'=')
             .ok_or_else(|| failure(None, offset, "FIX field separator"))?;
-        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(failure(None, offset, "FIX tag digits"));
-        }
-        let tag = t
-            .parse()
-            .map_err(|_| failure(None, offset, "FIX tag digits"))?;
+        let (digits, text) = (&raw[..separator], &raw[separator + 1..]);
+        let tag = std::str::from_utf8(digits)
+            .ok()
+            .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|t| t.parse().ok())
+            .ok_or_else(|| failure(None, offset, "FIX tag digits"))?;
+        let text =
+            std::str::from_utf8(text).map_err(|_| failure(Some(tag), offset, "FIX UTF-8"))?;
         output.push(Token { tag, text, offset });
         offset += raw.len() + 1;
     }
     Ok(output)
 }
+/// The fields behind the header, and how far they are read.
+struct Body<'a> {
+    tokens: Vec<Token<'a>>,
+    next: usize,
+    /// Byte offset at which the fields end.
+    end: usize,
+}
+impl<'a> Body<'a> {
+    fn peek(&self) -> Option<Token<'a>> {
+        self.tokens.get(self.next).copied()
+    }
+    /// Where the part read so far ends: at the next field, or behind the last one.
+    fn offset(&self) -> usize {
+        self.peek().map_or(self.end, |next| next.offset)
+    }
+    fn remaining(&self) -> usize {
+        self.tokens.len().saturating_sub(self.next)
+    }
+}
+/// Byte offset of `BodyLength (9)`, which follows a fixed `BeginString (8)`.
+const BODY_LENGTH: usize = b"8=FIX.4.4\x01".len();
 /// Determine complete frame length without a fixed buffer capacity.
 pub(super) fn frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
     let prefix = b"8=FIX.4.4\x019=";
     let compare = bytes.len().min(prefix.len());
     if bytes[..compare] != prefix[..compare] {
-        return Err(failure(None, 0, "FIX begin/header order"));
+        let (tag, offset) = if bytes.starts_with(&prefix[..BODY_LENGTH]) {
+            (9, BODY_LENGTH)
+        } else {
+            (8, 0)
+        };
+        return Err(failure(Some(tag), offset, "FIX begin/header order"));
     }
     if bytes.len() < prefix.len() {
         return Ok(None);
@@ -534,19 +569,20 @@ pub(super) fn frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         .ok()
         .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
         .and_then(|v| v.parse::<usize>().ok())
-        .ok_or_else(|| failure(Some(9), prefix.len(), "FIX body length"))?;
+        .ok_or_else(|| failure(Some(9), BODY_LENGTH, "FIX body length"))?;
     let total = end
         .checked_add(1)
         .and_then(|v| v.checked_add(count))
         .and_then(|v| v.checked_add(7))
-        .ok_or_else(|| failure(Some(9), end, "FIX frame overflow"))?;
+        .ok_or_else(|| failure(Some(9), BODY_LENGTH, "FIX frame overflow"))?;
     Ok(Some(total))
 }
 /// Decode exactly one FIX 4.4 frame using the role's official dictionary.
 ///
 /// # Errors
+/// Returns [`Error::FixDecode`], which says where the fault is and names the field's tag.
 /// Refuses incorrect body length/checksum/header order, duplicates, two separators with no
-/// field between them, malformed financial fields, and missing required evidence. A text
+/// field between them, malformed fields, and missing required evidence. A text
 /// field with a tag and no value, such as `58=`, is not refused: it decodes as empty text.
 ///
 /// Refuses a repeating group with fewer or more entries than it states, an entry that does
@@ -560,33 +596,28 @@ pub(super) fn frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;
-    if bytes.len() != total || total < 7 {
-        return Err(failure(Some(9), bytes.len(), "FIX frame length mismatch"));
+    // A whole header is longer than the separator and the trailer checked below.
+    if bytes.len() != total || total < 8 {
+        return Err(failure(Some(9), BODY_LENGTH, "FIX frame length mismatch"));
     }
-    let trailer = &bytes[total - 7..];
-    let checksum = std::str::from_utf8(&trailer[3..6])
-        .ok()
-        .and_then(|v| v.parse::<u8>().ok());
-    if !trailer.starts_with(b"10=")
-        || trailer[6] != 1
-        || checksum
-            != Some(
-                bytes[..total - 7]
-                    .iter()
-                    .fold(0_u8, |sum, b| sum.wrapping_add(*b)),
-            )
-    {
-        return Err(failure(Some(10), total - 7, "FIX checksum"));
+    let end = total - 7;
+    let checksum = bytes[..end]
+        .iter()
+        .fold(0_u8, |sum, b| sum.wrapping_add(*b));
+    // The separator before the trailer belongs to the last field. Without it the trailer
+    // would be read as part of that field's value.
+    if bytes[end - 1..] != *format!("\x0110={checksum:03}\x01").as_bytes() {
+        return Err(failure(Some(10), end, "FIX checksum"));
     }
     let fields = tokens(bytes)?;
-    if fields.get(2).map(|f| f.tag) != Some(35) {
-        return Err(failure(Some(35), 0, "FIX message type order"));
+    if let Some(third) = fields.get(2).filter(|f| f.tag != 35) {
+        return Err(failure(Some(35), third.offset, "FIX message type order"));
     }
     let mut header = BTreeMap::new();
     let mut body = Vec::new();
     for t in fields {
         if matches!(t.tag, 8 | 9 | 10 | 35 | 49 | 56 | 34 | 52 | 25000) {
-            if header.insert(t.tag, t.text).is_some() {
+            if header.insert(t.tag, t).is_some() {
                 return Err(failure(Some(t.tag), t.offset, "duplicate FIX header"));
             }
         } else {
@@ -596,47 +627,60 @@ pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let h = |tag| {
         header
             .get(&tag)
-            .copied()
-            .ok_or_else(|| failure(Some(tag), 0, "missing FIX header"))
+            .ok_or_else(|| failure(Some(tag), end, "missing FIX header"))
     };
-    let kind = WireId::new(h(35)?)?;
-    if !h(34)?.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(failure(Some(34), 0, "FIX sequence digits"));
+    let malformed = |t: &Token<'_>, reason| failure(Some(t.tag), t.offset, reason);
+    let component = |t: &Token<'_>| {
+        CompId::new(t.text).map_err(|_| malformed(t, "malformed FIX session component"))
+    };
+    let (kind, sequence, time) = (h(35)?, h(34)?, h(52)?);
+    if !sequence.text.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(malformed(sequence, "FIX sequence digits"));
     }
     let header = Header {
-        sender: Some(CompId::new(h(49)?)?),
-        target: Some(CompId::new(h(56)?)?),
-        sequence: h(34)?
+        sender: Some(component(h(49)?)?),
+        target: Some(component(h(56)?)?),
+        sequence: sequence
+            .text
             .parse()
-            .map_err(|_| failure(Some(34), 0, "FIX sequence range"))?,
-        sending_time: Timestamp::parse(h(52)?)?,
+            .map_err(|_| malformed(sequence, "FIX sequence range"))?,
+        sending_time: Timestamp::parse(time.text)
+            .map_err(|_| malformed(time, "malformed FIX sending time"))?,
     };
+    let kind = WireId::new(kind.text).map_err(|_| malformed(kind, "malformed FIX message type"))?;
     let dict = dictionary(role)?;
     let empty = Rules::default();
     let rules = dict.messages.get(kind.as_str()).unwrap_or(&empty);
-    let mut cursor = 0;
-    let body = parse_fields(role, dict, rules, &body, &mut cursor, None)?;
-    validate_required(rules, &body)?;
-    Ok(Message { header, kind, body })
+    let mut body = Body {
+        tokens: body,
+        next: 0,
+        end,
+    };
+    let fields = parse_fields(role, dict, rules, &mut body, None)?;
+    Ok(Message {
+        header,
+        kind,
+        body: fields,
+    })
 }
 /// An entry beyond the stated count, or a field that lost its group.
 fn outside_group(t: &Token<'_>) -> Error {
     failure(Some(t.tag), t.offset, "FIX group field outside its group")
 }
+/// Read one message, or one entry of a group, and check that no required field is missing.
 fn parse_fields(
     role: Role,
     dict: &Dictionary,
     rules: &Rules,
-    tokens: &[Token<'_>],
-    cursor: &mut usize,
+    body: &mut Body<'_>,
     delimiter: Option<u32>,
 ) -> Result<Fields, Error> {
     let mut fields = Fields::new(role);
-    while let Some(t) = tokens.get(*cursor) {
+    while let Some(t) = body.peek() {
         // Checked before the entry can end: a field spilled from a nested group would end it
         // too, and a required field behind the spill would then be reported as missing.
         if rules.only_in_group(t.tag) {
-            return Err(outside_group(t));
+            return Err(outside_group(&t));
         }
         if !fields.values.is_empty()
             && (delimiter == Some(t.tag)
@@ -649,7 +693,7 @@ fn parse_fields(
         if fields.values.iter().any(|f| f.tag == t.tag) {
             return Err(failure(Some(t.tag), t.offset, "duplicate FIX field"));
         }
-        *cursor += 1;
+        body.next += 1;
         let name = dict.by_tag.get(&t.tag).cloned();
         let meta = name.as_ref().and_then(|n| dict.fields.get(n));
         let group = rules
@@ -662,7 +706,7 @@ fn parse_fields(
                 .text
                 .parse::<usize>()
                 .map_err(|_| failure(Some(t.tag), t.offset, "FIX group count"))?;
-            if count > tokens.len().saturating_sub(*cursor) {
+            if count > body.remaining() {
                 return Err(failure(Some(t.tag), t.offset, "truncated FIX group"));
             }
             // The FIX page and the dictionary order the fields of an entry differently, so
@@ -671,9 +715,9 @@ fn parse_fields(
             let mut delimiter = None;
             let mut entries = Vec::new();
             for _ in 0..count {
-                let next = tokens.get(*cursor);
+                let next = body.peek();
                 if let Some(next) = next.filter(|next| group.only_in_group(next.tag)) {
-                    return Err(outside_group(next));
+                    return Err(outside_group(&next));
                 }
                 let first = next
                     .map(|next| next.tag)
@@ -683,13 +727,11 @@ fn parse_fields(
                     })
                     .ok_or_else(|| failure(Some(t.tag), t.offset, "missing FIX group delimiter"))?;
                 delimiter = Some(first);
-                let entry = parse_fields(role, dict, group, tokens, cursor, delimiter)?;
-                validate_required(group, &entry)?;
-                entries.push(entry);
+                entries.push(parse_fields(role, dict, group, body, delimiter)?);
             }
             Value::Group(entries)
         } else if let Some(meta) = meta {
-            scalar(meta, t.text)?
+            scalar(meta, t.text).ok_or_else(|| failure(Some(t.tag), t.offset, MALFORMED))?
         } else {
             Value::Text(SensitiveString::new(t.text))
         };
@@ -699,15 +741,18 @@ fn parse_fields(
             value,
         });
     }
-    Ok(fields)
-}
-pub(super) fn validate_required(rules: &Rules, fields: &Fields) -> Result<(), Error> {
-    for r in &rules.entries {
-        if r.required && fields.get(&r.name).is_none() {
-            return Err(failure(None, 0, "missing required FIX field"));
-        }
+    match missing_required(rules, &fields) {
+        Some(tag) => Err(failure(Some(tag), body.offset(), MISSING)),
+        None => Ok(fields),
     }
-    Ok(())
+}
+pub(super) const MISSING: &str = "missing required FIX field";
+/// The tag of the first required field that `fields` lacks.
+pub(super) fn missing_required(rules: &Rules, fields: &Fields) -> Option<u32> {
+    let mut required = rules.entries.iter().filter(|rule| rule.required);
+    required
+        .find(|rule| fields.get(&rule.name).is_none())
+        .map(|rule| rule.tag)
 }
 /// Decode one little-endian SOFH-framed FIX SBE response in schema 1:2, or in a newer
 /// version of schema 1. What that version appends to a block or a message is skipped;
@@ -715,54 +760,58 @@ pub(super) fn validate_required(rules: &Rules, fields: &Fields) -> Result<(), Er
 /// enumerated value other than a boolean arrives as [`Value::Code`], listed in 1:2 or not.
 ///
 /// # Errors
+/// Returns [`Error::BinaryDecode`] for a message that does not follow its schema, and
+/// [`Error::FixDecode`] for a wrong SOFH or a value that its FIX field cannot hold.
 /// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
 /// truncation, malformed native field values and financial overflow. In a newer version it
 /// also refuses an empty first variable data element with unread bytes at the end, because
 /// an unknown group may have been read as that data. No checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
-    let prefix: [u8; 6] = bytes
-        .get(..6)
-        .ok_or_else(|| failure(None, 0, "truncated SOFH"))?
-        .try_into()
-        .map_err(|_| failure(None, 0, "SOFH width"))?;
-    let size = u32::from_le_bytes([prefix[0], prefix[1], prefix[2], prefix[3]]);
-    if usize::try_from(size).ok() != Some(bytes.len())
-        || u16::from_le_bytes([prefix[4], prefix[5]]) != 0xeb50
-    {
-        return Err(failure(None, 0, "SOFH length/encoding"));
+    /// The framing header, which the offsets that the schema reader gives do not count.
+    const FRAMING: usize = 6;
+    /// Byte offsets of the message header fields that stand for FIX fields.
+    const TEMPLATE: usize = 8;
+    const SEQUENCE: usize = 14;
+    const SENDING_TIME: usize = 18;
+    let (framing, message) = bytes
+        .split_first_chunk::<FRAMING>()
+        .ok_or_else(|| failure(None, bytes.len(), "truncated SOFH"))?;
+    let size = u32::from_le_bytes([framing[0], framing[1], framing[2], framing[3]]);
+    if usize::try_from(size).ok() != Some(bytes.len()) {
+        return Err(failure(None, 0, "SOFH length"));
+    }
+    if u16::from_le_bytes([framing[4], framing[5]]) != 0xeb50 {
+        return Err(failure(None, 4, "SOFH encoding"));
     }
     // A binary Logon contains API key and signature fields, so the projection is zeroized as
     // well as the raw framing buffer, including on an early error while projecting it.
-    let mut value = zeroized(crate::core_trading::spot::sbe::schema::decode_fix_value(
-        &bytes[6..],
-    )?);
+    let (value, starts) = crate::core_trading::spot::sbe::schema::decode_fix_value(message)?;
+    let mut value = zeroized(value);
     let map = value
         .as_object_mut()
-        .ok_or_else(|| failure(None, 6, "FIX SBE body"))?;
+        .ok_or_else(|| failure(None, FRAMING, "FIX SBE body"))?;
     let sequence = map
         .remove("MsgSeqNum")
         .and_then(|v| v.as_u64())
         .and_then(|v| u32::try_from(v).ok())
-        .ok_or_else(|| failure(Some(34), 6, "FIX SBE sequence"))?;
-    let sending_time = Timestamp::from_micros(
-        map.remove("SendingTime")
-            .and_then(|v| v.as_i64())
-            .ok_or_else(|| failure(Some(52), 6, "FIX SBE sending time"))?,
-    )?;
-    let kind = WireId::new(
-        map.remove("MsgType")
-            .and_then(|v| v.as_str().map(str::to_owned))
-            .ok_or_else(|| failure(Some(35), 6, "FIX SBE message type"))?,
-    )?;
-    let template = u16::from_le_bytes(
-        bytes
-            .get(8..10)
-            .ok_or_else(|| failure(None, 8, "FIX SBE template"))?
-            .try_into()
-            .map_err(|_| failure(None, 8, "FIX SBE template width"))?,
-    );
+        .ok_or_else(|| failure(Some(34), SEQUENCE, "FIX SBE sequence"))?;
+    let sending_time = map
+        .remove("SendingTime")
+        .and_then(|v| v.as_i64())
+        .and_then(|v| Timestamp::from_micros(v).ok())
+        .ok_or_else(|| failure(Some(52), SENDING_TIME, "FIX SBE sending time"))?;
+    let kind = map
+        .remove("MsgType")
+        .and_then(|v| WireId::new(v.as_str()?).ok())
+        .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE message type"))?;
+    let template = bytes
+        .get(TEMPLATE..)
+        .and_then(|header| header.first_chunk())
+        .map(|template| u16::from_le_bytes(*template))
+        .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE template"))?;
     let node = crate::core_trading::spot::sbe::schema::fix_node(template)?;
-    let body = project_sbe(role, &node.children, map)?;
+    let mut starts = starts.into_iter().map(|start| start + FRAMING);
+    let body = project_sbe(role, &node.children, map, &mut starts)?;
     // SBE headers omit component IDs. Their authority comes from the authenticated
     // session; standalone decoding explicitly records this omission as None later.
     let header = Header {
@@ -782,14 +831,20 @@ fn is_enumeration(field: &Node) -> Result<bool, Error> {
     let schema = crate::core_trading::spot::sbe::schema::fix_schema()?;
     Ok(schema.type_node(name)?.kind == "enum")
 }
+/// Give decoded binary fields their FIX types. `starts` holds the byte offset of every field
+/// the reader came to, in this order and with those that have no value.
 fn project_sbe(
     role: Role,
     nodes: &[Node],
     map: &serde_json::Map<String, serde_json::Value>,
+    starts: &mut impl Iterator<Item = usize>,
 ) -> Result<Fields, Error> {
     let dict = dictionary(role)?;
     let mut fields = Fields::new(role);
     for node in nodes {
+        let start = starts
+            .next()
+            .ok_or(Error::Configuration("FIX SBE field order"))?;
         let name = &node.name;
         let Some(value) = map.get(name) else {
             continue;
@@ -801,6 +856,7 @@ fn project_sbe(
             .attr("id")
             .and_then(|id| id.parse::<u32>().ok())
             .ok_or(Error::Configuration("FIX SBE field tag"))?;
+        let refusal = |reason| failure(Some(native_tag), start, reason);
         let meta = dict
             .by_tag
             .get(&native_tag)
@@ -815,23 +871,20 @@ fn project_sbe(
                             &node.children,
                             entry
                                 .as_object()
-                                .ok_or_else(|| failure(None, 0, "FIX SBE group entry"))?,
+                                .ok_or_else(|| refusal("FIX SBE group entry"))?,
+                            starts,
                         )
                     })
                     .collect::<Result<_, Error>>()?,
             )
         } else if node.attr("type") == Some("utcTimestampUs") {
-            Value::Timestamp(Timestamp::from_micros(
-                value
-                    .as_i64()
-                    .ok_or_else(|| failure(Some(native_tag), 0, "FIX SBE timestamp"))?,
-            )?)
+            value
+                .as_i64()
+                .and_then(|micros| Timestamp::from_micros(micros).ok())
+                .map(Value::Timestamp)
+                .ok_or_else(|| refusal("FIX SBE timestamp"))?
         } else if node.attr("type") == Some("durationUs") {
-            Value::DurationMicros(
-                value
-                    .as_u64()
-                    .ok_or_else(|| failure(Some(native_tag), 0, "FIX SBE duration"))?,
-            )
+            Value::DurationMicros(value.as_u64().ok_or_else(|| refusal("FIX SBE duration"))?)
         } else if let Some(meta) = meta {
             if let Some(boolean) = value.as_bool() {
                 let text = if meta.attr("type") == Some("BOOLEAN") {
@@ -841,23 +894,24 @@ fn project_sbe(
                 } else {
                     "0"
                 };
-                scalar(meta, text)?
+                scalar(meta, text)
             } else {
                 let text = zeroize::Zeroizing::new(
                     value
                         .as_str()
                         .map_or_else(|| value.to_string(), str::to_owned),
                 );
-                scalar(meta, &text)?
+                scalar(meta, &text)
             }
+            .ok_or_else(|| refusal(MALFORMED))?
         } else if node.attr("exponent").is_some() {
             Value::Decimal(
                 Decimal::from_str_exact(
                     value
                         .as_str()
-                        .ok_or_else(|| failure(Some(native_tag), 0, "FIX SBE decimal text"))?,
+                        .ok_or_else(|| refusal("FIX SBE decimal text"))?,
                 )
-                .map_err(|_| failure(Some(native_tag), 0, "FIX SBE financial overflow"))?,
+                .map_err(|_| refusal("FIX SBE financial overflow"))?,
             )
         } else if let (Some(code), true) = (value.as_str(), is_enumeration(node)?) {
             Value::Code(code.into())
@@ -909,12 +963,15 @@ mod tests {
         )
         .unwrap();
         let rules = dict.messages.get("T").unwrap();
-        let input = tokens(b"100=2\x01101=11\x01102=12\x01101=21\x01103=99\x01").unwrap();
-        let mut cursor = 0;
-        let fields =
-            parse_fields(Role::OrderEntry, &dict, rules, &input, &mut cursor, None).unwrap();
-        validate_required(rules, &fields).unwrap();
-        assert_eq!(cursor, input.len());
+        let input = b"100=2\x01101=11\x01102=12\x01101=21\x01103=99\x01";
+        let mut body = Body {
+            tokens: tokens(input).unwrap(),
+            next: 0,
+            end: input.len(),
+        };
+        let fields = parse_fields(Role::OrderEntry, &dict, rules, &mut body, None).unwrap();
+        assert_eq!(missing_required(rules, &fields), None);
+        assert_eq!(body.remaining(), 0);
         assert_eq!(fields.get("Tail"), Some(&Value::Integer(99)));
         let Some(Value::Group(entries)) = fields.get("Entries") else {
             panic!("native group")
@@ -924,11 +981,12 @@ mod tests {
         assert_eq!(entries[1].get("First"), Some(&Value::Integer(21)));
         assert_eq!(entries[1].get("Optional"), None);
         let group = rules.entries[0].group.as_ref().unwrap();
-        assert!(validate_required(group, &Fields::new(Role::OrderEntry)).is_err());
+        let empty = Fields::new(Role::OrderEntry);
+        assert_eq!(missing_required(group, &empty), Some(101));
         let without_tail = Fields {
             role: fields.role,
             values: fields.values[..1].to_vec(),
         };
-        assert!(validate_required(rules, &without_tail).is_err());
+        assert_eq!(missing_required(rules, &without_tail), Some(103));
     }
 }

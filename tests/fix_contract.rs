@@ -519,7 +519,10 @@ fn quote_notional_limit_is_a_quote_amount_for_buy_orders_that_may_take() {
     let notional = Value::Amount("250.5".parse().unwrap());
     assert!(matches!(
         limit("1").field("QuoteNotionalLimit", Value::Price("250.5".parse().unwrap())),
-        Err(Error::Validation("FIX field value type"))
+        Err(Error::FixField {
+            tag: 25057,
+            reason: "FIX field value type"
+        })
     ));
     let order = limit("1")
         .field("TimeInForce", Value::Code("1".into()))

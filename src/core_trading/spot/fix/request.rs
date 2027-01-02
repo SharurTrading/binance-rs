@@ -3,7 +3,10 @@
 
 use super::{
     Fields, Header, Role, Value,
-    codec::{Dictionary, Rules, dictionary, validate_required, validate_value, wire_value},
+    codec::{
+        Dictionary, MISSING, Rules, dictionary, missing_required, native_tag, validate_value,
+        wire_value,
+    },
     order_fields, order_lists,
 };
 use crate::{Decimal, Error};
@@ -157,7 +160,9 @@ impl RequestBuilder {
     /// Refuses role mismatch, missing caller identities, contradictory quantities,
     /// unsupported enum values, malformed list/trigger relationships, fields that the type
     /// of the order does not have, order lists whose orders or sides the venue does not
-    /// document, a `MarketDepth` outside 1 to 7,500, and invalid money.
+    /// document, a `MarketDepth` outside 1 to 7,500, and invalid money. When the message or
+    /// the type of the order needs a field that is missing, the refusal is an
+    /// [`Error::FixField`] with the tag of that field.
     pub fn build(self) -> Result<Request, Error> {
         if self.kind.mutation() && self.fields.role != Role::OrderEntry {
             return Err(Error::Validation("FIX execution requires order entry role"));
@@ -194,7 +199,12 @@ pub(super) fn validate_fields(
     rules: &Rules,
     fields: &Fields,
 ) -> Result<(), Error> {
-    validate_required(rules, fields)?;
+    if let Some(tag) = missing_required(rules, fields) {
+        return Err(Error::FixField {
+            tag,
+            reason: MISSING,
+        });
+    }
     for field in &fields.values {
         let name = field
             .name
@@ -239,10 +249,13 @@ fn positive(fields: &Fields, name: &str) -> Result<(), Error> {
     }
 }
 fn require(fields: &Fields, names: &[&str]) -> Result<(), Error> {
-    if names.iter().any(|n| fields.get(n).is_none()) {
-        return Err(Error::Validation("missing conditional FIX field"));
+    match names.iter().find(|n| fields.get(n).is_none()) {
+        Some(name) => Err(Error::FixField {
+            tag: native_tag(fields.role, name)?,
+            reason: "missing conditional FIX field",
+        }),
+        None => Ok(()),
     }
-    Ok(())
 }
 pub(super) fn order(fields: &Fields) -> Result<(), Error> {
     let quote = fields.get("CashOrderQty").is_some();

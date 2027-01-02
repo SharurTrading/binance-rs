@@ -159,11 +159,17 @@ fn without(order: &Fields, missing: &str) -> Fields {
         })
 }
 
+/// The refusal of an order without a field that its type needs, with the tag of that field.
+const NO_PRICE: &str = "missing conditional FIX field 44";
+const NO_TIME_IN_FORCE: &str = "missing conditional FIX field 59";
+
 fn assert_refused(answer: &Result<Request, Error>, reason: &str) {
-    assert!(
-        matches!(answer, Err(Error::Validation(found)) if *found == reason),
-        "{reason}: {answer:?}"
-    );
+    let found = match answer {
+        Err(Error::Validation(found)) => Some((*found).to_owned()),
+        Err(Error::FixField { tag, reason }) => Some(format!("{reason} {tag}")),
+        _ => None,
+    };
+    assert_eq!(found.as_deref(), Some(reason), "{answer:?}");
 }
 
 /// The change log entry of 2024-12-09 names `NewOrderList <E>` among the requests that take
@@ -412,8 +418,8 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
         for (position, order) in orders.iter().enumerate() {
             for (field, reason) in [
                 ("OrderQty", "FIX base quantity xor quote spend required"),
-                ("Price", "missing conditional FIX field"),
-                ("TimeInForce", "missing conditional FIX field"),
+                ("Price", NO_PRICE),
+                ("TimeInForce", NO_TIME_IN_FORCE),
                 (
                     "TriggerPrice",
                     "FIX trigger price or trailing delta required",
@@ -424,11 +430,7 @@ fn a_list_is_refused_when_any_one_of_its_orders_lacks_a_field() {
                 }
                 let mut orders = orders.clone();
                 orders[position] = without(order, field);
-                let answer = list(contingency, opo, &orders);
-                assert!(
-                    matches!(&answer, Err(Error::Validation(found)) if *found == reason),
-                    "{name} order {position} without {field}: {answer:?}"
-                );
+                assert_refused(&list(contingency, opo, &orders), reason);
             }
         }
     }
@@ -525,7 +527,7 @@ fn an_iceberg_that_names_a_time_in_force_names_gtc_alone_and_in_a_list() {
 /// `TimeInForce (59)`. Every other limit or stop-limit order has to state the field.
 #[test]
 fn only_a_limit_maker_iceberg_leaves_its_time_in_force_out() {
-    const MISSING: Option<&str> = Some("missing conditional FIX field");
+    const MISSING: Option<&str> = Some(NO_TIME_IN_FORCE);
     for (order, refusal) in [
         (plain(SELL, LIMIT_MAKER), None),
         (plain(SELL, PEGGED_LIMIT_MAKER), None),

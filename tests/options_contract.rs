@@ -607,30 +607,67 @@ fn options_open_interest_reads_the_same_amount_from_rest() {
     );
 }
 
+/// A `WideDecimal` is only wider than a `Decimal`: it reads every form in which any other Options
+/// amount may come, here the open interest in contracts beside it.
 #[test]
-fn a_wide_decimal_is_a_plain_decimal_number_as_text() {
-    use options::wire::WideDecimal;
-    for number in ["0", "-1.5", "0.10", "123456789012345678901234567890.1"] {
-        let read: WideDecimal = serde_json::from_value(json!(number)).unwrap();
-        assert_eq!(read.as_str(), number);
+fn a_wide_decimal_reads_every_form_of_a_decimal_and_refuses_what_is_no_number() {
+    use options::rest_models::OpenInterestResponse;
+    let reply = |contracts: &str, usd: &str| {
+        serde_json::from_str::<OpenInterestResponse>(&format!(
+            r#"[{{"symbol":"BTC-270326-58000-C","sumOpenInterest":{contracts},"sumOpenInterestUsd":{usd},"timestamp":"1"}}]"#
+        ))
+    };
+    for number in [
+        "0", "-1.5", "0.10", "+1", "1.", ".5", "0E-9", "1E+3", "1.2E-7", "1e5",
+    ] {
+        let text = format!("\"{number}\"");
+        let row = &reply(&text, &text).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), number);
+        let read = row.sum_open_interest_usd.to_decimal();
+        assert_eq!(read, Some(row.sum_open_interest), "{number}");
+    }
+    // A JSON number keeps its digits too, and its exponent in one spelling.
+    for (number, kept) in [
+        ("0", "0"),
+        ("-12.50", "-12.50"),
+        ("1E3", "1e+3"),
+        ("1.2e-7", "1.2e-7"),
+    ] {
+        let row = &reply(number, number).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), kept);
+        let read = row.sum_open_interest_usd.to_decimal();
+        assert_eq!(read, Some(row.sum_open_interest), "{number}");
+    }
+    for wide in [
+        "\"123456789012345678901234567890.1\"",
+        "123456789012345678901234567890.1",
+        "\"1E-40\"",
+    ] {
+        assert!(reply(wide, "0").is_err(), "{wide}");
+        let row = &reply("0", wide).unwrap()[0];
+        assert_eq!(row.sum_open_interest_usd.as_str(), wide.trim_matches('"'));
+        assert_eq!(row.sum_open_interest_usd.to_decimal(), None, "{wide}");
     }
     for other in [
         json!(""),
         json!("-"),
         json!("."),
-        json!("1."),
-        json!(".5"),
         json!("1.2.3"),
-        json!("+1"),
-        json!("1e5"),
+        json!("--1"),
+        json!("1e"),
+        json!("e5"),
+        json!("1e5.0"),
+        json!("1e+-5"),
         json!("NaN"),
         json!(" 1"),
         json!("\u{661}"),
-        json!(1.5),
+        json!(true),
+        json!([1]),
         json!(null),
     ] {
-        let refused = serde_json::from_value::<WideDecimal>(other.clone());
-        assert!(refused.is_err(), "{other}");
+        let other = other.to_string();
+        assert!(reply(&other, "0").is_err(), "{other}");
+        assert!(reply("0", &other).is_err(), "{other}");
     }
 }
 

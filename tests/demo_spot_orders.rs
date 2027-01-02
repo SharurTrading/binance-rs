@@ -12,8 +12,10 @@
 //! Every probe cancels its orders and sells what it bought, whatever the outcome, and fails
 //! unless the venue then shows no open order and the BTC that the account held before. Less
 //! than one lot step cannot be sold and stays. A balance that the venue does not state is not
-//! that proof. The rule is in `tests/support/close_out.rs`, which tests it without
-//! credentials, in normal CI.
+//! that proof. The rule is in `tests/support/close_out.rs`.
+//!
+//! Normal CI runs every probe here from its first request to its cleanup, without credentials,
+//! against the loopback venue of `tests/support/spot_venue.rs`.
 
 #![cfg(test)]
 
@@ -21,11 +23,15 @@
 mod close_out;
 #[path = "support/ed25519.rs"]
 mod ed25519;
+#[path = "support/loopback.rs"]
+mod loopback;
 #[path = "support/order_probe.rs"]
 mod order_probe;
+#[path = "support/spot_venue.rs"]
+mod spot_venue;
 
 use binance_client::{
-    AccountKey, Credentials, Decimal, Error, Outcome, RequestId, Symbol,
+    AccountKey, Credentials, Decimal, Error, Outcome, RequestId, Symbol, WeightPools,
     spot::{
         self, ClientOrderId,
         fix::{
@@ -42,7 +48,8 @@ use binance_client::{
         ws_requests::{OrderCancel, OrderPlace},
     },
 };
-use close_out::{Holdings, close_out, holding};
+use close_out::{Holdings, PAUSE, close_out, holding};
+use spot_venue::{Refuses, SpotVenue};
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -70,15 +77,40 @@ fn order_id(name: &str) -> ClientOrderId {
     ClientOrderId::new(format!("{name}-{now}")).expect("a client order ID")
 }
 
-/// The REST, WebSocket API and FIX orders of one probe count against one account.
-fn account() -> AccountKey {
-    AccountKey::new("probe")
+/// Where a probe runs: on Demo, or offline on the loopback venue.
+struct Site {
+    /// For REST and the WebSocket API.
+    spot: spot::Config,
+    credentials: Credentials,
+    fix: AccountBudgets,
+    fix_endpoint: String,
+    /// How long a cleanup waits between two reads.
+    pause: Duration,
+    /// How long a FIX session listens once its working order has filled.
+    settled: Duration,
 }
 
-fn config(credentials: Credentials) -> spot::Config {
-    spot::Config::new_for_account(spot::Environment::Demo, &account())
-        .expect("a configuration")
-        .credentials(credentials)
+impl Site {
+    /// The REST, WebSocket API and FIX orders of one probe count against one account.
+    fn demo(credentials: Credentials) -> Self {
+        let account = AccountKey::new("probe");
+        let spot = spot::Config::new_for_account(spot::Environment::Demo, &account);
+        let fix = AccountBudgets::new_for_account(spot::Environment::Demo, &account);
+        Self {
+            spot: spot
+                .expect("a configuration")
+                .credentials(credentials.clone()),
+            credentials,
+            fix: fix.expect("the budgets of the account"),
+            fix_endpoint: "tls://demo-fix-oe.binance.com:9000".to_owned(),
+            pause: PAUSE,
+            settled: Duration::from_secs(5),
+        }
+    }
+
+    fn rest(&self) -> spot::RestClient {
+        spot::RestClient::new(self.spot.clone()).expect("a client")
+    }
 }
 
 /// The BTC of the account, free or locked; `None` where the venue stated none. This read lists
@@ -118,7 +150,11 @@ async fn begin(client: &spot::RestClient) -> Result<Decimal, String> {
 }
 
 /// Cancels what rests, sells what was bought, and says what is left unless that is nothing.
-async fn owned_cleanup(client: &spot::RestClient, start: Decimal) -> Result<(), String> {
+async fn owned_cleanup(
+    client: &spot::RestClient,
+    start: Decimal,
+    pause: Duration,
+) -> Result<(), String> {
     // The venue refuses this when no order is open, so only the reads of `close_out` decide.
     let cancelled = client
         .delete_open_orders(&DeleteOpenOrders::new().symbol(symbol()), deadline())
@@ -132,7 +168,7 @@ async fn owned_cleanup(client: &spot::RestClient, start: Decimal) -> Result<(), 
             .new_client_order_id(order_id("close"));
         client.new_order(&order, deadline()).await.map(drop)
     };
-    close_out(async || holdings(client, start).await, sell)
+    close_out(pause, async || holdings(client, start).await, sell)
         .await
         .map_err(|left| format!("{left}, cancel {:?}", cancelled.err()))
 }
@@ -153,7 +189,9 @@ fn resting_price(bid: Decimal) -> Decimal {
     (bid * decimal("0.9")).floor()
 }
 
-/// A post-only iceberg that names no time in force.
+/// A post-only iceberg that names no time in force. It asks for `FULL`, because the venue
+/// answers a `LIMIT_MAKER` with an `ACK` otherwise, which states neither a status nor a time in
+/// force: <https://developers.binance.com/en/docs/products/spot/rest-api#new-order-trade>
 fn iceberg(price: Decimal) -> NewOrder {
     NewOrder::new()
         .symbol(symbol())
@@ -163,6 +201,7 @@ fn iceberg(price: Decimal) -> NewOrder {
         .iceberg_qty(decimal("0.001"))
         .price(price)
         .new_client_order_id(order_id("iceberg"))
+        .response_type("FULL")
 }
 
 /// Places the iceberg and prints what the venue made of it. A refusal is an answer too.
@@ -193,10 +232,14 @@ async fn place_iceberg(client: &spot::RestClient) -> Result<(), Error> {
 #[tokio::test]
 #[ignore = "places a Demo order; explicitly invoked only"]
 async fn limit_maker_iceberg_without_a_time_in_force() -> Result<(), String> {
-    let client = spot::RestClient::new(config(order_probe::credentials())).expect("a client");
+    run_iceberg(&Site::demo(order_probe::credentials())).await
+}
+
+async fn run_iceberg(site: &Site) -> Result<(), String> {
+    let client = site.rest();
     let start = begin(&client).await?;
     let answer = place_iceberg(&client).await;
-    owned_cleanup(&client, start).await?;
+    owned_cleanup(&client, start, site.pause).await?;
     answer.map_err(|error| format!("{error:?}"))
 }
 
@@ -209,7 +252,8 @@ fn same(asked: &OrderEcho, read: &OrderEcho) -> Result<(), Error> {
     }
 }
 
-/// Places and cancels one post-only order on each SBE transport, and reads the replies.
+/// Places and cancels one post-only order on each SBE transport, and reads the replies. Both
+/// orders ask for `FULL`, as [`iceberg`] does: an `ACK` states no price.
 async fn order_in_sbe(
     rest: &spot::RestClient,
     socket: &spot::WsClient,
@@ -222,7 +266,8 @@ async fn order_in_sbe(
         .type_value("LIMIT_MAKER")
         .quantity(quantity)
         .price(price)
-        .new_client_order_id(id.clone());
+        .new_client_order_id(id.clone())
+        .response_type("FULL");
     let placed = rest.new_order(&order, deadline()).await?.data;
     println!("REST place: {:?}, {:?}", placed.status, placed.type_value);
     let cancel = DeleteOrder::new()
@@ -242,7 +287,8 @@ async fn order_in_sbe(
         .type_value("LIMIT_MAKER")
         .quantity(quantity)
         .price(price)
-        .new_client_order_id(id.clone());
+        .new_client_order_id(id.clone())
+        .response_type("FULL");
     let placed = socket
         .order_place(&order, RequestId::new("place")?, deadline())
         .await?
@@ -266,19 +312,22 @@ async fn order_in_sbe(
 #[tokio::test]
 #[ignore = "places Demo orders; explicitly invoked only"]
 async fn order_replies_in_sbe() -> Result<(), String> {
-    let config = config(order_probe::credentials());
-    let client = spot::RestClient::new(config.clone()).expect("a client");
-    let rest = spot::RestClient::new_sbe(config.clone()).expect("an SBE client");
-    let (socket, mut events, driver) = spot::WsClient::connect_sbe(config)
+    run_sbe(&Site::demo(order_probe::credentials())).await
+}
+
+async fn run_sbe(site: &Site) -> Result<(), String> {
+    let client = site.rest();
+    let rest = spot::RestClient::new_sbe(site.spot.clone()).expect("an SBE client");
+    let start = begin(&client).await?;
+    let (socket, mut events, driver) = spot::WsClient::connect_sbe(site.spot.clone())
         .await
         .map_err(|error| format!("{error:?}"))?;
     let driver = tokio::spawn(driver.run());
-    let start = begin(&client).await?;
     let answer = match market(&client).await {
         Ok((bid, _)) => order_in_sbe(&rest, &socket, resting_price(bid)).await,
         Err(error) => Err(error),
     };
-    let cleaned = owned_cleanup(&client, start).await;
+    let cleaned = owned_cleanup(&client, start, site.pause).await;
     let closed = socket.close().await;
     while events.recv().await.is_some() {}
     let ended = driver.await.expect("the driver");
@@ -302,6 +351,11 @@ fn fields<const N: usize>(named: [(&str, Value); N]) -> Result<Fields, Error> {
         })
 }
 
+/// The client ID of the list itself, or of one of its orders.
+fn leg(name: &str, leg: &str) -> Result<Value, Error> {
+    ClientId::new(format!("{name}-{leg}")).map(Value::ClientId)
+}
+
 /// A buy that fills at once, and behind it a pair that sells: a stop-loss a fifth below the
 /// market and a post-only order a fifth above it. Each waits for the working order to fill and
 /// then does `action`, and is cancelled by the other as the table "Supported Order List Types"
@@ -309,7 +363,6 @@ fn fields<const N: usize>(named: [(&str, Value); N]) -> Result<Fields, Error> {
 ///
 /// With `opo`, the pair states no quantity and takes it from the fill.
 fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Error> {
-    let id = |leg: &str| ClientId::new(format!("{name}-{leg}")).map(Value::ClientId);
     let price = |part: &str| (ask * decimal(part)).floor();
     let instruction = |kind: &str, index: i64, action: &str| {
         fields([
@@ -319,14 +372,14 @@ fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Er
         ])
     };
     // 3 is filled, 2 partially filled, 1 activated.
-    let pending = |leg: Fields, other: [&str; 2]| {
+    let pending = |order: Fields, other: [&str; 2]| {
         let index = if other[0] == "below" { 1 } else { 2 };
-        let leg = if opo {
-            leg
+        let order = if opo {
+            order
         } else {
-            leg.with("OrderQty", Value::Quantity(decimal("0.001")))?
+            order.with("OrderQty", Value::Quantity(decimal("0.001")))?
         };
-        leg.with(
+        order.with(
             "NoListTriggeringInstructions",
             Value::Group(vec![
                 instruction("3", 0, action)?,
@@ -335,7 +388,7 @@ fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Er
         )
     };
     let working = fields([
-        ("ClOrdID", id("working")?),
+        ("ClOrdID", leg(name, "working")?),
         ("Symbol", Value::Symbol(symbol())),
         ("Side", code("1")),
         ("OrdType", code("2")),
@@ -344,7 +397,7 @@ fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Er
         ("OrderQty", Value::Quantity(decimal("0.002"))),
     ])?;
     let below = fields([
-        ("ClOrdID", id("below")?),
+        ("ClOrdID", leg(name, "below")?),
         ("Symbol", Value::Symbol(symbol())),
         ("Side", code("2")),
         ("OrdType", code("3")),
@@ -355,7 +408,7 @@ fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Er
         ("TriggerPriceDirection", code("D")),
     ])?;
     let above = fields([
-        ("ClOrdID", id("above")?),
+        ("ClOrdID", leg(name, "above")?),
         ("Symbol", Value::Symbol(symbol())),
         ("Side", code("2")),
         ("OrdType", code("2")),
@@ -368,7 +421,7 @@ fn list(opo: bool, action: &str, ask: Decimal, name: &str) -> Result<Request, Er
         pending(above, ["below", "1"])?,
     ];
     Request::builder(Role::OrderEntry, RequestKind::NewOrderList)
-        .field("ClListID", id("list")?)?
+        .field("ClListID", leg(name, "list")?)?
         .field("ContingencyType", code("2"))?
         .field("OPO", Value::Boolean(opo))?
         .field("NoOrders", Value::Group(orders))?
@@ -398,59 +451,89 @@ fn states(message: &Message) -> String {
         .join(" ")
 }
 
-/// Prints what the session sends for ten seconds.
-async fn watch(events: &mut Events) -> Result<(), Error> {
-    let end = Instant::now() + Duration::from_secs(10);
+/// Waits for the venue to acknowledge the Logon. The driver refuses every request before that,
+/// and a refusal of the Logon ends the session.
+async fn logged_on(events: &mut Events) -> Result<(), Error> {
+    let end = deadline();
     while let Ok(event) = tokio::time::timeout_at(end, events.recv()).await {
         match event {
+            Some(Event::Established { .. }) => return Ok(()),
             Some(Event::Message { message, .. }) => println!("  {}", states(&message)),
-            Some(Event::Established { .. }) => {}
             Some(Event::Gap { error, .. }) => return Err(error),
             _ => return Err(Error::Closed),
         }
     }
-    Ok(())
+    Err(Error::Gap("no answer to the FIX Logon"))
 }
 
-/// Sends one list on a session of its own, and prints what became of its pair.
+/// Prints what the session sends until `settled` after the working order has filled, and says
+/// whether it did. A refused list ends this at once.
+async fn watch(events: &mut Events, name: &str, settled: Duration) -> Result<bool, Error> {
+    let (list, working) = (leg(name, "list")?, leg(name, "working")?);
+    let (mut end, mut filled) = (deadline(), false);
+    while let Ok(event) = tokio::time::timeout_at(end, events.recv()).await {
+        let message = match event {
+            Some(Event::Message { message, .. }) => message,
+            Some(Event::Gap { error, .. }) => return Err(error),
+            _ => return Err(Error::Closed),
+        };
+        println!("  {}", states(&message));
+        let refused = message.field("ListOrderStatus") == Some(&code("7"));
+        if refused && message.field("ClListID") == Some(&list) {
+            return Ok(false);
+        }
+        let complete = message.field("OrdStatus") == Some(&code("2"));
+        if complete && !filled && message.field("ClOrdID") == Some(&working) {
+            filled = true;
+            end = Instant::now() + settled;
+        }
+    }
+    Ok(filled)
+}
+
+/// Sends one list on a session of its own. Returns how many of its pair are open after the
+/// working order has filled, and `None` if it was not seen to fill: then the open orders say
+/// nothing about the action.
 async fn run_list(
+    site: &Site,
     client: &spot::RestClient,
-    credentials: &Credentials,
     opo: bool,
     action: &str,
-) -> Result<(), Error> {
+) -> Result<Option<usize>, Error> {
     let name = format!("{}{action}", if opo { "OPOCO" } else { "OTOCO" });
-    let request = list(
-        opo,
-        action,
-        market(client).await?.1,
-        order_id(&name).as_str(),
-    )?;
-    let budgets = AccountBudgets::new_for_account(spot::Environment::Demo, &account())?;
+    let id = order_id(&name);
+    let request = list(opo, action, market(client).await?.1, id.as_str())?;
     let config = spot::fix::Config::new(
         Role::OrderEntry,
         CompId::new(&name)?,
-        credentials.clone(),
-        budgets,
+        site.credentials.clone(),
+        site.fix.clone(),
     )?
-    .endpoint("tls://demo-fix-oe.binance.com:9000")?;
+    .endpoint(&site.fix_endpoint)?;
     let (session, mut events, driver) = Session::connect(config).await?;
     let driver = tokio::spawn(driver.run());
     println!("{name}:");
-    let watched = match session.send(RequestId::new("list")?, request).await {
-        Ok(_) => watch(&mut events).await,
-        Err(failure) => Err(failure.error),
-    };
+    let watched = async {
+        logged_on(&mut events).await?;
+        let sent = session.send(RequestId::new("list")?, request).await;
+        sent.map_err(|failure| failure.error)?;
+        watch(&mut events, id.as_str(), site.settled).await
+    }
+    .await;
     session.shutdown();
     while events.recv().await.is_some() {}
     let ended = driver.await.expect("the driver");
+    if !watched? {
+        println!("{name}: no fill of the working order, so no answer about the pair");
+        return ended.map(|()| None);
+    }
     let open = GetOpenOrders::new().symbol(symbol());
     let open = client.get_open_orders(&open, deadline()).await?.data;
     println!("{name}: {} orders open after the fill", open.len());
-    for order in open {
+    for order in &open {
         println!("  {:?}, {:?}", order.type_value, order.status);
     }
-    watched.and(ended)
+    ended.map(|()| Some(open.len()))
 }
 
 /// Says what `ListTriggerAction (25013)` `1` and `2` do to the pair of an OTOCO and of an OPOCO
@@ -460,16 +543,105 @@ async fn run_list(
 async fn list_trigger_actions_on_a_pending_pair() -> Result<(), String> {
     let variable = |name: &str| std::env::var(name).ok();
     order_probe::opted_in(variable)?;
-    let credentials = ed25519::credentials_from(variable)?;
-    let client = spot::RestClient::new(config(credentials.clone())).expect("a client");
+    let site = Site::demo(ed25519::credentials_from(variable)?);
+    run_lists(&site).await.map(drop)
+}
+
+/// The answer of [`run_list`] for an OTOCO and then an OPOCO, each with action `1` and then `2`.
+async fn run_lists(site: &Site) -> Result<Vec<Option<usize>>, String> {
+    let client = site.rest();
+    let mut answers = Vec::new();
     for (opo, action) in [(false, "1"), (false, "2"), (true, "1"), (true, "2")] {
         // What one list leaves below a lot step must not add up over four.
         let start = begin(&client).await?;
-        let ran = run_list(&client, &credentials, opo, action).await;
-        owned_cleanup(&client, start).await?;
-        ran.map_err(|error| format!("{error:?}"))?;
+        let ran = run_list(site, &client, opo, action).await;
+        owned_cleanup(&client, start, site.pause).await?;
+        answers.push(ran.map_err(|error| format!("{error:?}"))?);
     }
-    Ok(())
+    Ok(answers)
+}
+
+/// The loopback venue with this much BTC, and how a probe reaches it.
+async fn offline(bitcoin: Option<Decimal>, refuses: Refuses) -> (SpotVenue, Site) {
+    let venue = SpotVenue::new(bitcoin, refuses).await;
+    let (pools, key) = (WeightPools::new(), AccountKey::new("offline"));
+    let credentials = ed25519::synthetic();
+    let spot = spot::Config::with_pools_for_account(spot::Environment::Demo, &pools, &key)
+        .and_then(|config| config.rest_url(&venue.rest.url))
+        .and_then(|config| config.websocket_url(&venue.socket))
+        .expect("a configuration");
+    let fix = AccountBudgets::with_pools_for_account(spot::Environment::Demo, &pools, &key);
+    let site = Site {
+        spot: spot.credentials(credentials.clone()),
+        credentials,
+        fix: fix.expect("the budgets of the account"),
+        fix_endpoint: venue.fix.clone(),
+        pause: Duration::ZERO,
+        settled: Duration::from_millis(50),
+    };
+    (venue, site)
+}
+
+/// An `ACK` has neither of the two things that this probe asks about.
+#[tokio::test]
+async fn the_iceberg_probe_asks_for_a_reply_that_states_the_time_in_force() {
+    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    assert_eq!(run_iceberg(&site).await, Ok(()));
+    let placed = venue.rest.asked("POST /api/v3/order");
+    assert_eq!(placed.len(), 1);
+    assert_eq!(placed[0]["newOrderRespType"], "FULL");
+    assert_eq!(venue.rest.asked("DELETE /api/v3/openOrders").len(), 1);
+}
+
+/// The venue answers with an `ACK` unless the request asks for more, as the page says, so this
+/// fails where a request does not.
+#[tokio::test]
+async fn the_sbe_probe_reads_the_order_it_placed_on_both_transports() {
+    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    assert_eq!(run_sbe(&site).await, Ok(()));
+    assert_eq!(venue.rest.asked("DELETE /api/v3/order").len(), 1);
+    assert_eq!(venue.socket_methods(), ["order.place", "order.cancel"]);
+}
+
+#[tokio::test]
+async fn the_list_probe_sends_each_list_and_tells_a_released_pair_from_a_cancelled_one() {
+    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Nothing).await;
+    let answers = run_lists(&site).await;
+    assert_eq!(answers, Ok(vec![Some(2), Some(0), Some(2), Some(0)]));
+    // A Logon, the list and a Logout on each session.
+    assert_eq!(venue.fix_messages(), ["A", "E", "5"].repeat(4));
+    // Each cleanup sold what its working order had bought, less the commission.
+    for sold in venue.rest.asked("POST /api/v3/order") {
+        assert_eq!((&*sold["side"], &*sold["quantity"]), ("SELL", "0.00199"));
+    }
+    assert_eq!(venue.rest.asked("POST /api/v3/order").len(), 4);
+}
+
+/// No open order after a list that never ran is not the answer "cancelled".
+#[tokio::test]
+async fn the_list_probe_takes_no_answer_from_a_list_or_a_logon_that_was_refused() {
+    let (_venue, site) = offline(Some(Decimal::ONE), Refuses::Lists).await;
+    let answers = tokio::time::timeout_at(deadline(), run_lists(&site)).await;
+    let answers = answers.expect("no wait for a fill that cannot come");
+    assert_eq!(answers, Ok(vec![None; 4]));
+    let (venue, site) = offline(Some(Decimal::ONE), Refuses::Logons).await;
+    let refusal = run_lists(&site).await.unwrap_err();
+    assert!(refusal.contains("FIX Logon not acknowledged"), "{refusal}");
+    assert_eq!(venue.fix_messages(), ["A"]);
+}
+
+/// The Spot counterpart of the mistake of issue #263.
+#[tokio::test]
+async fn the_cleanup_fails_and_sells_nothing_while_the_balance_is_not_stated() {
+    let (venue, site) = offline(None, Refuses::Nothing).await;
+    let client = site.rest();
+    let refusal = begin(&client).await.unwrap_err();
+    assert_eq!(refusal, "the venue states no BTC balance");
+    let left = owned_cleanup(&client, Decimal::ONE, site.pause).await;
+    let left = left.unwrap_err();
+    assert!(left.contains("positions: [None]"), "{left}");
+    let sold = venue.rest.asked("POST /api/v3/order");
+    assert!(sold.is_empty(), "{sold:?}");
 }
 
 #[test]

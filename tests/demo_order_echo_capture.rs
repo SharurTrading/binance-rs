@@ -8,8 +8,8 @@
 //! Each one refuses to start beside an existing order or position, cancels
 //! and closes what it opened on every path, and fails unless the venue then
 //! shows no order and no position. Only after that does it check the echoes.
-//! That cleanup rule is in `tests/support/close_out.rs`, which tests it without
-//! credentials, in normal CI.
+//! That cleanup rule is in `tests/support/close_out.rs`. Normal CI tests it, and what
+//! the probes do with it against a loopback venue, without credentials.
 //!
 //! Credentials are read from the environment (`TEST_KEY`, `TEST_SECRET`) and
 //! never logged. A probe refuses to start unless `TEST_PLACES_DEMO_ORDERS` is `1`. The 2026-12-12 recordings live in
@@ -29,6 +29,10 @@ mod close_out;
 mod demo_holdings;
 
 #[cfg(test)]
+#[path = "support/loopback.rs"]
+mod loopback;
+
+#[cfg(test)]
 #[path = "support/order_probe.rs"]
 mod order_probe;
 
@@ -38,8 +42,8 @@ mod recording;
 
 #[cfg(test)]
 mod tests {
-    use super::close_out::close_out;
-    use super::demo_holdings::{coinm_holdings, usdm_holdings};
+    use super::close_out::{PAUSE, close_out};
+    use super::demo_holdings::{Markets, coinm_holdings, usdm_holdings};
     use super::order_probe::credentials;
     use super::recording::{Listener, QUIET, Recorder, Target, told};
     use binance_client::coinm::rest_requests::{
@@ -69,26 +73,43 @@ mod tests {
         ClientOrderId::new(value).expect("synthetic client id")
     }
 
-    /// Sells `amount` contracts, and never more than the position holds.
-    async fn coinm_close(
+    /// Sells what the probe still holds, and never more: `reduceOnly` says so.
+    async fn usdm_close_out(
+        client: &usdm::RestClient,
+        symbol: &Symbol,
+        pause: Duration,
+    ) -> Result<(), String> {
+        let close = async |amount| {
+            let close = UsdmNewOrder::new()
+                .symbol(symbol.clone())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(amount)
+                .reduce_only("true")
+                .new_client_order_id(client_order_id("echo181/close"));
+            client.new_order(&close, deadline()).await.map(drop)
+        };
+        close_out(pause, async || usdm_holdings(client, symbol).await, close).await
+    }
+
+    /// The COIN-M counterpart of [`usdm_close_out`]. Two probes use it, each with its own `id`.
+    async fn coinm_close_out(
         client: &coinm::RestClient,
         symbol: &Symbol,
-        amount: Decimal,
         id: &str,
-    ) -> Result<(), Error> {
-        client
-            .new_order(
-                &CoinmNewOrder::new()
-                    .symbol(symbol.clone())
-                    .side("SELL")
-                    .type_value("MARKET")
-                    .quantity(amount)
-                    .reduce_only("true")
-                    .new_client_order_id(client_order_id(id)),
-                deadline(),
-            )
-            .await
-            .map(drop)
+        pause: Duration,
+    ) -> Result<(), String> {
+        let close = async |amount| {
+            let close = CoinmNewOrder::new()
+                .symbol(symbol.clone())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(amount)
+                .reduce_only("true")
+                .new_client_order_id(client_order_id(id));
+            client.new_order(&close, deadline()).await.map(drop)
+        };
+        close_out(pause, async || coinm_holdings(client, symbol).await, close).await
     }
 
     /// Read before a probe places anything, so a missing price may panic.
@@ -156,25 +177,7 @@ mod tests {
                 deadline(),
             )
             .await;
-        let closed = close_out(
-            async || usdm_holdings(&client, &symbol).await,
-            async |amount| {
-                client
-                    .new_order(
-                        &UsdmNewOrder::new()
-                            .symbol(symbol.clone())
-                            .side("SELL")
-                            .type_value("MARKET")
-                            .quantity(amount)
-                            .reduce_only("true")
-                            .new_client_order_id(client_order_id("echo181/close")),
-                        deadline(),
-                    )
-                    .await
-                    .map(drop)
-            },
-        )
-        .await;
+        let closed = usdm_close_out(&client, &symbol, PAUSE).await;
         let heard = listener.finish().await;
         let _ = client
             .close_user_data_stream(&CloseUserDataStream::new(), deadline())
@@ -276,11 +279,7 @@ mod tests {
                 deadline(),
             )
             .await;
-        let closed = close_out(
-            async || coinm_holdings(&client, &symbol).await,
-            async |amount| coinm_close(&client, &symbol, amount, "echo181/cm-close").await,
-        )
-        .await;
+        let closed = coinm_close_out(&client, &symbol, "echo181/cm-close", PAUSE).await;
         let heard = listener.finish().await;
         let _ = client
             .close_user_data_stream(&CoinmCloseUserDataStream::new(), deadline())
@@ -410,11 +409,7 @@ mod tests {
                 .await;
         }
         // The order is meant to rest, but a market that fell to its price filled it.
-        let closed = close_out(
-            async || coinm_holdings(&rest, &symbol).await,
-            async |amount| coinm_close(&rest, &symbol, amount, "echo181wsclose").await,
-        )
-        .await;
+        let closed = coinm_close_out(&rest, &symbol, "echo181wsclose", PAUSE).await;
         let heard = listener.finish().await;
         let _ = rest
             .close_user_data_stream(&CoinmCloseUserDataStream::new(), deadline())
@@ -515,6 +510,36 @@ mod tests {
                 resting_buy_price(Decimal::new(mark, 1)),
                 Decimal::new(price, 1)
             );
+        }
+    }
+
+    /// An amount that is not stated fails the close-out and closes nothing. One that stays is
+    /// sold once.
+    #[tokio::test]
+    async fn the_close_out_sells_a_stated_amount_once_and_an_unstated_one_never() {
+        for (stated, read, sold) in [("", "[None]", 0), (r#","positionAmt":"3""#, "[Some(3)]", 1)] {
+            let rows = format!(r#"[{{"symbol":"BTCUSD_PERP","positionSide":"BOTH"{stated}}}]"#);
+            let markets = Markets::new(&rows).await;
+            let usdm = Symbol::new("BTCUSDT").unwrap();
+            let coinm = Symbol::new("BTCUSD_PERP").unwrap();
+            for answer in [
+                usdm_close_out(&markets.usdm, &usdm, Duration::ZERO).await,
+                coinm_close_out(&markets.coinm, &coinm, "close", Duration::ZERO).await,
+            ] {
+                let left = answer.unwrap_err();
+                assert!(left.starts_with("not proven empty"), "{left}");
+                assert!(left.contains(read), "{left}");
+            }
+            for orders in markets.orders() {
+                assert_eq!(orders.len(), sold, "{orders:?}");
+                for order in orders {
+                    for (name, value) in
+                        [("side", "SELL"), ("quantity", "3"), ("reduceOnly", "true")]
+                    {
+                        assert_eq!(order[name], value, "{order:?}");
+                    }
+                }
+            }
         }
     }
 }

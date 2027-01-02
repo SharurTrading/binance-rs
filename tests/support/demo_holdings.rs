@@ -4,6 +4,7 @@
 //! What a Futures probe still holds on Demo, for the cleanup in `close_out.rs`.
 
 use super::close_out::{Holdings, holding};
+use super::loopback::{Loopback, json};
 use binance_client::coinm::rest_requests::{
     CurrentAllOpenOrders as CoinmOpenOrders, OpenAlgoOrders, PositionInformation,
 };
@@ -11,8 +12,8 @@ use binance_client::usdm::rest_requests::{
     CurrentAllAlgoOpenOrders, CurrentAllOpenOrders, PositionInformationV3,
 };
 use binance_client::{Credentials, Decimal, Error, Symbol, WeightPools, coinm, usdm};
+use std::collections::BTreeMap;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 fn deadline() -> tokio::time::Instant {
     tokio::time::Instant::now() + Duration::from_secs(20)
@@ -82,42 +83,57 @@ pub async fn coinm_holdings(
     })
 }
 
-/// Both markets' holdings where every read answers `[]`, except that of the positions.
-async fn read_with(positions: &'static str) -> (Holdings, Holdings) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let venue = tokio::spawn(async move {
-        loop {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = Vec::new();
-            while !request.ends_with(b"\r\n\r\n") {
-                assert!(stream.read_buf(&mut request).await.unwrap() > 0);
-            }
-            let asked = String::from_utf8_lossy(&request).contains("/positionRisk?");
-            let body = if asked { positions } else { "[]" };
-            let reply = format!(
-                "HTTP/1.1 200 fixture\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
-                body.len()
-            );
-            stream.write_all(reply.as_bytes()).await.unwrap();
+/// Both markets on a loopback venue that answers every request with `[]`, except that for the
+/// positions.
+pub struct Markets {
+    pub usdm: usdm::RestClient,
+    pub coinm: coinm::RestClient,
+    venue: Loopback,
+}
+
+impl Markets {
+    pub async fn new(positions: &str) -> Self {
+        let positions = positions.to_owned();
+        let venue = Loopback::new(move |request| {
+            let asked = request.route.ends_with("/positionRisk");
+            json(if asked { &positions } else { "[]" })
+        })
+        .await;
+        let credentials = || Credentials::hmac("synthetic-key", "synthetic-secret").unwrap();
+        let pools = WeightPools::new();
+        let usdm = usdm::Config::with_pools(usdm::Environment::Demo, &pools).unwrap();
+        let usdm = usdm
+            .rest_url(&venue.url)
+            .unwrap()
+            .credentials(credentials());
+        let coinm = coinm::Config::with_pools(coinm::Environment::Demo, &pools).unwrap();
+        let coinm = coinm
+            .rest_url(&venue.url)
+            .unwrap()
+            .credentials(credentials());
+        Self {
+            usdm: usdm::RestClient::new(usdm).unwrap(),
+            coinm: coinm::RestClient::new(coinm).unwrap(),
+            venue,
         }
-    });
-    let credentials = || Credentials::hmac("synthetic-key", "synthetic-secret").unwrap();
-    let pools = WeightPools::new();
-    let usdm = usdm::Config::with_pools(usdm::Environment::Demo, &pools).unwrap();
-    let usdm = usdm.rest_url(&url).unwrap().credentials(credentials());
-    let coinm = coinm::Config::with_pools(coinm::Environment::Demo, &pools).unwrap();
-    let coinm = coinm.rest_url(&url).unwrap().credentials(credentials());
-    let (usdm, coinm) = (
-        usdm::RestClient::new(usdm).unwrap(),
-        coinm::RestClient::new(coinm).unwrap(),
-    );
-    let read = (
-        usdm_holdings(&usdm, &Symbol::new("BTCUSDT").unwrap()).await,
-        coinm_holdings(&coinm, &Symbol::new("BTCUSD_PERP").unwrap()).await,
-    );
-    venue.abort();
-    (read.0.unwrap(), read.1.unwrap())
+    }
+
+    /// The orders that were sent, on USD-M and then on COIN-M.
+    pub fn orders(&self) -> [Vec<BTreeMap<String, String>>; 2] {
+        ["POST /fapi/v1/order", "POST /dapi/v1/order"].map(|route| self.venue.asked(route))
+    }
+}
+
+async fn read_with(positions: &str) -> (Holdings, Holdings) {
+    let markets = Markets::new(positions).await;
+    (
+        usdm_holdings(&markets.usdm, &Symbol::new("BTCUSDT").unwrap())
+            .await
+            .unwrap(),
+        coinm_holdings(&markets.coinm, &Symbol::new("BTCUSD_PERP").unwrap())
+            .await
+            .unwrap(),
+    )
 }
 
 /// USD-M leaves a flat symbol out of its position read; COIN-M lists it.

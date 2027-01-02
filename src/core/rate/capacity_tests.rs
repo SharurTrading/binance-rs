@@ -450,7 +450,8 @@ fn only_the_counted_windows_are_adopted_and_the_stricter_of_two_binds() {
 
 #[test]
 fn a_stated_order_limit_replaces_each_order_window_and_the_stricter_of_two_binds() {
-    // Options documents no ten-second or daily order limit; a statement adds them.
+    // Options starts with a limit for ten seconds and for a minute, which a statement replaces,
+    // and with none for a day, which a statement adds.
     let cases = [
         (
             "SECOND",

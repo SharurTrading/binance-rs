@@ -33,8 +33,8 @@ Greeks, strike prices, quantities, fees and underlying units. Unrepresentable da
 returns an error; it is never rounded through a floating-point intermediate. One amount is not a
 `Decimal`: the open interest in USDT, `h` on the stream and `sumOpenInterestUsd` over REST. On
 2027-01-02 production sent values of up to 30 digits there, more than a `Decimal` holds, in 10
-of 24 events. `options::wire::WideDecimal` keeps the text as sent, and its `to_decimal` answers
-`None` where the number does not fit.
+of 24 events. `options::wire::WideDecimal` is read from the same strings and numbers and keeps
+every digit. Its `to_decimal` answers `None` where the number does not fit.
 
 Exchange information and mark prices also differ from their pages. On 2027-01-02 production and
 the test environment named `nakedSell` on each contract and on no symbol, where the page has it

@@ -20,7 +20,12 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
         Value::Number(value) => Cow::Owned(value.to_string()),
         _ => return Err("decimal must be a string or exact JSON number"),
     };
-    Decimal::from_str_exact(&text)
+    parse_decimal_text(&text)
+}
+
+/// Read a number with every digit of its text, which may have an exponent, or refuse it.
+pub(crate) fn parse_decimal_text(text: &str) -> Result<Decimal, &'static str> {
+    Decimal::from_str_exact(text)
         .or_else(|_| {
             let (base, _) = text
                 .split_once(['e', 'E'])
@@ -28,7 +33,7 @@ pub(crate) fn parse_decimal(value: &Value) -> Result<Decimal, &'static str> {
                     "scientific exponent missing".into(),
                 ))?;
             Decimal::from_str_exact(base)?;
-            Decimal::from_scientific(&text)
+            Decimal::from_scientific(text)
         })
         .map_err(|_| "invalid or unrepresentable decimal")
 }

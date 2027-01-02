@@ -33,14 +33,18 @@ impl Holdings {
     }
 }
 
+/// How long the cleanup of a probe waits between two reads.
+pub const PAUSE: Duration = Duration::from_millis(500);
+
 /// Closes the position a probe still holds, and succeeds only once the venue shows
 /// nothing left. Otherwise the error says what remains, so the operator can act.
 ///
 /// The close is sent once, and only when no order rests, since an open order can still
 /// change the position. The venue must show nothing twice in a row, because the position
 /// read can lag: both Futures markets' position pages send readers who need timeliness to the
-/// user data stream.
+/// user data stream. A probe waits [`PAUSE`] between the reads.
 pub async fn close_out(
+    pause: Duration,
     read: impl AsyncFn() -> Result<Holdings, Error>,
     close: impl AsyncFn(Decimal) -> Result<(), Error>,
 ) -> Result<(), String> {
@@ -69,7 +73,7 @@ pub async fn close_out(
             closed = Some(close(amount).await);
         }
         last = Some(seen);
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        tokio::time::sleep(pause).await;
     }
     Err(format!(
         "not proven empty: last read {last:?}, close {closed:?}"
@@ -90,6 +94,7 @@ async fn scripted(reads: Vec<Result<Holdings, Error>>) -> (Result<(), String>, V
     let reads = RefCell::new(VecDeque::from(reads));
     let closes = RefCell::new(Vec::new());
     let answer = close_out(
+        PAUSE,
         async || {
             let mut reads = reads.borrow_mut();
             match reads.front() {

@@ -7,7 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::wire::{KlineRow, PriceRow, refused};
+use crate::core::wire::{KlineRow, PriceRow, parse_decimal_text, refused};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -38,14 +38,16 @@ impl Serialize for PriceLevel {
     }
 }
 
-/// A decimal number as Binance wrote it, which may have more digits than [`Decimal`] holds.
+/// A decimal number as Binance wrote it, which may have more digits than [`Decimal`] holds. Like
+/// every other amount it is read from text or from a JSON number, with or without an exponent.
 ///
 /// Two values are equal when their texts are: `1.0` is not `1.00`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(transparent)]
 pub struct WideDecimal(String);
 impl WideDecimal {
-    /// Every digit that Binance sent.
+    /// Every digit that Binance sent. Text is unchanged; a JSON number with an exponent has it
+    /// here as `e+3` or `e-3`, however it was spelled.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -53,24 +55,34 @@ impl WideDecimal {
     /// The same number, or `None` when [`Decimal`] cannot hold all of its digits.
     #[must_use]
     pub fn to_decimal(&self) -> Option<Decimal> {
-        Decimal::from_str_exact(&self.0).ok()
+        parse_decimal_text(&self.0).ok()
     }
 }
 impl<'de> Deserialize<'de> for WideDecimal {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        const EXPECTED: &str = "a decimal number as text";
-        let Value::String(text) = Value::deserialize(d)? else {
-            return Err(refused(EXPECTED));
+        let text = match Value::deserialize(d)? {
+            Value::String(text) => Some(text),
+            Value::Number(number) => Some(number.to_string()),
+            _ => None,
         };
-        let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-        let number = text.strip_prefix('-').unwrap_or(&text);
-        let (whole, fraction) = number.split_once('.').unwrap_or((number, "0"));
-        if digits(whole) && digits(fraction) {
-            Ok(Self(text))
-        } else {
-            Err(refused(EXPECTED))
-        }
+        text.filter(|text| is_number(text))
+            .map(Self)
+            .ok_or_else(|| refused("a decimal number"))
     }
+}
+
+/// Whether the text is a number: digits, with at most a sign, a point and an exponent.
+fn is_number(text: &str) -> bool {
+    fn unsigned(part: &str) -> &str {
+        part.strip_prefix(['+', '-']).unwrap_or(part)
+    }
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let (base, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let (base, exponent) = (unsigned(base), unsigned(exponent));
+    let (whole, fraction) = base.split_once('.').unwrap_or((base, ""));
+    [whole, fraction, exponent].into_iter().all(digits)
+        && !(whole.is_empty() && fraction.is_empty())
+        && !exponent.is_empty()
 }
 
 /// An Options REST candlestick's documented twelve columns.

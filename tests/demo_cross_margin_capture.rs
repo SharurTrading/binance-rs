@@ -21,8 +21,8 @@
 //! and an unconditional cleanup cancels stray orders and closes the held
 //! position reduce-only. It succeeds only once the venue has shown that no order
 //! and no position is left; an amount that the venue does not state is not
-//! that proof. That rule is in `tests/support/close_out.rs`, which tests it
-//! without credentials, in normal CI.
+//! that proof. That rule is in `tests/support/close_out.rs`. Normal CI tests it, and
+//! the cleanup of each probe against a loopback venue, without credentials.
 //! The replies and events are written before it fails, so a failed run still shows
 //! what came.
 
@@ -33,6 +33,10 @@ mod close_out;
 #[cfg(test)]
 #[path = "support/demo_holdings.rs"]
 mod demo_holdings;
+
+#[cfg(test)]
+#[path = "support/loopback.rs"]
+mod loopback;
 
 #[cfg(test)]
 #[path = "support/order_probe.rs"]
@@ -53,8 +57,8 @@ mod support;
 
 #[cfg(test)]
 mod tests {
-    use super::close_out::close_out;
-    use super::demo_holdings::{coinm_holdings, usdm_holdings};
+    use super::close_out::{PAUSE, close_out};
+    use super::demo_holdings::{Markets, coinm_holdings, usdm_holdings};
     use super::order_probe::credentials;
     use super::recording::{INCOMPLETE_NOTE, Recorder, Relay, SCRUB_NOTE, Target, connect, told};
     use super::recording_folder::Folder;
@@ -62,6 +66,7 @@ mod tests {
     use binance_client::{ClientOrderId, Credentials, Decimal, Symbol, coinm, usdm};
     use futures_util::{SinkExt, Stream, StreamExt};
     use serde_json::{Value, json};
+    use std::collections::BTreeMap;
     use std::time::Duration;
     use tokio_websockets::Message;
 
@@ -440,7 +445,7 @@ mod tests {
 
         // Owned cleanup runs on every exit, success or failure, and decides with the capture
         // whether the run succeeded: a probe never passes while it may hold venue state.
-        let cleaned = usdm_owned_cleanup(&client, &symbol, dual).await;
+        let cleaned = usdm_owned_cleanup(&client, &symbol, dual, PAUSE).await;
         if capture.is_err() {
             // What the failed run left unread, and the events of the cleanup itself.
             let _ = capture_frames(
@@ -493,6 +498,7 @@ mod tests {
         client: &usdm::RestClient,
         symbol: &Symbol,
         dual: bool,
+        pause: Duration,
     ) -> Result<(), String> {
         use binance_client::usdm::rest_requests::CancelAllOpenOrders;
         // The probe started without any order, and the reads below show whether this worked.
@@ -504,6 +510,7 @@ mod tests {
             println!("cleanup: cancel-all failed: {error}");
         }
         close_out(
+            pause,
             async || usdm_holdings(client, symbol).await,
             async |amount| {
                 let close = usdm_close(symbol, amount, dual, "issue69/usdm-clean").build()?;
@@ -711,7 +718,7 @@ mod tests {
 
         // Owned cleanup runs on every exit, success or failure, and decides with the capture
         // whether the run succeeded: a probe never passes while it may hold venue state.
-        let cleaned = coinm_owned_cleanup(&client, &symbol, dual).await;
+        let cleaned = coinm_owned_cleanup(&client, &symbol, dual, PAUSE).await;
         if capture.is_err() {
             // What the failed run left unread, and the events of the cleanup itself.
             let _ = capture_frames(
@@ -765,6 +772,7 @@ mod tests {
         client: &coinm::RestClient,
         symbol: &Symbol,
         dual: bool,
+        pause: Duration,
     ) -> Result<(), String> {
         use binance_client::coinm::rest_requests::CancelAllOpenOrders;
         // The probe started without any order, and the reads below show whether this worked.
@@ -776,6 +784,7 @@ mod tests {
             println!("cleanup: cancel-all failed: {error}");
         }
         close_out(
+            pause,
             async || coinm_holdings(client, symbol).await,
             async |amount| {
                 let close = coinm_close(symbol, amount, dual, "issue69/coinm-clean").build()?;
@@ -798,6 +807,68 @@ mod tests {
             );
             assert!(usdm.build().is_ok(), "{dual}");
             assert!(coinm.build().is_ok(), "{dual}");
+        }
+    }
+
+    /// The parameters of each order that was sent.
+    type Orders = Vec<BTreeMap<String, String>>;
+
+    /// Runs both cleanups against a venue that keeps showing these positions. Returns what each
+    /// one says, and the orders that it sent.
+    async fn cleanups(positions: &str, dual: bool) -> [(Result<(), String>, Orders); 2] {
+        let markets = Markets::new(positions).await;
+        let (usdm, coinm) = (USDM.symbol, COINM.symbol);
+        let (usdm, coinm) = (Symbol::new(usdm).unwrap(), Symbol::new(coinm).unwrap());
+        let usdm = usdm_owned_cleanup(&markets.usdm, &usdm, dual, Duration::ZERO).await;
+        let coinm = coinm_owned_cleanup(&markets.coinm, &coinm, dual, Duration::ZERO).await;
+        let [usdm_orders, coinm_orders] = markets.orders();
+        [(usdm, usdm_orders), (coinm, coinm_orders)]
+    }
+
+    /// The mistake of issue #263: a position without an amount was read as a flat one.
+    #[tokio::test]
+    async fn neither_cleanup_passes_or_closes_on_an_amount_the_venue_does_not_state() {
+        let cases = [
+            ("", "positions: [None]"),
+            (r#","positionAmt":"""#, "ResponseDecodeFailed"),
+        ];
+        for (unstated, read) in cases {
+            let rows = format!(r#"[{{"symbol":"BTCUSD_PERP","positionSide":"LONG"{unstated}}}]"#);
+            for dual in [false, true] {
+                for (answer, orders) in cleanups(&rows, dual).await {
+                    let left = answer.expect_err(&rows);
+                    assert!(left.starts_with("not proven empty"), "{left}");
+                    assert!(left.contains(read), "{left}");
+                    assert!(orders.is_empty(), "{rows}: {orders:?}");
+                }
+            }
+        }
+    }
+
+    /// The venue shows no fill of the close here, so the cleanup fails; it must not sell again.
+    #[tokio::test]
+    async fn each_cleanup_closes_a_held_position_once_and_waits_for_the_venue_to_show_it() {
+        for (dual, never_more) in [
+            (false, ("reduceOnly", "true")),
+            (true, ("positionSide", "LONG")),
+        ] {
+            let rows = r#"[{"symbol":"BTCUSD_PERP","positionSide":"LONG","positionAmt":"3"}]"#;
+            for (answer, orders) in cleanups(rows, dual).await {
+                assert!(answer.unwrap_err().starts_with("not proven empty"));
+                assert_eq!(orders.len(), 1, "{orders:?}");
+                for (name, value) in [("side", "SELL"), ("quantity", "3"), never_more] {
+                    assert_eq!(orders[0][name], value, "{orders:?}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn each_cleanup_passes_once_the_venue_shows_an_amount_of_zero() {
+        let rows = r#"[{"symbol":"BTCUSD_PERP","positionSide":"BOTH","positionAmt":"0"}]"#;
+        for (answer, orders) in cleanups(rows, false).await {
+            assert_eq!(answer, Ok(()));
+            assert!(orders.is_empty(), "{orders:?}");
         }
     }
 }

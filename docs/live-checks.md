@@ -39,8 +39,12 @@ open-interest name is not among them, because the client does not offer it.
 
 ## Checks that need the operator
 
-None of these has been run since it was written or last changed. Each is a gap until the operator authorizes and runs it, and records the
-answer with its date here and in the page named beside it.
+None of these has been run on Binance since it was written or last changed. Each is a gap until
+the operator authorizes and runs it, and records the answer with its date here and in the page
+named beside it.
+
+Normal CI runs the three in `demo_spot_orders` against a loopback venue, from the first request to
+the cleanup. That shows that each can reach its answer, not what Binance answers.
 
 | Question | Probe | Rests on |
 | --- | --- | --- |
@@ -74,7 +78,9 @@ TEST_PLACES_DEMO_ORDERS=1 cargo test --locked --test demo_spot_orders list_trigg
 
 The others take an HMAC key of the Demo account. These and the FIX probe place small Demo
 orders, cancel them, sell or close what was filled, and fail unless Binance then shows nothing
-left. The error says what it showed, and the operator then has to look at the account.
+left. The error says what it showed, and the operator then has to look at the account. The FIX
+probe counts the open orders of a pair only after its working order has filled. Where it says that
+there was no fill, the list answers nothing about its pair; a refusal is printed with its code.
 
 ```sh
 export TEST_PLACES_DEMO_ORDERS=1 TEST_KEY=... TEST_SECRET=...

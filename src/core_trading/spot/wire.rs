@@ -7,7 +7,7 @@ use crate::{Decimal, Outcome, SensitiveString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::core::wire::PriceRow;
+use crate::core::wire::{KlineRow, PriceRow};
 pub(crate) use crate::core::wire::{decimal, decimal_option, parse_decimal};
 
 /// An exact [price, quantity] pair, retaining zero quantities for deletion updates.
@@ -92,36 +92,33 @@ impl Serialize for Kline {
 }
 impl<'de> Deserialize<'de> for Kline {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let v = Vec::<Value>::deserialize(d)?;
-        if v.len() != 12 {
-            return Err(serde::de::Error::custom("expected twelve kline columns"));
-        }
-        let integer = |i| {
-            v.get(i)
-                .and_then(Value::as_i64)
-                .ok_or_else(|| serde::de::Error::custom("integer kline column"))
-        };
-        let dec = |i| {
-            v.get(i)
-                .ok_or_else(|| serde::de::Error::custom("decimal kline column"))
-                .and_then(|v| parse_decimal(v).map_err(serde::de::Error::custom))
-        };
+        let KlineRow(
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
+        ) = KlineRow::deserialize(d)?;
         Ok(Self {
-            open_time: integer(0)?,
-            open: dec(1)?,
-            high: dec(2)?,
-            low: dec(3)?,
-            close: dec(4)?,
-            volume: dec(5)?,
-            close_time: integer(6)?,
-            quote_volume: dec(7)?,
-            trades: integer(8)?,
-            taker_buy_volume: dec(9)?,
-            taker_buy_quote_volume: dec(10)?,
-            reserved: v
-                .get(11)
-                .cloned()
-                .ok_or_else(|| serde::de::Error::custom("reserved kline column"))?,
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time,
+            quote_volume,
+            trades,
+            taker_buy_volume,
+            taker_buy_quote_volume,
+            reserved,
         })
     }
 }

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Provider alternatives for `AccountBalanceResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum AccountBalanceResponse {
@@ -21,6 +21,15 @@ pub enum AccountBalanceResponse {
     Multiple(Box<Vec<AccountBalanceResponseMultipleItem>>),
     /// Wire alternative 2.
     Single(Box<AccountBalanceResponseSingle>),
+}
+impl<'de> Deserialize<'de> for AccountBalanceResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Single(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Multiple(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `AccountBalanceResponseMultipleItem` payload.
@@ -3044,14 +3053,11 @@ impl<'de> Deserialize<'de> for CancelMarginAccountAllOpenOrdersOnASymbolResponse
         .iter()
         .any(|key| value.get(*key).is_some());
         let decoded = if is_list {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrderList as serde::Deserialize>::deserialize(&value).map(|v|Self::OrderList(Box::new(v)))
+            serde::Deserialize::deserialize(&value).map(|v| Self::OrderList(Box::new(v)))
         } else {
-            <CancelMarginAccountAllOpenOrdersOnASymbolResponseItemOrder as serde::Deserialize>::deserialize(&value).map(|v|Self::Order(Box::new(v)))
+            serde::Deserialize::deserialize(&value).map(|v| Self::Order(Box::new(v)))
         };
-        match decoded {
-            Ok(v) => Ok(v),
-            Err(_) => Ok(Self::Unknown(value.into())),
-        }
+        Ok(decoded.unwrap_or_else(|_| Self::Unknown(value.into())))
     }
 }
 

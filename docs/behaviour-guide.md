@@ -234,8 +234,10 @@ key as it does in an event. Neither text holds a value received.
 
 A status 418, and a 429 that states when to retry, hold the IP pool before the request settles,
 so no client that shares the pool sends in between. This includes a reply that matches no
-request. An SBE reply of either status whose retry timing does not decode holds the pool until
-you release it.
+request, and an SBE reply whose status decodes when its rate limits or request ID do not. An
+SBE reply of either status whose retry timing does not decode holds the pool until you release
+it. A reply without a usable status still applies the retry timing it states, and holds the
+pool until you release it when that timing cannot be used.
 
 A record-loss notice does not prove account or depth completeness. Consumers
 retain the valid suffix while deciding which authoritative reads they need.

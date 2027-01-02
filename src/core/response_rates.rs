@@ -28,14 +28,14 @@ pub(crate) fn observe(
     };
     let Ok(now) = clock.now_millis() else {
         budgets
-            .hold_after_receipt_failure(meta.status, (&meta.rates).into())
+            .hold_after_receipt_failure(Some(meta.status), (&meta.rates).into())
             .map_err(|_| failed())?;
         return Err(failed());
     };
     match transport {
         Transport::Http(cost) => budgets.observe_cost(cost, &meta.rates, now, meta.status),
         Transport::Handshake => budgets
-            .hold_unknown_ban(meta.status, &meta.rates)
+            .hold_unknown_ban(Some(meta.status), &meta.rates)
             .and_then(|_| budgets.observe(&meta.rates, now, true)),
     }
     .map_err(|_| failed())?;

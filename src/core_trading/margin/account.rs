@@ -3,6 +3,9 @@
 
 //! Native account evidence with caller-supplied provenance retained.
 
+use crate::core::wire::Amount;
+use std::collections::BTreeMap;
+
 /// Native borrowing capacity paired with request asset and margin mode provenance.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -31,26 +34,25 @@ pub struct TransferCapacity {
 /// Financial values parse without a float and the entire map fails on malformed data.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 #[serde(transparent)]
-pub struct AssetInventory(std::collections::BTreeMap<crate::Asset, crate::Decimal>);
+pub struct AssetInventory(BTreeMap<crate::Asset, crate::Decimal>);
 
 impl AssetInventory {
     /// Borrow native inventory amounts; no assets are combined or inferred.
     #[must_use]
-    pub fn amounts(&self) -> &std::collections::BTreeMap<crate::Asset, crate::Decimal> {
+    pub fn amounts(&self) -> &BTreeMap<crate::Asset, crate::Decimal> {
         &self.0
     }
 }
 
 impl<'de> serde::Deserialize<'de> for AssetInventory {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let values= <std::collections::BTreeMap<String,serde_json::Value> as serde::Deserialize>::deserialize(deserializer)?;
-        let mut inventory = std::collections::BTreeMap::new();
-        for (asset, value) in values {
-            let asset = crate::Asset::new(asset).map_err(serde::de::Error::custom)?;
-            let amount = super::wire::parse_decimal(&value).map_err(serde::de::Error::custom)?;
-            inventory.insert(asset, amount);
-        }
-        Ok(Self(inventory))
+        let amounts = BTreeMap::<crate::Asset, Amount>::deserialize(deserializer)?;
+        Ok(Self(
+            amounts
+                .into_iter()
+                .map(|(asset, Amount(amount))| (asset, amount))
+                .collect(),
+        ))
     }
 }
 

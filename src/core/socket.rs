@@ -878,7 +878,7 @@ impl SocketDriver {
     }
     /// Settle the request of a reply whose result did not decode. Its envelope is the
     /// venue's answer, so the socket stays usable. Only a reply that names no pending
-    /// request is a lost record.
+    /// request is a lost record, which includes one whose own ID did not decode.
     fn unread_response(&mut self, envelope: &Zeroized<Value>, error: Error) -> Result<(), Error> {
         let pending = envelope
             .get("id")
@@ -913,7 +913,7 @@ impl SocketDriver {
             return Ok(());
         };
         let Ok(now) = self.clock.now_millis() else {
-            return self.hold_without_receipt_time(status, value, 0);
+            return self.hold_without_receipt_time(Some(status), value, 0);
         };
         let rates = ws_rates(value, now, self.binary_timestamps);
         self.budgets.observe_ban(status, &rates)?;
@@ -922,7 +922,7 @@ impl SocketDriver {
     /// Hold the pool on a reply that arrived while the clock could not be read.
     fn hold_without_receipt_time(
         &self,
-        status: u16,
+        status: Option<u16>,
         value: &Value,
         admitted_at: u64,
     ) -> Result<(), Error> {
@@ -1021,7 +1021,7 @@ impl SocketDriver {
         read: bool,
     ) -> Result<(ResponseMeta, Option<Error>), Error> {
         let Ok(now) = self.clock.now_millis() else {
-            self.hold_without_receipt_time(status, value, p.admitted_at)?;
+            self.hold_without_receipt_time(Some(status), value, p.admitted_at)?;
             return Err(Error::Gap("clock unavailable after response"));
         };
         let (rates, rate_gap) = self.response_rates(p, value, status, now, read)?;
@@ -1054,7 +1054,10 @@ impl SocketDriver {
     fn settle_without_status(&mut self, p: Pending, value: &Value) -> Result<(), Error> {
         if let Ok(now) = self.clock.now_millis() {
             let rates = ws_rates(value, now, self.binary_timestamps);
+            self.budgets.hold_unknown_ban(None, &rates)?;
             self.budgets.observe(&rates, now, true)?;
+        } else {
+            self.hold_without_receipt_time(None, value, p.admitted_at)?;
         }
         let malformed = malformed_field("status", "an HTTP status code");
         let failure = TransportFailure::ResponseDecodeFailed;

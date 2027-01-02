@@ -155,14 +155,37 @@ macro_rules! single_symbol_read {
                 unnamed.as_object_mut().unwrap().remove("symbol");
                 let mut conflicting = $row;
                 conflicting["marginAsset"] = json!("OTHER");
-                for (case, symbols) in [
-                    ("no listing", Value::Null),
-                    ("a row without its symbol", json!([unnamed])),
-                    ("two rows for the symbol", json!([$row, conflicting])),
+                for (case, symbols, field, expected) in [
+                    ("no listing", Value::Null, "symbols", "an array"),
+                    (
+                        "a row without its symbol",
+                        json!([{"symbol": $other}, unnamed]),
+                        "symbols[1].symbol",
+                        "a required field",
+                    ),
+                    (
+                        "two rows for the symbol",
+                        json!([$row, conflicting]),
+                        "symbols",
+                        "one row for each symbol",
+                    ),
                 ] {
+                    let error = read(&listing(&symbols), $listed).await.0.unwrap_err();
                     assert_eq!(
-                        refusal(&symbols, $listed).await,
+                        failure(&error),
                         TransportFailure::ResponseDecodeFailed,
+                        "{case}"
+                    );
+                    let Error::Transport {
+                        malformed: Some(malformed),
+                        ..
+                    } = error
+                    else {
+                        panic!("{case}: the member at fault must be named")
+                    };
+                    assert_eq!(
+                        (malformed.field.as_str(), malformed.expected.as_str()),
+                        (field, expected),
                         "{case}"
                     );
                 }

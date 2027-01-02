@@ -6,6 +6,18 @@
 #[path = "support/response_shape_dispatch.rs"]
 mod dispatch;
 
+/// What the dispatch checks of each documented reply and its model.
+fn typed<T: serde::de::DeserializeOwned>(
+    value: serde_json::Value,
+    unknown: impl FnOnce(&T) -> bool,
+) -> Result<(), String> {
+    let decoded: T = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    if unknown(&decoded) {
+        return Err("documented member decoded as unknown evidence".into());
+    }
+    Ok(())
+}
+
 #[test]
 fn every_documented_response_shape_decodes_without_unknown_success_members() {
     let corpus: serde_json::Value =

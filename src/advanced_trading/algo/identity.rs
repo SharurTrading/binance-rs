@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 use crate::Error;
+use crate::core::wire::refused;
 use serde::{Deserialize, Serialize};
 
 /// Caller-owned Algo service identity, distinct from Futures conditional-order IDs.
@@ -31,6 +32,7 @@ impl ClientAlgoId {
 }
 impl<'de> Deserialize<'de> for ClientAlgoId {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::new(String::deserialize(d)?).map_err(serde::de::Error::custom)
+        Self::new(String::deserialize(d)?)
+            .map_err(|_| refused("an identity of 32 characters without control characters"))
     }
 }

@@ -590,15 +590,56 @@ async fn an_unread_account_limit_query_is_a_failed_read_without_a_gap()
     Ok(())
 }
 
+struct Unreadable;
+
+impl Clock for Unreadable {
+    fn now_millis(&self) -> Result<u64, Error> {
+        Err(Error::Configuration("synthetic clock failure"))
+    }
+}
+
+/// The reply states no status. Its retry timing still applies, whatever the clock does.
+#[tokio::test]
+async fn a_reply_without_a_status_holds_the_pool_without_a_readable_clock()
+-> Result<(), Box<dyn std::error::Error>> {
+    for (retry_after, timed) in [(json!(2_000), true), (json!("soon"), false)] {
+        let (mut driver, mut events, _peer) = fixture().await?;
+        driver.clock = Arc::new(Unreadable);
+        let (pending, rx) = pending()?;
+        driver.pending.insert("correlated".into(), pending);
+        let frame = json!({"id":"correlated","error":{"code":-1003,"retryAfter":retry_after}});
+        assert!(matches!(
+            driver.response(zeroized(frame)),
+            Err(Error::Gap("WebSocket response status"))
+        ));
+        let answer = rx.await?;
+        assert!(
+            matches!(&answer, Err(Error::Transport { malformed: Some(at), meta: None, .. }) if at.field == "status"),
+            "{answer:?}"
+        );
+        assert!(matches!(
+            events.recv().await,
+            Some(SocketEvent::Data { .. })
+        ));
+        let holds = driver.budgets.hold_control();
+        let snapshot = holds.snapshot()?;
+        assert!(snapshot.receipt_clock().is_some(), "{retry_after}");
+        assert_eq!(snapshot.venue().is_none(), timed, "{retry_after}");
+        // The deadline that the venue stated stands once the clock is readable again.
+        holds.release_unknown_ban()?;
+        let admitted = driver.budgets.admit(Cost::default(), 1_000);
+        assert_eq!(
+            matches!(admitted, Err(Error::Admission { .. })),
+            timed,
+            "{retry_after}: {admitted:?}"
+        );
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn an_unmatched_rate_refusal_holds_the_pool_without_a_readable_clock()
 -> Result<(), Box<dyn std::error::Error>> {
-    struct Unreadable;
-    impl Clock for Unreadable {
-        fn now_millis(&self) -> Result<u64, Error> {
-            Err(Error::Configuration("synthetic clock failure"))
-        }
-    }
     let (mut driver, mut events, _peer) = fixture().await?;
     driver.clock = Arc::new(Unreadable);
     let frame = json!({"id":null,"status":429,"error":{"code":-1003,"retryAfter":u64::MAX}});

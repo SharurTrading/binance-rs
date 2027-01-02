@@ -896,7 +896,7 @@ pub struct OrderBookResponse {
 }
 
 /// Provider alternatives for `SymbolOrderBookTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolOrderBookTickerResponse {
@@ -904,6 +904,15 @@ pub enum SymbolOrderBookTickerResponse {
     Variant1(Box<SymbolOrderBookTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolOrderBookTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolOrderBookTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolOrderBookTickerResponseVariant1` payload.
@@ -1021,7 +1030,7 @@ pub struct SymbolOrderBookTickerResponseVariant2Item {
 }
 
 /// Provider alternatives for `SymbolPriceTickerResponse`; no member is discarded.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
 #[serde(untagged)]
 pub enum SymbolPriceTickerResponse {
@@ -1029,6 +1038,15 @@ pub enum SymbolPriceTickerResponse {
     Variant1(Box<SymbolPriceTickerResponseVariant1>),
     /// Wire alternative 2.
     Variant2(Box<Vec<SymbolPriceTickerResponseVariant2Item>>),
+}
+impl<'de> Deserialize<'de> for SymbolPriceTickerResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use crate::core::decode::OneOrMany;
+        Ok(match OneOrMany::deserialize(d)? {
+            OneOrMany::One(one) => Self::Variant1(Box::new(one)),
+            OneOrMany::Many(rows) => Self::Variant2(Box::new(rows)),
+        })
+    }
 }
 
 /// Provider-native `SymbolPriceTickerResponseVariant1` payload.

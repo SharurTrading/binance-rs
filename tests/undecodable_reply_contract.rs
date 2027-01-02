@@ -394,6 +394,63 @@ async fn an_unmatched_ban_holds_the_pool_whether_or_not_its_body_decodes() {
     }
 }
 
+/// What happens to an SBE frame on its way.
+type Damage = fn(&mut Vec<u8>);
+
+/// The status stands ahead of the rate limits and the ID, so a refusal holds the pool when
+/// either of those is damaged. The reply names no request, and is a record loss as well.
+#[tokio::test]
+async fn an_sbe_refusal_holds_the_pool_when_the_rest_of_its_envelope_is_damaged() {
+    // Header 8, block 3, group header 4, one entry of 19, then the ID behind its length.
+    let damages: [(&str, Damage); 4] = [
+        ("id", |frame| frame.truncate(40)),
+        ("rateLimits", |frame| frame.truncate(12)),
+        ("rateLimits", |frame| frame.truncate(20)),
+        ("rateLimits[0].count", |frame| {
+            frame[26..34].copy_from_slice(&i64::MIN.to_le_bytes());
+        }),
+    ];
+    for (status, held) in [(418, true), (429, true), (503, false)] {
+        for (field, damage) in damages {
+            let case = format!("{status} with a damaged {field}");
+            let pools = WeightPools::new();
+            let mut session = Session::open(&pools, true).await;
+            session.reply(move |id| {
+                let mut frame = sbe_reply(id, status, 0, &[]);
+                damage(&mut frame);
+                Message::binary(frame)
+            });
+            let client = session.client.clone();
+            let pending = tokio::spawn(async move {
+                let id = RequestId::new("unanswered").unwrap();
+                let request = spot::ws_requests::Time::new();
+                client.time(&request, id, deadline()).await
+            });
+            let Some(spot::ApiEvent::RecordLoss {
+                error: Error::BinaryDecode { malformed, .. },
+                ..
+            }) = session.events.recv().await
+            else {
+                panic!("{case}: a record loss is required")
+            };
+            assert_eq!(named(malformed).0, field, "{case}");
+
+            // The other client has the same pool, and its host accepts no connection.
+            let config = spot_config(&pools).rest_url("http://127.0.0.1:1").unwrap();
+            let other = spot::RestClient::new(config).unwrap();
+            let request = spot::rest_requests::Time::new();
+            let elsewhere = other.time(&request, deadline()).await.map(|_| ());
+            assert_eq!(
+                matches!(elsewhere, Err(Error::CooldownTimingUnknown)),
+                held,
+                "{case}: {elsewhere:?}"
+            );
+            pending.abort();
+            session.finish().await;
+        }
+    }
+}
+
 /// An answer after the caller stopped waiting carries the same evidence.
 #[tokio::test]
 async fn a_late_reply_that_does_not_decode_names_its_field() {
@@ -471,6 +528,24 @@ async fn a_websocket_reply_that_does_not_fit_its_model_names_its_field() {
         named(spot_reply.malformed),
         at("fills[0].price", "an exact decimal")
     );
+    // A cancel answers with one of two models. The field at fault is named within either.
+    let list = json!({"orderListId": 1, "orders": [], "orderReports": [{"orderId": SECRET}]});
+    for (result, field, expected) in [
+        (json!({"orderId": SECRET}), "orderId", "i64"),
+        (json!({"price": SECRET}), "price", "an exact decimal"),
+        (list, "orderReports[0].orderId", "i64"),
+    ] {
+        session.reply(move |id| {
+            Message::text(json!({"id": id, "status": 200, "result": result}).to_string())
+        });
+        let request = spot::ws_requests::OrderCancel::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .order_id(7);
+        let id = RequestId::new(field).unwrap();
+        let cancel = evidence(session.client.order_cancel(&request, id, deadline()).await);
+        assert_eq!(cancel.outcome, Outcome::Unknown);
+        assert_eq!(named(cancel.malformed), at(field, expected));
+    }
     session.finish().await;
 
     let (url, replies, peer) = peer().await;
@@ -503,9 +578,11 @@ async fn a_websocket_reply_that_does_not_fit_its_model_names_its_field() {
 #[tokio::test]
 async fn a_reply_without_a_status_or_a_result_says_which_it_lacks() {
     let refused = json!({"code": -1003, "msg": SECRET, "retryAfter": NOW_MILLIS + 30_000});
+    let untimed = json!({"code": -1003, "msg": SECRET, "retryAfter": SECRET});
     for (reply, field, status) in [
         (json!({"status": SECRET, "error": refused}), "status", None),
         (json!({"error": refused}), "status", None),
+        (json!({"error": untimed}), "status", None),
         (json!({"status": 200}), "(reply)", Some(200)),
     ] {
         let pools = WeightPools::new();
@@ -524,7 +601,11 @@ async fn a_reply_without_a_status_or_a_result_says_which_it_lacks() {
             Some(TransportFailure::ResponseDecodeFailed),
             "{reply}"
         );
-        assert_eq!(named(evidence.malformed).0, field, "{reply}");
+        let expected = match field {
+            "status" => "an HTTP status code",
+            _ => "a result or an error",
+        };
+        assert_eq!(named(evidence.malformed), at(field, expected), "{reply}");
         // No status is made up for a reply that states none.
         assert_eq!(evidence.meta.map(|meta| meta.status), status, "{reply}");
         if status.is_none() {
@@ -532,10 +613,14 @@ async fn a_reply_without_a_status_or_a_result_says_which_it_lacks() {
             let other = spot::RestClient::new(config).unwrap();
             let request = spot::rest_requests::Time::new();
             let held = other.time(&request, deadline()).await.map(|_| ());
-            assert!(
-                matches!(held, Err(Error::Admission { retry_after }) if retry_after == Duration::from_secs(30)),
-                "{reply}: {held:?}"
-            );
+            match held {
+                Err(Error::Admission { retry_after }) if reply["error"] == refused => {
+                    assert_eq!(retry_after, Duration::from_secs(30), "{reply}");
+                }
+                // The timing that the venue sent cannot be used.
+                Err(Error::CooldownTimingUnknown) if reply["error"] == untimed => {}
+                other => panic!("{reply}: {other:?}"),
+            }
         }
         let whole = session.events.recv().await;
         assert!(
@@ -592,6 +677,19 @@ async fn a_rest_reply_that_does_not_decode_names_its_field() {
         assert_eq!(fixture.connections_accepted(), 1);
         fixture.finish().await;
     }
+    let body = json!({"orderId": SECRET}).to_string();
+    let fixture = HttpFixture::new(200, "", &body, None, false).await;
+    let config = spot_config(&WeightPools::new())
+        .rest_url(&fixture.url)
+        .unwrap();
+    let client = spot::RestClient::new(config).unwrap();
+    let cancel = spot::rest_requests::DeleteOrder::new()
+        .symbol(Symbol::new("BTCUSDT").unwrap())
+        .order_id(7);
+    let evidence_of_cancel = evidence(client.delete_order(&cancel, deadline()).await);
+    assert_eq!(evidence_of_cancel.outcome, Outcome::Unknown);
+    assert_eq!(named(evidence_of_cancel.malformed), at("orderId", "i64"));
+    fixture.finish().await;
     // The same over SBE, where every byte of this frame is text as well.
     let body = String::from_utf8(sbe_cut_ack()).unwrap();
     let headers = "Content-Type: application/sbe\r\n";

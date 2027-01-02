@@ -3,6 +3,10 @@
 
 #![doc = include_str!("../README.md")]
 
+/// Generated test dispatch names the models as an external test does.
+#[cfg(test)]
+extern crate self as binance_client;
+
 pub mod advanced_trading;
 pub mod core_trading;
 pub use core_trading::{coinm, convert, margin, options, spot, sub_account, usdm, wallet};

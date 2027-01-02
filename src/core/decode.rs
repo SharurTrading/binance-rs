@@ -10,10 +10,15 @@
 //! as an asset that keys a map, is a wire value too, and the path shows it as `*`.
 
 use crate::{Error, MalformedField, core::zeroized::Zeroized};
-use serde::de::{DeserializeOwned, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
+use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
+use serde::de::{
+    self, Deserialize, DeserializeOwned, EnumAccess, MapAccess, SeqAccess, Unexpected,
+    VariantAccess, Visitor,
+};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::fmt;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// The path of a reply that is refused as a whole.
@@ -24,6 +29,11 @@ const EVENT: &str = "(event)";
 const UNNAMED: &str = "*";
 /// What serde expects where it buffers a value that it has no model for.
 const BUFFERED: &str = "any value";
+
+/// How a refusal inside a part begins. serde's own messages begin otherwise.
+const IN_PART: &str = "refused part at `";
+/// What stands between the path inside a part and the type expected there.
+const PART_EXPECTED: &str = "`, expected ";
 
 /// Extend a path by one member of an object.
 pub(crate) fn push_key(path: &mut String, key: &str) {
@@ -98,6 +108,22 @@ impl Track {
         }
         out
     }
+    /// The path of `field`, which the current value states itself.
+    fn inner_path(&self, field: &str) -> String {
+        let mut path = self.path();
+        if path == self.root {
+            path.clear();
+        }
+        match field {
+            REPLY => {}
+            _ if field.starts_with('[') => path.push_str(field),
+            _ => push_key(&mut path, field),
+        }
+        if path.is_empty() {
+            path.push_str(self.root);
+        }
+        path
+    }
     /// A buffered value was refused, so the last key claimed as a field is no field.
     fn disown(&self) {
         let mut segments = self.segments.borrow_mut();
@@ -114,13 +140,11 @@ impl Track {
             return;
         }
         if let Some(field) = missing_field(message) {
-            let base = self.path();
-            let path = if base == self.root {
-                field
-            } else {
-                format!("{base}.{field}")
-            };
-            *failure = Some((path, "a required field".to_owned()));
+            *failure = Some((self.inner_path(&field), "a required field".to_owned()));
+            return;
+        }
+        if let Some((field, expected)) = refused_in_part(message) {
+            *failure = Some((self.inner_path(field), expected.to_owned()));
             return;
         }
         if expected_tail(message) == Some(BUFFERED) {
@@ -138,6 +162,11 @@ impl Track {
 fn missing_field(message: &str) -> Option<String> {
     let (field, _) = message.strip_prefix("missing field `")?.split_once('`')?;
     Some(field.to_owned())
+}
+
+/// The path and the expected type of a refusal that [`decode_part`] reports.
+fn refused_in_part(message: &str) -> Option<(&str, &str)> {
+    message.strip_prefix(IN_PART)?.split_once(PART_EXPECTED)
 }
 
 /// What a serde message says it expected, which it states last.
@@ -235,6 +264,63 @@ pub(crate) fn refused_reply<T: DeserializeOwned>(reply: &Value) -> MalformedFiel
         Err(Refused { field, expected }) => MalformedField { field, expected },
         // The same value and model were refused before, and decoding has no other input.
         Ok(_) => malformed_field(REPLY, "the documented reply"),
+    }
+}
+
+/// Decode a part of a reply that was read whole first, because its content decides its model.
+///
+/// The model sees a part and not the reply around it, so a refusal states the path inside
+/// the part, which the decoder of the whole reply extends with the path to the part.
+pub(crate) fn decode_part<T: DeserializeOwned, E: de::Error>(part: &Value) -> Result<T, E> {
+    T::deserialize(part).map_err(|_| refused_part(&refused_reply::<T>(part)))
+}
+
+/// The member that says which model a part of a reply has.
+pub(crate) fn part_tag<'v, E: de::Error>(part: &'v Value, tag: &'static str) -> Result<&'v str, E> {
+    part.as_object()
+        .ok_or_else(|| refused_part(&malformed_field(REPLY, "an object")))?
+        .get(tag)
+        .ok_or_else(|| E::missing_field(tag))?
+        .as_str()
+        .ok_or_else(|| refused_part(&malformed_field(tag, "a string")))
+}
+
+fn refused_part<E: de::Error>(MalformedField { field, expected }: &MalformedField) -> E {
+    E::custom(format_args!("{IN_PART}{field}{PART_EXPECTED}{expected}"))
+}
+
+/// A reply that is one object or a list of rows, depending on what was asked for.
+pub(crate) enum OneOrMany<O, M> {
+    One(O),
+    Many(Vec<M>),
+}
+
+impl<'de, O: DeserializeOwned, M: Deserialize<'de>> Deserialize<'de> for OneOrMany<O, M> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(OneOrManyVisitor(PhantomData))
+    }
+}
+
+struct OneOrManyVisitor<O, M>(PhantomData<(O, M)>);
+
+impl<'de, O: DeserializeOwned, M: Deserialize<'de>> Visitor<'de> for OneOrManyVisitor<O, M> {
+    type Value = OneOrMany<O, M>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an object or an array")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(OneOrMany::Many)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        let one = Value::deserialize(MapAccessDeserializer::new(map))?;
+        // serde_json also hands over a number as a map when no native type holds it exactly.
+        if !one.is_object() {
+            return Err(de::Error::invalid_type(Unexpected::Other("number"), &self));
+        }
+        decode_part(&one).map(OneOrMany::One)
     }
 }
 
@@ -949,6 +1035,14 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for CaptureVisitor<V> {
     reason = "the synthetic corpus must decode for assertions"
 )]
 mod corpus;
+
+#[cfg(test)]
+#[path = "decode_reply_tests.rs"]
+#[allow(
+    clippy::unwrap_used,
+    reason = "the synthetic corpus must decode for assertions"
+)]
+mod replies;
 
 #[cfg(test)]
 #[allow(

@@ -10,16 +10,24 @@ use crate::{Error, core_trading};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const SECRET: &str = "SECRETWIREVALUE";
+pub(super) const SECRET: &str = "SECRETWIREVALUE";
 /// Integers beyond 64 bits. Those that still fit 128 bits are the ones serde cannot buffer.
-const WIDE: [&str; 4] = [
+pub(super) const WIDE: [&str; 4] = [
     "18446744073709551616",
     "-9223372036854775809",
     "99999999999999999999999999999999",
     "9999999999999999999999999999999999999999",
 ];
 
-fn wide(digits: &str) -> Value {
+/// What a refusal is called when its own sentence names no type.
+pub(super) const VAGUE: [&str; 4] = [
+    "the documented type for this field",
+    "a documented value",
+    "an optional value",
+    "any value",
+];
+
+pub(super) fn wide(digits: &str) -> Value {
     serde_json::from_str(digits).unwrap()
 }
 
@@ -64,7 +72,7 @@ fn decode(product: &str, operation: &str, event: Value) -> Result<bool, Error> {
 }
 
 /// Every member of an event: its JSON pointer and the path a diagnostic gives it.
-fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
+pub(super) fn members(value: &Value, pointer: &str, path: &str, out: &mut Vec<(String, String)>) {
     let children: Vec<_> = match value {
         Value::Object(fields) => fields
             .iter()
@@ -194,14 +202,7 @@ fn every_refused_field_of_every_known_event_is_named_with_its_type_and_without_i
                         || value.is_null() && field == absent_field(&product, &event, path),
                     "{shown}"
                 );
-                // What a refusal is called when its own sentence names no type.
-                let vague = [
-                    "the documented type for this field",
-                    "a documented value",
-                    "an optional value",
-                    "any value",
-                ];
-                assert!(!vague.contains(&expected.as_str()), "{shown}");
+                assert!(!VAGUE.contains(&expected.as_str()), "{shown}");
                 if value.as_str().is_some_and(|text| !text.is_empty()) {
                     let first = expected_for_text.get_or_insert_with(|| expected.clone());
                     assert_eq!(first, expected, "{shown}");

@@ -204,15 +204,10 @@ def generate(g):
         groups.setdefault(key[:2], []).append(op)
         ledger.append({**op, 'cases': cases[key]})
     evidence = EvidenceChecks(g)
+    # The test that includes the dispatch says what to check of a reply and its model.
     code = '''//! Generated response-fixture dispatch; fixtures come from independent references.
+use super::typed;
 use serde_json::Value;
-fn typed<T:serde::de::DeserializeOwned>(value:Value,unknown:impl FnOnce(&T)->bool)->Result<(),String>{
-    let decoded:T=serde_json::from_value(value).map_err(|e|e.to_string())?;
-    if unknown(&decoded) {
-        return Err("documented member decoded as unknown evidence".into());
-    }
-    Ok(())
-}
 pub(super) fn check(product:&str,transport:&str,operation:&str,value:Value)->Result<(),String>{
     match (product,transport){
 '''

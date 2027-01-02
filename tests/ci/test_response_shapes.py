@@ -9,7 +9,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-# A field that only the SBE schema states is checked with the binary corpus.
+# tests/binary_shapes_contract.rs asks for a message of each field that only the SBE schema states.
 SBE = 'https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/'
 SPEC = importlib.util.spec_from_file_location('synthesize_binary', ROOT / 'scripts/codegen/synthesize_binary.py')
 SYNTHESIZE = importlib.util.module_from_spec(SPEC)

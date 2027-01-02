@@ -33,8 +33,6 @@ NOT_AMOUNTS = {
     'takerCommission': 'whole basis points in the Spot account',
     'total': 'a count of rows',
 }
-# Bodies assembled from a page that lists the fields of two filters as one object.
-MERGED = {'json-0760'}
 
 
 def snapshots():

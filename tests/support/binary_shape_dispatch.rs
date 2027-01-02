@@ -132,11 +132,20 @@ fn check_4(model: &str, value: Value) -> Checked {
         "binance_client::spot::rest_models::OrderListOcoResponse" => {
             typed::<binance_client::spot::rest_models::OrderListOcoResponse>(value)
         }
+        "binance_client::spot::rest_models::OrderListOpoResponse" => {
+            typed::<binance_client::spot::rest_models::OrderListOpoResponse>(value)
+        }
+        "binance_client::spot::rest_models::OrderListOpocoResponse" => {
+            typed::<binance_client::spot::rest_models::OrderListOpocoResponse>(value)
+        }
         "binance_client::spot::rest_models::OrderListOtoResponse" => {
             typed::<binance_client::spot::rest_models::OrderListOtoResponse>(value)
         }
         "binance_client::spot::rest_models::OrderListOtocoResponse" => {
             typed::<binance_client::spot::rest_models::OrderListOtocoResponse>(value)
+        }
+        "binance_client::spot::rest_models::OrderOcoResponse" => {
+            typed::<binance_client::spot::rest_models::OrderOcoResponse>(value)
         }
         "binance_client::spot::rest_models::OrderTestResponse" => {
             typed::<binance_client::spot::rest_models::OrderTestResponse>(value)
@@ -144,6 +153,11 @@ fn check_4(model: &str, value: Value) -> Checked {
         "binance_client::spot::rest_models::PingResponse" => {
             typed::<binance_client::spot::rest_models::PingResponse>(value)
         }
+        _ => check_5(model, value),
+    }
+}
+fn check_5(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::rest_models::RateLimitOrderResponse" => {
             typed::<binance_client::spot::rest_models::RateLimitOrderResponse>(value)
         }
@@ -153,11 +167,6 @@ fn check_4(model: &str, value: Value) -> Checked {
         "binance_client::spot::rest_models::ReferencePriceResponse" => {
             typed::<binance_client::spot::rest_models::ReferencePriceResponse>(value)
         }
-        _ => check_5(model, value),
-    }
-}
-fn check_5(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::rest_models::SorOrderResponse" => {
             typed::<binance_client::spot::rest_models::SorOrderResponse>(value)
         }
@@ -173,6 +182,11 @@ fn check_5(model: &str, value: Value) -> Checked {
         "binance_client::spot::rest_models::TickerPriceResponse" => {
             typed::<binance_client::spot::rest_models::TickerPriceResponse>(value)
         }
+        _ => check_6(model, value),
+    }
+}
+fn check_6(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::rest_models::TickerResponse" => {
             typed::<binance_client::spot::rest_models::TickerResponse>(value)
         }
@@ -182,11 +196,6 @@ fn check_5(model: &str, value: Value) -> Checked {
         "binance_client::spot::rest_models::TimeResponse" => {
             typed::<binance_client::spot::rest_models::TimeResponse>(value)
         }
-        _ => check_6(model, value),
-    }
-}
-fn check_6(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::rest_models::UiKlinesResponse" => {
             typed::<binance_client::spot::rest_models::UiKlinesResponse>(value)
         }
@@ -202,6 +211,11 @@ fn check_6(model: &str, value: Value) -> Checked {
         "binance_client::spot::stream_models::ExternalLockUpdateEvent" => {
             typed::<binance_client::spot::stream_models::ExternalLockUpdateEvent>(value)
         }
+        _ => check_7(model, value),
+    }
+}
+fn check_7(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::stream_models::ListStatusEvent" => {
             typed::<binance_client::spot::stream_models::ListStatusEvent>(value)
         }
@@ -211,11 +225,6 @@ fn check_6(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::AccountCommissionResponse" => {
             typed::<binance_client::spot::ws_models::AccountCommissionResponse>(value)
         }
-        _ => check_7(model, value),
-    }
-}
-fn check_7(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::AccountRateLimitsOrdersResponse" => {
             typed::<binance_client::spot::ws_models::AccountRateLimitsOrdersResponse>(value)
         }
@@ -231,6 +240,11 @@ fn check_7(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::BlockTradesHistoricalResponse" => {
             typed::<binance_client::spot::ws_models::BlockTradesHistoricalResponse>(value)
         }
+        _ => check_8(model, value),
+    }
+}
+fn check_8(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::DepthResponse" => {
             typed::<binance_client::spot::ws_models::DepthResponse>(value)
         }
@@ -240,11 +254,6 @@ fn check_7(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::ExecutionRulesResponse" => {
             typed::<binance_client::spot::ws_models::ExecutionRulesResponse>(value)
         }
-        _ => check_8(model, value),
-    }
-}
-fn check_8(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::ExecutionRulesResponseSymbolRulesItemRulesItem" => {
             typed::<binance_client::spot::ws_models::ExecutionRulesResponseSymbolRulesItemRulesItem>(
                 value,
@@ -262,6 +271,11 @@ fn check_8(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::MyFiltersResponseAssetFiltersItem" => {
             typed::<binance_client::spot::ws_models::MyFiltersResponseAssetFiltersItem>(value)
         }
+        _ => check_9(model, value),
+    }
+}
+fn check_9(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::MyFiltersResponseExchangeFiltersItem" => {
             typed::<binance_client::spot::ws_models::MyFiltersResponseExchangeFiltersItem>(value)
         }
@@ -271,11 +285,6 @@ fn check_8(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::MyPreventedMatchesResponse" => {
             typed::<binance_client::spot::ws_models::MyPreventedMatchesResponse>(value)
         }
-        _ => check_9(model, value),
-    }
-}
-fn check_9(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::MyTradesResponse" => {
             typed::<binance_client::spot::ws_models::MyTradesResponse>(value)
         }
@@ -291,6 +300,11 @@ fn check_9(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::OrderAmendKeepPriorityResponse" => {
             typed::<binance_client::spot::ws_models::OrderAmendKeepPriorityResponse>(value)
         }
+        _ => check_10(model, value),
+    }
+}
+fn check_10(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::OrderAmendmentsResponse" => {
             typed::<binance_client::spot::ws_models::OrderAmendmentsResponse>(value)
         }
@@ -300,22 +314,31 @@ fn check_9(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::OrderCancelResponse" => {
             typed::<binance_client::spot::ws_models::OrderCancelResponse>(value)
         }
-        _ => check_10(model, value),
-    }
-}
-fn check_10(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::OrderListCancelResponse" => {
             typed::<binance_client::spot::ws_models::OrderListCancelResponse>(value)
         }
         "binance_client::spot::ws_models::OrderListPlaceOcoResponse" => {
             typed::<binance_client::spot::ws_models::OrderListPlaceOcoResponse>(value)
         }
+        "binance_client::spot::ws_models::OrderListPlaceOpoResponse" => {
+            typed::<binance_client::spot::ws_models::OrderListPlaceOpoResponse>(value)
+        }
+        "binance_client::spot::ws_models::OrderListPlaceOpocoResponse" => {
+            typed::<binance_client::spot::ws_models::OrderListPlaceOpocoResponse>(value)
+        }
         "binance_client::spot::ws_models::OrderListPlaceOtoResponse" => {
             typed::<binance_client::spot::ws_models::OrderListPlaceOtoResponse>(value)
         }
+        _ => check_11(model, value),
+    }
+}
+fn check_11(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::OrderListPlaceOtocoResponse" => {
             typed::<binance_client::spot::ws_models::OrderListPlaceOtocoResponse>(value)
+        }
+        "binance_client::spot::ws_models::OrderListPlaceResponse" => {
+            typed::<binance_client::spot::ws_models::OrderListPlaceResponse>(value)
         }
         "binance_client::spot::ws_models::OrderListStatusResponse" => {
             typed::<binance_client::spot::ws_models::OrderListStatusResponse>(value)
@@ -329,17 +352,17 @@ fn check_10(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::OrderTestResponse" => {
             typed::<binance_client::spot::ws_models::OrderTestResponse>(value)
         }
-        _ => check_11(model, value),
-    }
-}
-fn check_11(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::PingResponse" => {
             typed::<binance_client::spot::ws_models::PingResponse>(value)
         }
         "binance_client::spot::ws_models::ReferencePriceCalculationResponse" => {
             typed::<binance_client::spot::ws_models::ReferencePriceCalculationResponse>(value)
         }
+        _ => check_12(model, value),
+    }
+}
+fn check_12(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::ReferencePriceResponse" => {
             typed::<binance_client::spot::ws_models::ReferencePriceResponse>(value)
         }
@@ -358,17 +381,17 @@ fn check_11(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::TickerBookResponse" => {
             typed::<binance_client::spot::ws_models::TickerBookResponse>(value)
         }
-        _ => check_12(model, value),
-    }
-}
-fn check_12(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::TickerPriceResponse" => {
             typed::<binance_client::spot::ws_models::TickerPriceResponse>(value)
         }
         "binance_client::spot::ws_models::TickerResponse" => {
             typed::<binance_client::spot::ws_models::TickerResponse>(value)
         }
+        _ => check_13(model, value),
+    }
+}
+fn check_13(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::TickerTradingDayResponse" => {
             typed::<binance_client::spot::ws_models::TickerTradingDayResponse>(value)
         }
@@ -387,11 +410,6 @@ fn check_12(model: &str, value: Value) -> Checked {
         "binance_client::spot::ws_models::UiKlinesResponse" => {
             typed::<binance_client::spot::ws_models::UiKlinesResponse>(value)
         }
-        _ => check_13(model, value),
-    }
-}
-fn check_13(model: &str, value: Value) -> Checked {
-    match model {
         "binance_client::spot::ws_models::UserDataStreamSubscribeResponse" => {
             typed::<binance_client::spot::ws_models::UserDataStreamSubscribeResponse>(value)
         }
@@ -400,6 +418,11 @@ fn check_13(model: &str, value: Value) -> Checked {
                 value,
             )
         }
+        _ => check_14(model, value),
+    }
+}
+fn check_14(model: &str, value: Value) -> Checked {
+    match model {
         "binance_client::spot::ws_models::UserDataStreamUnsubscribeResponse" => {
             typed::<binance_client::spot::ws_models::UserDataStreamUnsubscribeResponse>(value)
         }

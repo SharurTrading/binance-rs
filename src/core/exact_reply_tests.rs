@@ -31,8 +31,11 @@ const NUMBERS: [&str; 6] = [
 ];
 /// What the check below says of a number that the decoded reply does not show in its place.
 const LOST: &str = "a number is not kept where it was sent";
-/// The member of the Portfolio Margin Pro account that its page says to ignore.
-const IGNORED: &str = ".totalAvailableBalance";
+/// The fields that a test adds to each object of a reply.
+const ADDED: [&str; 2] = [".futureField", ".futureObject"];
+/// The fields of a documented reply that no type reads: a synthetic one that no page documents,
+/// and the member of the Portfolio Margin Pro account that its page says to ignore.
+const UNTYPED: [&str; 2] = [".futureSessionField", ".totalAvailableBalance"];
 /// Objects whose members are named by an asset or a symbol, so that each has a documented type.
 const KEYED: [(&str, &str); 4] = [
     ("queryMarginAvailableInventory", "/assets"),
@@ -93,8 +96,9 @@ type Checked = Result<(), String>;
 )]
 fn typed<T: DeserializeOwned + Shown + unread::Unread>(sent: Value) -> Checked {
     let decoded = T::deserialize(Exact(&sent)).map_err(|error| error.to_string())?;
-    // Only the fields that the tests add, and the one that a page says to ignore, are not read.
-    let documented = |place: &String| !place.contains(".future") && place != IGNORED;
+    let documented = |place: &String| {
+        !UNTYPED.contains(&place.as_str()) && !ADDED.iter().any(|added| place.ends_with(added))
+    };
     if let Some(place) = unread::places(&decoded).into_iter().find(documented) {
         return Err(format!("{place} is documented and no type reads it"));
     }

@@ -9278,6 +9278,15 @@
                           "side": {
                             "$ref": "#/components/schemas/OrderSide"
                           },
+                          "workingTime": {
+                            "type": "integer",
+                            "format": "int64",
+                            "x-evidence": {
+                              "source": "https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-api.md#cancel-and-replace-order-trade",
+                              "checked": "2027-01-02",
+                              "reason": "The catalog states this field of the new order only in the reply with status 409; the Markdown page says that the format is identical to order.place."
+                            }
+                          },
                           "selfTradePreventionMode": {
                             "$ref": "#/components/schemas/SelfTradePreventionMode"
                           },

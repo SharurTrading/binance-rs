@@ -7149,6 +7149,10 @@ pub struct OrderCancelReplaceResponseNewOrderResponseValue {
     /// Wire key: `side`; optional.
     #[serde(rename = "side", skip_serializing_if = "Option::is_none")]
     pub side: Option<super::enums::OrderSide>,
+    /// Exact `workingTime` wire field.
+    /// Wire key: `workingTime`; optional.
+    #[serde(rename = "workingTime", skip_serializing_if = "Option::is_none")]
+    pub working_time: Option<i64>,
     /// Native `SelfTradePreventionMode` values documented for this product.
     /// Wire key: `selfTradePreventionMode`; optional.
     #[serde(

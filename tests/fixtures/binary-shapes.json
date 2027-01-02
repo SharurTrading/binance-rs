@@ -66,14 +66,14 @@
   ],
   "description": "Independently synthesized from current official XML/dictionaries. SBE bytes come from scripts/codegen/synthesize_binary.py. No live credentials, API traffic, or copied venue example bodies. Bytes exercise structural message decoding and indicated native projections. Base enum combinations are structural smoke data, not claims of business-valid venue state transitions.",
   "coverage": {
-    "wire_cases": 328,
+    "wire_cases": 330,
     "api_templates": 92,
     "fix_sbe_templates": 29,
     "market_sbe_templates": 4,
     "ascii_order_entry_definitions": 19,
     "ascii_market_data_definitions": 14,
     "native_mapped_templates": 83,
-    "native_template_model_associations": 193,
+    "native_template_model_associations": 211,
     "notes": [
       "Two expected generic refusals are NonRepresentable999 variants.",
       "Two native503 empty/null-subscription checks must refuse.",
@@ -250,25 +250,43 @@
       "r::OrderListOcoResponse",
       "r::OrderListOtoResponse",
       "r::OrderListOtocoResponse",
+      "r::OrderListOpoResponse",
+      "r::OrderListOpocoResponse",
+      "r::OrderOcoResponse",
       "w::OrderListPlaceOcoResponse",
       "w::OrderListPlaceOtoResponse",
-      "w::OrderListPlaceOtocoResponse"
+      "w::OrderListPlaceOtocoResponse",
+      "w::OrderListPlaceOpoResponse",
+      "w::OrderListPlaceOpocoResponse",
+      "w::OrderListPlaceResponse"
     ],
     "310": [
       "r::OrderListOcoResponse",
       "r::OrderListOtoResponse",
       "r::OrderListOtocoResponse",
+      "r::OrderListOpoResponse",
+      "r::OrderListOpocoResponse",
+      "r::OrderOcoResponse",
       "w::OrderListPlaceOcoResponse",
       "w::OrderListPlaceOtoResponse",
-      "w::OrderListPlaceOtocoResponse"
+      "w::OrderListPlaceOtocoResponse",
+      "w::OrderListPlaceOpoResponse",
+      "w::OrderListPlaceOpocoResponse",
+      "w::OrderListPlaceResponse"
     ],
     "311": [
       "r::OrderListOcoResponse",
       "r::OrderListOtoResponse",
       "r::OrderListOtocoResponse",
+      "r::OrderListOpoResponse",
+      "r::OrderListOpocoResponse",
+      "r::OrderOcoResponse",
       "w::OrderListPlaceOcoResponse",
       "w::OrderListPlaceOtoResponse",
-      "w::OrderListPlaceOtocoResponse"
+      "w::OrderListPlaceOtocoResponse",
+      "w::OrderListPlaceOpoResponse",
+      "w::OrderListPlaceOpocoResponse",
+      "w::OrderListPlaceResponse"
     ],
     "312": [
       "r::DeleteOrderResponse",
@@ -3928,6 +3946,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -3939,6 +3972,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -3974,6 +4022,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -3985,6 +4048,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -4020,6 +4098,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -4031,6 +4124,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -4066,6 +4174,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -4077,6 +4200,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -4117,6 +4255,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -4128,6 +4281,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -4163,6 +4331,21 @@
           "expectation": "decoded_known"
         },
         {
+          "model": "binance_client::spot::rest_models::OrderListOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderListOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::rest_models::OrderOcoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
           "model": "binance_client::spot::ws_models::OrderListPlaceOcoResponse",
           "value_path": "",
           "expectation": "decoded_known"
@@ -4174,6 +4357,21 @@
         },
         {
           "model": "binance_client::spot::ws_models::OrderListPlaceOtocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceOpocoResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderListPlaceResponse",
           "value_path": "",
           "expectation": "decoded_known"
         }
@@ -7626,6 +7824,58 @@
       ],
       "assertions": [],
       "newer_hex": "05003301030007000102a55a013600150064000300070025f800000000000000800000000000000080a55a01130073796e7468657469632072656a656374696f6e0000000000000000"
+    },
+    {
+      "protocol": "api",
+      "id": "api_307_cancel_success_new_full",
+      "name": "cancel_success_new_full",
+      "mode": "targeted",
+      "length": 486,
+      "hex": "02003301030006000000b1009100310103000600fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a0600010000000000000001000000000000000100000001010101000000000000000001000000000000000101010100000000000000010000000000000007425443555344540761756469742d310761756469742d3125010000a2002e0103000600fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a060000401e18240a060001000000000000000100000000000000010000000101010100000000000000010000000000000000010000000000000001010101000000000000000101000000000000002a0001000000fe0101000000000000000100000000000000010000000000000001000000000000000100000000000000034254432900010000000100000000000000010000000000000001000000000000000100000000000000010000000000000001074254435553445407425443555344540761756469742d31",
+      "wire_sha256": "a506ad04a62684201b24626465c5f477cc985273d336f08b240986dd9beeeb60",
+      "source": "api-sbe",
+      "template_id": 307,
+      "generic_expectation": "decoded",
+      "native_checks": [
+        {
+          "model": "binance_client::spot::rest_models::OrderCancelReplaceResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderCancelReplaceResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        }
+      ],
+      "assertions": [],
+      "newer_hex": "05003301030007000000a55a01b4009400310103000700fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000010101010000000000000000010000000000000001010101000000000000000100000000000000a55a0107425443555344540761756469742d310761756469742d312e010000a5002e0103000700fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a060000401e18240a06000100000000000000010000000000000001000000010101010000000000000001000000000000000001000000000000000101010100000000000000010100000000000000a55a012d0001000000fe0101000000000000000100000000000000010000000000000001000000000000000100000000000000a55a01034254432c00010000000100000000000000010000000000000001000000000000000100000000000000010000000000000001a55a01074254435553445407425443555344540761756469742d31"
+    },
+    {
+      "protocol": "api",
+      "id": "api_307_cancel_failure_new_result",
+      "name": "cancel_failure_new_result",
+      "mode": "targeted",
+      "length": 253,
+      "hex": "020033010300060001003300120064000300060025f800000000000000800000000000000080130073796e7468657469632072656a656374696f6e00000000ba000000a2002d0103000600fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a060000401e18240a0600010000000000000001000000000000000100000001010101000000000000000100000000000000000100000000000000010101010000000000000001010000000000000007425443555344540761756469742d31",
+      "wire_sha256": "1be03359f0c0bb6b893f3ac732873dd53dd44350a96800f5b0dfbeabb14b2a6b",
+      "source": "api-sbe",
+      "template_id": 307,
+      "generic_expectation": "decoded",
+      "native_checks": [
+        {
+          "model": "binance_client::spot::rest_models::OrderCancelReplaceResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        },
+        {
+          "model": "binance_client::spot::ws_models::OrderCancelReplaceResponse",
+          "value_path": "",
+          "expectation": "decoded_known"
+        }
+      ],
+      "assertions": [],
+      "newer_hex": "05003301030007000100a55a013600150064000300070025f800000000000000800000000000000080a55a01130073796e7468657469632072656a656374696f6e00000000bd000000a5002d0103000700fefe0100000000000000010000000000000000401e18240a06000100000000000000010000000000000001000000000000000100000000000000000000000100000000000000010000000000000000401e18240a060000401e18240a06000100000000000000010000000000000001000000010101010000000000000001000000000000000001000000000000000101010100000000000000010100000000000000a55a0107425443555344540761756469742d31"
     },
     {
       "protocol": "api",

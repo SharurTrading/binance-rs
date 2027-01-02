@@ -277,8 +277,8 @@ them as optional fields: `orderCapacity` on orders (`y` on an execution report),
 on a placement and on the account, `matchType` and `allocId` on every fill, the account's
 `reduceOnlyAssets`, an allocation's `sourceTradeId`, `sourceAllocationId` and `sourceSymbol`, a
 subscription's `expirationTime`, and `serverTime`, `retryAfter` and `data` on a refused half of a
-cancel-replace. The binary reply to an order through smart order routing also has room for
-`quoteNotionalLimit`. Such an order
+cancel-replace. The binary reply to an order through smart order routing or to a legacy OCO
+also has room for `quoteNotionalLimit`. Such an order
 [cannot have one](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/quoteNotionalLimit.md),
 so that field stays with the unknown ones.
 

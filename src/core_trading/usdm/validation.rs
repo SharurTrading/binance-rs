@@ -12,7 +12,7 @@ use crate::{
 use serde_json::Value;
 
 use crate::core_trading::futures::validation::{
-    required, str_field, truth, validate_cancel_batch, validate_close_position,
+    required, str_field, truth, validate_cancel_batch, validate_close_position, validate_enums,
     validate_price_protection, validate_type_fields,
 };
 
@@ -167,33 +167,7 @@ fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
 }
 
 fn validate_order_enums(op: &str, p: &impl ParameterView) -> Result<(), Error> {
-    crate::core::validate_parameters(
-        p,
-        &[],
-        &[
-            ("side", &["BUY", "SELL"]),
-            ("positionSide", &["BOTH", "LONG", "SHORT"]),
-            ("timeInForce", &["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"]),
-            ("reduceOnly", &["true", "false"]),
-            ("closePosition", &["true", "false"]),
-            (
-                "priceMatch",
-                &[
-                    "NONE",
-                    "OPPONENT",
-                    "OPPONENT_5",
-                    "OPPONENT_10",
-                    "OPPONENT_20",
-                    "QUEUE",
-                    "QUEUE_5",
-                    "QUEUE_10",
-                    "QUEUE_20",
-                ],
-            ),
-            ("newOrderRespType", &["ACK", "RESULT"]),
-        ],
-        &[],
-    )?;
+    validate_enums(p, &["GTC", "IOC", "FOK", "GTX", "GTD", "RPI"])?;
     // An algo order trails by 0.1 to 20 percent; the validation-only order keeps
     // its own legacy ceiling of 5.
     if let Some(value) = p.get("callbackRate") {

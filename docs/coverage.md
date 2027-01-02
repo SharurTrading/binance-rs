@@ -247,13 +247,18 @@ before sending, over REST and the WebSocket API. COIN-M has the same rules for i
 | [Conversion status](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#order-status) | Neither `orderId` nor `quoteId` | "Either orderId or quoteId is required". The page does not say what happens with both, which are sent |
 | [Conversion quote](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/convert#send-quote-request) | Both amounts, or none | "Either fromAmount or toAmount should be sent" |
 | [Batch cancellation](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders) | Both lists, or none | [See above](#batch-cancels) |
+| [Modification](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#modify-order), alone or in a batch | Without `quantity` or `price` | "Both `quantity` and `price` must be sent". So `priceMatch`, which cannot stand beside `price`, cannot be used on a modification, although the page lists it. [The evidence](futures-modify-order-evidence.md) has the pages of both markets |
 | `MARKET` order, alone, in a batch or as a test | `price` | The [definitions page](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/common-definition): "`MARKET` orders have no price". Were it ignored, an order meant to keep to a price would trade at any |
-| Every order | `priceMatch` with `price`, or on a type other than `LIMIT`, `STOP` and `TAKE_PROFIT` | "only available for" these types, and not "together with `price`" |
+| Every new order | `priceMatch` with `price`, or on a type other than `LIMIT`, `STOP` and `TAKE_PROFIT` | "only available for" these types, and not "together with `price`" |
 | [Algo](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#new-algo-order) and [test](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#test-order) orders | An activation price or `callbackRate` on a type other than `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET` orders" |
 | Test order | `stopPrice` on a `LIMIT`, `MARKET` or `TRAILING_STOP_MARKET` | "Used with" the four stop and take-profit types |
 | Algo order | `priceProtect` `true` on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET` | "Used with" these two; the Chinese page says only these. `false` is the default and is sent |
 | Algo and test orders | `closePosition` `true` with `quantity` or `reduceOnly`, on a type other than `STOP_MARKET` and `TAKE_PROFIT_MARKET`, or for a `BUY` on the `LONG` side or a `SELL` on the `SHORT` side | It "cannot be used" with any of these |
 | Every order | `reduceOnly` with `positionSide` `LONG` or `SHORT` | "Cannot be sent in Hedge Mode" |
+
+A member of a [batch](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#place-multiple-orders) may state only the values that its page lists for
+a field, as a single order may. That refuses a `priceMatch` of `NONE`, which the definitions have
+but no request lists: leave the field out instead.
 
 These notes do not rule a request out, or depend on what the client does not know. The request is
 sent, and Binance answers:

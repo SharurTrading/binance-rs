@@ -127,7 +127,8 @@ its page allows, or ends before it starts:
 
 The two `userTrades` reads also refuse a `fromId` beside either time, as their pages say.
 [`cm/positionRisk`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#query-cm-position-information) refuses `marginAsset` with
-`pair`, which only its Chinese note rules out.
+`pair`, which only its Chinese note rules out. Without either, the English note returns the
+symbols in `TRADING` status, and the Chinese one every listed symbol and those that are settling.
 
 Binance applies the limits that depend on its clock or on prices. The English and Chinese notes
 of a page do not always agree:

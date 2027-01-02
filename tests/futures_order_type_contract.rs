@@ -36,6 +36,9 @@ const TRAIL: Option<&str> = Some("an activation price or callback rate needs TRA
 const TRIGGER: Option<&str> = Some("a stop price needs a stop or take-profit order");
 const PROTECT: Option<&str> = Some("the order type has no price protection");
 const DIRECTION: Option<&str> = Some("closePosition must reduce the position side");
+const UNPRICED: Option<&str> = Some("LIMIT needs price or priceMatch");
+const HEDGED: Option<&str> = Some("reduceOnly is forbidden in hedge mode");
+const UNLISTED: Option<&str> = Some("request enum");
 const CLOSE: Option<&str> = Some("closePosition conflicts with quantity/reduceOnly");
 
 macro_rules! algo_orders {
@@ -60,6 +63,11 @@ macro_rules! algo_orders {
             for kind in STOPS {
                 let limit = || order(kind).price(price());
                 assert_eq!(refusal(limit().build()), None, "{kind}");
+                assert_eq!(
+                    refusal(order(kind).build()),
+                    Some("conditional limit price"),
+                    "{kind}"
+                );
                 assert_eq!(
                     refusal(order(kind).price_match("QUEUE").build()),
                     None,
@@ -173,6 +181,14 @@ fn a_closing_order_trades_against_its_position_side() {
                     .client_algo_id(id());
                 let case = format!("{} {side} {position_side}", stringify!($product::$requests));
                 assert_eq!(refusal(order().close_position("true").build()), expected, "{case}");
+                // A closing order takes its size from the position.
+                let closing = || order().close_position("true");
+                if expected.is_none() {
+                    assert_eq!(refusal(closing().quantity(Decimal::ONE).build()), CLOSE, "{case}");
+                }
+                if (expected, position_side) == (None, "BOTH") {
+                    assert_eq!(refusal(closing().reduce_only("true").build()), CLOSE, "{case}");
+                }
                 // An order that opens or adds states a quantity instead.
                 let sized = order().close_position("false").quantity(Decimal::ONE);
                 assert_eq!(refusal(sized.build()), None, "{case}");
@@ -224,6 +240,7 @@ fn a_market_order_has_no_price() {
             let order = |kind: &str| regular!($product::$requests, kind);
             assert_eq!(refusal(order("LIMIT").price(price()).build()), None);
             assert_eq!(refusal(order("LIMIT").price_match("QUEUE").build()), None);
+            assert_eq!(refusal(order("LIMIT").build()), UNPRICED);
             assert_eq!(refusal(order("MARKET").build()), None);
             assert_eq!(refusal(order("MARKET").price(price()).build()), PRICED);
             assert_eq!(refusal(order("MARKET").price_match("QUEUE").build()), MATCHED);
@@ -290,6 +307,82 @@ fn a_batch_member_states_the_fields_of_its_type() {
     assert_eq!(batch!(coinm, market!(coinm).stop_price(price())), TRIGGER);
 }
 
+/// The batch pages list the same values for a member as the order pages do for an order.
+#[test]
+fn a_batch_member_states_the_values_that_its_page_lists() {
+    macro_rules! member {
+        ($product:ident, $kind:expr) => {
+            $product::rest_models::PlaceMultipleOrdersBatchOrdersInputItem::new()
+                .symbol(symbol())
+                .side("SELL")
+                .type_value($kind)
+                .quantity(Decimal::ONE)
+                .new_client_order_id(id())
+        };
+    }
+    // Both the member's own build and the request that holds it refuse.
+    macro_rules! batch {
+        ($product:ident, $member:expr) => {{
+            let alone = refusal($member.build());
+            let held = refusal(
+                $product::rest_requests::PlaceMultipleOrders::new()
+                    .batch_orders(vec![$member])
+                    .build(),
+            );
+            assert_eq!(alone, held, "{}", stringify!($member));
+            held
+        }};
+    }
+    macro_rules! both_products {
+        ($($product:ident),+) => {$(
+            let limit = || member!($product, "LIMIT").time_in_force("GTC");
+            assert_eq!(batch!($product, limit().price_match("QUEUE")), None);
+            assert_eq!(batch!($product, limit()), UNPRICED);
+            // It asks for no match, so the order would have no price either.
+            assert_eq!(batch!($product, limit().price_match("NONE")), UNLISTED);
+            let market = || member!($product, "MARKET");
+            for mode in ["NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH"] {
+                assert_eq!(batch!($product, market().self_trade_prevention_mode(mode)), None);
+            }
+            assert_eq!(
+                batch!($product, market().self_trade_prevention_mode("EXPIRE")),
+                UNLISTED
+            );
+        )+};
+    }
+    both_products!(usdm, coinm);
+    let market = || member!(coinm, "MARKET");
+    assert_eq!(batch!(coinm, market().price_protect("false")), None);
+    assert_eq!(batch!(coinm, market().price_protect("true")), PROTECT);
+    assert_eq!(batch!(coinm, market().price_protect("TRUE")), UNLISTED);
+    assert_eq!(batch!(coinm, market().working_type("MARK_PRICE")), None);
+    assert_eq!(batch!(coinm, market().working_type("LAST_PRICE")), UNLISTED);
+}
+
+/// "Cannot be sent in Hedge Mode", whichever value it has.
+#[test]
+fn an_order_on_a_hedge_side_has_no_reduce_only() {
+    macro_rules! hedged {
+        ($($product:ident :: $requests:ident),+) => {$(
+            for side in ["LONG", "SHORT"] {
+                let order = || regular!($product::$requests, "MARKET").position_side(side);
+                assert_eq!(refusal(order().build()), None, "{side}");
+                for value in ["true", "false"] {
+                    assert_eq!(refusal(order().reduce_only(value).build()), HEDGED, "{side}");
+                }
+            }
+            let order = regular!($product::$requests, "MARKET").position_side("BOTH");
+            assert_eq!(refusal(order.reduce_only("true").build()), None);
+        )+};
+    }
+    hedged!(
+        usdm::rest_requests,
+        usdm::ws_requests,
+        coinm::rest_requests,
+        coinm::ws_requests
+    );
+}
+
 #[test]
 fn a_usdm_test_order_states_the_fields_of_its_type() {
     let order = |kind: &str| {
@@ -306,7 +399,12 @@ fn a_usdm_test_order_states_the_fields_of_its_type() {
             _ => order.stop_price(price()),
         }
     };
-    for kind in ["LIMIT", "STOP", "TAKE_PROFIT"] {
+    for (kind, unpriced) in [
+        ("LIMIT", UNPRICED),
+        ("STOP", Some("conditional test price")),
+        ("TAKE_PROFIT", Some("conditional test price")),
+    ] {
+        assert_eq!(refusal(order(kind).build()), unpriced, "{kind}");
         assert_eq!(
             refusal(order(kind).price_match("QUEUE").build()),
             None,

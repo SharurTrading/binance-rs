@@ -12,7 +12,7 @@ use crate::{
 use serde_json::Value;
 
 use crate::core_trading::futures::validation::{
-    required, str_field, truth, validate_cancel_batch, validate_close_position,
+    required, str_field, truth, validate_cancel_batch, validate_close_position, validate_enums,
     validate_price_protection, validate_type_fields,
 };
 
@@ -194,33 +194,7 @@ fn validate_batch(op: &str, p: &impl ParameterView) -> Result<(), Error> {
 }
 
 fn validate_order_enums(p: &impl ParameterView) -> Result<(), Error> {
-    crate::core::validate_parameters(
-        p,
-        &[],
-        &[
-            ("side", &["BUY", "SELL"]),
-            ("positionSide", &["BOTH", "LONG", "SHORT"]),
-            ("timeInForce", &["GTC", "IOC", "FOK", "GTX"]),
-            ("reduceOnly", &["true", "false"]),
-            ("closePosition", &["true", "false"]),
-            (
-                "priceMatch",
-                &[
-                    "NONE",
-                    "OPPONENT",
-                    "OPPONENT_5",
-                    "OPPONENT_10",
-                    "OPPONENT_20",
-                    "QUEUE",
-                    "QUEUE_5",
-                    "QUEUE_10",
-                    "QUEUE_20",
-                ],
-            ),
-            ("newOrderRespType", &["ACK", "RESULT"]),
-        ],
-        &[],
-    )?;
+    validate_enums(p, &["GTC", "IOC", "FOK", "GTX"])?;
     // Only an algo order can trail, by 0.1 to 20 percent:
     // https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-algo-order
     if let Some(value) = p.get("callbackRate") {

@@ -6,7 +6,8 @@
 //! rules out is sent.
 
 use binance_client::{
-    Asset, ClientOrderId, Error, Symbol, advanced_trading::portfolio_margin, coinm, spot, usdm,
+    Asset, ClientOrderId, Decimal, Error, Symbol, advanced_trading::portfolio_margin, coinm, spot,
+    usdm,
 };
 
 fn symbol() -> Symbol {
@@ -87,6 +88,28 @@ fn a_coinm_order_history_reads_a_symbol_or_a_pair() {
     );
 }
 
+/// The Portfolio Margin pages have the same rules for the same reads of COIN-M.
+#[test]
+fn a_portfolio_margin_coinm_history_reads_a_symbol_or_a_pair() {
+    use portfolio_margin::rest_requests::{CmAccountTradeList, QueryAllCmOrders};
+    let trades = || CmAccountTradeList::new();
+    let orders = || QueryAllCmOrders::new();
+    sent!(
+        trades().symbol(symbol()),
+        trades().symbol(symbol()).from_id(1),
+        trades().pair(pair()),
+        orders().symbol(symbol()),
+        orders().pair(pair()),
+    );
+    refused!(
+        trades(),
+        trades().symbol(symbol()).pair(pair()),
+        trades().pair(pair()).from_id(1),
+        orders(),
+        orders().symbol(symbol()).pair(pair()),
+    );
+}
+
 /// The Chinese notes of both pages ask not to provide the two together.
 #[test]
 fn a_coinm_position_read_takes_a_margin_asset_or_a_pair() {
@@ -126,6 +149,86 @@ fn a_futures_amendment_history_names_its_order() {
     names_its_order!(usdm, coinm);
 }
 
+/// A request that reads, changes or cancels one order names it by either id, or by both.
+macro_rules! names_its_order {
+    ($($request:expr, $venue:ident, $client:ident, $id:expr);+ $(;)?) => {$(
+        sent!(
+            $request.$venue(1),
+            $request.$client($id),
+            $request.$venue(1).$client($id),
+        );
+        refused!($request);
+    )+};
+}
+
+#[test]
+fn a_futures_order_request_names_its_order() {
+    let id = || ClientOrderId::new("caller-1").expect("a valid client order ID");
+    macro_rules! orders {
+        ($($product:ident :: $requests:ident :: $request:ident),+ $(,)?) => {
+            names_its_order!($(
+                $product::$requests::$request::new().symbol(symbol()),
+                order_id, orig_client_order_id, id()
+            );+);
+        };
+    }
+    orders!(
+        usdm::rest_requests::QueryOrder,
+        usdm::rest_requests::QueryCurrentOpenOrder,
+        usdm::rest_requests::CancelOrder,
+        usdm::ws_requests::QueryOrder,
+        usdm::ws_requests::CancelOrder,
+        coinm::rest_requests::QueryOrder,
+        coinm::rest_requests::QueryCurrentOpenOrder,
+        coinm::rest_requests::CancelOrder,
+        coinm::ws_requests::QueryOrder,
+        coinm::ws_requests::CancelOrder,
+    );
+    macro_rules! modifications {
+        ($($product:ident :: $requests:ident),+ $(,)?) => {
+            names_its_order!($(
+                $product::$requests::ModifyOrder::new()
+                    .symbol(symbol())
+                    .side("SELL")
+                    .quantity(Decimal::ONE)
+                    .price(Decimal::ONE),
+                order_id, orig_client_order_id, id()
+            );+);
+        };
+    }
+    modifications!(
+        usdm::rest_requests,
+        usdm::ws_requests,
+        coinm::rest_requests,
+        coinm::ws_requests,
+    );
+    names_its_order!(
+        usdm::rest_requests::QueryAlgoOrder::new(), algo_id, client_algo_id, id();
+        usdm::rest_requests::CancelAlgoOrder::new(), algo_id, client_algo_id, id();
+        usdm::ws_requests::CancelAlgoOrder::new(), algo_id, client_algo_id, id();
+        coinm::rest_requests::QueryAlgoOrder::new(), algo_id, client_algo_id, id();
+        coinm::rest_requests::CancelAlgoOrder::new(), algo_id, client_algo_id, id();
+        coinm::ws_requests::CancelAlgoOrder::new(), algo_id, client_algo_id, id();
+    );
+}
+
+#[test]
+fn a_usdm_conversion_quote_states_one_amount() {
+    let quote = || {
+        usdm::rest_requests::SendQuoteRequest::new()
+            .from_asset(Asset::new("USDT").expect("a valid asset"))
+            .to_asset(Asset::new("BTC").expect("a valid asset"))
+    };
+    sent!(
+        quote().from_amount(Decimal::ONE),
+        quote().to_amount(Decimal::ONE),
+    );
+    refused!(
+        quote(),
+        quote().from_amount(Decimal::ONE).to_amount(Decimal::ONE),
+    );
+}
+
 #[test]
 fn a_usdm_conversion_is_read_by_its_order_or_its_quote() {
     let status = || usdm::rest_requests::OrderStatus::new();
@@ -135,6 +238,83 @@ fn a_usdm_conversion_is_read_by_its_order_or_its_quote() {
         status().order_id("1").quote_id("1"),
     );
     refused!(status());
+}
+
+#[test]
+fn a_spot_ticker_reads_a_symbol_or_a_list_on_both_transports() {
+    macro_rules! symbol_or_list {
+        ($($requests:ident :: $ticker:ident),+ $(,)?) => {$(
+            let ticker = || spot::$requests::$ticker::new();
+            sent!(ticker().symbol(symbol()), ticker().symbols(vec![symbol()]));
+            refused!(ticker().symbol(symbol()).symbols(vec![symbol()]));
+        )+};
+    }
+    symbol_or_list!(
+        rest_requests::Ticker,
+        rest_requests::TickerTradingDay,
+        rest_requests::Ticker24hr,
+        rest_requests::TickerPrice,
+        rest_requests::TickerBookTicker,
+        ws_requests::Ticker,
+        ws_requests::TickerTradingDay,
+        ws_requests::Ticker24hr,
+        ws_requests::TickerPrice,
+        ws_requests::TickerBook,
+    );
+    // Only these two have to name what they read.
+    refused!(
+        spot::rest_requests::Ticker::new(),
+        spot::rest_requests::TickerTradingDay::new(),
+        spot::ws_requests::Ticker::new(),
+        spot::ws_requests::TickerTradingDay::new(),
+    );
+}
+
+#[test]
+fn a_spot_order_request_names_its_order_on_both_transports() {
+    use spot::{rest_requests as rest, ws_requests as socket};
+    let id = || spot::ClientOrderId::new("caller-1").expect("a valid client order ID");
+    macro_rules! replacement {
+        ($requests:ident) => {
+            $requests::OrderCancelReplace::new()
+                .symbol(symbol())
+                .side("SELL")
+                .type_value("MARKET")
+                .quantity(Decimal::ONE)
+                .cancel_replace_mode("STOP_ON_FAILURE")
+                .cancel_new_client_order_id(id())
+                .new_client_order_id(id())
+        };
+    }
+    macro_rules! amendment {
+        ($requests:ident) => {
+            $requests::OrderAmendKeepPriority::new()
+                .symbol(symbol())
+                .new_client_order_id(id())
+                .new_qty(Decimal::ONE)
+        };
+    }
+    macro_rules! cancellation {
+        ($requests:ident :: $request:ident) => {
+            $requests::$request::new()
+                .symbol(symbol())
+                .new_client_order_id(id())
+        };
+    }
+    names_its_order!(
+        rest::GetOrder::new().symbol(symbol()), order_id, orig_client_order_id, id();
+        socket::OrderStatus::new().symbol(symbol()), order_id, orig_client_order_id, id();
+        cancellation!(rest::DeleteOrder), order_id, orig_client_order_id, id();
+        cancellation!(socket::OrderCancel), order_id, orig_client_order_id, id();
+        replacement!(rest), cancel_order_id, cancel_orig_client_order_id, id();
+        replacement!(socket), cancel_order_id, cancel_orig_client_order_id, id();
+        amendment!(rest), order_id, orig_client_order_id, id();
+        amendment!(socket), order_id, orig_client_order_id, id();
+        rest::GetOrderList::new(), order_list_id, orig_client_order_id, id();
+        socket::OrderListStatus::new(), order_list_id, orig_client_order_id, id();
+        cancellation!(rest::DeleteOrderList), order_list_id, list_client_order_id, id();
+        cancellation!(socket::OrderListCancel), order_list_id, list_client_order_id, id();
+    );
 }
 
 #[test]

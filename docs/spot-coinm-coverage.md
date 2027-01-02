@@ -697,10 +697,13 @@ before sending:
 | [`ticker/24hr`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#ticker24hr-price-change-statistics), [`ticker/price`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-price-ticker) and [`ticker/bookTicker`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#symbol-order-book-ticker) | `symbol` with `pair` | "Symbol and pair cannot be sent together" |
 | [`userTrades`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#account-trade-list) | `symbol` with `pair`, or neither; `pair` with `fromId` or `orderId` | One of them must be sent, not both. `pair` and `fromId` "cannot be sent together", and `orderId` "can only be sent together with symbol" |
 | [`allOrders`](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#all-orders) | `symbol` with `pair`, or neither; `pair` with `orderId` | One of them must be sent, and `pair` "can't be sent with `orderId`". Only the Chinese note adds that `symbol` and `pair` cannot be sent together |
-| [Position information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information), and the same read on the WebSocket API | `marginAsset` with `pair` | Only the Chinese note of the REST page says not to provide both. The WebSocket API page says nothing of it; its example states both, but fills in every parameter |
+| [Position information](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#position-information), and the same read on the WebSocket API | `marginAsset` with `pair` | Only the Chinese note of the REST page says not to provide both. The WebSocket API page says nothing of it; its example states both, but fills in every parameter. The notes also disagree about [a read without either](behaviour-guide.md#reading-account-state) |
 
-The identities that a request needs and the fields that an order's type rules out are those of
-[USDⓈ-M](coverage.md#parameter-combinations), on both transports. A regular order takes `LIMIT` and
+The identities that a request needs, the `quantity` and `price` of a modification, and the fields
+that an order's type rules out are those of [USDⓈ-M](coverage.md#parameter-combinations), on both
+transports. So are the rules for the members of a
+[batch](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#place-multiple-orders), with one exception: a `selfTradePreventionMode` of `NONE` is sent,
+because the page of the single order lists it and the batch page does not. A regular order takes `LIMIT` and
 `MARKET` alone, so it has no `stopPrice`, activation price, `callbackRate`, or `priceProtect` or
 `closePosition` `true`: [its page](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#new-order) gives each to the conditional types, which
 use the algo endpoint. The COIN-M definitions do not say that a `MARKET` order has no `price`. The

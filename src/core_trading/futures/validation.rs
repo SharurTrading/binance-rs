@@ -17,6 +17,50 @@ pub(crate) fn required(p: &impl ParameterView, names: &[&str]) -> Result<(), Err
     }
     Ok(())
 }
+/// Hold an order to the values that its page lists. The generated bindings hold a single order to
+/// them, but not a member of a batch:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#place-multiple-orders>
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#place-multiple-orders>
+///
+/// The definitions also have a `priceMatch` of `NONE`, but no request lists it. A `LIMIT` order
+/// that stated it could leave out its price. The pages do not agree about `NONE` for
+/// `selfTradePreventionMode`: on USDⓈ-M the batch lists it and the single order does not, and on
+/// COIN-M it is the other way round. So a batch member of either market may state it.
+pub(crate) fn validate_enums(p: &impl ParameterView, times_in_force: &[&str]) -> Result<(), Error> {
+    const TRUTH: &[&str] = &["true", "false"];
+    crate::core::validate_parameters(
+        p,
+        &[],
+        &[
+            ("side", &["BUY", "SELL"]),
+            ("positionSide", &["BOTH", "LONG", "SHORT"]),
+            ("timeInForce", times_in_force),
+            ("reduceOnly", TRUTH),
+            ("closePosition", TRUTH),
+            ("priceProtect", TRUTH),
+            ("workingType", &["MARK_PRICE", "CONTRACT_PRICE"]),
+            (
+                "priceMatch",
+                &[
+                    "OPPONENT",
+                    "OPPONENT_5",
+                    "OPPONENT_10",
+                    "OPPONENT_20",
+                    "QUEUE",
+                    "QUEUE_5",
+                    "QUEUE_10",
+                    "QUEUE_20",
+                ],
+            ),
+            ("newOrderRespType", &["ACK", "RESULT"]),
+            (
+                "selfTradePreventionMode",
+                &["NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH"],
+            ),
+        ],
+        &[],
+    )
+}
 /// One list names one to ten orders, as both catalogs state for the
 /// [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade#cancel-multiple-orders)
 /// and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/trade#cancel-multiple-orders)

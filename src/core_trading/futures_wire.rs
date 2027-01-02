@@ -196,7 +196,7 @@ impl BatchFailure {
     }
 }
 
-/// An index price, mark price or premium index candlestick, which has no volume.
+/// A REST index price, mark price or premium index candlestick, which has no volume.
 ///
 /// The pages document the remaining columns as ignored, except that COIN-M calls column 8 of an
 /// index or mark price candle the number of basic data. No column is a volume or a trade count.

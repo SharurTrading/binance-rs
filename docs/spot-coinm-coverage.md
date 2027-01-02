@@ -193,9 +193,16 @@ Spot diff-depth events keep `U` and `u`; COIN-M diff and partial depth events al
 `pu`. Spot partial depth events and the depth replies of both keep `lastUpdateId`. Every
 level is an exact `PriceLevel`. Bridging a snapshot to the update stream is the consumer's;
 neither product builds a local book, and every finite snapshot remains partial.
-The index price, mark price and premium index candles of both futures products are a
-`PriceKline`, which keeps the ignored columns and names none of them a volume.
-Neither computes portfolio equity or normalizes unlike settlement assets.
+The REST index price, mark price and premium index candles of both futures products are a
+`PriceKline`, which keeps the ignored columns and names none of them a volume. The two
+COIN-M candle streams of an
+[index price](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#index-kline-candlestick-streams)
+and a [mark price](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/market-data#mark-price-kline-candlestick-streams)
+keep Binance's one-letter fields instead. The mark price page documents `f`, `L`, `v`,
+`q`, `V`, `Q` and `B` as ignored, so read no volume from them. The index price page
+ignores only `f` and `L`; it names the others as volumes and a quantity, and shows each
+as `0`.
+Neither Spot nor COIN-M computes portfolio equity or normalizes unlike settlement assets.
 
 Spot budgets share REST/WebSocket weight, account ten-second/daily order counts,
 REST raw requests, and connection attempts. Successful ordinary submits/cancels

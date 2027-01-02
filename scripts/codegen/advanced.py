@@ -35,6 +35,9 @@ def generate(g):
             val = f'{field}.as_str()' if key=='symbol' else field
             if key=='symbol' and product=='alpha':
                 val=f'&{field}.as_str().to_lowercase()'
+            if op['operationId']=='contractKlineStream' and key in ('contractAddress','chainId'):
+                # The page's own stream name has both of its example parameters in lowercase.
+                val=f'&{field}.to_lowercase()'
             if key=='symbol' and product=='stocks':
                 replacements.append(f'if !{field}.as_str().chars().all(|c|c.is_ascii_uppercase()||matches!(c,\'.\'|\'-\')){{return Err(crate::Error::Validation("native stock ticker"));}}')
             choices = param.get('schema',{}).get('enum')

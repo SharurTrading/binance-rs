@@ -144,7 +144,8 @@
                   "type": "object",
                   "properties": {
                     "assetCode": {
-                      "type": "string"
+                      "type": "string",
+                      "x-rust-type": "crate::Asset"
                     },
                     "assetName": {
                       "type": "string"

@@ -197,6 +197,46 @@ fn a_pair_that_leaves_out_its_type_below_is_checked_by_the_type_above() {
     }
 }
 
+/// The type above leaves one half of the pair, so some fields fit no type below.
+#[test]
+fn a_type_below_that_is_left_out_allows_no_field_that_its_half_of_the_pair_rules_out() {
+    for kind in ["STOP_LOSS", "STOP_LOSS_LIMIT"] {
+        let maker = || above(triggering("BUY"), "BUY", kind).pending_below_price(Decimal::from(80));
+        assert_eq!(refusal(maker().build()), None, "{kind}");
+        for (field, list) in [
+            (
+                "stopPrice",
+                maker().pending_below_stop_price(Decimal::from(85)),
+            ),
+            (
+                "trailingDelta",
+                maker().pending_below_trailing_delta(Decimal::from(100)),
+            ),
+        ] {
+            assert_eq!(refusal(list.build()), Some(NO_TRIGGER), "{kind} {field}");
+        }
+        let iceberg = maker()
+            .pending_below_iceberg_qty(Decimal::new(1, 1))
+            .pending_below_time_in_force("GTC");
+        assert_eq!(refusal(iceberg.build()), None, "{kind}");
+    }
+    let stop = above(triggering("SELL"), "SELL", "LIMIT_MAKER")
+        .pending_below_stop_price(Decimal::from(90));
+    assert_eq!(refusal(stop.clone().build()), None);
+    let trailing = stop
+        .clone()
+        .pending_below_price(Decimal::from(89))
+        .pending_below_trailing_delta(Decimal::from(100));
+    assert_eq!(refusal(trailing.build()), None);
+    // Only a STOP_LOSS_LIMIT can be an iceberg, and it states a price.
+    let iceberg = stop
+        .pending_below_iceberg_qty(Decimal::new(1, 1))
+        .pending_below_time_in_force("GTC");
+    assert_eq!(refusal(iceberg.clone().build()), Some(AT_MARKET));
+    let limit = iceberg.pending_below_price(Decimal::from(89));
+    assert_eq!(refusal(limit.build()), None);
+}
+
 #[test]
 fn a_pair_takes_no_take_profit_order() {
     for kind in ["TAKE_PROFIT", "TAKE_PROFIT_LIMIT"] {

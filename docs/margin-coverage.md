@@ -184,7 +184,8 @@ Were the venue to ignore a trigger instead, an order meant to wait would trade a
 [OTO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-oto) and
 [OTOCO](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-account-new-otoco)
 pages say which types must have a trigger, not that the others cannot. An order of a list is an
-order of its type, so the client holds it to the page of the single order.
+order of its type, so the client holds it to the page of the single order. An OTOCO can leave
+`pendingBelowType` out; [order lists](#order-lists) says what the client then checks.
 
 No page rules out the following, so the client sends it and the venue answers:
 
@@ -226,8 +227,10 @@ What the pages leave open, and where they disagree:
 - No page explains "above" and "below". The client reads them as above and below the last
   price, as the price rule has it.
 - `pendingBelowType` is not a required parameter, yet the OTOCO page says that the list always
-  has three orders. The client sends a list without it, invents no type, and then checks the
-  type above alone.
+  has three orders. The client sends a list without it and invents no type. The type above still
+  says which half of the pair is below, so the client refuses a field that no type of that half
+  can have: a stop price or trailing delta below a stop-loss order, and an iceberg quantity
+  without a price below a `LIMIT_MAKER`. What the type below would require is the venue's answer.
 - The OCO page requires `stopLimitTimeInForce` with `stopLimitPrice`, but does not mention a time
   in force without the price. The client refuses that too: the stop-loss order then has no limit
   price for it to apply to, and the error page refuses a time in force "when not required"

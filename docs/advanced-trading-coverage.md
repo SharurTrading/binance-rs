@@ -168,7 +168,10 @@ out. Nothing is taken from the rules of Margin, Spot or Futures.
 | [UM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-um-algo-order), [CM algo](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-algo-order) and [CM conditional](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#new-cm-conditional-order) | An activation price or `callbackRate` on any type but `TRAILING_STOP_MARKET` | "Used with `TRAILING_STOP_MARKET`" |
 | CM conditional | `stopPrice`, or `priceProtect` `true`, on a `TRAILING_STOP_MARKET` | Both are "Used with" the four other types. `priceProtect` `false` is the default and is sent |
 
-Were the venue to ignore such a field instead, an order meant to wait would trade at once, or an
+The client also refuses an amount that is zero or negative: `quantity`, `quoteOrderQty` and the
+three iceberg quantities. No page states that; it catches a sign error before sending.
+
+Were the venue to ignore a field of the table instead, an order meant to wait would trade at once, or an
 order meant to keep to a price would trade at any. A `LIMIT_MAKER` iceberg is refused here and
 sent on [Margin](margin-coverage.md#iceberg-orders), because only the Margin pages also give an
 iceberg quantity to that type.

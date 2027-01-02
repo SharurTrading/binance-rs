@@ -9,6 +9,9 @@ use crate::Error;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+pub(super) const NO_TRIGGER: &str = "a Margin trigger needs a stop-loss or take-profit type";
+pub(super) const AT_MARKET: &str = "a Margin order that executes at market cannot be an iceberg";
+
 /// Check one order or order-list leg under its `prefix`. Both pending legs of an OTOCO share
 /// `pendingQuantity`, so the caller names the parameter that holds the leg's quantity.
 pub(super) fn order(
@@ -73,9 +76,7 @@ pub(super) fn order(
     if matches!(text(p, &kind), Some("MARKET" | "LIMIT" | "LIMIT_MAKER"))
         && (p.contains_key(&stop) || p.contains_key(&trailing))
     {
-        return Err(Error::Validation(
-            "a Margin trigger needs a stop-loss or take-profit type",
-        ));
+        return Err(Error::Validation(NO_TRIGGER));
     }
     if p.contains_key(&iceberg) {
         validate_iceberg(
@@ -102,9 +103,7 @@ fn validate_iceberg(
     may_be_unstated: bool,
 ) -> Result<(), Error> {
     match kind {
-        Some("MARKET" | "STOP_LOSS" | "TAKE_PROFIT") => Err(Error::Validation(
-            "a Margin order that executes at market cannot be an iceberg",
-        )),
+        Some("MARKET" | "STOP_LOSS" | "TAKE_PROFIT") => Err(Error::Validation(AT_MARKET)),
         Some("LIMIT_MAKER") if may_be_unstated => Ok(()),
         _ if time_in_force == Some("GTC") => Ok(()),
         _ => Err(Error::Validation("Margin iceberg requires GTC")),

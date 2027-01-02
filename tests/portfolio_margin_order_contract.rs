@@ -192,6 +192,31 @@ fn only_the_types_its_page_names_can_be_a_margin_iceberg() {
     }
 }
 
+/// A sign error is the caller's to correct, and is refused before sending as for `quantity`.
+#[test]
+fn a_quote_spend_and_a_visible_quantity_are_positive() {
+    let refused = Some("positive Portfolio Margin magnitude");
+    let tenth = Decimal::new(1, 1);
+    for (amount, expected) in [(tenth, None), (Decimal::ZERO, refused), (-tenth, refused)] {
+        let spend = NewMarginOrder::new()
+            .symbol(btc())
+            .side("BUY")
+            .type_value("MARKET")
+            .quote_order_qty(amount)
+            .new_client_order_id(id("spend"));
+        assert_eq!(refusal(spend.build()), expected, "quoteOrderQty {amount}");
+        let order = single("LIMIT").iceberg_qty(amount);
+        assert_eq!(refusal(order.build()), expected, "icebergQty {amount}");
+        let pair = oco("SELL", 120, 90).limit_iceberg_qty(amount);
+        assert_eq!(refusal(pair.build()), expected, "limitIcebergQty {amount}");
+        let pair = oco("SELL", 120, 90)
+            .stop_limit_price(Decimal::from(89))
+            .stop_limit_time_in_force("GTC")
+            .stop_iceberg_qty(amount);
+        assert_eq!(refusal(pair.build()), expected, "stopIcebergQty {amount}");
+    }
+}
+
 #[test]
 fn a_market_order_has_no_price_on_any_portfolio_margin_market() {
     let price = hundred();

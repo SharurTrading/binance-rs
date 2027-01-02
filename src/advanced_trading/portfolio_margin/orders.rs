@@ -10,6 +10,7 @@ use crate::{
 };
 
 pub(super) fn standard(op: &str, p: &Parameters) -> Result<(), Error> {
+    positive(p, &["quoteOrderQty", "icebergQty"])?;
     let margin = op == "newMarginOrder";
     match text(p, "type") {
         Some("LIMIT" | "STOP_LOSS_LIMIT" | "TAKE_PROFIT_LIMIT") => {
@@ -99,6 +100,7 @@ fn type_fields(p: &Parameters) -> Result<(), Error> {
 // the last price is its answer too:
 // https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-new-oco
 pub(super) fn oco(p: &Parameters) -> Result<(), Error> {
+    positive(p, &["limitIcebergQty", "stopIcebergQty"])?;
     if p.contains_key("stopLimitPrice") {
         required(p, &["stopLimitTimeInForce"])?;
     } else if p.contains_key("stopIcebergQty") {
@@ -116,10 +118,21 @@ pub(super) fn oco(p: &Parameters) -> Result<(), Error> {
     Ok(())
 }
 
+// `crate::core::validate_parameters` checks `quantity`, which every product has. These amounts
+// belong to the Margin orders alone.
+fn positive(p: &Parameters, names: &[&str]) -> Result<(), Error> {
+    for name in names {
+        if p.contains_key(*name) && decimal(p, name)? <= Decimal::ZERO {
+            return Err(Error::Validation("positive Portfolio Margin magnitude"));
+        }
+    }
+    Ok(())
+}
+
 fn decimal(p: &Parameters, name: &str) -> Result<Decimal, Error> {
     let value = p
         .get(name)
-        .ok_or(Error::Validation("required Portfolio Margin price"))?;
+        .ok_or(Error::Validation("required Portfolio Margin parameter"))?;
     super::wire::parse_decimal(value)
         .map_err(|_| Error::Validation("Portfolio Margin financial parameter"))
 }

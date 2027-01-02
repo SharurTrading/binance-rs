@@ -402,7 +402,7 @@ of `NoLimitIndicators (25003)` does:
 | --- | --- |
 | `LimitType (25004)` `1` or `2` with a positive interval and a listed unit | Sets the order or message budget for that interval, in place of an earlier one for the same interval and beside those for others |
 | `LimitType` `1` or `2` without `LimitResetInterval (25007)` or `LimitResetIntervalResolution (25008)`, or with an unlisted unit, unless the interval is negative | None. Both fields are optional, and no interval is assumed. The budgets in force stay |
-| `LimitType` `3`, a subscription limit | None. It counts streams, and the allowance below governs them |
+| `LimitType` `3`, a subscription limit | None. By its name it is neither an order nor a message limit, and Binance does not document what one unit of it is. The client counts the streams of a connection itself, as described below |
 | Any other `LimitType` | None. What it counts is unknown |
 | Any type with a negative `LimitCount (25005)` or `LimitMax (25006)` | `Event::Gap`, then `Event::Retired` |
 | `LimitType` `1` or `2` with a negative interval, whatever its unit | `Event::Gap`, then `Event::Retired` |

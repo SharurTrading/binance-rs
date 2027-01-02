@@ -228,6 +228,11 @@ struct MessageWindow {
 }
 impl MessageWindow {
     /// How long a message must wait for this window, or `None` if it fits now.
+    ///
+    /// A stated count and the messages sent hold a message independently, so the longer wait
+    /// counts. Once it has passed, the message fits this window, unless another was sent or a
+    /// limit was stated in between. If `reserve` leaves no room at all, no wait is long enough,
+    /// and a whole interval is given.
     fn refusal(
         &self,
         interval: Duration,
@@ -236,18 +241,19 @@ impl MessageWindow {
         reserve: usize,
     ) -> Option<Duration> {
         let limit = self.limit.saturating_sub(reserve);
-        if let Some((until, count)) = self.observed
-            && until > now
-            && count >= limit
-        {
-            return Some(until.saturating_duration_since(now));
-        }
-        let expired = expired(sent, interval, now);
-        (sent.len() - expired >= limit).then(|| {
-            sent.get(expired).map_or(interval, |at| {
+        let stated = self
+            .observed
+            .filter(|(until, count)| *until > now && *count >= limit)
+            .map(|(until, _)| until.saturating_duration_since(now));
+        // Room comes when fewer than `limit` messages are left in the window, so the newest
+        // one that has to leave it decides, and not the oldest.
+        let counted = sent.len() - expired(sent, interval, now);
+        let sent = (counted >= limit).then(|| {
+            sent.get(sent.len() - limit).map_or(interval, |at| {
                 interval.saturating_sub(now.duration_since(*at))
             })
-        })
+        });
+        stated.max(sent)
     }
 }
 /// How many of the oldest `sent` messages no longer count in a window of `interval`.
@@ -700,5 +706,63 @@ mod tests {
         ));
         tokio::time::advance(Duration::from_secs(9)).await;
         assert!(admitted(&mut budget));
+    }
+    /// The budget refuses a message, states `expected` as the wait, and admits the message
+    /// after exactly that long, not a millisecond earlier.
+    async fn assert_admitted_after(budget: &mut MessageBudget, reserve: usize, expected: Duration) {
+        let tick = Duration::from_millis(1);
+        for (wait, passes) in [(expected, expected.saturating_sub(tick)), (tick, tick)] {
+            let refused = budget.admit_reserved(reserve, false);
+            assert!(
+                matches!(refused, Err(Error::Admission { retry_after }) if retry_after == wait),
+                "{wait:?}: {refused:?}"
+            );
+            tokio::time::advance(passes).await;
+        }
+        budget.admit_reserved(reserve, false).unwrap();
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_outlasts_the_messages_sent_after_a_stated_count() {
+        let mut budget = MessageBudget::new(Role::OrderEntry);
+        budget.observe(Duration::from_secs(10), 0, 2).unwrap();
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(admitted(&mut budget));
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(1)).await;
+        // The stated count lapses in 4 s, and the messages sent leave the window in 9 s.
+        assert_admitted_after(&mut budget, 0, Duration::from_secs(9)).await;
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_outlasts_the_sent_messages_of_every_window() {
+        let mut budget = MessageBudget::new(Role::OrderEntry);
+        for seconds in [1, 10] {
+            budget.observe(Duration::from_secs(seconds), 0, 2).unwrap();
+        }
+        tokio::time::advance(Duration::from_secs(9)).await;
+        assert!(admitted(&mut budget));
+        assert!(admitted(&mut budget));
+        assert_admitted_after(&mut budget, 0, Duration::from_secs(10)).await;
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_waits_for_as_many_messages_to_expire_as_the_reserve_needs() {
+        // The documented limit of this role is 60 messages in 60 s.
+        let mut budget = MessageBudget::new(Role::DropCopy);
+        for _ in 0..3 {
+            assert!(admitted(&mut budget));
+            tokio::time::advance(Duration::from_secs(10)).await;
+        }
+        // One message fits beside the reserve, so all three have to leave the window.
+        assert_admitted_after(&mut budget, 59, Duration::from_secs(50)).await;
+    }
+    #[tokio::test(start_paused = true)]
+    async fn a_reserve_of_the_whole_limit_gives_a_whole_interval_as_the_wait() {
+        let mut budget = MessageBudget::new(Role::DropCopy);
+        assert!(admitted(&mut budget));
+        tokio::time::advance(Duration::from_secs(30)).await;
+        assert!(matches!(
+            budget.admit_reserved(60, false),
+            Err(Error::Admission { retry_after }) if retry_after == Duration::from_mins(1)
+        ));
+        budget.admit_reserved(60, true).unwrap();
     }
 }

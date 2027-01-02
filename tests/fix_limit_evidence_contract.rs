@@ -344,7 +344,7 @@ async fn assert_only_evidence(entries: &[Limit]) {
 }
 
 /// The market data dictionary lists the limit type 3 as `SUBSCRIPTION_LIMIT`, and the binary
-/// schema as `SubscriptionLimit`. It counts streams, not messages or orders.
+/// schema as `SubscriptionLimit`. By that name it is neither an order nor a message limit.
 #[tokio::test]
 async fn a_subscription_limit_is_evidence_with_or_without_a_reset_interval() {
     assert_only_evidence(&[

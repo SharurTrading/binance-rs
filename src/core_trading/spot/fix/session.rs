@@ -688,7 +688,8 @@ impl SessionDriver {
     /// The reply has already been delivered, so an entry that sets no budget is not lost.
     /// Three kinds of entry set none, and leave the budgets in force as they are:
     /// - A subscription limit, type 3: `SUBSCRIPTION_LIMIT` in the market data dictionary, and
-    ///   `SubscriptionLimit` in the binary schema. It counts streams, not messages or orders.
+    ///   `SubscriptionLimit` in the binary schema. By that name it is neither an order nor a
+    ///   message limit. Binance does not document what one unit of it is.
     /// - A type that neither lists. What it counts is unknown.
     /// - An order or message limit without a known interval; see [`reset_window`].
     ///
@@ -1108,6 +1109,33 @@ mod tests {
         let (client, peer) = tokio::io::duplex(8192);
         let (session, events, driver) = Session::assemble(config, Box::new(client), lease, 1);
         (session, events, driver, peer)
+    }
+    /// The units of `LimitResetIntervalResolution (25008)` on the
+    /// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#limitresponse).
+    #[test]
+    fn a_reset_interval_has_the_length_of_its_documented_unit() {
+        for (unit, milliseconds) in [
+            ("s", 1000),
+            ("m", 60_000),
+            ("h", 3_600_000),
+            ("d", 86_400_000),
+        ] {
+            for interval in [1, 3] {
+                let entry = Fields::new(Role::OrderEntry)
+                    .with(
+                        "LimitResetInterval",
+                        Value::Integer(i64::try_from(interval).unwrap()),
+                    )
+                    .unwrap()
+                    .with("LimitResetIntervalResolution", Value::Code(unit.into()))
+                    .unwrap();
+                assert_eq!(
+                    reset_window(&entry).unwrap(),
+                    Some(interval * milliseconds),
+                    "{interval}{unit}"
+                );
+            }
+        }
     }
     fn frame(body: &str) -> Vec<u8> {
         let body = body.replace('|', "\x01");

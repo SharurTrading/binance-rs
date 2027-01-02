@@ -5139,7 +5139,7 @@ pub struct NewMarginOrder {
     )]
     self_trade_prevention_mode: Option<String>,
     #[serde(rename = "autoRepayAtCancel", skip_serializing_if = "Option::is_none")]
-    auto_repay_at_cancel: Option<String>,
+    auto_repay_at_cancel: Option<bool>,
     #[serde(rename = "recvWindow", skip_serializing_if = "Option::is_none")]
     recv_window: Option<i64>,
 }
@@ -5229,8 +5229,8 @@ impl NewMarginOrder {
     }
     /// Set the provider `autoRepayAtCancel` parameter (optional).
     #[must_use]
-    pub fn auto_repay_at_cancel(mut self, value: impl Into<String>) -> Self {
-        self.auto_repay_at_cancel = Some(value.into());
+    pub fn auto_repay_at_cancel(mut self, value: bool) -> Self {
+        self.auto_repay_at_cancel = Some(value);
         self
     }
     /// Set the provider `recvWindow` parameter (optional).
@@ -5304,7 +5304,6 @@ impl Request for NewMarginOrder {
                     "selfTradePreventionMode",
                     &["NONE", "EXPIRE_TAKER", "EXPIRE_BOTH", "EXPIRE_MAKER"],
                 ),
-                ("autoRepayAtCancel", &["True", "False"]),
             ],
             &[],
         )?;

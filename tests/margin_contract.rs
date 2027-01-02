@@ -391,7 +391,7 @@ fn each_otoco_leg_is_checked_by_the_rules_of_the_single_order_it_places() {
         ),
         (
             identified().pending_below_iceberg_qty(Decimal::new(1, 1)),
-            "Margin iceberg requires GTC",
+            "a Margin order that executes at market cannot be an iceberg",
         ),
         (
             identified().pending_below_trailing_delta(Decimal::ONE),
@@ -1438,14 +1438,26 @@ fn pending_trailing_deltas_preserve_native_decimals() {
             .pending_above_client_order_id(id("otoco-above"))
             .pending_below_client_order_id(id("otoco-below"))
     };
+    // The stop price of the list above would stay on the LIMIT_MAKER leg, so start without it.
     let trailing_above = |delta| {
-        identified()
+        margin::rest_requests::MarginAccountNewOtoco::new()
+            .symbol(Symbol::new("BTCUSDT").unwrap())
+            .working_type("LIMIT")
             .working_side("SELL")
+            .working_price(Decimal::new(100, 0))
+            .working_quantity(Decimal::ONE)
+            .working_time_in_force("GTC")
             .pending_side("BUY")
+            .pending_quantity(Decimal::ONE)
             .pending_above_type("STOP_LOSS")
+            .pending_above_price(Decimal::new(120, 0))
             .pending_above_trailing_delta(delta)
             .pending_below_type("LIMIT_MAKER")
             .pending_below_price(Decimal::new(80, 0))
+            .list_client_order_id(id("otoco-list"))
+            .working_client_order_id(id("otoco-working"))
+            .pending_above_client_order_id(id("otoco-above"))
+            .pending_below_client_order_id(id("otoco-below"))
     };
     let trailing_below = |delta| {
         identified()

@@ -300,7 +300,7 @@
       "method": "POST",
       "path": "/sapi/v1/capital/withdraw/cancel",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#cancel-withdraw",
-      "reason": "External-wallet withdrawal cancellation is not bound: whether it is in the crate scope awaits an operator decision."
+      "reason": "External-wallet withdrawal cancellation is outside the crate scope."
     },
     {
       "name": "brokerWithdraw",

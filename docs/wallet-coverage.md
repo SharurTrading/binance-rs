@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT-0
 
 Checked **2027-01-02** against the official catalog of 2026-12-25. It lists 52 REST
 operations, all pinned in `schema/wallet-rest.json`: 44 are executable bindings and
-[8 are not bound](#excluded-external-wallet-withdrawal-operations).
+[8 are outside the crate scope](#excluded-external-wallet-withdrawal-operations).
 Bindings and synthetic transport tests establish the described JSON contracts;
 no credentialed or live mutation probe was run.
 
@@ -26,15 +26,15 @@ wallet rows. Dust conversion results similarly retain the chosen target asset.
 The provenance wrapper is not a fabricated venue response field. Fixed BTC/BNB
 valuation fields retain their documented names; the client never computes them.
 
-External-wallet withdrawal submission, withdrawal switches and withdrawal
-address discovery are outside this crate's scope, and withdrawal cancellation is not
-bound. The normalized schema retains those operations as excluded evidence; the generator
-emits no request builders, response models or client methods for them. Read-only
-withdrawal history, quota/status and account/network evidence remain available, along
-with internal Binance transfers and deposit workflows. Historical caller-supplied
-withdrawal identities use `WithdrawalId` without enabling submission. This API
-boundary does not enforce venue account permissions: a platform withdrawal shield
-also requires credentials without withdrawal permission.
+External-wallet withdrawal submission and cancellation, withdrawal switches and
+withdrawal address discovery are outside this crate's scope. The normalized schema
+retains those operations as excluded evidence; the generator emits no request builders,
+response models or client methods for them. Read-only withdrawal history, quota/status
+and account/network evidence remain available, along with internal Binance transfers and
+deposit workflows. Historical caller-supplied withdrawal identities use `WithdrawalId`
+without enabling submission. This API boundary does not enforce venue account
+permissions: a platform withdrawal shield also requires credentials without withdrawal
+permission.
 
 Transfer endpoints without a caller ID retain their native venue transaction
 identity; uncertain results require venue history reads. Errors retain HTTP status,
@@ -278,10 +278,11 @@ public executable API. No feature flag or generic endpoint escape hatch restores
 them. `tests/ci/test_wallet_scope.py` checks the exclusions; compile-fail doctests
 check that the public request builders remain unavailable.
 
-`cancelWithdraw` stops a withdrawal in status `7` instead of sending one. Whether that
-belongs in this crate is an operator decision under **BN-WITHDRAW-01** in
-[AGENTS.md](../AGENTS.md) that has not been made. Until then it is not bound. Cancel such a
-withdrawal outside this client, and read the result in the withdrawal history.
+`cancelWithdraw` stops a withdrawal in status `7` instead of sending one. The operator
+[decided on 2027-01-02](https://github.com/SharurTrading/binance-rs/issues/251#issuecomment-8292856893),
+under **BN-WITHDRAW-01** in [AGENTS.md](../AGENTS.md), that it is out of scope and is not
+bound. Cancel such a withdrawal outside this client, and read the result in the withdrawal
+history.
 
 | Operation | Method | Path |
 | --- | --- | --- |

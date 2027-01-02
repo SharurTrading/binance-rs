@@ -6,10 +6,10 @@
 //! reconcile uncertain transfers through the matching venue history.
 //! No runtime or background tasks are started. All calls take caller deadlines.
 //!
-//! External-wallet withdrawal submission is outside this crate's scope. Capital,
-//! Travel Rule and broker withdrawal submission builders, withdrawal switches and
-//! withdrawal destination discovery are deliberately absent. Withdrawal cancellation
-//! is not bound either.
+//! External-wallet withdrawal submission and cancellation are outside this crate's
+//! scope. Capital, Travel Rule and broker withdrawal submission builders, withdrawal
+//! cancellation, withdrawal switches and withdrawal destination discovery are
+//! deliberately absent.
 //! Withdrawal history, quota/status and account evidence remain available for
 //! read-only reconciliation, as do transfers within Binance. Account permissions
 //! remain a separate boundary: use credentials without withdrawal permission.

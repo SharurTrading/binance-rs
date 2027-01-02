@@ -25,7 +25,8 @@ class WalletScope(unittest.TestCase):
         }
         self.assertFalse(forbidden & {op['path'] for op in coverage['rest']})
         self.assertEqual(forbidden, {op['path'] for op in coverage['excluded']})
-        self.assertTrue(all(op['reason'] for op in coverage['excluded']))
+        for op in coverage['excluded']:
+            self.assertTrue(op['reason'].endswith(' is outside the crate scope.'), op)
 
     def test_weight_scopes_follow_the_pinned_evidence(self):
         excluded = {

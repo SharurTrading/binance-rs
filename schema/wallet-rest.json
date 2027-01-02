@@ -3933,7 +3933,7 @@
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/capital#cancel-withdraw",
       "x-mutation": true,
-      "x-excluded-reason": "External-wallet withdrawal cancellation is not bound: whether it is in the crate scope awaits an operator decision."
+      "x-excluded-reason": "External-wallet withdrawal cancellation is outside the crate scope."
     },
     {
       "tags": [

@@ -185,9 +185,12 @@ fn options_partial_balance_event_retains_native_assets_without_replacing_account
     match payload {
         options::event_payloads::UserPayload::BalancePositionUpdate(v) => {
             assert_eq!(v.upper_b.len(), 1);
-            assert_eq!(v.upper_b[0].a.as_str(), "USDT");
+            assert_eq!(v.upper_b[0].a.named().unwrap().as_str(), "USDT");
             assert_eq!(v.upper_p[0].c, Decimal::NEGATIVE_ONE);
-            assert_eq!(v.upper_p[0].s.as_str(), "BTC-261030-90000-C");
+            assert_eq!(
+                v.upper_p[0].s.named().unwrap().as_str(),
+                "BTC-261030-90000-C"
+            );
         }
         _ => panic!("wrong event kind"),
     }
@@ -435,8 +438,9 @@ fn options_order_update_preserves_commission_asset_and_caller_identity() {
         .unwrap();
     match payload {
         options::event_payloads::UserPayload::OrderTradeUpdate(v) => {
-            assert_eq!(v.o.c, "caller-1");
-            assert_eq!(v.o.upper_n.as_ref().unwrap().as_str(), "BNB");
+            assert_eq!(v.o.c.named().unwrap().as_str(), "caller-1");
+            let commission_asset = v.o.upper_n.as_ref().unwrap().named().unwrap();
+            assert_eq!(commission_asset.as_str(), "BNB");
             assert_eq!(v.o.n, Decimal::new(-1, 2));
         }
         _ => panic!("wrong event kind"),

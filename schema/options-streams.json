@@ -2470,7 +2470,7 @@
               "properties": {
                 "a": {
                   "type": "string",
-                  "x-rust-type": "crate::Asset"
+                  "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                 },
                 "b": {
                   "type": "string",
@@ -2495,7 +2495,7 @@
               "properties": {
                 "s": {
                   "type": "string",
-                  "x-rust-type": "crate::core_trading::options::Symbol"
+                  "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::Symbol>"
                 },
                 "c": {
                   "type": "string",
@@ -2630,11 +2630,11 @@
             "properties": {
               "s": {
                 "type": "string",
-                "x-rust-type": "crate::core_trading::options::Symbol"
+                "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::Symbol>"
               },
               "c": {
                 "type": "string",
-                "x-rust-type": "String"
+                "x-rust-type": "crate::StatedIdentity<crate::core_trading::options::ClientOrderId>"
               },
               "S": {
                 "type": "string",
@@ -2709,7 +2709,7 @@
               },
               "N": {
                 "type": "string",
-                "x-rust-type": "crate::Asset",
+                "x-rust-type": "crate::StatedIdentity<crate::Asset>",
                 "nullable": true
               },
               "n": {

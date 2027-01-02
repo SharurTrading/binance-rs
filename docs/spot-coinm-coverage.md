@@ -84,12 +84,17 @@ and [Spot reference price streams](https://github.com/binance/binance-spot-api-d
 
 An `executionReport` may name no client order ID: `c` is JSON `null` when the venue
 itself ends one side of an OCO because the other side filled. The order's own ID is then
-in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; an empty string is still
-refused. The official pages do not document the `null`. It was recorded on Spot Demo on
-2026-12-26 for a filled stop and a filled target
-(`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and replays in
-`tests/spot_order_list_wire_contract.rs`. Margin documents the same report, so its model
-follows without a recording of its own.
+in `C`, and `eR` is `OCO_TRIGGER`. `c` decodes as `None`; any other value the type
+refuses, an empty one included, is [kept as
+sent](behaviour-guide.md#identities-on-stream-events). The official pages do not
+document the `null`. It was recorded on Spot Demo on 2026-12-26 for a filled stop and a
+filled target (`tests/fixtures/demo-spot-execution-reports-2026-12-26.json`), and
+replays in `tests/spot_order_list_wire_contract.rs`. Margin and Portfolio Margin
+document the same report, so their models follow without recordings of their own.
+
+In a `listStatus` event, the list's own `c` is its contingency type, and the `c` of each
+order in `O` is that order's
+[client order ID](https://developers.binance.com/en/docs/products/spot/user-data-stream).
 
 COIN-M single-symbol and pair mark-price streams retain required exact index
 prices (`i`). Their required funding-rate field (`r`) decodes the documented empty
@@ -664,7 +669,7 @@ decimals without a documented unit, so read them together with `spt`.
 
 Both events carry the symbol, and `ALGO_UPDATE` the client order ID `caid`, as
 `ORDER_TRADE_UPDATE` carries its own: validated when readable, and otherwise
-[kept as sent](behaviour-guide.md#identities-on-futures-events). An algo order placed outside
+[kept as sent](behaviour-guide.md#identities-on-stream-events). An algo order placed outside
 this client under an id that no request may carry still reports its updates.
 
 The sources disagree about `CONDITIONAL_ORDER_TRIGGER_REJECT`, and only the stream catalog

@@ -148,11 +148,11 @@ pub struct AllMarketLiquidationOrderStreamsEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<crate::Symbol>,
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
@@ -1253,11 +1253,11 @@ pub struct MarketLiquidationOrderStreamsEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Exact `ps` wire field.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
-    pub ps: Option<crate::Symbol>,
+    pub ps: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; optional.
     #[serde(rename = "S", skip_serializing_if = "Option::is_none")]
@@ -1739,7 +1739,7 @@ pub struct AccountUpdateEventAUpperBItem {
     /// Exact `a` wire field.
     /// Wire key: `a`; required.
     #[serde(rename = "a")]
-    pub a: crate::Asset,
+    pub a: crate::StatedIdentity<crate::Asset>,
     /// Exact `wb` wire field.
     /// Wire key: `wb`; required.
     #[serde(rename = "wb", deserialize_with = "super::wire::decimal")]
@@ -1764,7 +1764,7 @@ pub struct AccountUpdateEventAUpperPItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: crate::Symbol,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `pa` wire field.
     /// Wire key: `pa`; required.
     #[serde(rename = "pa", deserialize_with = "super::wire::decimal")]
@@ -1848,7 +1848,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `caid` wire field.
     /// Wire key: `caid`; required.
     #[serde(rename = "caid")]
-    pub caid: super::wire::StatedIdentity<crate::ClientOrderId>,
+    pub caid: crate::StatedIdentity<crate::ClientOrderId>,
     /// Exact `aid` wire field.
     /// Wire key: `aid`; required.
     #[serde(rename = "aid")]
@@ -1864,7 +1864,7 @@ pub struct AlgoUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: super::wire::StatedIdentity<crate::Symbol>,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -2028,7 +2028,7 @@ pub struct ConditionalOrderTriggerRejectEventOr {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: super::wire::StatedIdentity<crate::Symbol>,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `i` wire field.
     /// Wire key: `i`; required.
     #[serde(rename = "i")]
@@ -2203,7 +2203,7 @@ pub struct MarginCallEventPItem {
     /// Exact `s` wire field.
     /// Wire key: `s`; optional.
     #[serde(rename = "s", skip_serializing_if = "Option::is_none")]
-    pub s: Option<crate::Symbol>,
+    pub s: Option<crate::StatedIdentity<crate::Symbol>>,
     /// Native `PositionSide` values documented for this product.
     /// Wire key: `ps`; optional.
     #[serde(rename = "ps", skip_serializing_if = "Option::is_none")]
@@ -2298,11 +2298,11 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `s` wire field.
     /// Wire key: `s`; required.
     #[serde(rename = "s")]
-    pub s: super::wire::StatedIdentity<crate::Symbol>,
+    pub s: crate::StatedIdentity<crate::Symbol>,
     /// Exact `c` wire field.
     /// Wire key: `c`; required.
     #[serde(rename = "c")]
-    pub c: super::wire::StatedIdentity<crate::ClientOrderId>,
+    pub c: crate::StatedIdentity<crate::ClientOrderId>,
     /// Native `OrderSide` values documented for this product.
     /// Wire key: `S`; required.
     #[serde(rename = "S")]
@@ -2386,7 +2386,7 @@ pub struct OrderTradeUpdateEventO {
     /// Exact `N` wire field.
     /// Wire key: `N`; optional.
     #[serde(rename = "N", skip_serializing_if = "Option::is_none")]
-    pub upper_n: Option<super::wire::StatedIdentity<crate::Asset>>,
+    pub upper_n: Option<crate::StatedIdentity<crate::Asset>>,
     /// Exact `n` wire field.
     /// Wire key: `n`; optional.
     #[serde(

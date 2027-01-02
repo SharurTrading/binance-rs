@@ -284,7 +284,9 @@ stream names. Execution uses a separate `Streams::user_data` connection. Close,
 drain through `StreamEvent::Retired`, and join the driver. Ingress is unbounded
 and source ordered, with lag diagnostics and explicit gaps. No reconnect,
 resubscription, renewal, mutation replay or background runtime is hidden.
-Known malformed financial evidence fails; future events/fields remain redacted
+Known malformed financial evidence fails, except that an order, fill or balance event
+keeps [an identity its type refuses](behaviour-guide.md#identities-on-stream-events) as
+sent; future events/fields remain redacted
 native evidence. Raw frames carry no fabricated combined-stream identity. A
 `RecordLoss` names the redacted combined-stream name its envelope carried, and
 none for a raw or execution frame. For a known event it also names the event or stream

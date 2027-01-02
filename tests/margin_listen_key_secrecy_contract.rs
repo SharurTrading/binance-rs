@@ -69,7 +69,8 @@ impl tracing::Subscriber for Spans {
     fn exit(&self, _: &tracing::span::Id) {}
 }
 
-/// Send the key inside a malformed, an unknown and an expiry event.
+/// Send the key as an unreadable identity and inside a malformed, an unknown and an expiry
+/// event.
 async fn venue_that_echoes_the_key() -> (String, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}", listener.local_addr().unwrap());
@@ -81,6 +82,7 @@ async fn venue_that_echoes_the_key() -> (String, tokio::task::JoinHandle<()>) {
         assert!(request.uri().path().ends_with(KEY));
         for event in [
             json!({"e":"balanceUpdate","E":1,"a":[KEY],"d":"1","T":1}),
+            json!({"e":"balanceUpdate","E":1,"a":"BTC","d":[KEY],"T":1}),
             json!({"e":"futureKind","listenKey":KEY}),
             json!({"e":"listenKeyExpired","E":1,"listenKey":KEY}),
         ] {
@@ -177,7 +179,10 @@ async fn the_key_is_absent_from_debug_errors_and_dependency_logs() {
             other => panic!("{other:?}"),
         });
     }
-    assert_eq!(kinds, ["established", "loss", "data", "ended", "retired"]);
+    assert_eq!(
+        kinds,
+        ["established", "data", "loss", "data", "ended", "retired"]
+    );
     driver.await.unwrap().unwrap();
     server.await.unwrap();
 

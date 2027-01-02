@@ -10,7 +10,9 @@
 )]
 #[allow(dead_code, reason = "shared synthetic fixture helpers")]
 mod support;
-use binance_client::{Credentials, Decimal, Error, RequestId, Symbol, WeightPools, spot};
+use binance_client::{
+    Credentials, Decimal, Error, RequestId, StatedIdentity, Symbol, WeightPools, spot,
+};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
@@ -537,14 +539,17 @@ fn the_side_of_a_pair_the_venue_ends_names_no_client_id_of_its_own() {
     let own = row["C"].as_str().unwrap().to_owned();
     let report: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
     assert_eq!(report.c, None);
-    assert_eq!(report.upper_c.as_deref(), Some(own.as_str()));
+    assert_eq!(report.upper_c, Some(StatedIdentity::Named(id(&own))));
     assert_eq!(Some(report.i), row["i"].as_i64());
     assert_eq!(report.e_r.as_deref(), Some("OCO_TRIGGER"));
 
     row["c"] = json!(own);
     let named: ExecutionReportEvent = serde_json::from_value(row.clone()).unwrap();
-    assert_eq!(named.c, Some(id(&own)));
+    assert_eq!(named.c, Some(StatedIdentity::Named(id(&own))));
 
+    // Only null states no ID. An empty one is kept as it was sent.
     row["c"] = json!("");
-    assert!(serde_json::from_value::<ExecutionReportEvent>(row).is_err());
+    let empty: ExecutionReportEvent = serde_json::from_value(row).unwrap();
+    assert!(matches!(empty.c, Some(StatedIdentity::Unreadable(_))));
+    assert_eq!(serde_json::to_value(&empty).unwrap()["c"], "");
 }

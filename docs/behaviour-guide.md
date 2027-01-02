@@ -204,8 +204,9 @@ an event whose envelope names no usable `subscriptionId`. Other cases read diffe
   payload.
 - A field that no model names is kept with its event, or with the reply that holds it.
   A number in such a field keeps every digit, whatever its size.
-- A Futures order event is not lost when only its symbol, client order ID or commission
-  asset is unreadable. It arrives with that [identity as sent](#identities-on-futures-events).
+- An event that reports an order, a fill, a balance, a position or a liquidation is not lost
+  when only a symbol, an asset or a client order ID in it is unreadable. It arrives with that
+  [identity as sent](#identities-on-stream-events).
 - A frame with no known event to name, such as one that is not JSON, reports
   `Error::Gap` with a fixed sentence. An SBE frame that does not decode reports
   `Error::BinaryDecode` with its template and byte offset.
@@ -557,27 +558,43 @@ Spot has no positions. Seen once on Spot Demo (`BTCUSDT`, a market buy and sell,
 BNB at zero, which had not changed, but not the rest of the wallet: it never replaces your
 whole balance list.
 
-### Identities on Futures events
+### Identities on stream events
 
-Both Futures markets type the identities on their stream events the same way:
+An event that reports an order, a fill, a balance, a position or a liquidation can be the
+only push that does. Its symbols, assets and client order IDs are therefore
+`StatedIdentity` values: one that the type refuses is `Unreadable`, holds the value as sent,
+and the rest of the event arrives with it.
 
-| Event | Type | An identity the type refuses |
-| --- | --- | --- |
-| `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `TRADE_LITE` (`s`, `c`; USDⓈ-M only), `ALGO_UPDATE` (`s`, `caid`), `CONDITIONAL_ORDER_TRIGGER_REJECT` (`s`) | `StatedIdentity<Symbol>`, `StatedIdentity<ClientOrderId>`, `StatedIdentity<Asset>` | The event arrives. The identity is `Unreadable` and holds the value as sent |
-| Position and order rows (`ma`) | `MarginAsset`, which is `StatedIdentity<Asset>` | As above |
-| Every other user event and every market event | `Symbol`, `Asset` | The event is a `RecordLoss` that names the field |
+| Product | Identities kept as sent |
+| --- | --- |
+| [USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams), [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `TRADE_LITE` (`s`, `c`; USDⓈ-M only), `ALGO_UPDATE` (`s`, `caid`), `CONDITIONAL_ORDER_TRIGGER_REJECT` (`s`), `ACCOUNT_UPDATE` (each balance's `a`, each position's `s`), `MARGIN_CALL` (each position's `s`), the liquidation streams' `forceOrder` (`s`, `ps`), and `ma` on position and order rows |
+| [Portfolio Margin](https://developers.binance.com/en/docs/products/derivatives-trading-portfolio-margin/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `CONDITIONAL_ORDER_TRADE_UPDATE` (`s`, `c`), `ALGO_UPDATE` (`s`, `caid`), `executionReport` (`s`, `c`, `C`, `N`, `Cs`), `ACCOUNT_UPDATE` (each balance's `a`, each position's `s`, and `S`, the symbol of a funding fee), `outboundAccountPosition`, `balanceUpdate`, `liabilityChange` (`a`) |
+| [Options](https://developers.binance.com/en/docs/products/derivatives-trading-options/user-data-streams) | `ORDER_TRADE_UPDATE` (`s`, `c`, `N`), `BALANCE_POSITION_UPDATE` (each balance's `a`, each position's `s`) |
+| [Spot](https://developers.binance.com/en/docs/products/spot/user-data-stream) | `executionReport` (`s`, `c`, `C`, `N`, `Cs`), `listStatus` (`s`, `C`, and each order's `s` and `c`), `outboundAccountPosition`, `balanceUpdate`, `externalLockUpdate` (`a`) |
+| Margin ([trades](https://developers.binance.com/en/docs/products/margin-trading/trade-data-stream), [risk](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)) | `executionReport` and `listStatus` as on Spot, `outboundAccountPosition`, `balanceUpdate`, `USER_LIABILITY_CHANGE`, `liabilityChange` (`a`) |
+| [Stocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream) | `orderReport` (`b`, `q`) |
+| [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams) | `tickerList` (each token's `s`): one push lists every token, and a token's name is not Binance's choice |
 
-`Symbol` and `Asset` refuse an empty value and control characters. `ClientOrderId` takes the
-1 to 36 characters that a request may carry: `A-Z a-z 0-9 . - _ : /`. That is a rule for
-requests. An order event can carry an id that the venue made, such as `adl_autoclose`
-([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams),
-[COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams)),
-or one that another client chose, and the event can be the only push that reports a fill.
+Every other event, such as a price, a depth update or a leverage change, types them as
+`Symbol` and `Asset`, and one that the type refuses makes the event a `RecordLoss` that names
+the field. Portfolio Margin Pro's events carry none of these identities: their `s` is a risk
+level. On a Stocks `orderReport`, `s` is the order's status.
+
+`Symbol` and `Asset` refuse an empty value and control characters, and so do the client
+order IDs of Spot and Margin. Options symbols and client order IDs also refuse spaces. On
+Futures and Portfolio Margin, `ClientOrderId` takes the 1 to 36 characters that a request
+may carry: `A-Z a-z 0-9 . - _ : /`. That is a rule for requests. An order event can carry an
+id that the venue made, such as `adl_autoclose`, or one that another client chose.
 
 `named()` returns the validated identity, or `None` for an `Unreadable` one. Treat `None` as
 an order you cannot match by that field, not as an order without one: book the fill by its
 order id `i` and trade id `t`. An order event that leaves out a required identity is still a
 `RecordLoss`.
+
+On an `executionReport`, Binance documents `C` as the ID of the order being cancelled, and
+its examples of other reports show it empty: an empty or absent `C` is `None`. `c` is `None`
+when the venue sends `null`, which [it does](spot-coinm-coverage.md#provenance) for the side
+of an OCO that it ends itself.
 
 ### Fees, PnL and balances
 
@@ -602,7 +619,7 @@ The client's Account V3 position row has no margin asset field. A fill that arri
 with none of these at hand needs the listing before its money can be booked.
 
 Both clients type `ma` as a `MarginAsset`, which is a
-[`StatedIdentity`](#identities-on-futures-events), so one row's unreadable margin asset
+[`StatedIdentity`](#identities-on-stream-events), so one row's unreadable margin asset
 never loses the whole partial statement. Binance's documentation lists no `ma` on a position row
 ([USDⓈ-M](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-balance-and-position-update),
 [COIN-M](https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-balance-and-position-update)),

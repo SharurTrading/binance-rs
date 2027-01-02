@@ -439,7 +439,8 @@ fn portfolio_algo_updates_name_their_coin_margined_orders() {
         panic!("native algo update")
     };
     assert_eq!(event.fs, "CM");
-    assert_eq!(event.ao.caid.as_deref(), Some("caller-cm-algo"));
-    assert_eq!(event.ao.s, "BTCUSD_PERP");
+    let client_algo_id = event.ao.caid.as_ref().unwrap().named().unwrap();
+    assert_eq!(client_algo_id.as_str(), "caller-cm-algo");
+    assert_eq!(event.ao.s.named().unwrap().as_str(), "BTCUSD_PERP");
     assert_eq!(event.ao.q, Decimal::from(3));
 }

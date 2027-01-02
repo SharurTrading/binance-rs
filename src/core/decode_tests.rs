@@ -447,18 +447,18 @@ fn a_refused_identity_states_what_an_identity_is() {
     let integer = "an integer or decimal text identity";
     assert_refusals([
         (
-            "margin",
-            "",
-            json!({"e":"balanceUpdate","E":1,"a":"","d":"1","T":1}),
-            "a",
+            "usdm",
+            "compositeIndexSymbolInformationStreams",
+            json!({"e":"compositeIndex","c":[{"b":""}]}),
+            "c[0].b",
             "a nonempty asset without control characters",
         ),
         (
             "spot",
-            "",
-            json!({"e":"executionReport","c":"\u{1}"}),
-            "c",
-            "a nonempty client order ID without control characters",
+            "trade",
+            json!({"e":"trade","s":"\u{1}"}),
+            "s",
+            "a nonempty symbol without control characters",
         ),
         (
             "margin",
@@ -475,4 +475,12 @@ fn a_refused_identity_states_what_an_identity_is() {
             integer,
         ),
     ]);
+    // An event keeps a client order ID that it cannot read. A reply refuses it.
+    for refused in [
+        serde_json::from_value::<core_trading::spot::ClientOrderId>(json!("\u{1}")).unwrap_err(),
+        serde_json::from_value::<core_trading::margin::ClientOrderId>(json!("")).unwrap_err(),
+    ] {
+        let wanted = "a nonempty client order ID without control characters";
+        assert!(refused.to_string().contains(wanted), "{refused}");
+    }
 }

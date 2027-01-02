@@ -5,7 +5,7 @@
 
 use crate::core::decode::{part_as, whole_part};
 use crate::core::wire::{UnknownMessage, decimal, refused};
-use crate::{Decimal, Error, Outcome, SensitiveString};
+use crate::{Decimal, Error, Outcome, SensitiveString, StatedIdentity};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -80,49 +80,6 @@ impl<'de> Deserialize<'de> for PriceLevel {
 impl Serialize for PriceLevel {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         [self.price.to_string(), self.quantity.to_string()].serialize(s)
-    }
-}
-
-/// An identity as an event states it, kept even when the venue sends a form its type refuses.
-///
-/// An order event can be the only push that reports a fill, and one position row must not
-/// cost a whole account statement. A readable statement is validated as `T`. Any other JSON,
-/// such as a number, an empty string or a client order ID outside the documented grammar,
-/// stays in `Unreadable` exactly as sent, and the rest of the event is delivered with it.
-/// The consumer decides what such a statement means for that order or row alone.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum StatedIdentity<T> {
-    /// The validated identity, exactly as the venue spelled it.
-    Named(T),
-    /// Stated evidence the type refuses, retained exactly; never logged implicitly.
-    Unreadable(UnknownMessage),
-}
-impl<T> StatedIdentity<T> {
-    /// The validated identity, or `None` when the venue's statement is `Unreadable`.
-    #[must_use]
-    pub fn named(&self) -> Option<&T> {
-        match self {
-            Self::Named(identity) => Some(identity),
-            Self::Unreadable(_) => None,
-        }
-    }
-}
-impl<T: Serialize> Serialize for StatedIdentity<T> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Named(identity) => identity.serialize(s),
-            Self::Unreadable(value) => value.serialize(s),
-        }
-    }
-}
-impl<'de, T: DeserializeOwned> Deserialize<'de> for StatedIdentity<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = whole_part(d)?;
-        Ok(T::deserialize(&**value).map_or_else(
-            |_| Self::Unreadable(UnknownMessage::kept(value)),
-            Self::Named,
-        ))
     }
 }
 

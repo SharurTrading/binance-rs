@@ -33,7 +33,7 @@ pub use error::{
     RequestReceipt, Response, ResponseMeta, TransportFailure, VenueFailure,
 };
 pub(crate) use http::HttpClient;
-pub use identity::{Asset, ClientOrderId, RequestId, SensitiveString, Symbol};
+pub use identity::{Asset, ClientOrderId, RequestId, SensitiveString, StatedIdentity, Symbol};
 pub use rate::{
     AccountKey, AccountUsage, BudgetLimits, Budgets, ExitReserve, HoldCause, HoldControl,
     HoldEvent, HoldObserver, HoldSnapshot, HoldToken, LimitSource, PoolEnvironment, PoolKey,

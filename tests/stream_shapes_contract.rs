@@ -85,17 +85,26 @@ fn a_documented_number_that_is_not_a_number_is_refused_in_every_event() {
     });
 }
 
-/// Pointers of every symbol (`s`) and pair (`ps`) an event states. `ps` is a position side
-/// on account and order events.
+/// Pointers of every symbol (`s`, `symbol`) and pair (`ps`) an event states. Account, order
+/// and risk events also use those keys for a position side, an order status and a risk level.
 fn symbols(value: &serde_json::Value, path: &str, found: &mut Vec<String>) {
     use serde_json::Value;
+    const NOT_A_SYMBOL: [&str; 7] = [
+        "LONG",
+        "SHORT",
+        "BOTH",
+        "partially_filled",
+        "NORMAL",
+        "MARGIN_CALL",
+        "REDUCE_ONLY",
+    ];
     match value {
         Value::Object(members) => {
             for (key, member) in members {
                 let path = format!("{path}/{key}");
                 match member {
-                    Value::String(text) if key == "s" || key == "ps" => {
-                        if !matches!(text.as_str(), "LONG" | "SHORT" | "BOTH") {
+                    Value::String(text) if matches!(key.as_str(), "s" | "ps" | "symbol") => {
+                        if !NOT_A_SYMBOL.contains(&text.as_str()) {
                             found.push(path);
                         }
                     }
@@ -112,33 +121,36 @@ fn symbols(value: &serde_json::Value, path: &str, found: &mut Vec<String>) {
     }
 }
 
-/// No Futures event reads an empty symbol as a symbol: it is refused, or kept as unreadable
-/// evidence where the event reports an order.
+/// No event reads an empty symbol as a symbol: it is refused, or kept as unreadable evidence
+/// where the event reports an order, a fill, a balance or a liquidation.
 #[test]
-fn an_empty_symbol_is_never_a_symbol_on_a_futures_event() {
+fn an_empty_symbol_is_never_a_symbol_on_an_event() {
     let corpus: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/stream-shapes.json")).unwrap();
-    for product in ["usdm", "coinm"] {
-        let mut checked = 0;
-        for case in corpus["cases"].as_array().unwrap() {
-            if case["product"] != product || case["provenance"] != "current-schema-field-examples" {
-                continue;
-            }
-            let mut pointers = Vec::new();
-            symbols(&case["response"], "", &mut pointers);
-            for pointer in pointers {
-                let mut event = case["response"].clone();
-                *event.pointer_mut(&pointer).unwrap() = "".into();
-                assert!(
-                    dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
-                    "{product}/{} reads an empty {pointer}",
-                    case["operation"]
-                );
-                checked += 1;
-            }
+    let mut checked = std::collections::BTreeMap::<&str, usize>::new();
+    for case in corpus["cases"].as_array().unwrap() {
+        // The other market's rows state some pairs where this market documents no field.
+        if case["provenance"] == "integration-cross-product" {
+            continue;
         }
-        assert!(checked > 30, "{product}: {checked}");
+        let mut pointers = Vec::new();
+        symbols(&case["response"], "", &mut pointers);
+        let product = case["product"].as_str().unwrap();
+        *checked.entry(product).or_default() += pointers.len();
+        for pointer in pointers {
+            let mut event = case["response"].clone();
+            *event.pointer_mut(&pointer).unwrap() = "".into();
+            assert!(
+                dispatch::check(case["model"].as_str().unwrap(), event).is_err(),
+                "{product}/{} reads an empty {pointer}",
+                case["operation"]
+            );
+        }
     }
+    // Portfolio Margin Pro's events name no contract: their `s` is a risk level.
+    assert_eq!(checked.remove("portfolio_margin_pro"), Some(0));
+    assert_eq!(checked.len(), 8);
+    assert!(checked.values().all(|count| *count > 5), "{checked:?}");
 }
 
 /// The identities that Futures market events state under a key other than `s` and `ps`: the

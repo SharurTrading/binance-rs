@@ -3,9 +3,10 @@
 
 //! Identities on Futures stream events.
 //!
-//! Both markets carry the same validated types. An order event can be the only push that
-//! reports a fill, so an identity the type refuses stays on the event exactly as the venue
-//! sent it. The grammar of a client order ID is a rule for requests:
+//! Both markets carry the same validated types. An event that reports an order, a fill, a
+//! balance or a position near liquidation can be the only push that does, so an identity the
+//! type refuses stays on the event exactly as the venue sent it. The grammar of a client
+//! order ID is a rule for requests:
 //! <https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams>
 //! shows order events whose IDs the venue assigned itself. Any other event is a loss that
 //! names the field.
@@ -16,7 +17,7 @@
     reason = "synthetic contract assertions"
 )]
 
-use binance_client::{Error, SensitiveString, WeightPools, coinm, usdm};
+use binance_client::{Error, SensitiveString, StatedIdentity, WeightPools, coinm, usdm};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
@@ -99,7 +100,7 @@ fn refused_statements() -> [Value; 4] {
 
 /// Sends each event once per refused statement. The event must arrive, state that identity
 /// exactly as sent, and differ in nothing else from the event with its documented identity.
-macro_rules! order_events_keep_a_refused_identity {
+macro_rules! events_keep_a_refused_identity {
     ($test:ident, $market:ident, $product:literal, [
         $($variant:ident, $operation:literal, $pointer:literal, $update:ident => $stated:expr;)+
     ]) => {
@@ -138,7 +139,7 @@ macro_rules! order_events_keep_a_refused_identity {
         }
     };
 }
-order_events_keep_a_refused_identity!(usdm_order_events_arrive_with_an_identity_the_type_refuses, usdm, "usdm", [
+events_keep_a_refused_identity!(usdm_events_arrive_with_an_identity_the_type_refuses, usdm, "usdm", [
     OrderTradeUpdate, "orderTradeUpdate", "/o/s", update => update.o.s;
     OrderTradeUpdate, "orderTradeUpdate", "/o/c", update => update.o.c;
     OrderTradeUpdate, "orderTradeUpdate", "/o/N", update => update.o.upper_n.as_ref().unwrap();
@@ -147,14 +148,20 @@ order_events_keep_a_refused_identity!(usdm_order_events_arrive_with_an_identity_
     AlgoUpdate, "algoUpdate", "/o/s", update => update.o.s;
     AlgoUpdate, "algoUpdate", "/o/caid", update => update.o.caid;
     ConditionalOrderTriggerReject, "conditionalOrderTriggerReject", "/or/s", reject => reject.or.s;
+    AccountUpdate, "accountUpdate", "/a/B/0/a", update => update.a.balances.as_ref().unwrap()[0].a;
+    AccountUpdate, "accountUpdate", "/a/P/0/s", update => update.a.positions.as_ref().unwrap()[0].s;
+    MarginCall, "marginCall", "/p/0/s", call => call.p[0].s;
 ]);
-order_events_keep_a_refused_identity!(coinm_order_events_arrive_with_an_identity_the_type_refuses, coinm, "coinm", [
+events_keep_a_refused_identity!(coinm_events_arrive_with_an_identity_the_type_refuses, coinm, "coinm", [
     OrderTradeUpdate, "orderTradeUpdate", "/o/s", update => update.o.s;
     OrderTradeUpdate, "orderTradeUpdate", "/o/c", update => update.o.c;
     OrderTradeUpdate, "orderTradeUpdate", "/o/N", update => update.o.upper_n.as_ref().unwrap();
     AlgoUpdate, "algoUpdate", "/o/s", update => update.o.s;
     AlgoUpdate, "algoUpdate", "/o/caid", update => update.o.caid;
     ConditionalOrderTriggerReject, "conditionalOrderTriggerReject", "/or/s", reject => reject.or.s;
+    AccountUpdate, "accountUpdate", "/a/B/0/a", update => update.a.balances.as_ref().unwrap()[0].a;
+    AccountUpdate, "accountUpdate", "/a/P/0/s", update => update.a.positions.as_ref().unwrap()[0].s;
+    MarginCall, "marginCall", "/p/0/s", call => call.p.as_ref().unwrap()[0].s.as_ref().unwrap();
 ]);
 
 /// A client order ID the venue made or another client chose: text that no request may carry.
@@ -189,7 +196,7 @@ macro_rules! client_ids_outside_the_request_grammar {
                 .collect();
             for (pair, id) in stated.chunks(2).zip(&foreign) {
                 for stated in pair {
-                    let $market::wire::StatedIdentity::Unreadable(kept) = stated else {
+                    let StatedIdentity::Unreadable(kept) = stated else {
                         panic!("{id} is outside the grammar");
                     };
                     assert_eq!(kept.as_value(), &json!(id));
@@ -216,15 +223,12 @@ macro_rules! other_events_name_the_field {
         async fn $test() {
             use $market::StreamEvent;
             let cases = [
-                ("accountUpdate", "/a/B/0/a", "ACCOUNT_UPDATE", "a.B[0].a"),
-                ("accountUpdate", "/a/P/0/s", "ACCOUNT_UPDATE", "a.P[0].s"),
                 (
                     "accountConfigUpdate",
                     "/ac/s",
                     "ACCOUNT_CONFIG_UPDATE",
                     "ac.s",
                 ),
-                ("marginCall", "/p/0/s", "MARGIN_CALL", "p[0].s"),
                 ("gridUpdate", "/gu/s", "GRID_UPDATE", "gu.s"),
                 ("strategyUpdate", "/su/s", "STRATEGY_UPDATE", "su.s"),
             ];
@@ -257,12 +261,12 @@ macro_rules! other_events_name_the_field {
     };
 }
 other_events_name_the_field!(
-    usdm_account_events_name_an_identity_the_type_refuses,
+    usdm_other_events_name_an_identity_the_type_refuses,
     usdm,
     "usdm"
 );
 other_events_name_the_field!(
-    coinm_account_events_name_an_identity_the_type_refuses,
+    coinm_other_events_name_an_identity_the_type_refuses,
     coinm,
     "coinm"
 );

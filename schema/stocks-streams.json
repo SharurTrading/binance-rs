@@ -73,7 +73,8 @@
                       "type": "object",
                       "properties": {
                         "s": {
-                          "type": "string"
+                          "type": "string",
+                          "x-rust-type": "crate::Symbol"
                         },
                         "ac": {
                           "type": "string"
@@ -296,7 +297,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "bp": {
                     "type": "string",
@@ -471,7 +473,8 @@
                     "type": "integer"
                   },
                   "s": {
-                    "type": "string"
+                    "type": "string",
+                    "x-rust-type": "crate::Symbol"
                   },
                   "k": {
                     "type": "object",
@@ -483,7 +486,8 @@
                         "type": "integer"
                       },
                       "s": {
-                        "type": "string"
+                        "type": "string",
+                        "x-rust-type": "crate::Symbol"
                       },
                       "i": {
                         "type": "string",
@@ -1229,11 +1233,11 @@
                   },
                   "b": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "q": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "S": {
                     "type": "string"

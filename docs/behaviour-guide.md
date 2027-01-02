@@ -358,7 +358,7 @@ and an acknowledged leg is `Unknown`. Query by the ID you sent.
 If the client cannot read its clock when a REST reply arrives, the call still returns what the
 reply says: an accepted order, a refusal with its code, or both legs of a cancel-replace. A body
 that is lost or cannot be decoded fails as it does with a readable clock. The IP pool is held
-before the body is read. The counters are in the answer and are not charged to a window, a
+before the body is read. The counters are in the answer and are not charged to a window, and a
 successful request keeps its whole weight. A `Retry-After` starts when the client next reads its
 clock for a request on the pool, or for a request of the same account if it came with an
 [order limit](../README.md#order-limits). That request can be a cancel or a read, and it starts

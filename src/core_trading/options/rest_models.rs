@@ -99,7 +99,7 @@ pub struct OptionMarginAccountInformationResponseAssetItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `marginBalance` wire field.
     /// Wire key: `marginBalance`; required.
     #[serde(rename = "marginBalance", deserialize_with = "super::wire::decimal")]
@@ -215,11 +215,11 @@ pub struct ExchangeInformationResponseOptionContractsItem {
     /// Exact `baseAsset` wire field.
     /// Wire key: `baseAsset`; required.
     #[serde(rename = "baseAsset")]
-    pub base_asset: crate::Asset,
+    pub base_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `underlying` wire field.
     /// Wire key: `underlying`; required.
     #[serde(rename = "underlying")]
@@ -227,7 +227,7 @@ pub struct ExchangeInformationResponseOptionContractsItem {
     /// Exact `settleAsset` wire field.
     /// Wire key: `settleAsset`; required.
     #[serde(rename = "settleAsset")]
-    pub settle_asset: crate::Asset,
+    pub settle_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `nakedSell` wire field.
     /// Wire key: `nakedSell`; optional.
     #[serde(rename = "nakedSell", skip_serializing_if = "Option::is_none")]
@@ -244,7 +244,7 @@ pub struct ExchangeInformationResponseOptionAssetsItem {
     /// Exact `name` wire field.
     /// Wire key: `name`; required.
     #[serde(rename = "name")]
-    pub name: crate::Asset,
+    pub name: crate::StatedIdentity<crate::Asset>,
     /// Unknown future wire fields, retained without inventing defaults; avoid logging.
     #[serde(flatten)]
     pub extra: super::event_payloads::UnknownMessage,
@@ -330,7 +330,7 @@ pub struct ExchangeInformationResponseOptionSymbolsItem {
     /// Exact `quoteAsset` wire field.
     /// Wire key: `quoteAsset`; required.
     #[serde(rename = "quoteAsset")]
-    pub quote_asset: crate::Asset,
+    pub quote_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `contractType` wire field.
     /// Wire key: `contractType`; required.
     #[serde(rename = "contractType")]

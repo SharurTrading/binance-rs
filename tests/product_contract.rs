@@ -34,7 +34,7 @@ fn spot_balance_retains_asset_and_free_locked_amounts() {
     }))
     .unwrap();
     let balance = &account.balances[0];
-    assert_eq!(balance.asset.as_str(), "这是测试币");
+    assert_eq!(balance.asset.as_str(), Some("这是测试币"));
     assert_eq!(
         balance.free,
         Decimal::from_str_exact("0.0000000000000000000000000001").unwrap()

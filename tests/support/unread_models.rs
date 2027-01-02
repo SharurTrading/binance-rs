@@ -32,8 +32,8 @@ structures! {
     binance_client::advanced_trading::alpha::rest_models::FullDepthResponseData {}
     binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponse {data "data"}
     binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseData {assets "assets" symbols "symbols"}
-    binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseDataAssetsItem {}
-    binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseDataSymbolsItem {filters "filters"}
+    binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseDataAssetsItem {asset "asset"}
+    binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseDataSymbolsItem {base_asset "baseAsset" quote_asset "quoteAsset" filters "filters"}
     binance_client::advanced_trading::alpha::rest_models::GetExchangeInfoResponseDataSymbolsItemFiltersItem {}
     binance_client::advanced_trading::alpha::rest_models::KlinesResponse {}
     binance_client::advanced_trading::alpha::rest_models::TickerResponse {data "data"}
@@ -60,8 +60,8 @@ structures! {
     binance_client::advanced_trading::copy_trading::rest_models::GetFuturesLeadTraderStatusResponseData {}
     binance_client::advanced_trading::copy_trading::rest_models::GetFuturesLeadTradingSymbolWhitelistResponse {data "data"}
     binance_client::advanced_trading::copy_trading::rest_models::GetFuturesLeadTradingSymbolWhitelistResponseDataItem {}
-    binance_client::advanced_trading::portfolio_margin::rest_models::AccountBalanceResponseMultipleItem {}
-    binance_client::advanced_trading::portfolio_margin::rest_models::AccountBalanceResponseSingle {}
+    binance_client::advanced_trading::portfolio_margin::rest_models::AccountBalanceResponseMultipleItem {asset "asset"}
+    binance_client::advanced_trading::portfolio_margin::rest_models::AccountBalanceResponseSingle {asset "asset"}
     binance_client::advanced_trading::portfolio_margin::rest_models::AccountInformationResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::BnbTransferResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::CancelAllCmAlgoOpenOrdersResponse {}
@@ -98,7 +98,7 @@ structures! {
     binance_client::advanced_trading::portfolio_margin::rest_models::FuturesTradfiPerpsContractResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetAutoRepayFuturesStatusResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetCmAccountDetailResponse {assets "assets" positions "positions"}
-    binance_client::advanced_trading::portfolio_margin::rest_models::GetCmAccountDetailResponseAssetsItem {}
+    binance_client::advanced_trading::portfolio_margin::rest_models::GetCmAccountDetailResponseAssetsItem {asset "asset"}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetCmAccountDetailResponsePositionsItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetCmCurrentPositionModeResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetCmFuturesOrderDownloadLinkByIdResponse {}
@@ -114,10 +114,10 @@ structures! {
     binance_client::advanced_trading::portfolio_margin::rest_models::GetMarginBorrowLoanInterestHistoryResponse {rows "rows"}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetMarginBorrowLoanInterestHistoryResponseRowsItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailResponse {assets "assets" positions "positions"}
-    binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailResponseAssetsItem {}
+    binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailResponseAssetsItem {asset "asset"}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailResponsePositionsItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailV2Response {assets "assets" positions "positions"}
-    binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailV2ResponseAssetsItem {}
+    binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailV2ResponseAssetsItem {asset "asset"}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmAccountDetailV2ResponsePositionsItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmCurrentPositionModeResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::GetUmFuturesBnbBurnStatusResponse {}
@@ -132,7 +132,7 @@ structures! {
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountNewOcoResponse {orders "orders" order_reports "orderReports"}
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountNewOcoResponseOrderReportsItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountNewOcoResponseOrdersItem {}
-    binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountRepayDebtResponse {specify_repay_assets "specifyRepayAssets"}
+    binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountRepayDebtResponse {asset "asset" specify_repay_assets "specifyRepayAssets"}
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountRepayResponse {}
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginAccountTradeListResponseItem {}
     binance_client::advanced_trading::portfolio_margin::rest_models::MarginMaxBorrowResponse {}
@@ -238,10 +238,10 @@ structures! {
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetDeltaModeStatusResponse {}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetMarginCallLevelResponse {}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginAssetLeverageResponseItem {}
-    binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProAccountBalanceResponseItem {}
+    binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProAccountBalanceResponseItem {asset "asset"}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProAccountInfoResponse {}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProSpanAccountInfoResponse {risk_unit_mm_list "riskUnitMMList"}
-    binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProSpanAccountInfoResponseRiskUnitMmListItem {}
+    binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginProSpanAccountInfoResponseRiskUnitMmListItem {asset "asset"}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginTieredCollateralRatesResponseItem {collateral_info "collateralInfo"}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetPortfolioMarginTieredCollateralRatesResponseItemCollateralInfoItem {}
     binance_client::advanced_trading::portfolio_margin_pro::rest_models::GetTransferableEarnAssetBalanceForPortfolioMarginResponse {}
@@ -477,7 +477,7 @@ structures! {
     binance_client::core_trading::margin::rest_models::GetSummaryOfMarginAccountResponse {}
     binance_client::core_trading::margin::rest_models::KeepaliveUserDataStreamResponse {}
     binance_client::core_trading::margin::rest_models::KeepaliveUserDataStreamV2Response {}
-    binance_client::core_trading::margin::rest_models::LiquidationLoanRepayResponse {}
+    binance_client::core_trading::margin::rest_models::LiquidationLoanRepayResponse {asset "asset"}
     binance_client::core_trading::margin::rest_models::MarginAccountBorrowRepayResponse {}
     binance_client::core_trading::margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant1 {}
     binance_client::core_trading::margin::rest_models::MarginAccountCancelAllOpenOrdersOnASymbolResponseItemVariant2 {orders "orders" order_reports "orderReports"}
@@ -498,14 +498,14 @@ structures! {
     binance_client::core_trading::margin::rest_models::MarginAccountNewOtocoResponse {orders "orders" order_reports "orderReports"}
     binance_client::core_trading::margin::rest_models::MarginAccountNewOtocoResponseOrderReportsItem {}
     binance_client::core_trading::margin::rest_models::MarginAccountNewOtocoResponseOrdersItem {}
-    binance_client::core_trading::margin::rest_models::MarginManualLiquidationResponse {}
+    binance_client::core_trading::margin::rest_models::MarginManualLiquidationResponse {asset "asset" liability_asset "liabilityAsset"}
     binance_client::core_trading::margin::rest_models::QueryBorrowRepayRecordsInMarginAccountResponse {rows "rows"}
     binance_client::core_trading::margin::rest_models::QueryBorrowRepayRecordsInMarginAccountResponseRowsItem {}
     binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowResponseItem {}
     binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowV2Response {rows "rows"}
     binance_client::core_trading::margin::rest_models::QueryCrossIsolatedMarginCapitalFlowV2ResponseRowsItem {}
     binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponse {user_assets "userAssets"}
-    binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponseUserAssetsItem {}
+    binance_client::core_trading::margin::rest_models::QueryCrossMarginAccountDetailsResponseUserAssetsItem {asset "asset"}
     binance_client::core_trading::margin::rest_models::QueryCrossMarginFeeDataResponseItem {}
     binance_client::core_trading::margin::rest_models::QueryCurrentMarginOrderCountUsageResponseItem {}
     binance_client::core_trading::margin::rest_models::QueryEnabledIsolatedMarginAccountLimitResponse {}
@@ -570,9 +570,9 @@ structures! {
     binance_client::core_trading::options::rest_models::CheckServerTimeResponse {}
     binance_client::core_trading::options::rest_models::CloseUserDataStreamResponse {}
     binance_client::core_trading::options::rest_models::ExchangeInformationResponse {option_contracts "optionContracts" option_assets "optionAssets" option_symbols "optionSymbols" rate_limits "rateLimits"}
-    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionAssetsItem {}
-    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionContractsItem {}
-    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionSymbolsItem {filters "filters"}
+    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionAssetsItem {name "name"}
+    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionContractsItem {base_asset "baseAsset" quote_asset "quoteAsset" settle_asset "settleAsset"}
+    binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionSymbolsItem {filters "filters" quote_asset "quoteAsset"}
     binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionSymbolsItemFiltersItemVariant1 {}
     binance_client::core_trading::options::rest_models::ExchangeInformationResponseOptionSymbolsItemFiltersItemVariant2 {}
     binance_client::core_trading::options::rest_models::ExchangeInformationResponseRateLimitsItem {}
@@ -588,7 +588,7 @@ structures! {
     binance_client::core_trading::options::rest_models::NewOrderResponse {}
     binance_client::core_trading::options::rest_models::OpenInterestResponseItem {}
     binance_client::core_trading::options::rest_models::OptionMarginAccountInformationResponse {asset "asset" greek "greek"}
-    binance_client::core_trading::options::rest_models::OptionMarginAccountInformationResponseAssetItem {}
+    binance_client::core_trading::options::rest_models::OptionMarginAccountInformationResponseAssetItem {asset "asset"}
     binance_client::core_trading::options::rest_models::OptionMarginAccountInformationResponseGreekItem {}
     binance_client::core_trading::options::rest_models::OptionMarkPriceResponseItem {}
     binance_client::core_trading::options::rest_models::OptionPositionInformationResponseItem {}
@@ -684,8 +684,8 @@ structures! {
     binance_client::core_trading::spot::rest_models::ExecutionRulesResponse {symbol_rules "symbolRules"}
     binance_client::core_trading::spot::rest_models::ExecutionRulesResponseSymbolRulesItem {rules "rules"}
     binance_client::core_trading::spot::rest_models::ExecutionRulesResponseSymbolRulesItemRulesItem {}
-    binance_client::core_trading::spot::rest_models::GetAccountResponse {commission_rates "commissionRates" balances "balances"}
-    binance_client::core_trading::spot::rest_models::GetAccountResponseBalancesItem {}
+    binance_client::core_trading::spot::rest_models::GetAccountResponse {commission_rates "commissionRates" balances "balances" reduce_only_assets "reduceOnlyAssets"}
+    binance_client::core_trading::spot::rest_models::GetAccountResponseBalancesItem {asset "asset"}
     binance_client::core_trading::spot::rest_models::GetAccountResponseCommissionRates {}
     binance_client::core_trading::spot::rest_models::GetOpenOrdersResponseItem {}
     binance_client::core_trading::spot::rest_models::GetOrderListResponse {orders "orders"}
@@ -825,8 +825,8 @@ structures! {
     binance_client::core_trading::spot::ws_models::AccountCommissionResponseStandardCommission {}
     binance_client::core_trading::spot::ws_models::AccountCommissionResponseTaxCommission {}
     binance_client::core_trading::spot::ws_models::AccountRateLimitsOrdersResponseItem {}
-    binance_client::core_trading::spot::ws_models::AccountStatusResponse {commission_rates "commissionRates" balances "balances"}
-    binance_client::core_trading::spot::ws_models::AccountStatusResponseBalancesItem {}
+    binance_client::core_trading::spot::ws_models::AccountStatusResponse {commission_rates "commissionRates" balances "balances" reduce_only_assets "reduceOnlyAssets"}
+    binance_client::core_trading::spot::ws_models::AccountStatusResponseBalancesItem {asset "asset"}
     binance_client::core_trading::spot::ws_models::AccountStatusResponseCommissionRates {}
     binance_client::core_trading::spot::ws_models::AllOrderListsResponseItem {orders "orders"}
     binance_client::core_trading::spot::ws_models::AllOrderListsResponseItemOrdersItem {}
@@ -986,12 +986,12 @@ structures! {
     binance_client::core_trading::spot::ws_models::UserDataStreamSubscribeSignatureResponse {}
     binance_client::core_trading::spot::ws_models::UserDataStreamUnsubscribeResponse {}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountAssetsV4Response {balances "balances"}
-    binance_client::core_trading::sub_account::rest_models::QuerySubAccountAssetsV4ResponseBalancesItem {}
+    binance_client::core_trading::sub_account::rest_models::QuerySubAccountAssetsV4ResponseBalancesItem {asset "asset"}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2Response {future_account_resp "futureAccountResp" delivery_account_resp "deliveryAccountResp"}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseDeliveryAccountResp {assets "assets"}
-    binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseDeliveryAccountRespAssetsItem {}
+    binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseDeliveryAccountRespAssetsItem {asset "asset"}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseFutureAccountResp {assets "assets"}
-    binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseFutureAccountRespAssetsItem {}
+    binance_client::core_trading::sub_account::rest_models::QuerySubAccountFuturesAccountV2ResponseFutureAccountRespAssetsItem {asset "asset"}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountListResponse {sub_accounts "subAccounts"}
     binance_client::core_trading::sub_account::rest_models::QuerySubAccountListResponseSubAccountsItem {}
     binance_client::core_trading::sub_account::rest_models::QueryUniversalTransferHistoryResponse {result "result"}
@@ -1217,27 +1217,27 @@ structures! {
     binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponse {snapshot_vos "snapshotVos"}
     binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItem {data "data"}
     binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemData {balances "balances" user_assets "userAssets" assets "assets" position "position"}
-    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataAssetsItem {}
-    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataBalancesItem {}
+    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataAssetsItem {asset "asset"}
+    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataBalancesItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataPositionItem {}
-    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataUserAssetsItem {}
+    binance_client::core_trading::wallet::rest_models::DailyAccountSnapshotResponseSnapshotVosItemDataUserAssetsItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::DepositAddressResponse {}
     binance_client::core_trading::wallet::rest_models::DepositHistoryResponseItem {}
     binance_client::core_trading::wallet::rest_models::DepositHistoryTravelRuleResponseItem {}
     binance_client::core_trading::wallet::rest_models::DepositHistoryV2ResponseItem {questionnaire "questionnaire"}
     binance_client::core_trading::wallet::rest_models::DepositHistoryV2ResponseItemQuestionnaire {}
     binance_client::core_trading::wallet::rest_models::DustConvertResponse {transfer_result "transferResult"}
-    binance_client::core_trading::wallet::rest_models::DustConvertResponseTransferResultItem {}
+    binance_client::core_trading::wallet::rest_models::DustConvertResponseTransferResultItem {from_asset "fromAsset"}
     binance_client::core_trading::wallet::rest_models::DustConvertibleAssetsResponse {details "details"}
     binance_client::core_trading::wallet::rest_models::DustConvertibleAssetsResponseDetailsItem {}
     binance_client::core_trading::wallet::rest_models::DustTransferResponse {transfer_result "transferResult"}
-    binance_client::core_trading::wallet::rest_models::DustTransferResponseTransferResultItem {}
+    binance_client::core_trading::wallet::rest_models::DustTransferResponseTransferResultItem {from_asset "fromAsset"}
     binance_client::core_trading::wallet::rest_models::DustlogResponse {user_asset_dribblets "userAssetDribblets"}
     binance_client::core_trading::wallet::rest_models::DustlogResponseUserAssetDribbletsItem {user_asset_dribblet_details "userAssetDribbletDetails"}
     binance_client::core_trading::wallet::rest_models::DustlogResponseUserAssetDribbletsItemUserAssetDribbletDetailsItem {}
     binance_client::core_trading::wallet::rest_models::FetchDepositAddressListWithNetworkResponseItem {}
     binance_client::core_trading::wallet::rest_models::FetchWithdrawQuotaResponse {}
-    binance_client::core_trading::wallet::rest_models::FundingWalletResponseItem {}
+    binance_client::core_trading::wallet::rest_models::FundingWalletResponseItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::GetApiKeyPermissionResponse {}
     binance_client::core_trading::wallet::rest_models::GetAssetsThatCanBeConvertedIntoBnbResponse {details "details"}
     binance_client::core_trading::wallet::rest_models::GetAssetsThatCanBeConvertedIntoBnbResponseDetailsItem {}
@@ -1251,20 +1251,20 @@ structures! {
     binance_client::core_trading::wallet::rest_models::GetSpotAssetTagsResponseItem {}
     binance_client::core_trading::wallet::rest_models::GetSymbolsDelistScheduleForSpotResponseItem {}
     binance_client::core_trading::wallet::rest_models::OneClickArrivalDepositApplyResponse {}
-    binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponseItem {}
+    binance_client::core_trading::wallet::rest_models::P2pFundsWalletResponseItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::QueryUserDelegationHistoryResponse {rows "rows"}
     binance_client::core_trading::wallet::rest_models::QueryUserDelegationHistoryResponseRowsItem {}
     binance_client::core_trading::wallet::rest_models::QueryUserUniversalTransferHistoryResponse {rows "rows"}
     binance_client::core_trading::wallet::rest_models::QueryUserUniversalTransferHistoryResponseRowsItem {}
     binance_client::core_trading::wallet::rest_models::QueryUserWalletBalanceResponseItem {asset_balances "assetBalances"}
-    binance_client::core_trading::wallet::rest_models::QueryUserWalletBalanceResponseItemAssetBalancesItem {}
+    binance_client::core_trading::wallet::rest_models::QueryUserWalletBalanceResponseItemAssetBalancesItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireResponse {}
     binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireTravelRuleResponse {}
     binance_client::core_trading::wallet::rest_models::SubmitDepositQuestionnaireV2Response {}
     binance_client::core_trading::wallet::rest_models::SystemStatusResponse {}
     binance_client::core_trading::wallet::rest_models::ToggleBnbBurnOnSpotTradeAndMarginInterestResponse {}
     binance_client::core_trading::wallet::rest_models::TradeFeeResponseItem {}
-    binance_client::core_trading::wallet::rest_models::UserAssetResponseItem {}
+    binance_client::core_trading::wallet::rest_models::UserAssetResponseItem {asset "asset"}
     binance_client::core_trading::wallet::rest_models::UserUniversalTransferResponse {}
     binance_client::core_trading::wallet::rest_models::VaspListResponseItem {}
     binance_client::core_trading::wallet::rest_models::WithdrawHistoryResponseItem {}

@@ -544,7 +544,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "free": {
                                     "type": "string",
@@ -580,7 +580,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "borrowed": {
                                     "type": "string",
@@ -612,7 +612,7 @@
                                 "properties": {
                                   "asset": {
                                     "type": "string",
-                                    "x-rust-type": "crate::Asset"
+                                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                                   },
                                   "marginBalance": {
                                     "type": "string",
@@ -1194,7 +1194,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "amount": {
                           "type": "string",
@@ -1575,7 +1575,7 @@
                         },
                         "fromAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "operateTime": {
                           "type": "integer",
@@ -1667,7 +1667,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "free": {
                       "type": "string",
@@ -2135,7 +2135,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "free": {
                       "type": "string",
@@ -2679,7 +2679,7 @@
                         "properties": {
                           "asset": {
                             "type": "string",
-                            "x-rust-type": "crate::Asset"
+                            "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                           },
                           "assetName": {
                             "type": "string"
@@ -2933,7 +2933,7 @@
                   "properties": {
                     "asset": {
                       "type": "string",
-                      "x-rust-type": "crate::Asset"
+                      "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                     },
                     "free": {
                       "type": "string",

@@ -684,26 +684,56 @@ id that the venue made, such as `adl_autoclose`, or one that another client chos
 These replies keep an asset as sent too, because one that the type refuses would cost the whole
 account, list or answer:
 
-- the USDⓈ-M and COIN-M account, balance and exchange information replies, and the USDⓈ-M
-  positions. Binance's [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information)
-  and [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information)
-  exchange information cannot be asked for one contract;
+- the account and balance replies that list assets: those of Spot, USDⓈ-M, COIN-M, Options,
+  Portfolio Margin and Portfolio Margin Pro, Margin's
+  [cross account](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-margin-account-details),
+  a sub-account's [Spot assets](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#query-sub-account-assets-asset-management)
+  and [Futures accounts](https://developers.binance.com/en/docs/catalog/vip-and-institutional-sub-account/api/rest-api/asset-management#get-detail-on-sub-accounts-futures-account-v2),
+  and Wallet's [daily snapshot](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/account#daily-account-snapshot),
+  [user assets](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#user-asset),
+  [funding wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#funding-wallet),
+  [P2P wallet](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#p2p-funds-wallet) and
+  [wallet balances](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#query-user-wallet-balance);
+- the margin asset of each USDⓈ-M position;
+- the exchange information of [USDⓈ-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information),
+  [COIN-M](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information),
+  [Options](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/rest-api/market-data#exchange-information)
+  and [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/rest-api/market-data#get-exchange-info),
+  which cannot be asked for one contract;
 - Margin's [lists of assets](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/market-data#get-all-margin-assets):
   all margin assets, the collateral ratios, the listing and delisting schedules and the
   restricted assets;
-- `specifyRepayAssets` of Portfolio Margin's
-  [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt),
-  because the repayment is done by then.
+- the answers to a repayment, a manual liquidation and a dust conversion, because the money has
+  moved by then and there is no order to look up: `asset` and `specifyRepayAssets` of Portfolio
+  Margin's [`margin/repay-debt`](https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt),
+  `asset` of Margin's [liquidation loan repayment](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay),
+  `asset` and `liabilityAsset` of its [manual liquidation](https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#margin-manual-liquidation),
+  and each `fromAsset` of Wallet's [dust transfer](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-transfer)
+  and [dust conversion](https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-convert).
 
-Any other reply, such as the Spot account, is refused for such an asset, and the error names the
-field. The exceptions are Alpha's token list, described above, a batch, which keeps the member as
-`BatchResult::Unknown`, and Margin's [isolated accounts](margin-coverage.md), where only the
-account with that asset is unreadable.
+Any other reply, such as a page of trades, is refused for such an asset, and the error names the
+field. So is the answer to a new order, which leaves its outcome
+[`Unknown`](#unknown-outcomes-and-cancels): query the order with your client order id. The
+exceptions are:
+
+- Alpha's token list, described above;
+- a batch, which keeps the member as `BatchResult::Unknown`;
+- a Spot cancel-replace, over [REST](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-cancel-replace)
+  and the [WebSocket API](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/trade#order-cancel-replace).
+  The call returns `Ok`, and no error names the field. A new order whose fill has such a
+  `commissionAsset` is `BatchResult::Unknown` in `new_order_response`, as sent, and the
+  cancelled leg and both results arrive as stated. The new order can exist: query it with your
+  client order id before you send another;
+- Margin's [isolated accounts](margin-coverage.md), where only the account with that asset is
+  unreadable.
 
 `named()` returns the validated identity, or `None` for an `Unreadable` one. Treat `None` as
 an order you cannot match by that field, not as an order without one: book the fill by its
 order id `i` and trade id `t`. An order event that leaves out an identity its model requires
 is still a `RecordLoss`.
+
+On an account or balance row, `None` is an amount in an asset you cannot name, not an asset you
+do not hold: keep the row apart, and add it to no other asset.
 
 An `executionReport` requires neither `c` nor `C`. `c` is `None` when the venue sends `null`,
 which [it does](spot-coinm-coverage.md#provenance) for the side of an OCO that it ends

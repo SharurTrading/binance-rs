@@ -6,24 +6,30 @@
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-/// The first documented body of one operation or event.
-fn documented(corpus: &str, product: &str, operation: &str) -> Value {
+/// The first documented body of one operation or event that states `pointer`.
+fn documented(corpus: &str, product: &str, operation: &str, pointer: &str) -> Value {
     let corpus: Value = serde_json::from_str(corpus).unwrap();
     let cases = corpus["cases"].as_array().unwrap();
-    let case = cases
-        .iter()
-        .find(|case| case["product"] == product && case["operation"] == operation);
+    let case = cases.iter().find(|case| {
+        case["product"] == product
+            && case["operation"] == operation
+            && case["response"].pointer(pointer).is_some()
+    });
     case.unwrap()["response"].clone()
 }
 /// The documented event.
 pub fn event(product: &str, operation: &str) -> Value {
     let corpus = include_str!("../fixtures/stream-shapes.json");
-    documented(corpus, product, operation)
+    documented(corpus, product, operation, "")
 }
 /// The documented reply.
 pub fn reply(product: &str, operation: &str) -> Value {
+    reply_stating(product, operation, "")
+}
+/// The documented reply, in the form that states `pointer`.
+pub fn reply_stating(product: &str, operation: &str, pointer: &str) -> Value {
     let corpus = include_str!("../fixtures/response-shapes.json");
-    documented(corpus, product, operation)
+    documented(corpus, product, operation, pointer)
 }
 
 /// Each statement at `pointer` is read, and written back exactly as sent.

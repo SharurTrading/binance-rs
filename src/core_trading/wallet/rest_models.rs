@@ -224,7 +224,7 @@ pub struct DailyAccountSnapshotResponseSnapshotVosItemDataBalancesItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -245,7 +245,7 @@ pub struct DailyAccountSnapshotResponseSnapshotVosItemDataUserAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `borrowed` wire field.
     /// Wire key: `borrowed`; optional.
     #[serde(
@@ -293,7 +293,7 @@ pub struct DailyAccountSnapshotResponseSnapshotVosItemDataAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `marginBalance` wire field.
     /// Wire key: `marginBalance`; optional.
     #[serde(
@@ -580,7 +580,7 @@ pub struct DustConvertResponseTransferResultItem {
     /// Exact `fromAsset` wire field.
     /// Wire key: `fromAsset`; required.
     #[serde(rename = "fromAsset")]
-    pub from_asset: crate::Asset,
+    pub from_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `amount` wire field.
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]
@@ -872,7 +872,7 @@ pub struct DustTransferResponseTransferResultItem {
     /// Exact `fromAsset` wire field.
     /// Wire key: `fromAsset`; required.
     #[serde(rename = "fromAsset")]
-    pub from_asset: crate::Asset,
+    pub from_asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `operateTime` wire field.
     /// Wire key: `operateTime`; optional.
     #[serde(rename = "operateTime", skip_serializing_if = "Option::is_none")]
@@ -911,7 +911,7 @@ pub struct FundingWalletResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -1162,7 +1162,7 @@ pub struct P2pFundsWalletResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -1347,7 +1347,7 @@ pub struct QueryUserWalletBalanceResponseItemAssetBalancesItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `assetName` wire field.
     /// Wire key: `assetName`; optional.
     #[serde(rename = "assetName", skip_serializing_if = "Option::is_none")]
@@ -1453,7 +1453,7 @@ pub struct UserAssetResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]

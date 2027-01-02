@@ -16,7 +16,7 @@ use binance_client::spot::{
     enums::{SelfTradePreventionMode, SymbolStatus},
     rest_models as rest, sbe, stream_models, ws_models as ws,
 };
-use binance_client::{Asset, Decimal, Symbol, WeightPools, spot};
+use binance_client::{Asset, Decimal, StatedIdentity, Symbol, WeightPools, spot};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -208,7 +208,10 @@ fn the_fields_that_only_sbe_states_are_typed() {
     let account: rest::GetAccountResponse = binary("api_400_populated");
     assert_eq!(account.trade_group_id, Some(1));
     let reduce_only = account.reduce_only_assets.unwrap();
-    assert_eq!(reduce_only, [Asset::new("BTC").unwrap()]);
+    assert_eq!(
+        reduce_only,
+        [StatedIdentity::Named(Asset::new("BTC").unwrap())]
+    );
 
     let allocations: rest::MyAllocationsResponse = binary("api_404_populated");
     assert_eq!(allocations[0].source_trade_id, Some(1));

@@ -67,7 +67,7 @@ fn cross_balance_requires_native_asset_and_exact_financial_evidence() {
     let body = r#"{"created":true,"borrowEnabled":true,"marginLevel":"2","totalAssetOfBtc":"1","totalLiabilityOfBtc":"0.1","totalNetAssetOfBtc":"0.9","tradeEnabled":true,"transferInEnabled":true,"transferOutEnabled":true,"accountType":"MARGIN_1","userAssets":[{"asset":"BTC","borrowed":"0.1000000000000000000000000001","free":"0.2","interest":"0.001","locked":"0.3","netAsset":"0.399"}]}"#;
     let response: margin::rest_models::QueryCrossMarginAccountDetailsResponse =
         serde_json::from_str(body).unwrap();
-    assert_eq!(response.user_assets[0].asset.as_str(), "BTC");
+    assert_eq!(response.user_assets[0].asset.as_str(), Some("BTC"));
     assert_eq!(
         response.user_assets[0].borrowed.to_string(),
         "0.1000000000000000000000000001"

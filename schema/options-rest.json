@@ -187,7 +187,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "marginBalance": {
                           "type": "string",
@@ -359,11 +359,11 @@
                       "properties": {
                         "baseAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "quoteAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "underlying": {
                           "type": "string",
@@ -371,7 +371,7 @@
                         },
                         "settleAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "nakedSell": {
                           "type": "boolean",
@@ -393,7 +393,7 @@
                       "properties": {
                         "name": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         }
                       },
                       "required": [
@@ -531,7 +531,7 @@
                         },
                         "quoteAsset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "contractType": {
                           "type": "string"

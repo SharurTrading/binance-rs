@@ -127,7 +127,7 @@ fn portfolio_balances_keep_native_asset_and_product_components() {
     let portfolio_margin::rest_models::AccountBalanceResponse::Multiple(data) = data else {
         panic!("native balance array")
     };
-    assert_eq!(data[0].asset.as_str(), "BTC");
+    assert_eq!(data[0].asset.as_str(), Some("BTC"));
     assert_eq!(
         data[0].total_wallet_balance,
         Decimal::from_str_exact("0.123456789123456789").unwrap()

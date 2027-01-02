@@ -107,7 +107,7 @@ pub struct GetPortfolioMarginProAccountBalanceResponseItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -345,7 +345,7 @@ pub struct GetPortfolioMarginProSpanAccountInfoResponseRiskUnitMmListItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `uniMaintainUsd` wire field.
     /// Wire key: `uniMaintainUsd`; optional.
     #[serde(

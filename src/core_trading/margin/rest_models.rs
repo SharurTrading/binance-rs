@@ -483,7 +483,7 @@ pub struct QueryCrossMarginAccountDetailsResponseUserAssetsItem {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// borrowed.
     /// Wire key: `borrowed`; required.
     #[serde(rename = "borrowed", deserialize_with = "super::wire::decimal")]
@@ -2950,7 +2950,7 @@ pub struct MarginManualLiquidationResponse {
     /// asset.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// interest.
     /// Wire key: `interest`; required.
     #[serde(rename = "interest", deserialize_with = "super::wire::decimal")]
@@ -2962,7 +2962,7 @@ pub struct MarginManualLiquidationResponse {
     /// liability Asset.
     /// Wire key: `liabilityAsset`; required.
     #[serde(rename = "liabilityAsset")]
-    pub liability_asset: crate::Asset,
+    pub liability_asset: crate::StatedIdentity<crate::Asset>,
     /// liability Qty.
     /// Wire key: `liabilityQty`; required.
     #[serde(rename = "liabilityQty", deserialize_with = "super::wire::decimal")]
@@ -3503,7 +3503,7 @@ pub struct LiquidationLoanRepayResponse {
     /// Asset used for repayment
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Actual repayment amount
     /// Wire key: `amount`; required.
     #[serde(rename = "amount", deserialize_with = "super::wire::decimal")]

@@ -57,7 +57,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "totalWalletBalance": {
                           "type": "string",
@@ -120,7 +120,7 @@
                     "properties": {
                       "asset": {
                         "type": "string",
-                        "x-rust-type": "crate::Asset"
+                        "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                       },
                       "totalWalletBalance": {
                         "type": "string",
@@ -1072,7 +1072,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -2150,7 +2150,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -2302,7 +2302,7 @@
                       "properties": {
                         "asset": {
                           "type": "string",
-                          "x-rust-type": "crate::Asset"
+                          "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                         },
                         "crossWalletBalance": {
                           "type": "string",
@@ -7746,7 +7746,7 @@
                   },
                   "asset": {
                     "type": "string",
-                    "x-rust-type": "crate::Asset"
+                    "x-rust-type": "crate::StatedIdentity<crate::Asset>"
                   },
                   "specifyRepayAssets": {
                     "type": "array",

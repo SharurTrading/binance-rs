@@ -39,7 +39,7 @@ pub struct AccountBalanceResponseMultipleItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -153,7 +153,7 @@ pub struct AccountBalanceResponseSingle {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `totalWalletBalance` wire field.
     /// Wire key: `totalWalletBalance`; required.
     #[serde(
@@ -595,7 +595,7 @@ pub struct GetCmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1179,7 +1179,7 @@ pub struct GetUmAccountDetailResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -1377,7 +1377,7 @@ pub struct GetUmAccountDetailV2ResponseAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `crossWalletBalance` wire field.
     /// Wire key: `crossWalletBalance`; optional.
     #[serde(
@@ -4742,7 +4742,7 @@ pub struct MarginAccountRepayDebtResponse {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `specifyRepayAssets` wire field.
     /// Wire key: `specifyRepayAssets`; optional.
     #[serde(rename = "specifyRepayAssets", skip_serializing_if = "Option::is_none")]

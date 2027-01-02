@@ -185,7 +185,7 @@ pub struct QuerySubAccountAssetsV4ResponseBalancesItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `free` wire field.
     /// Wire key: `free`; required.
     #[serde(rename = "free", deserialize_with = "super::wire::decimal")]
@@ -335,7 +335,7 @@ pub struct QuerySubAccountFuturesAccountV2ResponseFutureAccountRespAssetsItem {
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(
@@ -450,7 +450,7 @@ pub struct QuerySubAccountFuturesAccountV2ResponseDeliveryAccountRespAssetsItem 
     /// Exact `asset` wire field.
     /// Wire key: `asset`; required.
     #[serde(rename = "asset")]
-    pub asset: crate::Asset,
+    pub asset: crate::StatedIdentity<crate::Asset>,
     /// Exact `initialMargin` wire field.
     /// Wire key: `initialMargin`; optional.
     #[serde(

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT-0
 
 //! Assets that replies state, and the text "null" that some pages print for an absent value. An
-//! odd asset never costs a Futures account or listing, a Margin list or the answer to a repayment.
+//! odd asset never costs an account or balance statement, a listing that cannot be asked for one
+//! contract, a Margin list, or the answer to a repayment, a manual liquidation or a dust conversion.
 //! Anywhere else it is refused. The printed text is no asset, no link and no state.
 
 #![allow(
@@ -11,18 +12,23 @@
     reason = "synthetic contract assertions"
 )]
 
-use binance_client::{advanced_trading::portfolio_margin, coinm, margin, spot, usdm};
+use binance_client::{
+    advanced_trading::{alpha, portfolio_margin, portfolio_margin_pro},
+    coinm, margin, options, spot, sub_account, usdm, wallet,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 #[path = "support/statements.rs"]
 mod statements;
-use statements::{assert_kept, event, read_as, reply, statements};
+use statements::{assert_kept, event, read_as, reply, reply_stating, statements};
 
 macro_rules! replies_keep_an_odd_asset {
     ($($product:ident::$models:ident::$reply:ident, $operation:literal, [$($pointer:literal),+];)+) => {$(
-        let sent = reply(stringify!($product), $operation);
-        $(assert_kept(&sent, $pointer, &statements(), read_as::<$product::$models::$reply>);)+
+        $(
+            let sent = reply_stating(stringify!($product), $operation, $pointer);
+            assert_kept(&sent, $pointer, &statements(), read_as::<$product::$models::$reply>);
+        )+
     )+};
 }
 
@@ -48,16 +54,72 @@ fn a_futures_account_arrives_with_any_asset() {
     }
 }
 
-/// Neither market's exchange information can be asked for one contract:
-/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information>
-/// and <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information>
+/// The accounts of the other products state the same kind of rows:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#account-information>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/account#query-cross-margin-account-details>
+/// and <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/account#get-um-account-detail>
 #[test]
-fn a_futures_listing_arrives_with_any_asset() {
+fn every_other_account_arrives_with_any_asset() {
+    replies_keep_an_odd_asset! {
+        spot::rest_models::GetAccountResponse, "getAccount", ["/balances/0/asset"];
+        spot::ws_models::AccountStatusResponse, "accountStatus", ["/balances/0/asset"];
+        margin::rest_models::QueryCrossMarginAccountDetailsResponse, "queryCrossMarginAccountDetails",
+            ["/userAssets/0/asset"];
+        options::rest_models::OptionMarginAccountInformationResponse, "optionMarginAccountInformation",
+            ["/asset/0/asset"];
+        portfolio_margin::rest_models::AccountBalanceResponse, "accountBalance", ["/0/asset", "/asset"];
+        portfolio_margin::rest_models::GetUmAccountDetailResponse, "getUmAccountDetail", ["/assets/0/asset"];
+        portfolio_margin::rest_models::GetUmAccountDetailV2Response, "getUmAccountDetailV2", ["/assets/0/asset"];
+        portfolio_margin::rest_models::GetCmAccountDetailResponse, "getCmAccountDetail", ["/assets/0/asset"];
+        portfolio_margin_pro::rest_models::GetPortfolioMarginProAccountBalanceResponse,
+            "getPortfolioMarginProAccountBalance", ["/0/asset"];
+        portfolio_margin_pro::rest_models::GetPortfolioMarginProSpanAccountInfoResponse,
+            "getPortfolioMarginProSpanAccountInfo", ["/riskUnitMMList/0/asset"];
+        sub_account::rest_models::QuerySubAccountAssetsV4Response, "querySubAccountAssetsV4", ["/balances/0/asset"];
+        sub_account::rest_models::QuerySubAccountFuturesAccountV2Response, "querySubAccountFuturesAccountV2",
+            ["/futureAccountResp/assets/0/asset", "/deliveryAccountResp/assets/0/asset"];
+        wallet::rest_models::DailyAccountSnapshotResponse, "dailyAccountSnapshot",
+            ["/snapshotVos/0/data/balances/0/asset", "/snapshotVos/0/data/userAssets/0/asset",
+             "/snapshotVos/0/data/assets/0/asset"];
+        wallet::rest_models::FundingWalletResponse, "fundingWallet", ["/0/asset"];
+        wallet::rest_models::P2pFundsWalletResponse, "p2pFundsWallet", ["/0/asset"];
+        wallet::rest_models::QueryUserWalletBalanceResponse, "queryUserWalletBalance", ["/0/assetBalances/0/asset"];
+        wallet::rest_models::UserAssetResponse, "userAsset", ["/0/asset"];
+    }
+    // Only the SBE schema states the list of assets that can only be reduced.
+    let mut sent = reply("spot", "getAccount");
+    sent["reduceOnlyAssets"] = json!(["BTC"]);
+    let pointer = "/reduceOnlyAssets/0";
+    assert_kept(
+        &sent,
+        pointer,
+        &statements(),
+        read_as::<spot::rest_models::GetAccountResponse>,
+    );
+    assert_kept(
+        &sent,
+        pointer,
+        &statements(),
+        read_as::<spot::ws_models::AccountStatusResponse>,
+    );
+}
+
+/// This exchange information cannot be asked for one contract:
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data#exchange-information>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/rest-api/market-data#exchange-information>,
+/// and that of Options and Alpha.
+#[test]
+fn a_whole_listing_arrives_with_any_asset() {
     replies_keep_an_odd_asset! {
         usdm::rest_models::ExchangeInformationResponse, "exchangeInformation",
             ["/assets/0/asset", "/symbols/0/baseAsset", "/symbols/0/quoteAsset", "/symbols/0/marginAsset"];
         coinm::rest_models::ExchangeInformationResponse, "exchangeInformation",
             ["/symbols/0/baseAsset", "/symbols/0/quoteAsset", "/symbols/0/marginAsset"];
+        options::rest_models::ExchangeInformationResponse, "exchangeInformation",
+            ["/optionContracts/0/baseAsset", "/optionContracts/0/quoteAsset", "/optionContracts/0/settleAsset",
+             "/optionAssets/0/name", "/optionSymbols/0/quoteAsset"];
+        alpha::rest_models::GetExchangeInfoResponse, "getExchangeInfo",
+            ["/data/assets/0/asset", "/data/symbols/0/baseAsset", "/data/symbols/0/quoteAsset"];
     }
 }
 
@@ -75,13 +137,21 @@ fn a_margin_list_arrives_with_any_asset() {
     }
 }
 
-/// The repayment is done when the reply arrives, so one odd asset must not make it unknown:
-/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt>
+/// The money has moved when the reply arrives, and there is no order to look up, so one odd asset
+/// must not make the outcome unknown:
+/// <https://developers.binance.com/en/docs/catalog/advanced-trading-derivatives-trading-portfolio-margin/api/rest-api/trade#margin-account-repay-debt>,
+/// <https://developers.binance.com/en/docs/catalog/core-trading-margin-trading/api/rest-api/trade#liquidation-loan-repay>
+/// and <https://developers.binance.com/en/docs/catalog/core-trading-wallet/api/rest-api/asset#dust-transfer>
 #[test]
-fn a_repayment_is_answered_with_any_repaid_asset() {
+fn a_repayment_or_conversion_is_answered_with_any_asset() {
     replies_keep_an_odd_asset! {
         portfolio_margin::rest_models::MarginAccountRepayDebtResponse, "marginAccountRepayDebt",
-            ["/specifyRepayAssets/0"];
+            ["/asset", "/specifyRepayAssets/0"];
+        margin::rest_models::LiquidationLoanRepayResponse, "liquidationLoanRepay", ["/asset"];
+        margin::rest_models::MarginManualLiquidationResponse, "marginManualLiquidation",
+            ["/asset", "/liabilityAsset"];
+        wallet::rest_models::DustTransferResponse, "dustTransfer", ["/transferResult/0/fromAsset"];
+        wallet::rest_models::DustConvertResponse, "dustConvert", ["/transferResult/0/fromAsset"];
     }
 }
 
@@ -153,12 +223,19 @@ fn every_other_reply_refuses_an_asset_without_an_identity() {
         "/fills/0/commissionAsset",
     );
     replaced["newOrderResponse"]["fills"][0]["commissionAsset"] = json!("");
-    let reply: spot::rest_models::OrderCancelReplaceResponse =
-        serde_json::from_value(replaced.clone()).unwrap();
-    let Some(spot::wire::BatchResult::Unknown(leg)) = reply.new_order_response else {
-        panic!("the leg must be kept");
-    };
-    assert_eq!(*leg.as_value(), replaced["newOrderResponse"]);
+    macro_rules! keeps_the_leg {
+        ($($models:ident)+) => {$(
+            let reply: spot::$models::OrderCancelReplaceResponse =
+                serde_json::from_value(replaced.clone()).unwrap();
+            assert!(matches!(reply.cancel_response, spot::wire::BatchResult::Success(_)));
+            assert_eq!(reply.new_order_result, "SUCCESS");
+            let Some(spot::wire::BatchResult::Unknown(leg)) = reply.new_order_response else {
+                panic!("the leg must be kept");
+            };
+            assert_eq!(*leg.as_value(), replaced["newOrderResponse"]);
+        )+};
+    }
+    keeps_the_leg!(rest_models ws_models);
 }
 
 /// The example of the page prints the commission asset of a report without a commission as text:

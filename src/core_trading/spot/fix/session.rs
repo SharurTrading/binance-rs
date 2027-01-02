@@ -82,8 +82,12 @@ pub enum Event {
         acknowledgment: Message,
     },
     /// Every decoded native message, including control and maintenance News. The message that
-    /// ends the session, and those that had arrived behind it, come before its `Gap`. Their
-    /// headers state their sequence numbers; tell a repeated report by its execution ID.
+    /// ends the session, and the whole ones that the client had already read behind it, come
+    /// before any `Gap`. What the client had not read by then is lost: after `Retired`,
+    /// reconcile from the venue, whether or not a `Gap` came. A `header.sequence` that came
+    /// before marks a possible repeat. Across sessions, compare an execution report by `ExecID`
+    /// together with `Symbol` and `OrderID`, because Binance does not document how far an
+    /// `ExecID` is unique. The report of a rejected order has none.
     Message {
         /// Source generation.
         generation: u64,
@@ -95,8 +99,10 @@ pub enum Event {
         /// An empty set can be another account session's order or unsolicited data.
         candidates: Vec<Attempt>,
     },
-    /// Actual sequence, decode, heartbeat-probe or transport failure, the first one if there
-    /// are several. [`Error::FixSequence`] says which sequence numbers are missing.
+    /// Actual sequence, decode, heartbeat-probe or transport failure. Messages behind the one
+    /// that ended the session can show more failures, and each has a `Gap` of its own, in the
+    /// order found. [`Error::FixSequence`] says which sequence numbers are missing. Whether any
+    /// message followed the last one delivered is unknown.
     Gap {
         /// Source generation.
         generation: u64,
@@ -516,7 +522,16 @@ impl SessionDriver {
         self.messages.admit()?;
         self.write(&bytes, true).await
     }
+    /// Take the next whole message from the input. Nothing behind one that cannot be taken can
+    /// be relied on, so a failure discards the input and is reported once.
     fn next_message(&mut self) -> Result<Option<Message>, Error> {
+        let message = self.read_message();
+        if message.is_err() {
+            self.input.clear();
+        }
+        message
+    }
+    fn read_message(&mut self) -> Result<Option<Message>, Error> {
         let length = if self.config.encoding == Encoding::Ascii {
             frame_length(&self.input)?
         } else {
@@ -589,25 +604,34 @@ impl SessionDriver {
             message,
         })
     }
-    /// Deliver the whole messages that had arrived when the generation ended. They are evidence
-    /// only: none is answered, and none changes a limit or a subscription. One that cannot be
-    /// read, or that names another session, stays in the input and ends this with its error.
-    fn deliver_rest(&mut self) -> Result<(), Error> {
+    /// Compare a received sequence number with the expected one, and then expect its successor.
+    /// A number up to half the range below the expected one is a possible repeat, and leaves
+    /// the expected one as it is.
+    fn sequence_gap(&mut self, received: u32) -> Option<Error> {
+        let expected = self.incoming;
+        if received.wrapping_sub(expected) <= u32::MAX / 2 {
+            self.incoming = received.wrapping_add(1);
+        }
+        (received != expected).then_some(Error::FixSequence { expected, received })
+    }
+    /// Deliver the whole messages that had been read when the generation ended, and add each
+    /// sequence gap among them to `failures`. They are evidence only: none is answered, and none
+    /// changes a limit or a subscription. One that cannot be read, or that names another
+    /// session, ends this with its error.
+    fn deliver_rest(&mut self, failures: &mut Vec<Error>) -> Result<(), Error> {
         while let Some(message) = self.next_message()? {
+            let gap = self.sequence_gap(message.header.sequence);
             self.deliver(message)?;
+            failures.extend(gap);
         }
         Ok(())
     }
+    /// Act on one message. Returns whether it is the venue's Logout, which ends the session.
     async fn incoming(&mut self, message: Message) -> Result<bool, Error> {
-        if message.header.sequence != self.incoming {
-            let gap = Error::FixSequence {
-                expected: self.incoming,
-                received: message.header.sequence,
-            };
+        if let Some(gap) = self.sequence_gap(message.header.sequence) {
             self.deliver(message)?;
             return Err(gap);
         }
-        self.incoming = self.incoming.wrapping_add(1);
         self.last_received = Instant::now();
         if !self.authenticated {
             if message.kind.as_str() != "A"
@@ -982,20 +1006,22 @@ impl SessionDriver {
         }
         Ok(())
     }
-    async fn drive(&mut self) -> Result<(), Error> {
+    /// Serve the session until it ends. Returns whether the venue's Logout ended it, and not
+    /// the caller's shutdown.
+    async fn drive(&mut self) -> Result<bool, Error> {
         self.logon().await?;
         let mut chunk = Zeroizing::new([0_u8; 8192]);
         loop {
             if let Some(message) = self.next_message()? {
                 if self.incoming(message).await? {
-                    return Ok(());
+                    return Ok(true);
                 }
                 continue;
             }
             if self.stop.is_cancelled() {
                 self.control("5", Fields::new(self.config.role)).await?;
                 self.clean = true;
-                return Ok(());
+                return Ok(false);
             }
             let timer = self.timer()?;
             tokio::select! {
@@ -1007,17 +1033,28 @@ impl SessionDriver {
         }
     }
     /// Own this generation until shutdown/transport loss, emitting its accepted prefix
-    /// before Gap/Retired, with the whole messages that had arrived when it ended. Every
-    /// queued request gets a typed refusal on retirement.
+    /// before Gap/Retired, with the whole messages that had been read when it ended. Nothing
+    /// more is read then, so what the venue had sent beyond them is lost. Every queued request
+    /// gets a typed refusal on retirement.
     /// Run in the caller's runtime and join its task; no background reconnection occurs.
     ///
     /// # Errors
     /// Returns lifecycle/diagnostic delivery errors. Venue/transport failures are
     /// delivered through `Event::Gap`, with IDs retained for late-answer reconciliation.
     pub async fn run(mut self) -> Result<(), Error> {
-        let failure = self.drive().await.err();
-        let rest = self.deliver_rest();
-        let failure = failure.or(rest.err());
+        let mut failures = Vec::new();
+        let logout = match self.drive().await {
+            Ok(logout) => logout,
+            Err(error) => {
+                failures.push(error);
+                false
+            }
+        };
+        if let Err(error) = self.deliver_rest(&mut failures) {
+            failures.push(error);
+        } else if logout && !self.input.is_empty() {
+            failures.push(Error::Gap("FIX Logout followed by a partial frame"));
+        }
         self.commands.close();
         while let Some(command) = self.commands.recv().await {
             match command {
@@ -1040,7 +1077,7 @@ impl SessionDriver {
         let shutdown = tokio::time::timeout(self.config.timeout, self.stream.shutdown()).await;
         self.lease
             .retire(self.clean && matches!(shutdown, Ok(Ok(()))))?;
-        if let Some(error) = failure {
+        for error in failures {
             self.emit(Event::Gap {
                 generation: self.generation,
                 error,

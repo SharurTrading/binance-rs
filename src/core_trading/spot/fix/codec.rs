@@ -892,13 +892,14 @@ pub(super) fn missing_required(rules: &Rules, fields: &Fields) -> Option<u32> {
 /// [`Error::FixDecode`] for a wrong SOFH or a value that its FIX field cannot hold.
 /// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
 /// truncation, malformed native field values and financial overflow. An identity that its type
-/// refuses is a [`Value::Unreadable`], except one with a control character, which is refused:
-/// the header of a group that this schema does not know can have been read as that text. In a
-/// newer version it also refuses an empty first variable data element with unread bytes at the
-/// end, for the same reason. No checksum is invented.
+/// refuses is a [`Value::Unreadable`]. In a newer version, one with a control character is
+/// refused, and so is an empty first variable data element with unread bytes at the end: the
+/// header of a group that this schema does not know can have been read as that text. No
+/// checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     /// Byte offsets of the message header fields that stand for FIX fields.
     const TEMPLATE: usize = 8;
+    const VERSION: usize = 12;
     const SEQUENCE: usize = 14;
     const SENDING_TIME: usize = 18;
     let length =
@@ -928,14 +929,16 @@ pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
         .remove("MsgType")
         .and_then(|v| WireId::new(v.as_str()?).ok())
         .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE message type"))?;
-    let template = bytes
-        .get(TEMPLATE..)
-        .and_then(|header| header.first_chunk())
-        .map(|template| u16::from_le_bytes(*template))
-        .ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE template"))?;
+    let word = |at: usize| {
+        let value = bytes.get(at..).and_then(|header| header.first_chunk());
+        value.map(|value| u16::from_le_bytes(*value))
+    };
+    let template = word(TEMPLATE).ok_or_else(|| failure(Some(35), TEMPLATE, "FIX SBE template"))?;
+    let version = word(VERSION).ok_or_else(|| failure(None, VERSION, "FIX SBE version"))?;
+    let newer = version > crate::core_trading::spot::sbe::schema::fix_schema()?.version;
     let node = crate::core_trading::spot::sbe::schema::fix_node(template)?;
     let mut starts = starts.into_iter().map(|start| start + FRAMING);
-    let body = project_sbe(role, &node.children, map, &mut starts)?;
+    let body = project_sbe(role, &node.children, map, &mut starts, newer)?;
     // SBE headers omit component IDs. Their authority comes from the authenticated
     // session; standalone decoding explicitly records this omission as None later.
     let header = Header {
@@ -956,12 +959,14 @@ fn is_enumeration(field: &Node) -> Result<bool, Error> {
     Ok(schema.type_node(name)?.kind == "enum")
 }
 /// Give decoded binary fields their FIX types. `starts` holds the byte offset of every field
-/// the reader came to, in this order and with those that have no value.
+/// the reader came to, in this order and with those that have no value. In a `newer` version
+/// than the pinned one, an unknown group can have been read as a text.
 fn project_sbe(
     role: Role,
     nodes: &[Node],
     map: &serde_json::Map<String, serde_json::Value>,
     starts: &mut impl Iterator<Item = usize>,
+    newer: bool,
 ) -> Result<Fields, Error> {
     let dict = dictionary(role)?;
     let mut fields = Fields::new(role);
@@ -997,6 +1002,7 @@ fn project_sbe(
                                 .as_object()
                                 .ok_or_else(|| refusal("FIX SBE group entry"))?,
                             starts,
+                            newer,
                         )
                     })
                     .collect::<Result<_, Error>>()?,
@@ -1027,7 +1033,7 @@ fn project_sbe(
                 );
                 received(meta, &text).filter(|value| {
                     !matches!(value, Value::Unreadable(text)
-                        if text.as_str().chars().any(char::is_control))
+                        if newer && text.as_str().chars().any(char::is_control))
                 })
             }
             .ok_or_else(|| refusal(MALFORMED))?

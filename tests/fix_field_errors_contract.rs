@@ -569,7 +569,8 @@ fn binary_fields(schema: &Json, wire: &[u8]) -> Vec<Placed> {
 }
 
 /// Damage one field of a whole binary message after another. The tags whose damage the
-/// decoder refuses are added to `refused`; what it accepts is free text.
+/// decoder refuses are added to `refused`; what it accepts is free text
+/// or, in the pinned schema version, an identity.
 fn damage_each_field(role: Role, wire: &[u8], case: &str, refused: &mut BTreeSet<u32>) {
     let schema = serde_json::from_str(include_str!("../schema/spot/fix-sbe.json")).unwrap();
     let mut fields = binary_fields(&schema, wire);
@@ -664,7 +665,9 @@ fn a_malformed_value_in_any_binary_entry_names_where_that_entry_stands() {
         .unwrap();
     let sent = Timestamp::from_micros(1_790_471_000_123_456).unwrap();
     let header = Header::request(CompId::new("CLIENT").unwrap(), 2, sent).unwrap();
-    let wire = request.encode_sbe(&header, &[]).unwrap();
+    let mut wire = request.encode_sbe(&header, &[]).unwrap();
+    // The low byte of the schema version. Only a newer one refuses a damaged identity.
+    wire[12] += 1;
     decode_sbe(Role::MarketData, &wire).unwrap();
     let mut refused = BTreeSet::new();
     damage_each_field(Role::MarketData, &wire, "subscription", &mut refused);

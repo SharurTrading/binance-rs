@@ -291,9 +291,10 @@ FIX framing, checksum, header, field, sequence and session failures remain termi
 there is no speculative byte resynchronization or sequence advancement. A FIX text message
 whose repeating group does not hold the number of entries it states is lost whole, and so is
 any other message that does not decode. `Event::Gap` reports it, and `Event::Retired` follows.
-A message that decodes is not lost: one that shows a sequence gap is delivered before the `Gap`,
-whose `Error::FixSequence` states the number expected and the one received. An unreadable
-identity or an unknown repeating group does not end the session.
+A message that shows a sequence gap is delivered before the `Gap`, whose `Error::FixSequence`
+states the number expected and the one received. A session can report more than one `Gap` before
+`Retired`. What the client had not read when the session ended is lost, with or without a `Gap`.
+An unreadable identity or an unknown repeating group does not end the session.
 [What a session delivers](core-protocols.md#what-a-session-delivers-and-what-ends-it) lists
 each case.
 

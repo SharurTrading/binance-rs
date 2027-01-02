@@ -159,7 +159,7 @@ impl Signer for FixedSigner {
 /// What a session did with what the venue sent behind its Logon.
 struct Run {
     messages: Vec<(Message, usize)>,
-    gap: Option<Error>,
+    gaps: Vec<Error>,
     /// Client messages behind the Logon, as they stood on the wire.
     sent: Vec<Vec<u8>>,
 }
@@ -225,7 +225,7 @@ async fn run(
             .await
             .unwrap();
     }
-    let (mut messages, mut gap) = (vec![], None);
+    let (mut messages, mut gaps) = (vec![], vec![]);
     loop {
         match next().await {
             Some(Event::Message {
@@ -233,13 +233,13 @@ async fn run(
                 candidates,
                 ..
             }) => {
-                assert!(gap.is_none(), "a message behind the gap");
+                assert!(gaps.is_empty(), "a message behind a gap");
                 messages.push((message, candidates.len()));
                 if messages.len() == expected {
                     session.shutdown();
                 }
             }
-            Some(Event::Gap { error, .. }) => assert!(gap.replace(error).is_none()),
+            Some(Event::Gap { error, .. }) => gaps.push(error),
             Some(Event::Retired(_)) => break,
             other => panic!("{other:?}"),
         }
@@ -247,7 +247,7 @@ async fn run(
     owner.await.unwrap().unwrap();
     Run {
         messages,
-        gap,
+        gaps,
         sent: venue.await.unwrap(),
     }
 }
@@ -268,7 +268,7 @@ async fn a_record_with_an_unreadable_identity_is_delivered_and_the_session_goes_
                 let records = [(2, "before"), (3, identity), (4, "after")]
                     .map(|(sequence, identity)| record(role, encoding, sequence, identity));
                 let run = run(role, encoding, None, records.into(), 3).await;
-                assert!(run.gap.is_none(), "{case}: {:?}", run.gap);
+                assert!(run.gaps.is_empty(), "{case}: {:?}", run.gaps);
                 assert_eq!(sequences(&run), [2, 3, 4], "{case}");
                 let name = carrier(role, encoding);
                 let found = run
@@ -340,19 +340,28 @@ fn every_identity_of_every_message_is_kept_as_sent() {
     }
 }
 
-/// The header of a group that the pinned schema does not know can be read as the first text
-/// of a message, so control characters there are no identity.
+/// A newer schema version can put a group before the first text of a message, and its header is
+/// then read as that text. The pinned version has no group that the client does not know.
 #[test]
-fn a_binary_identity_with_a_control_character_is_refused() {
+fn a_binary_identity_with_a_control_character_is_refused_only_in_a_newer_version() {
+    /// Where the header states the version, behind the framing header.
+    const VERSION: usize = 12;
     for identity in ["\u{2}", "desk\n1", "a\u{1}41=b"] {
-        for (role, tag) in [(Role::OrderEntry, 11), (Role::MarketData, 55)] {
-            let wire = record(role, Encoding::Sbe, 2, identity);
+        for role in ROLES {
+            let (name, tag) = match role {
+                Role::MarketData => ("Symbol", 55),
+                _ => ("ClOrdID", 11),
+            };
+            let mut wire = record(role, Encoding::Sbe, 2, identity);
+            let pinned = decode_sbe(role, &wire).unwrap();
+            assert_eq!(stated(pinned.field(name)), (identity, true), "{role:?}");
+            wire[VERSION] += 1;
             assert!(
                 matches!(
                     decode_sbe(role, &wire),
                     Err(Error::FixDecode { tag: Some(found), .. }) if found == tag
                 ),
-                "{identity:?}"
+                "{role:?} {identity:?}"
             );
         }
     }
@@ -415,7 +424,7 @@ async fn a_repeating_group_that_the_dictionary_does_not_know_is_kept_in_source_o
             body(4, &format!("{listed}{fill}{group}{rest}")),
         ];
         let run = run(role, Encoding::Ascii, None, records, 3).await;
-        assert!(run.gap.is_none(), "{role:?}: {:?}", run.gap);
+        assert!(run.gaps.is_empty(), "{role:?}: {:?}", run.gaps);
         assert_eq!(sequences(&run), [2, 3, 4]);
         let entries = |message: &Message| {
             let name = ["NoMDEntries", "NoMiscFees"].map(|name| message.field(name).cloned());
@@ -453,9 +462,54 @@ fn an_unknown_group_that_repeats_a_known_tag_is_refused() {
                 if tag == repeated
         ));
     }
-    // Standing once, a known tag is read as the message's own.
-    let once = report("99990=2|99991=a|58=c|99991=b|").unwrap();
-    assert!(matches!(once.field("Text"), Some(Value::Text(text)) if text.as_str() == "c"));
+}
+
+/// Where a known tag of an unknown group stands decides what it is read as, if it stands once.
+#[test]
+fn a_known_tag_that_an_unknown_group_states_once_is_read_by_its_place() {
+    const ORDERS: &str = "73=2|55=LTCBNB|37=1|11=a|55=LTCBNB|37=2|11=b|";
+    let text = |fields: &Fields| match fields.field("Text") {
+        Some(Value::Text(text)) => Some(text.as_str().to_owned()),
+        None => None,
+        other => panic!("{other:?}"),
+    };
+    for role in [Role::OrderEntry, Role::DropCopy] {
+        let report = header("8", 2) + FILL + "11=a|55=LTCBNB|99990=2|99991=a|58=c|99991=b|";
+        let report = decode(role, &frame(&report)).unwrap();
+        assert_eq!(text(&report.body).as_deref(), Some("c"));
+
+        let list = |fields: &str| decode(role, &frame(&(header("N", 2) + "429=4|431=3|" + fields)));
+        // Behind an entry that may hold the tag, it is the entry's.
+        let status = list(&format!("{ORDERS}99990=1|58=c|")).unwrap();
+        let Some(Value::Group(orders)) = status.field("NoOrders") else {
+            panic!("{status:?}")
+        };
+        assert_eq!(text(&status.body), None);
+        assert_eq!(
+            (text(&orders[0]), text(&orders[1])),
+            (None, Some("c".into()))
+        );
+        // A tag that the message lists only in a group is refused outside it.
+        for (tag, value) in [(55, "BNBBTC"), (37, "3"), (11, "c")] {
+            for fields in [
+                format!("99990=1|{tag}={value}|"),
+                format!("99990=1|{tag}={value}|{ORDERS}"),
+            ] {
+                let answer = list(&fields);
+                assert!(
+                    matches!(
+                        answer,
+                        Err(Error::FixDecode {
+                            tag: Some(found),
+                            reason: "FIX group field outside its group",
+                            ..
+                        }) if found == tag
+                    ),
+                    "{fields}: {answer:?}"
+                );
+            }
+        }
+    }
 }
 
 #[tokio::test]
@@ -468,11 +522,13 @@ async fn a_message_that_shows_a_sequence_gap_is_delivered_before_it() {
                 let records = numbers.iter().map(|n| record(role, encoding, *n, "a"));
                 let run = run(role, encoding, None, records.collect(), usize::MAX).await;
                 assert_eq!(sequences(&run), numbers, "{case}");
-                let error = run.gap.unwrap();
+                let [error] = &run.gaps[..] else {
+                    panic!("{case}: {:?}", run.gaps)
+                };
                 assert!(
                     matches!(
                         error,
-                        Error::FixSequence { expected: 3, received: found } if found == received
+                        Error::FixSequence { expected: 3, received: found } if *found == received
                     ),
                     "{case}: {error:?}"
                 );
@@ -501,11 +557,11 @@ async fn a_message_out_of_sequence_is_attributed_and_not_acted_on() {
         let candidates: Vec<_> = run.messages.iter().map(|(_, count)| *count).collect();
         assert_eq!(candidates, [1, 0, 0]);
         assert!(matches!(
-            run.gap,
-            Some(Error::FixSequence {
+            run.gaps[..],
+            [Error::FixSequence {
                 expected: 2,
                 received: 9
-            })
+            }]
         ));
         assert_eq!(run.sent.len(), 1, "only the query: {:?}", run.sent);
     }
@@ -526,7 +582,7 @@ async fn messages_behind_the_one_that_ends_the_session_are_delivered() {
             ];
             let run = run(role, Encoding::Ascii, None, records, usize::MAX).await;
             assert_eq!(sequences(&run), [2, 3, 4], "{role:?} {last}");
-            assert_eq!(run.gap.is_some(), error, "{role:?} {last}");
+            assert_eq!(run.gaps.len(), usize::from(error), "{role:?} {last}");
         }
         // What cannot be read behind a Logout is reported, and not passed over.
         let records = vec![
@@ -535,7 +591,107 @@ async fn messages_behind_the_one_that_ends_the_session_are_delivered() {
         ];
         let run = run(role, Encoding::Ascii, None, records, usize::MAX).await;
         assert_eq!(sequences(&run), [2]);
-        assert!(matches!(run.gap, Some(Error::FixDecode { .. })));
+        assert!(matches!(run.gaps[..], [Error::FixDecode { .. }]));
+    }
+}
+
+/// A sequence gap as `(expected, received)`.
+fn jumps(run: &Run) -> Vec<(u32, u32)> {
+    let jumps = run.gaps.iter().filter_map(|error| match error {
+        Error::FixSequence { expected, received } => Some((*expected, *received)),
+        _ => None,
+    });
+    jumps.collect()
+}
+fn logout(encoding: Encoding, sequence: u32) -> Vec<u8> {
+    if encoding == Encoding::Ascii {
+        return frame(&header("5", sequence));
+    }
+    // An empty `Text`, which has a length of two bytes.
+    binary(0, 20_004, sequence, &[0, 0])
+}
+/// A Logout ends the session without a failure, so nothing else would tell of the loss.
+#[tokio::test]
+async fn every_sequence_gap_behind_the_end_of_a_session_is_reported() {
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            for (numbers, gaps) in [
+                (vec![9], vec![(3, 9)]),
+                // A repeat does not change which number is the next one.
+                (vec![9, 7, 10, 12], vec![(3, 9), (10, 7), (11, 12)]),
+                (vec![3, 2, 4], vec![(4, 2)]),
+            ] {
+                let case = format!("{role:?} {encoding:?} {numbers:?}");
+                let behind = numbers.iter().map(|n| record(role, encoding, *n, "a"));
+                let records = [logout(encoding, 2)].into_iter().chain(behind).collect();
+                let run = run(role, encoding, None, records, usize::MAX).await;
+                assert_eq!(sequences(&run), [&[2][..], &numbers].concat(), "{case}");
+                assert_eq!(jumps(&run), gaps, "{case}");
+                assert_eq!(run.gaps.len(), gaps.len(), "{case}: {:?}", run.gaps);
+                assert_eq!(run.sent.len(), 1, "only the Logout: {case}");
+            }
+            // The gap that ends the session hides neither a later one nor an unreadable message.
+            let mut unreadable = record(role, encoding, 9, "a");
+            let last = unreadable.len() - 1;
+            if encoding == Encoding::Ascii {
+                unreadable[last - 1] ^= 1;
+            } else {
+                // Another template than any that the schema lists.
+                unreadable[8..10].copy_from_slice(&u16::MAX.to_le_bytes());
+            }
+            let sound = [2, 5, 8].map(|n| record(role, encoding, n, "a"));
+            let unread = record(role, encoding, 10, "a");
+            let records = sound.into_iter().chain([unreadable, unread]).collect();
+            let run = run(role, encoding, None, records, usize::MAX).await;
+            assert_eq!(sequences(&run), [2, 5, 8]);
+            assert_eq!(jumps(&run), [(3, 5), (6, 8)]);
+            assert!(
+                matches!(
+                    run.gaps[2..],
+                    [Error::FixDecode { .. } | Error::BinaryDecode { .. }]
+                ),
+                "{role:?} {encoding:?}: {:?}",
+                run.gaps
+            );
+        }
+    }
+}
+
+/// The venue keeps the connection open and never sends the rest of the last message.
+#[tokio::test]
+async fn a_partial_message_behind_a_logout_is_reported() {
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            let mut partial = record(role, encoding, 4, "a");
+            partial.truncate(partial.len() / 2);
+            let records = vec![logout(encoding, 2), record(role, encoding, 3, "a"), partial];
+            let run = run(role, encoding, None, records, usize::MAX).await;
+            assert_eq!(sequences(&run), [2, 3], "{role:?} {encoding:?}");
+            assert!(
+                matches!(
+                    run.gaps[..],
+                    [Error::Gap("FIX Logout followed by a partial frame")]
+                ),
+                "{role:?} {encoding:?}: {:?}",
+                run.gaps
+            );
+        }
+    }
+}
+
+/// More than one read can take. The client states no more than it has read.
+#[tokio::test]
+async fn messages_behind_the_end_are_delivered_without_a_hole() {
+    for role in ROLES {
+        for encoding in ENCODINGS {
+            let numbers: Vec<u32> = [2].into_iter().chain(5..205).collect();
+            let records = numbers.iter().map(|n| record(role, encoding, *n, "a"));
+            let run = run(role, encoding, None, records.collect(), usize::MAX).await;
+            let delivered = sequences(&run);
+            assert!(numbers.starts_with(&delivered), "{delivered:?}");
+            assert_eq!(jumps(&run), [(3, 5)]);
+            assert_eq!(run.gaps.len(), 1);
+        }
     }
 }
 
@@ -553,8 +709,8 @@ async fn a_message_for_another_session_is_reported_and_not_delivered() {
             let run = run(role, Encoding::Ascii, None, records, usize::MAX).await;
             assert_eq!(sequences(&run), [2]);
             assert!(matches!(
-                run.gap,
-                Some(Error::Gap("FIX session component mismatch"))
+                run.gaps[..],
+                [Error::Gap("FIX session component mismatch")]
             ));
         }
     }
@@ -575,7 +731,7 @@ async fn a_test_request_is_answered_with_its_exact_text() {
             let records = (2..).zip(texts);
             let records = records.map(|(sequence, id)| test_request(encoding, sequence, id));
             let run = run(role, encoding, None, records.collect(), texts.len()).await;
-            assert!(run.gap.is_none(), "{role:?} {encoding:?}: {:?}", run.gap);
+            assert!(run.gaps.is_empty(), "{role:?} {encoding:?}: {:?}", run.gaps);
             // The last message is the Logout that the shutdown sends.
             let (logout, answers) = run.sent.split_last().unwrap();
             let read = |wire: &Vec<u8>| {
@@ -613,18 +769,10 @@ async fn a_test_request_that_cannot_be_mirrored_sends_nothing() {
                 let records = vec![test_request(encoding, 2, text)];
                 let run = run(role, encoding, None, records, usize::MAX).await;
                 assert!(run.sent.is_empty(), "{case}");
-                if encoding != Encoding::Ascii && text.contains(char::is_control) {
-                    assert!(run.messages.is_empty(), "{case}");
-                    assert!(matches!(
-                        run.gap,
-                        Some(Error::FixDecode { tag: Some(112), .. })
-                    ));
-                    continue;
-                }
                 assert_eq!(stated(run.messages[0].0.field("TestReqID")), (text, true));
                 assert!(matches!(
-                    run.gap,
-                    Some(Error::Gap("FIX TestReqID cannot be echoed"))
+                    run.gaps[..],
+                    [Error::Gap("FIX TestReqID cannot be echoed")]
                 ));
             }
         }

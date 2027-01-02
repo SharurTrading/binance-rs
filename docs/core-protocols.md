@@ -374,25 +374,47 @@ never completes the other leg. Future status/error codes cannot prove acceptance
 
 ### What a session delivers and what ends it
 
-A FIX session receives the reports of every order of the account, whichever API placed it, and
-one report can be the only word of a fill. Every message that decodes is therefore delivered as
-`Event::Message`, also when it ends the session, unless it names another session:
+By default, an order-entry session receives all of the account's successful
+`ExecutionReport <8>` and `ListStatus <N>` messages, including those for orders placed in other
+FIX sessions and through other APIs
+([Response Mode](https://developers.binance.com/en/docs/products/spot/fix-api#response-mode)).
+This client does not change that mode. A
+[drop-copy session](https://developers.binance.com/en/docs/products/spot/fix-api#fix-api-drop-copy-sessions)
+receives the account's reports too, one second later. A market data session receives none. One
+report can be the only word of a fill, so every message that the client has read and can decode
+is delivered as `Event::Message`, also when it ends the session, unless it names another
+session:
 
 | Received | What the client does |
 | --- | --- |
 | An identity that its type refuses, such as a `ClOrdID (11)` outside `^[a-zA-Z0-9-_]{1,36}$`, or an empty one | Delivers the message with the text as sent, in `Value::Unreadable`. The session goes on |
 | In text, a repeating group whose tags the dictionary does not know | Keeps every field of it, its count included, in source order in `Fields::fields()`, as unnamed `Value::Text`. It states no entries, because nothing says where one starts. The session goes on |
-| In text, a second field with a tag that the dictionary knows, within one message, of whatever kind, or one group entry. A new group that reuses a known tag, such as `Symbol (55)`, has one if it repeats it or the message also states it | `Event::Gap`: it cannot be told from a wrong count of a known group. A known tag that stands only once is read as a field of the message itself |
-| A sequence number other than the next one | Delivers the message, then `Event::Gap` with `Error::FixSequence`. The missing numbers run from `expected` up to the one before `received`; if `received` is behind, none is missing and the message may be a repeat |
-| A `TestRequest <1>` whose `TestReqID` is empty or holds anything but printable ASCII | Delivers it, then `Event::Gap`, because no permitted answer mirrors it. Nothing is sent. In SBE, one with a control character does not decode |
+| In text, a second field with a tag that the dictionary knows, within one message, of whatever kind, or one group entry | `Event::Gap` without the message: it cannot be told from a wrong count of a known group |
+| In text, a new group that uses a known tag, and uses it once | What the tag would mean without the group. Behind an entry of a known group that permits the tag, it is a field of that entry. If the message lists the tag only in one of its groups, such as `Symbol (55)` in `ListStatus <N>`, or if more entries of a known group were to follow, `Event::Gap` without the message. Otherwise it is a field of the message itself, and a second one if the message states it too |
+| A sequence number other than the next one | Delivers the message, then `Event::Gap` with `Error::FixSequence`. The missing numbers run from `expected` up to the one before `received`; if `received` is behind, none is missing and the message may be a repeat. The same holds for a message behind a `Logout <5>` |
+| A `TestRequest <1>` whose `TestReqID` is empty or holds anything but printable ASCII | Delivers it, then `Event::Gap`, because no permitted answer mirrors it. Nothing is sent. In a newer SBE version, one with a control character does not decode |
 | A text message that names another session in `SenderCompID (49)` or `TargetCompID (56)` | `Event::Gap` without the message, which may be another account's |
 | A message that does not decode | `Event::Gap` with the field at fault, without the message |
 
-`Event::Gap` is followed by `Event::Retired`. Whole messages that had arrived behind the one that
-ended the session are delivered before the `Gap`, up to the first that does not decode or that
-names another session. They are evidence only: the client answers none and applies no limit
-from them. So a jump in `header.sequence` can be seen before the `Gap` that reports it. Do not
-apply market data across it, and tell a repeated execution report by its `ExecID (17)`.
+`Event::Retired` follows the last `Event::Gap`. Whole messages that the client had already read
+behind the one that ended the session are delivered before the first `Gap`, up to the first that
+does not decode or that names another session. They are evidence only: the client answers none
+and applies no limit from them. Each further failure that they show has a `Gap` of its own, in
+the order found. So a jump in `header.sequence` can be seen before the `Gap` that reports it. Do
+not apply market data across it.
+
+The client reads nothing more once the session has ended, and one read takes at most 8 KiB.
+Messages that had reached the machine but not the client are lost. So are those that arrive
+after `Session::shutdown`. Nothing reports this, except that a venue `Logout <5>` with part of a
+message behind it gives a `Gap`. Treat everything after the last delivered `header.sequence` as
+unknown, and read the state of your orders from the venue after every `Retired`, also without a
+`Gap`.
+
+Within one session, a `header.sequence` that came before marks a possible repeat. Across
+sessions, compare an execution report by `ExecID (17)` together with `Symbol (55)` and
+`OrderID (37)`: the
+[FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport) does not
+say how far an `ExecID` is unique. It also says that the report of a rejected order has none.
 
 The identities that are kept as sent are the client order, list, cancel and market request IDs,
 `Symbol (55)`, `CounterSymbol (25028)`, `MiscFeeCurr (138)`, `TestReqID`, `ReqID (6136)`,
@@ -401,8 +423,9 @@ disagree on the last three: the dictionaries type them as integers, and the
 [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport)
 types them as strings in order entry. An integer arrives as `Value::Integer`, and any other text
 as `Value::Unreadable`. Both sources type `OrderID (37)` as an integer, and one that is not is
-refused. So are text that is not UTF-8, and, in SBE, an identity with a control character, which
-can be [the header of an unknown group](#newer-versions-of-a-pinned-schema). In SBE an empty optional
+refused. So is text that is not UTF-8. In a newer version of the SBE schema, so is an identity
+with a control character, which can be
+[the header of an unknown group](#newer-versions-of-a-pinned-schema). In SBE an empty optional
 identity is an absent one. Requests keep the documented grammar, and refuse `Value::Unreadable`.
 
 ### Account budgets and limits

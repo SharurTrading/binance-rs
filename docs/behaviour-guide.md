@@ -289,8 +289,13 @@ the request it answers retains its own deadline and ambiguity rather than receiv
 invented answer.
 FIX framing, checksum, header, field, sequence and session failures remain terminal:
 there is no speculative byte resynchronization or sequence advancement. A FIX text message
-whose repeating group does not hold the number of entries it states is lost whole.
-`Event::Gap` reports the lost message, and `Event::Retired` follows.
+whose repeating group does not hold the number of entries it states is lost whole, and so is
+any other message that does not decode. `Event::Gap` reports it, and `Event::Retired` follows.
+A message that decodes is not lost: one that shows a sequence gap is delivered before the `Gap`,
+whose `Error::FixSequence` states the number expected and the one received. An unreadable
+identity or an unknown repeating group does not end the session.
+[What a session delivers](core-protocols.md#what-a-session-delivers-and-what-ends-it) lists
+each case.
 
 `Error::FixDecode` names the field at fault by its tag and never repeats its value. Its
 offset counts from the first byte of the lost message, in FIX text and in FIX SBE:
@@ -644,6 +649,10 @@ Stocks and Alpha market events that are kept for the reason given there.
 | Margin ([trades](https://developers.binance.com/en/docs/products/margin-trading/trade-data-stream), [risk](https://developers.binance.com/en/docs/products/margin-trading/risk-data-stream)) | `executionReport` and `listStatus` as on Spot, `outboundAccountPosition`, `balanceUpdate`, `USER_LIABILITY_CHANGE`, `liabilityChange` (`a`) |
 | [Stocks](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream) | `orderReport` (`ai`, `b`, `q`), and the internal asset code, which Binance marks as [reference only](https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams), of `price` (each rate's `ac`), `tradability` and `tradingStatus` (`assetCode`) |
 | [Alpha](https://developers.binance.com/en/docs/catalog/advanced-trading-alpha-trading/api/ws-streams) | `tickerList` (each token's `s` and `ca`): one push lists every token, and a token's name and contract are not Binance's choice |
+
+A Spot FIX message keeps its identities in the same way, as `Value::Unreadable`;
+[what a session delivers](core-protocols.md#what-a-session-delivers-and-what-ends-it) lists the
+fields.
 
 Every other symbol and asset on an event, such as the symbol of a price, a depth update or a
 leverage change, is a `Symbol` or an `Asset`, and one that the type refuses makes the event a

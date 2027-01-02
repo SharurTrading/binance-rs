@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod fix_messages;
 use fix_messages::{Body, ENTRIES, Node, ROLES, frame, header, layouts, message, offset, render};
 
-/// No field but free text and a text enumeration may hold this value.
+/// No field but text and a text enumeration may hold this value.
 const MALFORMED: &str = "\u{2}do-not-repeat";
 
 /// The tag and byte offset of a refusal, which repeats nothing of the value at fault.
@@ -57,8 +57,12 @@ fn text_fields(role: Role) -> BTreeSet<u32> {
         .collect()
 }
 
+/// An identity is kept in any form, as `fix_delivery_contract` shows. Every other text field is
+/// free text.
 #[test]
 fn a_malformed_value_names_its_field_and_where_it_stands() {
+    /// `ExecID`, `ListID` and `TradeID`: integers in the dictionary, text on the FIX page.
+    const NUMBERED: [u32; 3] = [17, 66, 1003];
     for role in ROLES {
         let text = text_fields(role);
         let mut refused = BTreeSet::new();
@@ -73,19 +77,16 @@ fn a_malformed_value_names_its_field_and_where_it_stands() {
                 let case = format!("{role:?} {kind} {tag}");
                 let answer = decode(role, &frame);
                 if answer.is_ok() {
-                    assert!(text.contains(&tag), "{case}");
+                    assert!(text.contains(&tag) || NUMBERED.contains(&tag), "{case}");
                     continue;
                 }
+                assert!(!text.contains(&tag), "{case}");
                 let expected = (Some(tag), offset(&frame, &fields, index));
                 assert_eq!(place(answer, &case), expected, "{case}");
                 refused.insert(tag);
             }
         }
-        // Identities and symbols are text with a grammar of their own.
-        let identity = if role == Role::MarketData { 262 } else { 11 };
-        for tag in [55, 112, identity] {
-            assert!(text.contains(&tag) && refused.contains(&tag), "{tag}");
-        }
+        assert!(!refused.is_empty(), "{role:?}");
     }
 }
 
@@ -795,7 +796,7 @@ fn a_request_names_the_field_whose_value_it_refuses() {
         (
             Role::DropCopy,
             "ReqID",
-            text("do-not-repeat "),
+            text("do-not-repeat\u{e9}"),
             (6136, "malformed native FIX value"),
         ),
         (

@@ -49,8 +49,10 @@ identity!(
 );
 identity!(
     WireId,
-    "Exact opaque provider identity; no inferred asset or fabricated numeric representation.",
-    |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_graphic())
+    "Exact opaque identity: one or more printable ASCII characters, the space included, which is \
+     what the [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#types) allows \
+     in a `STRING`. No inferred asset or fabricated numeric representation.",
+    |s: &str| !s.is_empty() && s.bytes().all(|b| matches!(b, b' '..=b'~'))
 );
 
 const UNIX_EPOCH_UTC: DateTime = DateTime::constant(1970, 1, 1, 0, 0, 0, 0);

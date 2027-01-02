@@ -55,6 +55,11 @@ pub enum Value {
     Code(String),
     /// Free-form text is redacted and zeroized.
     Text(SensitiveString),
+    /// An identity that a received message states in a form its type refuses, exactly as sent,
+    /// like [`StatedIdentity::Unreadable`](crate::StatedIdentity::Unreadable) on the user
+    /// streams. The text can be empty, which is not the same as an absent field.
+    /// `docs/core-protocols.md` lists the fields. A request refuses this value.
+    Unreadable(SensitiveString),
     /// Repeating group entries in source order.
     Group(Vec<Fields>),
 }
@@ -108,7 +113,8 @@ impl Fields {
         });
         Ok(self)
     }
-    /// Inspect a named native value without converting quantities or assets.
+    /// Inspect a named native value without converting quantities or assets. A field that the
+    /// dictionary does not know has no name; [`Self::fields`] holds it.
     #[must_use]
     pub fn field_value(&self, name: &str) -> Option<&Value> {
         self.values
@@ -126,7 +132,8 @@ impl Fields {
     pub fn field(&self, name: &str) -> Option<&Value> {
         self.get(name)
     }
-    /// All accepted fields in original source order.
+    /// All accepted fields in original source order. A tag that the dictionary does not know
+    /// stands here as often as it was sent.
     #[must_use]
     pub fn fields(&self) -> &[Field] {
         &self.values
@@ -452,6 +459,24 @@ fn scalar(meta: &Node, text: &str) -> Option<Value> {
         _ => Some(Value::Text(SensitiveString::new(text))),
     }
 }
+/// Whether the field names an order, a list, a request, a trade, a market or an asset.
+///
+/// The dictionary types `ExecID`, `ListID` and `TradeID` as integers. The
+/// [FIX page](https://developers.binance.com/en/docs/products/spot/fix-api#executionreport)
+/// types them as strings, so one that is no integer is not known to be malformed.
+fn is_identity(meta: &Node) -> bool {
+    match meta.name.as_str() {
+        "SenderCompID" | "TargetCompID" => false,
+        "Symbol" | "CounterSymbol" | "MiscFeeCurr" | "ExecID" | "ListID" | "TradeID" => true,
+        name => name.ends_with("ID") && meta.attr("type") == Some("STRING"),
+    }
+}
+/// The typed value of a received field. An identity that its type refuses is kept as sent: the
+/// message can be the only one that reports a fill.
+fn received(meta: &Node, text: &str) -> Option<Value> {
+    scalar(meta, text)
+        .or_else(|| is_identity(meta).then(|| Value::Unreadable(SensitiveString::new(text))))
+}
 pub(super) fn validate_value(meta: &Node, value: &Value, outbound: bool) -> Result<(), Error> {
     let tag = tag(meta)?;
     let refusal = |reason| Error::FixField { tag, reason };
@@ -495,7 +520,7 @@ pub(super) fn wire_value(v: &Value) -> Result<String, Error> {
         Value::Symbol(v) => Ok(v.as_str().into()),
         Value::Asset(v) => Ok(v.as_str().into()),
         Value::Code(v) => Ok(v.clone()),
-        Value::Text(v) => Ok(v.as_str().into()),
+        Value::Text(v) | Value::Unreadable(v) => Ok(v.as_str().into()),
         Value::Group(v) => Ok(v.len().to_string()),
     }
 }
@@ -630,9 +655,11 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 ///
 /// # Errors
 /// Returns [`Error::FixDecode`], which says where the fault is and names the field's tag.
-/// Refuses incorrect body length/checksum/header order, duplicates, two separators with no
-/// field between them, malformed fields, and missing required evidence. A text
-/// field with a tag and no value, such as `58=`, is not refused: it decodes as empty text.
+/// Refuses incorrect body length/checksum/header order, a second field with a tag that the
+/// dictionary knows, two separators with no field between them, malformed fields, and missing
+/// required evidence. A text field with a tag and no value, such as `58=`, is not refused: it
+/// decodes as empty text. Neither is an identity that its type refuses, which is a
+/// [`Value::Unreadable`].
 ///
 /// Refuses a repeating group with fewer or more entries than it states, an entry that does
 /// not open with a field required of it, and a field that the dictionary places only in a
@@ -644,7 +671,9 @@ pub(super) fn sbe_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
 /// The first entry of a group shows which field opens each one, so a later entry that lacks
 /// this field is told from one that repeats a field.
 ///
-/// Unknown future tags remain redacted fields; unknown outcome codes never become success.
+/// Unknown future tags remain redacted fields, each as often as it was sent, so a repeating
+/// group of them is kept in source order without its structure. Unknown outcome codes never
+/// become success.
 pub fn decode(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     let total =
         frame_length(bytes)?.ok_or_else(|| failure(None, bytes.len(), "truncated FIX header"))?;
@@ -805,7 +834,9 @@ fn parse_fields(
         {
             break;
         }
-        if fields.values.iter().any(|f| f.tag == t.tag) {
+        // A tag that the dictionary does not know can belong to a repeating group it does not
+        // know either, so its repetition is no fault.
+        if dict.by_tag.contains_key(&t.tag) && fields.values.iter().any(|f| f.tag == t.tag) {
             // Behind a whole entry, this can also be the next entry without the field that
             // opens it. Then that field stands less often ahead than there are entries.
             let unopened = entry.filter(|entry| {
@@ -828,7 +859,7 @@ fn parse_fields(
         let value = if let Some(group) = group {
             Value::Group(parse_group(role, dict, group, body, &t)?)
         } else if let Some(meta) = meta {
-            scalar(meta, t.text).ok_or_else(|| failure(Some(t.tag), t.offset, MALFORMED))?
+            received(meta, t.text).ok_or_else(|| failure(Some(t.tag), t.offset, MALFORMED))?
         } else {
             Value::Text(SensitiveString::new(t.text))
         };
@@ -860,9 +891,11 @@ pub(super) fn missing_required(rules: &Rules, fields: &Fields) -> Option<u32> {
 /// Returns [`Error::BinaryDecode`] for a message that does not follow its schema, and
 /// [`Error::FixDecode`] for a wrong SOFH or a value that its FIX field cannot hold.
 /// Refuses wrong SOFH length/encoding, another schema, an older version, unknown templates,
-/// truncation, malformed native field values and financial overflow. In a newer version it
-/// also refuses an empty first variable data element with unread bytes at the end, because
-/// an unknown group may have been read as that data. No checksum is invented.
+/// truncation, malformed native field values and financial overflow. An identity that its type
+/// refuses is a [`Value::Unreadable`], except one with a control character, which is refused:
+/// the header of a group that this schema does not know can have been read as that text. In a
+/// newer version it also refuses an empty first variable data element with unread bytes at the
+/// end, for the same reason. No checksum is invented.
 pub fn decode_sbe(role: Role, bytes: &[u8]) -> Result<Message, Error> {
     /// Byte offsets of the message header fields that stand for FIX fields.
     const TEMPLATE: usize = 8;
@@ -992,7 +1025,10 @@ fn project_sbe(
                         .as_str()
                         .map_or_else(|| value.to_string(), str::to_owned),
                 );
-                scalar(meta, &text)
+                received(meta, &text).filter(|value| {
+                    !matches!(value, Value::Unreadable(text)
+                        if text.as_str().chars().any(char::is_control))
+                })
             }
             .ok_or_else(|| refusal(MALFORMED))?
         } else if node.attr("exponent").is_some() {

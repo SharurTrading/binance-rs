@@ -253,6 +253,17 @@ pub enum Error {
         /// Static safe diagnostic.
         reason: &'static str,
     },
+    /// A FIX message arrived with another sequence number than the next one. Counted from
+    /// `expected`, the numbers before `received` are missing; the one after 4,294,967,295 is 0.
+    /// A `received` that is behind `expected` shows no missing message, but possibly a repeated
+    /// one.
+    #[error("FIX inbound sequence gap: expected {expected}, received {received}")]
+    FixSequence {
+        /// The number that the next message had to have, the first missing one.
+        expected: u32,
+        /// The number that the message states.
+        received: u32,
+    },
     /// A caller's FIX field is malformed, or one its request needs is missing. Refused before
     /// sending. No message was read, so there is no byte offset to report. A request that
     /// lacks every one of several fields, of which any would do, is an [`Error::Validation`].
@@ -414,6 +425,7 @@ impl Error {
             | Self::MalformedEvent { .. }
             | Self::BinaryDecode { .. }
             | Self::FixDecode { .. }
+            | Self::FixSequence { .. }
             | Self::Task
             | Self::Closed => None,
             Self::Validation(_)

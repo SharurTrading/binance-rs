@@ -81,7 +81,9 @@ pub enum Event {
         /// Native Logon acknowledgment.
         acknowledgment: Message,
     },
-    /// Every accepted native message, including control and maintenance News.
+    /// Every decoded native message, including control and maintenance News. The message that
+    /// ends the session, and those that had arrived behind it, come before its `Gap`. Their
+    /// headers state their sequence numbers; tell a repeated report by its execution ID.
     Message {
         /// Source generation.
         generation: u64,
@@ -93,7 +95,8 @@ pub enum Event {
         /// An empty set can be another account session's order or unsolicited data.
         candidates: Vec<Attempt>,
     },
-    /// Actual sequence, decode, heartbeat-probe or transport failure.
+    /// Actual sequence, decode, heartbeat-probe or transport failure, the first one if there
+    /// are several. [`Error::FixSequence`] says which sequence numbers are missing.
     Gap {
         /// Source generation.
         generation: u64,
@@ -530,6 +533,14 @@ impl SessionDriver {
         } else {
             super::decode_sbe(self.config.role, &self.input[..length])?
         };
+        // Another session's message is not delivered: this one cannot vouch for its account.
+        // Binary headers name no session.
+        if self.config.encoding == Encoding::Ascii
+            && (message.header.sender.as_ref().map(CompId::as_str) != Some("SPOT")
+                || message.header.target.as_ref() != Some(&self.config.component))
+        {
+            return Err(Error::Gap("FIX session component mismatch"));
+        }
         self.input.drain(..length);
         Ok(Some(message))
     }
@@ -570,15 +581,31 @@ impl SessionDriver {
             .cloned()
             .collect()
     }
+    fn deliver(&self, message: Message) -> Result<(), Error> {
+        self.emit(Event::Message {
+            generation: self.generation,
+            component: self.config.component.clone(),
+            candidates: self.candidates(&message),
+            message,
+        })
+    }
+    /// Deliver the whole messages that had arrived when the generation ended. They are evidence
+    /// only: none is answered, and none changes a limit or a subscription. One that cannot be
+    /// read, or that names another session, stays in the input and ends this with its error.
+    fn deliver_rest(&mut self) -> Result<(), Error> {
+        while let Some(message) = self.next_message()? {
+            self.deliver(message)?;
+        }
+        Ok(())
+    }
     async fn incoming(&mut self, message: Message) -> Result<bool, Error> {
         if message.header.sequence != self.incoming {
-            return Err(Error::Gap("FIX inbound sequence gap"));
-        }
-        if self.config.encoding == Encoding::Ascii
-            && (message.header.sender.as_ref().map(CompId::as_str) != Some("SPOT")
-                || message.header.target.as_ref() != Some(&self.config.component))
-        {
-            return Err(Error::Gap("FIX session component mismatch"));
+            let gap = Error::FixSequence {
+                expected: self.incoming,
+                received: message.header.sequence,
+            };
+            self.deliver(message)?;
+            return Err(gap);
         }
         self.incoming = self.incoming.wrapping_add(1);
         self.last_received = Instant::now();
@@ -592,12 +619,7 @@ impl SessionDriver {
                             .map_err(|_| Error::Configuration("FIX heartbeat range"))?,
                     ))
             {
-                self.emit(Event::Message {
-                    generation: self.generation,
-                    component: self.config.component.clone(),
-                    candidates: vec![],
-                    message,
-                })?;
+                self.deliver(message)?;
                 return Err(Error::Gap("FIX Logon not acknowledged"));
             }
             self.authenticated = true;
@@ -609,20 +631,14 @@ impl SessionDriver {
             return Ok(false);
         }
         let kind = message.kind.as_str().to_owned();
-        let test = message.field("TestReqID").map(wire_value).transpose()?;
+        let test = message.field("TestReqID").cloned();
         let rejected_subscription = if message.kind.as_str() == "Y" {
             message.field("MDReqID").map(wire_value).transpose()?
         } else {
             None
         };
         let limits = message.field("NoLimitIndicators").cloned();
-        let candidates = self.candidates(&message);
-        self.emit(Event::Message {
-            generation: self.generation,
-            component: self.config.component.clone(),
-            message,
-            candidates,
-        })?;
+        self.deliver(message)?;
         if let Some(id) = rejected_subscription
             && self
                 .attempts
@@ -639,18 +655,17 @@ impl SessionDriver {
         match kind.as_str() {
             "A" => return Err(Error::Gap("FIX duplicate Logon")),
             "1" => {
-                let test = test.ok_or(Error::Gap("FIX TestRequest identity missing"))?;
-                self.control(
-                    "0",
-                    Fields::new(self.config.role)
-                        .with("TestReqID", Value::Id(super::WireId::new(test)?))?,
-                )
-                .await?;
+                // The answer has to mirror the text, and FIX permits no field that would mirror
+                // an empty one or one with anything but printable ASCII.
+                let Some(test @ Value::Id(_)) = test else {
+                    return Err(Error::Gap("FIX TestReqID cannot be echoed"));
+                };
+                let answer = Fields::new(self.config.role).with("TestReqID", test)?;
+                self.control("0", answer).await?;
             }
-            "0" if self
-                .probe
-                .as_ref()
-                .is_some_and(|(id, _)| test.as_ref() == Some(id)) =>
+            "0" if self.probe.as_ref().is_some_and(
+                |(id, _)| matches!(&test, Some(Value::Id(test)) if test.as_str() == id),
+            ) =>
             {
                 self.probe = None;
             }
@@ -992,7 +1007,8 @@ impl SessionDriver {
         }
     }
     /// Own this generation until shutdown/transport loss, emitting its accepted prefix
-    /// before Gap/Retired. Every queued request gets a typed refusal on retirement.
+    /// before Gap/Retired, with the whole messages that had arrived when it ended. Every
+    /// queued request gets a typed refusal on retirement.
     /// Run in the caller's runtime and join its task; no background reconnection occurs.
     ///
     /// # Errors
@@ -1000,6 +1016,8 @@ impl SessionDriver {
     /// delivered through `Event::Gap`, with IDs retained for late-answer reconciliation.
     pub async fn run(mut self) -> Result<(), Error> {
         let failure = self.drive().await.err();
+        let rest = self.deliver_rest();
+        let failure = failure.or(rest.err());
         self.commands.close();
         while let Some(command) = self.commands.recv().await {
             match command {

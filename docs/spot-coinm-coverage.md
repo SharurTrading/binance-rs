@@ -211,8 +211,9 @@ as `0`.
 Neither Spot nor COIN-M computes portfolio equity or normalizes unlike settlement assets.
 
 Spot budgets share REST/WebSocket weight, account ten-second/daily order counts,
-REST raw requests, and connection attempts. Successful ordinary submits/cancels
-release only their own admission-interval weight reservation, never observed
+REST raw requests, and connection attempts. An order request that Binance makes
+[free on success](behaviour-guide.md#weight-of-successful-spot-order-requests)
+releases only its own admission-interval weight reservation, never observed
 venue usage. Failed/ambiguous responses retain the reservation. UM/CM clients from
 `Config::new` share one futures IP pool per environment; an account shared across
 them still needs one explicit owner. COIN-M order and trade history download jobs enforce their own

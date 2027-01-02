@@ -167,10 +167,12 @@ impl BudgetLimits {
 
 mod handshake;
 mod quota;
+mod refusal;
 pub(crate) mod reserve;
 mod rolling;
 pub(crate) use handshake::HandshakeCharge;
 pub(crate) use quota::{DownloadQuota, FundingQuota};
+pub(crate) use refusal::Refusal;
 pub use reserve::ExitReserve;
 pub(crate) use rolling::RollingLimit;
 
@@ -244,7 +246,51 @@ impl State {
             _ => 0,
         }
     }
-    pub(super) fn check_cooldown(&self, now: u64) -> Result<(), Error> {
+    /// The windows that `costs` charges, each with the limit that this kind of attempt has.
+    fn windows<'a>(
+        &'a self,
+        costs: &'a [Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+    ) -> impl Iterator<Item = Window> + 'a {
+        costs
+            .iter()
+            .flatten()
+            .filter(|(_, _, _, amount)| *amount > 0)
+            .map(move |&(name, interval, limit, amount)| {
+                let reserve = match name {
+                    "weight" => weight_reserve,
+                    "raw" => self.exit_reserve.raw_requests,
+                    "orders10" | "orders60" | "ordersDay" => self.exit_reserve.orders,
+                    _ => 0,
+                };
+                Window {
+                    interval,
+                    amount,
+                    count: self.current(name, interval, now),
+                    limit: reserve::admission_limit(limit, reserve, exit),
+                }
+            })
+    }
+    /// Add the wait of each window that has no room for one more attempt of `costs`.
+    fn check_windows(
+        &self,
+        costs: &[Option<WindowCharge>],
+        weight_reserve: u64,
+        exit: bool,
+        now: u64,
+        refusal: &mut Refusal,
+    ) {
+        for window in self.windows(costs, weight_reserve, exit, now) {
+            let next = window.count.checked_add(window.amount);
+            if next.is_none_or(|count| count > window.limit) {
+                refusal.add_window(window.interval, now);
+            }
+        }
+    }
+    /// A hold of unknown length is an error of its own; a venue cooldown states its wait.
+    pub(super) fn check_cooldown(&self, now: u64, refusal: &mut Refusal) -> Result<(), Error> {
         if self.holds.venue().is_some() {
             return Err(Error::CooldownTimingUnknown);
         }
@@ -252,12 +298,18 @@ impl State {
             return Err(Error::ReceiptClockHold);
         }
         if now < self.cooldown {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(self.cooldown - now),
-            });
+            refusal.add_millis(self.cooldown - now);
         }
         Ok(())
     }
+}
+
+/// One aligned window that an attempt is charged to.
+struct Window {
+    interval: u64,
+    amount: u64,
+    count: u64,
+    limit: u64,
 }
 
 /// FIX connection attempts one IP scope has admitted, per role window. Binance
@@ -373,18 +425,39 @@ impl Budgets {
             },
         ))]
     }
+    /// Charge one attempt to every budget that counts it.
+    ///
+    /// # Errors
+    /// Refuses with the longest wait that any of them needs, and then charges none.
     pub(crate) fn admit(&self, c: Cost, now: u64) -> Result<(), Error> {
-        self.admit_native(c, now, None)
+        match c.sapi {
+            Some(cost) => self.admit_sapi(cost, c, now),
+            None => self.admit_native(c, now, None, Refusal::default()),
+        }
+    }
+    /// Count `placements` orders that another transport sends. `refusal` is what its own
+    /// budgets say of the same attempt; if they refuse it, nothing is charged here either.
+    pub(crate) fn admit_placements(
+        &self,
+        placements: u64,
+        now: u64,
+        refusal: Refusal,
+    ) -> Result<(), Error> {
+        let cost = Cost {
+            orders10: placements,
+            orders60: placements,
+            orders_day: placements,
+            ..Cost::default()
+        };
+        self.admit_native(cost, now, None, refusal)
     }
     fn admit_native(
         &self,
         c: Cost,
         now: u64,
         handshake: Option<&mut HandshakeCharge>,
+        mut refusal: Refusal,
     ) -> Result<(), Error> {
-        if let Some(cost) = c.sapi {
-            return self.admit_sapi(cost, c, now);
-        }
         let mut ip = self
             .ip
             .lock()
@@ -397,8 +470,8 @@ impl Budgets {
             .account
             .lock()
             .map_err(|_| Error::Configuration("account budget poisoned"))?;
-        ip.check_cooldown(now)?;
-        account.check_rolling(c.rolling, now)?;
+        ip.check_cooldown(now, &mut refusal)?;
+        account.check_rolling(c.rolling, now, &mut refusal)?;
         let ip_cost = self.ip_cost(&ip, c);
         let ws_cost = self.ws_cost(&ws_ip, c);
         let [orders10, orders60, orders_day] = self.order_limits(&ip, &account);
@@ -413,8 +486,9 @@ impl Budgets {
             c.quote.then_some(("quoteHour", 3_600_000, 360, 1)),
             c.quote.then_some(("quoteDay", 86_400_000, 500, 1)),
         ];
-        order_windows(&mut account, placements, now, false, c.exit.is_eligible())?;
-        let monthly = monthly_download(&account, c.download, now)?;
+        let exit = c.exit.is_eligible();
+        check_order_windows(&account, placements, now, exit, &mut refusal)?;
+        let monthly = monthly_download(&account, c.download, now, &mut refusal)?;
         for (state, costs, weight_reserve) in [
             (&ip, ip_cost.as_slice(), ip.exit_reserve.request_weight),
             (
@@ -424,25 +498,9 @@ impl Budgets {
             ),
             (&account, account_cost.as_slice(), 0),
         ] {
-            for &(name, window, limit, amount) in costs.iter().flatten() {
-                if amount == 0 {
-                    continue;
-                }
-                let reserve = match name {
-                    "weight" => weight_reserve,
-                    "raw" => state.exit_reserve.raw_requests,
-                    "orders10" | "orders60" | "ordersDay" => state.exit_reserve.orders,
-                    _ => 0,
-                };
-                let limit = reserve::admission_limit(limit, reserve, c.exit.is_eligible());
-                let count = state.current(name, window, now);
-                if count.checked_add(amount).is_none_or(|v| v > limit) {
-                    return Err(Error::Admission {
-                        retry_after: Duration::from_millis(window - now % window),
-                    });
-                }
-            }
+            state.check_windows(costs, weight_reserve, exit, now, &mut refusal);
         }
+        refusal.check()?;
         for (state, costs) in [
             (&mut ip, ip_cost.as_slice()),
             (&mut ws_ip, ws_cost.as_slice()),
@@ -459,7 +517,7 @@ impl Budgets {
                     .ok_or(Error::Configuration("budget overflow"))?;
             }
         }
-        order_windows(&mut account, placements, now, true, c.exit.is_eligible())?;
+        charge_order_windows(&mut account, placements, now)?;
         if let Some((key, bucket)) = monthly {
             let current = account.counts.entry(key).or_default();
             if current.0 != bucket {
@@ -484,15 +542,18 @@ impl Budgets {
     /// Lock order: callers hold their account `State` and then this `fix_ip`
     /// window; nothing acquires an account `State` while holding `fix_ip`.
     ///
+    /// `refusal` is what the account's own windows say of the same attempt.
+    ///
     /// # Errors
-    /// Refuses with [`Error::Admission`] and the window's retry delay once the
-    /// documented IP attempt count is reached.
+    /// Refuses with [`Error::Admission`] and the longest wait once the documented IP attempt
+    /// count is reached or the account refuses.
     pub(crate) fn admit_fix_connection(
         &self,
         role: u8,
         attempts: usize,
         interval: Duration,
         now: Instant,
+        mut refusal: Refusal,
     ) -> Result<(), Error> {
         let mut ip = self
             .fix_ip
@@ -506,12 +567,11 @@ impl Budgets {
             recent.pop_front();
         }
         if recent.len() >= attempts {
-            return Err(Error::Admission {
-                retry_after: recent.front().map_or(interval, |at| {
-                    interval.saturating_sub(now.duration_since(*at))
-                }),
-            });
+            refusal.add(recent.front().map_or(interval, |at| {
+                interval.saturating_sub(now.duration_since(*at))
+            }));
         }
+        refusal.check()?;
         recent.push_back(now);
         Ok(())
     }
@@ -986,38 +1046,51 @@ impl WeightPools {
     }
 }
 
-fn order_windows(
-    account: &mut State,
+/// An observed order window at `now`: when it ends, and its count. One that has ended starts
+/// again at the next order, because the venue's own reset is not known.
+fn order_window(
+    window: u64,
+    (until, count, _): (u64, u64, u64),
+    now: u64,
+) -> Result<(u64, u64), Error> {
+    if until > now {
+        return Ok((until, count));
+    }
+    now.checked_add(window)
+        .map(|until| (until, 0))
+        .ok_or(Error::Configuration("order window overflow"))
+}
+
+fn check_order_windows(
+    account: &State,
     amount: u64,
     now: u64,
-    apply: bool,
     exit: bool,
+    refusal: &mut Refusal,
 ) -> Result<(), Error> {
     if amount == 0 {
         return Ok(());
     }
+    for (&window, &counter) in &account.order_windows {
+        let (until, count) = order_window(window, counter, now)?;
+        let limit = reserve::admission_limit(counter.2, account.exit_reserve.orders, exit);
+        if count.checked_add(amount).is_none_or(|next| next > limit) {
+            refusal.add_millis(until - now);
+        }
+    }
+    Ok(())
+}
+
+fn charge_order_windows(account: &mut State, amount: u64, now: u64) -> Result<(), Error> {
+    if amount == 0 {
+        return Ok(());
+    }
     for (&window, counter) in &mut account.order_windows {
-        let (until, count) = if counter.0 <= now {
-            (
-                now.checked_add(window)
-                    .ok_or(Error::Configuration("order window overflow"))?,
-                0,
-            )
-        } else {
-            (counter.0, counter.1)
-        };
+        let (until, count) = order_window(window, *counter, now)?;
         let next = count
             .checked_add(amount)
             .ok_or(Error::Configuration("order window overflow"))?;
-        let limit = reserve::admission_limit(counter.2, account.exit_reserve.orders, exit);
-        if next > limit {
-            return Err(Error::Admission {
-                retry_after: Duration::from_millis(until - now),
-            });
-        }
-        if apply {
-            *counter = (until, next, counter.2);
-        }
+        *counter = (until, next, counter.2);
     }
     Ok(())
 }
@@ -1026,6 +1099,7 @@ fn monthly_download(
     account: &State,
     quota: Option<DownloadQuota>,
     now: u64,
+    refusal: &mut Refusal,
 ) -> Result<Option<(&'static str, u64)>, Error> {
     let Some(quota) = quota else {
         return Ok(None);
@@ -1057,9 +1131,7 @@ fn monthly_download(
                 .ok_or(Error::Configuration("calendar overflow"))?,
         )
         .map_err(|_| Error::Configuration("calendar overflow"))?;
-        return Err(Error::Admission {
-            retry_after: Duration::from_secs(delay),
-        });
+        refusal.add(Duration::from_secs(delay));
     }
     Ok(Some((key, bucket)))
 }

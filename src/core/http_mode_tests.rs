@@ -299,6 +299,27 @@ fn guarded(steps: Vec<Write>) -> (Guarded<Writer>, Budgets, Arc<Mutex<Evidence>>
 }
 
 #[test]
+fn a_control_refused_before_its_first_byte_waits_for_the_minute_that_its_charge_filled() {
+    let (mut stream, budgets, evidence) = guarded(vec![Write::Positive(4)]);
+    let cooldown = crate::RateEvidence {
+        retry_after: Some(Duration::from_millis(400)),
+        ..crate::RateEvidence::default()
+    };
+    budgets.observe(&cooldown, NOW, false).unwrap();
+    let mut cx = Context::from_waker(std::task::Waker::noop());
+    assert!(matches!(
+        Pin::new(&mut stream).poll_write(&mut cx, b"POST"),
+        Poll::Ready(Err(_))
+    ));
+    assert_eq!(stream.inner.polls, 0);
+    // The one unit of weight in this minute is spent, and the minute has a second left.
+    assert!(matches!(
+        evidence.lock().unwrap().refusal,
+        Some(Error::Admission { retry_after }) if retry_after == Duration::from_secs(1)
+    ));
+}
+
+#[test]
 fn pending_and_zero_keep_first_write_authority_until_a_positive_vectored_write() {
     let (mut stream, budgets, evidence) =
         guarded(vec![Write::Pending, Write::Zero, Write::Positive(1)]);

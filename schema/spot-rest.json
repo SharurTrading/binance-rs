@@ -1441,7 +1441,8 @@
       },
       "path": "/api/v3/openOrders",
       "method": "DELETE",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -2223,7 +2224,8 @@
       },
       "path": "/api/v3/order",
       "method": "DELETE",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -2701,7 +2703,8 @@
       },
       "path": "/api/v3/order",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -6512,7 +6515,8 @@
       },
       "path": "/api/v3/orderList",
       "method": "DELETE",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#delete-order-list"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#delete-order-list",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -7996,7 +8000,8 @@
       },
       "path": "/api/v3/order/amend/keepPriority",
       "method": "PUT",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-amend-keep-priority"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-amend-keep-priority",
+      "x-weight-free": "exhausted-amendment"
     },
     {
       "tags": [
@@ -8579,7 +8584,8 @@
       "path": "/api/v3/order/cancelReplace",
       "method": "POST",
       "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-cancel-replace",
-      "x-partial-result": true
+      "x-partial-result": true,
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -9156,7 +9162,8 @@
       },
       "path": "/api/v3/orderList/oco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -9656,7 +9663,8 @@
       },
       "path": "/api/v3/orderList/opo",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opo"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opo",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -10212,7 +10220,8 @@
       },
       "path": "/api/v3/orderList/opoco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opoco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-opoco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -10720,7 +10729,8 @@
       },
       "path": "/api/v3/orderList/oto",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oto"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-oto",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -11289,7 +11299,8 @@
       },
       "path": "/api/v3/orderList/otoco",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-otoco"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#order-list-otoco",
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -11780,7 +11791,8 @@
       "x-deprecated": {
         "from": "2024-04-02",
         "source": "https://github.com/binance/binance-spot-api-docs/blob/master/CHANGELOG.md#2024-04-02"
-      }
+      },
+      "x-weight-free": "success"
     },
     {
       "tags": [
@@ -12183,7 +12195,8 @@
       },
       "path": "/api/v3/sor/order",
       "method": "POST",
-      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#sor-order"
+      "source": "https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/trade#sor-order",
+      "x-weight-free": "success"
     },
     {
       "tags": [

@@ -84,6 +84,48 @@ for the whole process, so every client you build shares it. The details are in t
 | Futures order limits are per account, across keys and across USDⓈ-M and COIN-M | Give every config for one account the same `AccountKey`, or each gets its own count and you over-send |
 | A full USDⓈ-M account read cost 95 weight on Demo (2026-10-16): Account V3 (5), Balance V3 (5), Position Information V3 (5) and both open-order lists, regular and algo, without a symbol (40 each). The symbol-scoped read cost 7: Position Information V3 (5) and both lists with a symbol (1 each), with no balance read. Both matched the documented weights, so you can price your own read. Polled each second, the full read exhausts the documented 2,400-weight Futures minute, which USDⓈ-M and COIN-M share | Poll the symbol, and take the full read only when you need it, such as at connect or after a gap. The scoped read does not refresh balances, so read them separately. An open-order list is documented at 40 weight unscoped and 1 with a symbol |
 
+#### Weight of successful Spot order requests
+
+Binance charges [no weight](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27)
+for a successful Spot request that places, cancels or replaces orders or order lists, over REST
+and the WebSocket API, and the documented weight for a failed one. The client charges the
+documented weight when it sends, and gives it back on success, but never counts less than the
+reply states. It keeps the charge in these cases:
+
+- The request failed, its answer was lost or not readable, or the client's clock was not
+  readable when the answer came.
+- A cancel/replace succeeded only in part. Binance answers it with an error and does not say
+  that it is free.
+- An amendment left its order open. An amendment is free only
+  [when it makes the order expire](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02).
+  The client takes that from the
+  [expiry reason](https://developers.binance.com/en/docs/products/spot/enums#expiry-reasons)
+  `EXHAUSTED` in the reply. Without that reason it keeps the charge, so it can count more than
+  Binance does. An SBE amend reply has no field for the reason.
+
+FIX messages carry no request weight.
+
+#### How long to wait after a refusal
+
+`retry_after` of an `Error::Admission` is the longest wait over every limit that refused the
+attempt: weight, raw requests, orders, connections, an endpoint's own limits, stream control
+messages, FIX messages, FIX sessions and a cooldown. After the wait the same attempt fits, unless
+another one used the shared limit first, or Binance stated a higher count, a lower limit or a new
+cooldown.
+
+Two refusals have no wait that is long enough. Their `retry_after` is only an estimate, so do not
+retry on it alone:
+
+- The attempt is larger than a whole window allows, for example because your exit reserve takes
+  the whole limit. Lower the reserve or split the request.
+- Every FIX session that Binance allows is open. Close one first.
+
+A refused attempt is normally not charged. The exceptions are a WebSocket connection and
+`change_position_mode_for_recovery`. The client charges them before it connects, and checks them
+again just before the first byte of the request. An attempt refused there keeps its charge,
+because the client has already opened a connection to Binance and cannot know what Binance
+counted for it. `retry_after` allows for that charge.
+
 ### Keeping capacity for exits
 
 You can reserve part of each budget for cancellations, position-reducing orders and
@@ -133,6 +175,8 @@ TCP, TLS and native upgrade validation; no reconnect or retry is hidden. Setup
 rechecks the original admission before writing upgrade bytes. An elapsed charged
 quota window or backward clock returns `NotSent` without sending the
 upgrade, refunding the original attempt or moving its charge into another window.
+A cooldown that arrives during setup returns `Admission`, and its
+[wait](#how-long-to-wait-after-a-refusal) allows for the charge that stays.
 When the receipt clock fails, HTTP and upgrade responses retain their safe metadata
 and report `RateEvidenceFailed` with the original mutation/read outcome, because the
 client stops before it reads the body. A WebSocket API reply has arrived whole by then, so
@@ -370,16 +414,10 @@ the request still gets what the reply says, on time or late, in JSON and in SBE:
   for every client of the pool, and the order limits for every client of the same account
   owner. If one of them is malformed, it adopts none.
 - The counters are not charged to a window.
-- A successful `order.place`, `order.cancel` or `openOrders.cancelAll` on Spot keeps the weight
-  that it was charged when it was sent. With a readable clock the client gives that weight back,
-  but never below the count that the reply states: these methods
-  [cost no weight when they succeed](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-03-27).
-  Binance says the same of `sor.order.place`, `order.cancelReplace`, `orderList.cancel`, and
-  the methods that place an order list: `orderList.place` and its `.oco`, `.oto`, `.otoco`,
-  `.opo` and `.opoco` forms. It also says it of `order.amend.keepPriority`, but only
-  [when the amendment makes the order expire](https://developers.binance.com/en/docs/products/spot/CHANGELOG#2026-04-02).
-  The client never gives the weight of these methods back, with a readable clock or without,
-  so it can count more than Binance does.
+- A successful Spot order request keeps the weight that it was charged when it was sent. With a
+  readable clock the client gives that weight back, as
+  [Weight of successful Spot order requests](#weight-of-successful-spot-order-requests)
+  describes.
 - After the answer, the whole reply is also an `Unknown` event, and the generation ends with a
   `Gap`. An SBE reply that does not fully decode is a `RecordLoss` instead, which does not state
   a retry deadline.
